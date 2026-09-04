@@ -26,31 +26,37 @@ describe('carGenerationsApi', () => {
   });
 
   it('listCars GETs /car-generations/ with default undefined params', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockCar] });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockCar], next_cursor: null, has_next: false },
+    });
 
-    await carGenerationsApi.listCars();
+    const result = await carGenerationsApi.listCars();
 
     expect(apiClient.get).toHaveBeenCalledWith('/car-generations/', {
       params: undefined,
     });
+    expect(result.data.items).toEqual([mockCar]);
   });
 
-  it('listCars GETs /car-generations/ forwarding skip/limit/search', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockCar] });
+  it('listCars GETs /car-generations/ forwarding limit/cursor', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockCar], next_cursor: 'abc', has_next: true },
+    });
 
-    await carGenerationsApi.listCars({ skip: 10, limit: 25, search: 'Toyota' });
+    await carGenerationsApi.listCars({ limit: 25, cursor: 'xyz' });
 
     expect(apiClient.get).toHaveBeenCalledWith('/car-generations/', {
       params: expect.objectContaining({
-        skip: 10,
         limit: 25,
-        search: 'Toyota',
+        cursor: 'xyz',
       }),
     });
   });
 
   it('searchCars GETs /car-generations/search with q param and no pagination', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockCar] });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockCar] },
+    });
 
     await carGenerationsApi.searchCars('Camry');
 
@@ -60,34 +66,40 @@ describe('carGenerationsApi', () => {
   });
 
   it('searchCars GETs /car-generations/search merging pagination params with q', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockCar] });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockCar] },
+    });
 
-    await carGenerationsApi.searchCars('Camry', { skip: 5, limit: 10 });
+    await carGenerationsApi.searchCars('Camry', { cursor: 'c1', limit: 10 });
 
     expect(apiClient.get).toHaveBeenCalledWith('/car-generations/search', {
       params: expect.objectContaining({
         q: 'Camry',
-        skip: 5,
+        cursor: 'c1',
         limit: 10,
       }),
     });
   });
 
   it('getCarsByMake GETs /car-generations/car-makes/:make with encoded make', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockCar] });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockCar] },
+    });
 
-    await carGenerationsApi.getCarsByMake('Alfa Romeo', { skip: 0, limit: 20 });
+    await carGenerationsApi.getCarsByMake('Alfa Romeo', { limit: 20 });
 
     expect(apiClient.get).toHaveBeenCalledWith(
       '/car-generations/car-makes/Alfa%20Romeo',
       {
-        params: expect.objectContaining({ skip: 0, limit: 20 }),
+        params: expect.objectContaining({ limit: 20 }),
       }
     );
   });
 
   it('getCarsByMake works with undefined pagination params', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockCar] });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockCar] },
+    });
 
     await carGenerationsApi.getCarsByMake('Toyota');
 
@@ -98,16 +110,18 @@ describe('carGenerationsApi', () => {
   });
 
   it('getCarsByMakeModel GETs nested URL with both segments encoded', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockCar] });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockCar] },
+    });
 
     await carGenerationsApi.getCarsByMakeModel('Alfa Romeo', 'Giulia GTA', {
-      skip: 0,
       limit: 20,
+      cursor: 'c2',
     });
 
     expect(apiClient.get).toHaveBeenCalledWith(
       '/car-generations/car-makes/Alfa%20Romeo/car-models/Giulia%20GTA',
-      { params: expect.objectContaining({ skip: 0, limit: 20 }) }
+      { params: expect.objectContaining({ limit: 20, cursor: 'c2' }) }
     );
   });
 

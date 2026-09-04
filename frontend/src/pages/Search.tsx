@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useSearchParams } from 'react-router-dom';
 import BuildListItem from '../components/buildLists/BuildListItem';
 import PageHeader from '../components/layout/PageHeader';
@@ -13,13 +19,13 @@ import { SEARCH_INITIAL_LIMITS, SEARCH_RESULTS_LIMIT } from '../constants';
 import useApiRequest from '../hooks/UseApiRequest';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { searchApi } from '../services/Api';
+import type { SearchParams } from '../api/search';
 import type { BuildListRead, UserRead } from '../types/Api';
 
-const fetchSearchResultsRequestFn = (params: {
-  q: string;
-  skip?: number;
-  limit?: number;
-}) => searchApi.search(params);
+type SearchSection = 'build_lists' | 'users';
+
+const fetchSearchResultsRequestFn = (params: SearchParams) =>
+  searchApi.search(params);
 
 function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -47,15 +53,16 @@ function Search() {
     users: 0,
   });
   const [pagination, setPagination] = useState<{
-    build_lists: { has_next: boolean; skip: number };
-    users: { has_next: boolean; skip: number };
+    build_lists: { has_next: boolean; next_cursor: string | null };
+    users: { has_next: boolean; next_cursor: string | null };
   } | null>(null);
+  const loadMoreSectionRef = useRef<SearchSection | null>(null);
   const [currentQuery, setCurrentQuery] = useState<string>(
     () => searchParams.get('q') || ''
   );
 
   const sortedSections = useMemo(() => {
-    const sections: Array<'build_lists' | 'users'> = ['build_lists', 'users'];
+    const sections: SearchSection[] = ['build_lists', 'users'];
     const counts = {
       build_lists: buildLists.length,
       users: users.length,
@@ -83,7 +90,8 @@ function Search() {
         users: 0,
       });
       setPagination(null);
-      void performSearch({ q: query, skip: 0, limit: SEARCH_RESULTS_LIMIT });
+      loadMoreSectionRef.current = null;
+      void performSearch({ q: query, limit: SEARCH_RESULTS_LIMIT });
     }
   }, [searchTerm, setSearchParams, performSearch]);
 
@@ -116,7 +124,7 @@ function Search() {
 
   // Load more results for a specific category
   const loadMore = useCallback(
-    (category: 'build_lists' | 'users') => {
+    (category: SearchSection) => {
       if (!pagination || !currentQuery) return;
 
       // Check if we have more results already fetched that we haven't displayed
@@ -134,10 +142,14 @@ function Search() {
           ),
         }));
       } else if (pagination[category].has_next) {
-        // Otherwise, fetch more from the backend
-        const currentSkip = pagination[category].skip;
-        const limit = SEARCH_RESULTS_LIMIT;
-        void performSearch({ q: currentQuery, skip: currentSkip, limit });
+        const nextCursor = pagination[category].next_cursor;
+        if (!nextCursor) return;
+        loadMoreSectionRef.current = category;
+        void performSearch({
+          q: currentQuery,
+          limit: SEARCH_RESULTS_LIMIT,
+          [`${category}_cursor`]: nextCursor,
+        });
       }
     },
     [
@@ -150,75 +162,72 @@ function Search() {
     ]
   );
 
-  // Update accumulated results when new search results arrive
   useEffect(() => {
-    if (searchResults) {
-      setCurrentQuery(searchResults.query);
+    if (!searchResults) return;
+    setCurrentQuery(searchResults.query);
 
-      // If skip is 0, replace results (new search), otherwise append (load more)
-      if (searchResults.build_lists.skip === 0) {
-        setBuildLists(searchResults.build_lists.data);
-        // Set initial displayed count to the limit or actual count, whichever is smaller
-        setDisplayedCounts((prev) => ({
-          ...prev,
+    const loadMoreSection = loadMoreSectionRef.current;
+    loadMoreSectionRef.current = null;
+
+    const buildListItems = searchResults.build_lists.items ?? [];
+    const userItems = searchResults.users.items ?? [];
+    const buildListsPage = {
+      has_next: searchResults.build_lists.has_next ?? false,
+      next_cursor: searchResults.build_lists.next_cursor ?? null,
+    };
+    const usersPage = {
+      has_next: searchResults.users.has_next ?? false,
+      next_cursor: searchResults.users.next_cursor ?? null,
+    };
+
+    if (loadMoreSection === 'build_lists') {
+      setBuildLists((prev) => {
+        const newList = [...prev, ...buildListItems];
+        setDisplayedCounts((prevCounts) => ({
+          ...prevCounts,
           build_lists: Math.min(
-            SEARCH_INITIAL_LIMITS.build_lists,
-            searchResults.build_lists.data.length
+            prevCounts.build_lists + SEARCH_INITIAL_LIMITS.build_lists,
+            newList.length
           ),
         }));
-      } else {
-        setBuildLists((prev) => {
-          const newList = [...prev, ...searchResults.build_lists.data];
-          // When loading more, increase displayed count by the increment
-          setDisplayedCounts((prevCounts) => ({
-            ...prevCounts,
-            build_lists: Math.min(
-              prevCounts.build_lists + SEARCH_INITIAL_LIMITS.build_lists,
-              newList.length
-            ),
-          }));
-          return newList;
-        });
-      }
-
-      if (searchResults.users.skip === 0) {
-        setUsers(searchResults.users.data);
-        // Set initial displayed count to the limit or actual count, whichever is smaller
-        setDisplayedCounts((prev) => ({
-          ...prev,
-          users: Math.min(
-            SEARCH_INITIAL_LIMITS.users,
-            searchResults.users.data.length
-          ),
-        }));
-      } else {
-        setUsers((prev) => {
-          const newList = [...prev, ...searchResults.users.data];
-          // When loading more, increase displayed count by the increment
-          setDisplayedCounts((prevCounts) => ({
-            ...prevCounts,
-            users: Math.min(
-              prevCounts.users + SEARCH_INITIAL_LIMITS.users,
-              newList.length
-            ),
-          }));
-          return newList;
-        });
-      }
-
-      setPagination({
-        build_lists: {
-          has_next: searchResults.build_lists.has_next,
-          skip:
-            searchResults.build_lists.skip +
-            searchResults.build_lists.data.length,
-        },
-        users: {
-          has_next: searchResults.users.has_next,
-          skip: searchResults.users.skip + searchResults.users.data.length,
-        },
+        return newList;
       });
+      setPagination((prev) => ({
+        build_lists: buildListsPage,
+        users: prev?.users ?? usersPage,
+      }));
+      return;
     }
+
+    if (loadMoreSection === 'users') {
+      setUsers((prev) => {
+        const newList = [...prev, ...userItems];
+        setDisplayedCounts((prevCounts) => ({
+          ...prevCounts,
+          users: Math.min(
+            prevCounts.users + SEARCH_INITIAL_LIMITS.users,
+            newList.length
+          ),
+        }));
+        return newList;
+      });
+      setPagination((prev) => ({
+        build_lists: prev?.build_lists ?? buildListsPage,
+        users: usersPage,
+      }));
+      return;
+    }
+
+    setBuildLists(buildListItems);
+    setUsers(userItems);
+    setDisplayedCounts({
+      build_lists: Math.min(
+        SEARCH_INITIAL_LIMITS.build_lists,
+        buildListItems.length
+      ),
+      users: Math.min(SEARCH_INITIAL_LIMITS.users, userItems.length),
+    });
+    setPagination({ build_lists: buildListsPage, users: usersPage });
   }, [searchResults]);
 
   // Perform search when query param changes (e.g., from URL)
@@ -235,9 +244,9 @@ function Search() {
         users: 0,
       });
       setPagination(null);
+      loadMoreSectionRef.current = null;
       void performSearch({
         q: query.trim(),
-        skip: 0,
         limit: SEARCH_RESULTS_LIMIT,
       });
     }
@@ -294,7 +303,7 @@ function Search() {
               return (
                 <Card key="build_lists" className="mb-6">
                   <SectionHeader
-                    title={`Build Lists (${pagination?.build_lists ? searchResults?.build_lists.total || buildLists.length : buildLists.length}${pagination?.build_lists ? ` of ${searchResults?.build_lists.total || 0}` : ''})`}
+                    title={`Build Lists (${buildLists.length}${pagination?.build_lists.has_next ? '+' : ''})`}
                   />
                   {buildLists.length === 0 ? (
                     <div className="text-center py-8 text-muted-foreground">
@@ -340,7 +349,7 @@ function Search() {
             return (
               <Card key="users" className="mb-6">
                 <SectionHeader
-                  title={`Users (${pagination?.users ? searchResults?.users.total || users.length : users.length}${pagination?.users ? ` of ${searchResults?.users.total || 0}` : ''})`}
+                  title={`Users (${users.length}${pagination?.users.has_next ? '+' : ''})`}
                 />
                 {users.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">

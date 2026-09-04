@@ -99,8 +99,8 @@ function EditPartForm({ part, onPartUpdated, onCancel }: EditPartFormProps) {
   }, [categoriesData]);
 
   useEffect(() => {
-    if (carsData && Array.isArray(carsData)) {
-      setCars(carsData);
+    if (carsData) {
+      setCars(carsData.items);
       setIsLoadingCars(false);
     }
   }, [carsData]);

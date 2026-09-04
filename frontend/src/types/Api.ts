@@ -390,6 +390,22 @@ export interface PaginatedResponse<T> {
   pagination: PaginationInfo;
 }
 
+export interface CursorParams {
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface CursorPageInfo {
+  next_cursor: string | null;
+  has_next: boolean;
+}
+
+export interface CursorPage<T> {
+  items: T[];
+  next_cursor?: string | null;
+  has_next?: boolean;
+}
+
 export interface PartUpdate {
   name?: string | null;
   description?: string | null;

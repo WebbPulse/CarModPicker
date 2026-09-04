@@ -7,11 +7,10 @@ import { ErrorAlert } from '../../components/ui/alert';
 import { Card } from '../../components/ui/card';
 import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 import { Input } from '../../components/ui/input';
-import Pagination from '../../components/ui/pagination';
 import { useAuth } from '../../hooks/useAuth';
 import { usePartsFilters } from '../../hooks/usePartsFilters';
 import { buildListPartsApi, partsApi } from '../../services/Api';
-import type { PartReadWithVotes, PaginationInfo } from '../../types/Api';
+import type { PartReadWithVotes } from '../../types/Api';
 
 const UserParts: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
@@ -27,13 +26,6 @@ const UserParts: React.FC = () => {
   };
   if (user?.id !== undefined) filterOptions.user_id = user.id;
   const filters = usePartsFilters(filterOptions);
-
-  const handlePaginationChange = useCallback(
-    (pagination: PaginationInfo | null) => {
-      filters.setPaginationInfo(pagination);
-    },
-    [filters]
-  );
 
   const handleDeleteClick = useCallback((part: PartReadWithVotes) => {
     setDeletingPartId(part.id);
@@ -58,7 +50,7 @@ const UserParts: React.FC = () => {
       setDeletingPartId(null);
       setDeletingPartName('');
       setBuildListCount(null);
-      filters.setCurrentPage(1);
+      filters.resetCursor();
       setListRefreshKey((k) => k + 1);
     } catch {
       // Failed
@@ -164,23 +156,13 @@ const UserParts: React.FC = () => {
             onVoteUpdate={() => {}}
             onDelete={handleDeleteClick}
             canDelete={canDelete}
-            onPaginationChange={handlePaginationChange}
+            onLoadMore={filters.loadMore}
             sortParam={filters.sortParam}
             onSortChange={filters.setSortParam}
             layout="table"
             categories={filters.activeCategories}
             part_manufacturers={filters.availablePartManufacturers}
           />
-
-          {filters.paginationInfo && filters.paginationInfo.total_pages > 1 && (
-            <Pagination
-              currentPage={filters.paginationInfo.current_page}
-              totalPages={filters.paginationInfo.total_pages}
-              totalItems={filters.paginationInfo.total_items}
-              itemsPerPage={filters.paginationInfo.items_per_page}
-              onPageChange={filters.setCurrentPage}
-            />
-          )}
         </main>
       </div>
 

@@ -4,7 +4,8 @@
 // (legacy) live in `votes.ts` / `reports.ts`.
 import { apiClient } from './client';
 import type {
-  PaginatedResponse,
+  CursorPage,
+  CursorParams,
   PartCreate,
   PartListingReadWithRetailer,
   PartRead,
@@ -17,32 +18,28 @@ import type {
 
 export const partsApi = {
   // Get all global parts with filtering
-  getParts: (params?: {
-    skip?: number;
-    limit?: number;
-    category_id?: string;
-    car_id?: string;
-    search?: string;
-  }) => apiClient.get<PartRead[]>('/parts/', { params }),
+  getParts: (params?: CursorParams & { search?: string }) =>
+    apiClient.get<CursorPage<PartRead>>('/parts/', { params }),
 
   // Get global parts with vote data
-  getPartsWithVotes: (params?: {
-    skip?: number;
-    limit?: number;
-    category_id?: string;
-    category_ids?: string[];
-    car_id?: string;
-    car_ids?: string[];
-    part_manufacturer_id?: string;
-    part_manufacturer_ids?: string[];
-    user_id?: string;
-    search?: string;
-    sort?: string;
-    min_price_cents?: number;
-    max_price_cents?: number;
-    universal?: boolean;
-  }) =>
-    apiClient.get<PaginatedResponse<PartReadWithVotes>>('/parts/with-votes', {
+  getPartsWithVotes: (
+    params?: CursorParams & {
+      category_id?: string;
+      category_ids?: string[];
+      car_id?: string;
+      car_ids?: string[];
+      part_manufacturer_id?: string;
+      part_manufacturer_ids?: string[];
+      retailer_id?: string;
+      user_id?: string;
+      search?: string;
+      sort?: string;
+      min_price_cents?: number;
+      max_price_cents?: number;
+      universal?: boolean;
+    }
+  ) =>
+    apiClient.get<CursorPage<PartReadWithVotes>>('/parts/with-votes', {
       params,
     }),
 
@@ -64,12 +61,9 @@ export const partsApi = {
     }>('/parts/filter-options', { params }),
 
   // Filter by category
-  getPartsByCategory: (
-    categoryId: string,
-    params?: { skip?: number; limit?: number }
-  ) =>
-    apiClient.get<PartRead[]>(`/parts/category/${categoryId}`, {
-      params: { filter_id: categoryId, ...params },
+  getPartsByCategory: (categoryId: string, params?: CursorParams) =>
+    apiClient.get<CursorPage<PartRead>>(`/parts/category/${categoryId}`, {
+      params,
     }),
 
   // Create a new global part

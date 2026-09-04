@@ -2,17 +2,19 @@
 // Extracted from services/Api.ts (lines 461-477) per Phase 6 D-22.
 // Read-only; categories are seeded from backend part_categories_data.
 import { apiClient } from './client';
-import type { CategoryResponse, PartRead } from '../types/Api';
+import type {
+  CategoryResponse,
+  CursorPage,
+  CursorParams,
+  PartRead,
+} from '../types/Api';
 
 export const categoriesApi = {
   getCategories: () => apiClient.get<CategoryResponse[]>('/categories/'),
   getCategory: (categoryId: string) =>
     apiClient.get<CategoryResponse>(`/categories/${categoryId}`),
-  getPartsByCategory: (
-    categoryId: string,
-    params?: { skip?: number; limit?: number }
-  ) =>
-    apiClient.get<PartRead[]>(`/categories/${categoryId}/parts`, {
+  getPartsByCategory: (categoryId: string, params?: CursorParams) =>
+    apiClient.get<CursorPage<PartRead>>(`/categories/${categoryId}/parts`, {
       params,
     }),
 

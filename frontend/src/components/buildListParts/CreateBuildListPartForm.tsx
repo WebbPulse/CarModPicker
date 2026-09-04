@@ -37,7 +37,8 @@ interface CreateBuildListPartFormProps {
   onCancel: () => void;
 }
 
-const fetchPartsRequestFn = () => partsApi.getParts();
+const fetchPartsRequestFn = () =>
+  partsApi.getParts({ limit: LARGE_FETCH_LIMIT });
 const fetchCarsRequestFn = () =>
   carGenerationsApi.listCars({ limit: LARGE_FETCH_LIMIT });
 const fetchPhasesRequestFn = (buildListId: string) =>
@@ -85,11 +86,12 @@ function CreateBuildListPartForm({
   const urlCheckTimeoutRef = useRef<number | null>(null);
 
   const {
-    data: parts,
+    data: partsPage,
     isLoading: isLoadingParts,
     error: partsError,
     executeRequest: fetchParts,
   } = useApiRequest(fetchPartsRequestFn);
+  const parts = partsPage?.items;
 
   const { data: carsData, executeRequest: fetchCars } =
     useApiRequest(fetchCarsRequestFn);
@@ -118,8 +120,8 @@ function CreateBuildListPartForm({
   }, [buildListId, fetchPhases]);
 
   useEffect(() => {
-    if (carsData && Array.isArray(carsData)) {
-      setCars(carsData);
+    if (carsData) {
+      setCars(carsData.items);
       setIsLoadingCars(false);
     }
   }, [carsData]);

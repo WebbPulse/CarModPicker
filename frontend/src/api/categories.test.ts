@@ -35,27 +35,32 @@ describe('categoriesApi', () => {
   });
 
   it('getPartsByCategory GETs /categories/:id/parts with undefined params by default', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockPart] });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockPart], next_cursor: null, has_next: false },
+    });
 
-    await categoriesApi.getPartsByCategory(mockCategory.id);
+    const result = await categoriesApi.getPartsByCategory(mockCategory.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/categories/${mockCategory.id}/parts`,
       { params: undefined }
     );
+    expect(result.data.items).toEqual([mockPart]);
   });
 
-  it('getPartsByCategory forwards skip/limit pagination params', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockPart] });
+  it('getPartsByCategory forwards limit/cursor pagination params', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockPart], next_cursor: null, has_next: false },
+    });
 
     await categoriesApi.getPartsByCategory(mockCategory.id, {
-      skip: 10,
       limit: 25,
+      cursor: 'c1',
     });
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/categories/${mockCategory.id}/parts`,
-      { params: expect.objectContaining({ skip: 10, limit: 25 }) }
+      { params: expect.objectContaining({ limit: 25, cursor: 'c1' }) }
     );
   });
 

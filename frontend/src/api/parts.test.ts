@@ -16,73 +16,53 @@ describe('partsApi', () => {
   });
 
   it('getParts GETs /parts/ with default undefined params', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockPart] });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockPart], next_cursor: null, has_next: false },
+    });
 
     const result = await partsApi.getParts();
 
     expect(apiClient.get).toHaveBeenCalledWith('/parts/', {
       params: undefined,
     });
-    expect(result.data).toEqual([mockPart]);
+    expect(result.data.items).toEqual([mockPart]);
   });
 
-  it('getParts GETs /parts/ forwarding filter params (search, car_id, category_id, skip, limit)', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockPart] });
+  it('getParts GETs /parts/ forwarding search/limit/cursor', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockPart], next_cursor: null, has_next: false },
+    });
 
     await partsApi.getParts({
-      skip: 0,
       limit: 50,
-      category_id: mockCategory.id,
-      car_id: mockCar.id,
+      cursor: 'c1',
       search: 'intake',
     });
 
     expect(apiClient.get).toHaveBeenCalledWith('/parts/', {
       params: expect.objectContaining({
-        skip: 0,
         limit: 50,
-        category_id: mockCategory.id,
-        car_id: mockCar.id,
+        cursor: 'c1',
         search: 'intake',
       }),
     });
   });
 
   it('getPartsWithVotes GETs /parts/with-votes with default undefined params', async () => {
-    const paginated = {
-      data: [],
-      pagination: {
-        current_page: 1,
-        total_pages: 0,
-        total_items: 0,
-        items_per_page: 20,
-        has_next: false,
-        has_previous: false,
-      },
-    };
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: paginated });
+    const page = { items: [], next_cursor: null, has_next: false };
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: page });
 
     const result = await partsApi.getPartsWithVotes();
 
     expect(apiClient.get).toHaveBeenCalledWith('/parts/with-votes', {
       params: undefined,
     });
-    expect(result.data).toEqual(paginated);
+    expect(result.data).toEqual(page);
   });
 
   it('getPartsWithVotes GETs /parts/with-votes forwarding rich filter params', async () => {
-    const paginated = {
-      data: [],
-      pagination: {
-        current_page: 1,
-        total_pages: 0,
-        total_items: 0,
-        items_per_page: 20,
-        has_next: false,
-        has_previous: false,
-      },
-    };
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: paginated });
+    const page = { items: [], next_cursor: 'c2', has_next: true };
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: page });
 
     await partsApi.getPartsWithVotes({
       category_ids: [mockCategory.id],
@@ -93,6 +73,8 @@ describe('partsApi', () => {
       max_price_cents: 99999,
       universal: false,
       search: 'coilover',
+      limit: 100,
+      cursor: 'c1',
     });
 
     expect(apiClient.get).toHaveBeenCalledWith('/parts/with-votes', {
@@ -105,6 +87,8 @@ describe('partsApi', () => {
         max_price_cents: 99999,
         universal: false,
         search: 'coilover',
+        limit: 100,
+        cursor: 'c1',
       }),
     });
   });
@@ -151,34 +135,39 @@ describe('partsApi', () => {
     });
   });
 
-  it('getPartsByCategory GETs /parts/category/:categoryId with filter_id injected into params', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockPart] });
+  it('getPartsByCategory GETs /parts/category/:categoryId forwarding limit/cursor', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockPart], next_cursor: null, has_next: false },
+    });
 
-    await partsApi.getPartsByCategory(mockCategory.id, { skip: 5, limit: 20 });
+    await partsApi.getPartsByCategory(mockCategory.id, {
+      limit: 20,
+      cursor: 'c1',
+    });
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/parts/category/${mockCategory.id}`,
       {
         params: expect.objectContaining({
-          filter_id: mockCategory.id,
-          skip: 5,
           limit: 20,
+          cursor: 'c1',
         }),
       }
     );
   });
 
-  it('getPartsByCategory works with no pagination params (filter_id still present)', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockPart] });
+  it('getPartsByCategory works with no pagination params', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockPart], next_cursor: null, has_next: false },
+    });
 
-    await partsApi.getPartsByCategory(mockCategory.id);
+    const result = await partsApi.getPartsByCategory(mockCategory.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/parts/category/${mockCategory.id}`,
-      {
-        params: expect.objectContaining({ filter_id: mockCategory.id }),
-      }
+      { params: undefined }
     );
+    expect(result.data.items).toEqual([mockPart]);
   });
 
   it('createPart POSTs body to /parts/', async () => {

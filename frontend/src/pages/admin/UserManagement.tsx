@@ -5,7 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { usersApi } from '../../services/Api';
 import type {
   AdminUserUpdate,
-  PaginatedResponse,
+  CursorPage,
   UserRead,
 } from '../../types/Api';
 
@@ -23,15 +23,23 @@ import {
 } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
 import { LoadingOverlay } from '../../components/ui/loading-overlay';
-import Pagination from '../../components/ui/pagination';
 import Spinner from '../../components/ui/spinner';
 import { ADMIN_ITEMS_PER_PAGE } from '../../constants';
 
-const fetchUsersRequestFn = (params?: {
-  skip?: number;
-  limit?: number;
-  search?: string;
-}) => usersApi.getAllUsers(params);
+type UsersListParams = { limit: number; cursor?: string; search?: string };
+
+const fetchUsersRequestFn = (params?: UsersListParams) =>
+  usersApi.getAllUsers(params);
+
+const buildUsersListParams = (
+  cursor: string | null,
+  search: string
+): UsersListParams => {
+  const params: UsersListParams = { limit: ADMIN_ITEMS_PER_PAGE };
+  if (cursor) params.cursor = cursor;
+  if (search) params.search = search;
+  return params;
+};
 
 const updateUserRequestFn = (payload: {
   userId: string;
@@ -45,7 +53,8 @@ function UserManagement() {
   const { user: currentUser } = useAuth();
   const navigate = useNavigate();
 
-  const [currentPage, setCurrentPage] = useState(1);
+  const [cursorStack, setCursorStack] = useState<(string | null)[]>([null]);
+  const currentCursor = cursorStack[cursorStack.length - 1] ?? null;
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const wasFocusedRef = useRef(false);
@@ -71,10 +80,9 @@ function UserManagement() {
     isLoading: isLoadingUsers,
     error: usersError,
     executeRequest: fetchUsers,
-  } = useApiRequest<
-    PaginatedResponse<UserRead>,
-    { skip?: number; limit?: number; search?: string }
-  >(fetchUsersRequestFn);
+  } = useApiRequest<CursorPage<UserRead>, UsersListParams | undefined>(
+    fetchUsersRequestFn
+  );
 
   const {
     isLoading: isUpdating,
@@ -108,21 +116,13 @@ function UserManagement() {
     };
   }, [searchTerm]);
 
-  // Reset to page 1 when debounced search term changes
   useEffect(() => {
-    setCurrentPage(1);
+    setCursorStack([null]);
   }, [debouncedSearchTerm]);
 
   useEffect(() => {
-    const params: { skip: number; limit: number; search?: string } = {
-      skip: (currentPage - 1) * ADMIN_ITEMS_PER_PAGE,
-      limit: ADMIN_ITEMS_PER_PAGE,
-    };
-    if (debouncedSearchTerm) {
-      params.search = debouncedSearchTerm;
-    }
-    void fetchUsers(params);
-  }, [fetchUsers, currentPage, debouncedSearchTerm]);
+    void fetchUsers(buildUsersListParams(currentCursor, debouncedSearchTerm));
+  }, [fetchUsers, currentCursor, debouncedSearchTerm]);
 
   // Restore focus after data updates if input was previously focused
   useEffect(() => {
@@ -143,9 +143,19 @@ function UserManagement() {
     }
   }, [usersData, searchTerm]);
 
-  // Extract users and pagination info from the response
-  const users = usersData?.data || [];
-  const pagination = usersData?.pagination;
+  const users = usersData?.items || [];
+  const hasNextPage = usersData?.has_next ?? false;
+  const nextCursor = usersData?.next_cursor ?? null;
+  const hasPreviousPage = cursorStack.length > 1;
+
+  const goToNextPage = () => {
+    if (!nextCursor) return;
+    setCursorStack((stack) => [...stack, nextCursor]);
+  };
+
+  const goToPreviousPage = () => {
+    setCursorStack((stack) => (stack.length > 1 ? stack.slice(0, -1) : stack));
+  };
 
   if (!currentUser) {
     return (
@@ -211,10 +221,9 @@ function UserManagement() {
         subscription_status: null,
         subscription_expires_at: null,
       });
-      void fetchUsers({
-        skip: (currentPage - 1) * ADMIN_ITEMS_PER_PAGE,
-        limit: ADMIN_ITEMS_PER_PAGE,
-      });
+      void fetchUsers(
+        buildUsersListParams(currentCursor, debouncedSearchTerm)
+      );
     }
   };
 
@@ -224,10 +233,9 @@ function UserManagement() {
     if (result) {
       setIsDeleteDialogOpen(false);
       setSelectedUser(null);
-      void fetchUsers({
-        skip: (currentPage - 1) * ADMIN_ITEMS_PER_PAGE,
-        limit: ADMIN_ITEMS_PER_PAGE,
-      });
+      void fetchUsers(
+        buildUsersListParams(currentCursor, debouncedSearchTerm)
+      );
     }
   };
 
@@ -483,15 +491,28 @@ function UserManagement() {
             </table>
           </div>
 
-          {/* Pagination */}
-          {pagination && (
-            <Pagination
-              currentPage={pagination.current_page}
-              totalPages={pagination.total_pages}
-              onPageChange={setCurrentPage}
-              itemsPerPage={ADMIN_ITEMS_PER_PAGE}
-              totalItems={pagination.total_items}
-            />
+          {(hasPreviousPage || hasNextPage) && (
+            <div className="mt-4 flex items-center justify-between">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!hasPreviousPage || isLoadingUsers}
+                onClick={goToPreviousPage}
+              >
+                Previous
+              </Button>
+              <span className="text-sm text-gray-400">
+                Page {cursorStack.length}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!hasNextPage || !nextCursor || isLoadingUsers}
+                onClick={goToNextPage}
+              >
+                Next
+              </Button>
+            </div>
           )}
         </Card>
       ) : users && users.length === 0 && !isLoadingUsers ? (

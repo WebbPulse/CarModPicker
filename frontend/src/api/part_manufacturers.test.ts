@@ -52,24 +52,25 @@ describe('partManufacturersApi', () => {
     });
   });
 
-  it('searchPartManufacturers GETs /part-manufacturers/search with q + pagination', async () => {
+  it('searchPartManufacturers GETs /part-manufacturers/search with q + cursor pagination', async () => {
     vi.mocked(apiClient.get).mockResolvedValueOnce({
-      data: [mockPartManufacturer],
+      data: { items: [mockPartManufacturer], next_cursor: null },
     });
 
-    await partManufacturersApi.searchPartManufacturers('brembo', {
-      skip: 0,
-      limit: 10,
-    });
+    const result = await partManufacturersApi.searchPartManufacturers(
+      'brembo',
+      { limit: 10, cursor: 'c1' }
+    );
 
     expect(apiClient.get).toHaveBeenCalledWith('/part-manufacturers/search', {
-      params: expect.objectContaining({ q: 'brembo', skip: 0, limit: 10 }),
+      params: expect.objectContaining({ q: 'brembo', limit: 10, cursor: 'c1' }),
     });
+    expect(result.data.items).toEqual([mockPartManufacturer]);
   });
 
   it('searchPartManufacturers works with no pagination (q only)', async () => {
     vi.mocked(apiClient.get).mockResolvedValueOnce({
-      data: [mockPartManufacturer],
+      data: { items: [mockPartManufacturer], next_cursor: null },
     });
 
     await partManufacturersApi.searchPartManufacturers('bilstein');
@@ -138,7 +139,9 @@ describe('partManufacturersApi', () => {
   });
 
   it('getPartsByPartManufacturer GETs /part-manufacturers/:id/parts with undefined params', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockPart] });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockPart], next_cursor: null },
+    });
 
     await partManufacturersApi.getPartsByPartManufacturer(
       mockPartManufacturer.id
@@ -150,17 +153,19 @@ describe('partManufacturersApi', () => {
     );
   });
 
-  it('getPartsByPartManufacturer forwards pagination params', async () => {
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: [mockPart] });
+  it('getPartsByPartManufacturer forwards cursor pagination params', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: { items: [mockPart], next_cursor: null },
+    });
 
     await partManufacturersApi.getPartsByPartManufacturer(
       mockPartManufacturer.id,
-      { skip: 5, limit: 15 }
+      { limit: 15, cursor: 'c1' }
     );
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/part-manufacturers/${mockPartManufacturer.id}/parts`,
-      { params: expect.objectContaining({ skip: 5, limit: 15 }) }
+      { params: expect.objectContaining({ limit: 15, cursor: 'c1' }) }
     );
   });
 

@@ -7,7 +7,7 @@ import { carGenerationsApi, partVotesApi, partsApi } from '../../services/Api';
 import type {
   CarGenerationRead,
   CategoryResponse,
-  PaginationInfo,
+  CursorPageInfo,
   PartManufacturerResponse,
   PartReadWithVotes,
 } from '../../types/Api';
@@ -27,7 +27,7 @@ import VoteButtons from './VoteButtons';
 // Simple cache for global parts data to improve UX when switching between pages
 interface CachedData {
   data: PartReadWithVotes[];
-  pagination: PaginationInfo | null;
+  pageInfo: CursorPageInfo | null;
   timestamp: number;
 }
 const partsCache = new Map<string, CachedData>();
@@ -134,7 +134,7 @@ function SortableTh({
 }
 
 function getCacheKey(params?: {
-  skip?: number;
+  cursor?: string;
   limit?: number;
   category_id?: string;
   category_ids?: string[];
@@ -149,7 +149,9 @@ function getCacheKey(params?: {
   max_price_cents?: number;
   universal?: boolean;
 }): string {
-  return JSON.stringify(params || {});
+  const rest = { ...params };
+  delete rest.cursor;
+  return JSON.stringify(rest);
 }
 
 /** Map API sort param to (sortColumn, sortDirection) for table header display */
@@ -226,7 +228,7 @@ function getCachedData(cacheKey: string): CachedData | null {
 
 interface PartListProps {
   params?: {
-    skip?: number;
+    cursor?: string;
     limit?: number;
     category_id?: string;
     category_ids?: string[];
@@ -242,7 +244,6 @@ interface PartListProps {
     universal?: boolean;
   };
   data?: PartReadWithVotes[]; // Optional: pass pre-fetched data instead of fetching
-  pagination?: PaginationInfo | null; // Optional: pass pagination info when using pre-fetched data
   refreshKey?: number;
   title?: string;
   emptyMessage?: string;
@@ -257,7 +258,7 @@ interface PartListProps {
   onDelete?: (part: PartReadWithVotes) => void;
   canEdit?: (part: PartReadWithVotes) => boolean;
   canDelete?: (part: PartReadWithVotes) => boolean;
-  onPaginationChange?: (pagination: PaginationInfo | null) => void;
+  onLoadMore?: (nextCursor: string) => void;
   /** When provided with onSortChange, sort is controlled: parent passes sortParam (API value) and is notified on change. Enables server-side sort for full result set. */
   sortParam?: string;
   /** When controlled: called with new API sort param. When uncontrolled: called with no args when sort changes (e.g. to reset pagination). */
@@ -271,7 +272,7 @@ interface PartListProps {
 }
 
 const fetchPartsRequestFn = (params?: {
-  skip?: number;
+  cursor?: string;
   limit?: number;
   category_id?: string;
   category_ids?: string[];
@@ -290,7 +291,6 @@ const fetchPartsRequestFn = (params?: {
 function PartList({
   params,
   data: providedData,
-  pagination: providedPagination,
   refreshKey = 0,
   title = 'Parts',
   emptyMessage = 'No parts found.',
@@ -302,7 +302,7 @@ function PartList({
   onDelete,
   canEdit,
   canDelete,
-  onPaginationChange,
+  onLoadMore,
   onSortChange,
   sortParam: controlledSortParam,
   layout = 'card',
@@ -399,18 +399,19 @@ function PartList({
   const cacheKey = getCacheKey(effectiveParams);
 
   // Stable request key so we only refetch when the logical request changes (avoids duplicate fetches from re-renders)
-  const fetchRequestKey = `${refreshKey}-${cacheKey}`;
+  const requestCursor = effectiveParams?.cursor;
+  const fetchRequestKey = `${refreshKey}-${cacheKey}-${requestCursor ?? ''}`;
 
   const [displayData, setDisplayData] = useState<PartReadWithVotes[]>(() => {
     if (providedData) return providedData;
     const cached = getCachedData(cacheKey);
     return cached?.data ?? [];
   });
-  const [displayPagination, setDisplayPagination] =
-    useState<PaginationInfo | null>(() => {
-      if (providedPagination) return providedPagination;
+  const [displayPageInfo, setDisplayPageInfo] =
+    useState<CursorPageInfo | null>(() => {
+      if (providedData) return null;
       const cached = getCachedData(cacheKey);
-      return cached?.pagination ?? null;
+      return cached?.pageInfo ?? null;
     });
 
   // On-demand car lookup: fetch only the car IDs that appear in the current page
@@ -451,46 +452,41 @@ function PartList({
   // Only fetch if data is not provided; run when fetchRequestKey changes (not on every params reference change)
   useEffect(() => {
     if (!providedData) {
-      const cached = getCachedData(cacheKey);
+      const cached = requestCursor ? null : getCachedData(cacheKey);
       if (cached) {
         setDisplayData(cached.data);
-        setDisplayPagination(cached.pagination);
+        setDisplayPageInfo(cached.pageInfo);
       }
       void fetchParts(effectiveParams);
     }
   }, [fetchRequestKey]); // eslint-disable-line react-hooks/exhaustive-deps -- intentionally only refetch when request key changes; effectiveParams/cacheKey used inside
 
   // Update display data when fresh data arrives
+  const appendNextPageRef = useRef(false);
   useEffect(() => {
-    if (paginatedResponse?.data) {
-      setDisplayData(paginatedResponse.data);
-      setDisplayPagination(paginatedResponse.pagination ?? null);
-      // Update cache
-      partsCache.set(cacheKey, {
-        data: paginatedResponse.data,
-        pagination: paginatedResponse.pagination ?? null,
-        timestamp: Date.now(),
+    appendNextPageRef.current = Boolean(requestCursor);
+  }, [requestCursor]);
+
+  useEffect(() => {
+    if (paginatedResponse?.items) {
+      const items = paginatedResponse.items;
+      const pageInfo: CursorPageInfo = {
+        next_cursor: paginatedResponse.next_cursor ?? null,
+        has_next: paginatedResponse.has_next ?? false,
+      };
+      const append = appendNextPageRef.current;
+      setDisplayData((prev) => {
+        const next = append ? [...prev, ...items] : items;
+        partsCache.set(cacheKey, {
+          data: next,
+          pageInfo,
+          timestamp: Date.now(),
+        });
+        return next;
       });
+      setDisplayPageInfo(pageInfo);
     }
   }, [paginatedResponse, cacheKey]);
-
-  // Track previous pagination to prevent unnecessary updates
-  const prevPaginationRef = useRef<PaginationInfo | null>(null);
-
-  // Notify parent of pagination info when data changes
-  useEffect(() => {
-    const currentPagination = providedPagination ?? displayPagination;
-
-    // Only notify if pagination actually changed
-    if (
-      onPaginationChange &&
-      JSON.stringify(prevPaginationRef.current) !==
-        JSON.stringify(currentPagination)
-    ) {
-      prevPaginationRef.current = currentPagination;
-      onPaginationChange(currentPagination);
-    }
-  }, [displayPagination, providedPagination, onPaginationChange]);
 
   // Use provided data if available, otherwise use display data (from cache or fresh fetch)
   const isLoadingState = providedData
@@ -498,6 +494,22 @@ function PartList({
     : isLoading && displayData.length === 0;
   const errorState = providedData ? null : error;
   const parts = providedData ?? displayData;
+  const nextCursor =
+    !providedData && displayPageInfo?.has_next
+      ? displayPageInfo.next_cursor
+      : null;
+  const loadMoreButton =
+    nextCursor && onLoadMore ? (
+      <div className="flex justify-center p-4">
+        <Button
+          variant="outline"
+          loading={isLoading}
+          onClick={() => onLoadMore(nextCursor)}
+        >
+          Load More
+        </Button>
+      </div>
+    ) : null;
 
   // Hooks must be called unconditionally, before any early returns
   const getCategoryName = useCallback(
@@ -861,6 +873,7 @@ function PartList({
             </tbody>
           </ResponsiveTableWrapper>
         )}
+        {loadMoreButton}
       </Card>
     );
   }
@@ -1001,6 +1014,7 @@ function PartList({
           ))}
         </div>
       )}
+      {loadMoreButton}
     </Card>
   );
 }

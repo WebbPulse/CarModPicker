@@ -30,7 +30,7 @@ vi.mock('../services/Api', async () => {
     default: client,
     apiClient: client,
     searchApi: {
-      search: (params: { q: string; skip?: number; limit?: number }) =>
+      search: (params: { q: string; limit?: number }) =>
         client.get('/search/', { params }),
     },
   };
@@ -46,26 +46,20 @@ const searchResultsFixture = {
   data: {
     query: 'honda',
     build_lists: {
-      data: [mockBuildList],
-      total: 1,
+      items: [mockBuildList],
+      next_cursor: null,
       has_next: false,
-      skip: 0,
-      limit: 10,
     },
     users: {
-      data: [mockUser],
-      total: 1,
+      items: [mockUser],
+      next_cursor: null,
       has_next: false,
-      skip: 0,
-      limit: 10,
     },
     // Search backend still returns parts; the UI no longer renders them.
     parts: {
-      data: [mockPart],
-      total: 1,
+      items: [mockPart],
+      next_cursor: null,
       has_next: false,
-      skip: 0,
-      limit: 10,
     },
   },
 };
@@ -73,9 +67,9 @@ const searchResultsFixture = {
 const emptyResultsFixture = {
   data: {
     query: 'missing',
-    build_lists: { data: [], total: 0, has_next: false, skip: 0, limit: 10 },
-    users: { data: [], total: 0, has_next: false, skip: 0, limit: 10 },
-    parts: { data: [], total: 0, has_next: false, skip: 0, limit: 10 },
+    build_lists: { items: [], next_cursor: null, has_next: false },
+    users: { items: [], next_cursor: null, has_next: false },
+    parts: { items: [], next_cursor: null, has_next: false },
   },
 };
 

@@ -11,7 +11,6 @@ import type {
   PartManufacturerResponse,
   CarGenerationRead,
   CategoryResponse,
-  PaginationInfo,
 } from '../types/Api';
 import { normalizeCarRead, normalizeCarReadList } from '../utils/carUtils';
 import useApiRequest from './UseApiRequest';
@@ -28,8 +27,8 @@ export interface UsePartsFiltersOptions {
 export interface UsePartsFiltersReturn {
   // List API params (include sort so server sorts full result set; pagination then returns correct page)
   params: {
-    skip: number;
     limit: number;
+    cursor?: string;
     category_ids?: string[];
     car_id?: string;
     part_manufacturer_ids?: string[];
@@ -40,10 +39,9 @@ export interface UsePartsFiltersReturn {
     user_id?: string;
     universal?: boolean;
   };
-  currentPage: number;
-  setCurrentPage: (page: number) => void;
-  paginationInfo: PaginationInfo | null;
-  setPaginationInfo: (info: PaginationInfo | null) => void;
+  cursor: string | null;
+  loadMore: (nextCursor: string) => void;
+  resetCursor: () => void;
 
   // Filter state
   selectedCategoryIds: string[];
@@ -134,10 +132,7 @@ export function usePartsFilters(
   const [availablePartManufacturers, setAvailablePartManufacturers] = useState<
     PartManufacturerResponse[]
   >([]);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [paginationInfo, setPaginationInfo] = useState<PaginationInfo | null>(
-    null
-  );
+  const [cursor, setCursor] = useState<string | null>(null);
   const [isInitializedFromUrl, setIsInitializedFromUrl] = useState(false);
   const isInitializingFromUrlRef = useRef(false);
 
@@ -218,7 +213,7 @@ export function usePartsFilters(
 
   // Restrict to car_ids from filter-options when part_manufacturer/category/search filters are applied
   useEffect(() => {
-    const list = normalizeCarReadList(carsByMake ?? undefined);
+    const list = normalizeCarReadList(carsByMake?.items);
     if (filterOptions?.car_ids?.length) {
       const allowed = new Set(filterOptions.car_ids);
       setAvailableCars(list.filter((c) => c.id != null && allowed.has(c.id)));
@@ -363,11 +358,6 @@ export function usePartsFilters(
       const n = Number.parseFloat(maxPriceParam);
       if (!Number.isNaN(n) && n >= 0) setPriceMax(maxPriceParam);
     }
-    const pageParam = searchParams.get('page');
-    if (pageParam) {
-      const page = Number.parseInt(pageParam, 10);
-      if (!Number.isNaN(page) && page > 0) setCurrentPage(page);
-    }
     const sortParamFromUrl = searchParams.get('sort');
     if (sortParamFromUrl) setSortParamState(sortParamFromUrl);
     setIsInitializedFromUrl(true);
@@ -406,14 +396,14 @@ export function usePartsFilters(
     if (
       syncToUrl &&
       selectedMake &&
-      carsByMake?.length &&
+      carsByMake?.items.length &&
       searchParams.get('model') &&
       !selectedGeneration
     ) {
       const carIdParam = searchParams.get('car_id');
       if (carIdParam) {
         const car = normalizeCarRead(
-          carsByMake.find((c) => c.id === carIdParam) ?? null
+          carsByMake.items.find((c) => c.id === carIdParam) ?? null
         );
         if (car) setSelectedGeneration(car);
       } else {
@@ -468,7 +458,6 @@ export function usePartsFilters(
       if (!Number.isNaN(n) && n >= 0)
         newParams.set('max_price', priceMax.trim());
     }
-    if (currentPage > 1) newParams.set('page', currentPage.toString());
     if (sortParam && sortParam !== 'votes_desc')
       newParams.set('sort', sortParam);
     const next = newParams.toString();
@@ -486,7 +475,6 @@ export function usePartsFilters(
     searchTerm,
     priceMin,
     priceMax,
-    currentPage,
     sortParam,
     searchParams,
     setSearchParams,
@@ -506,7 +494,6 @@ export function usePartsFilters(
     searchTerm,
     priceMin,
     priceMax,
-    currentPage,
     sortParam,
     syncFiltersToUrl,
   ]);
@@ -518,7 +505,7 @@ export function usePartsFilters(
   }, [syncToUrl, searchTerm, syncFiltersToUrl, isInitializedFromUrl]);
 
   useEffect(() => {
-    setCurrentPage(1);
+    setCursor(null);
   }, [
     selectedCategoryIds,
     effectiveCarIds,
@@ -601,7 +588,7 @@ export function usePartsFilters(
     setSearchTerm('');
     setPriceMin('');
     setPriceMax('');
-    setCurrentPage(1);
+    setCursor(null);
   }, []);
 
   const clearVehicleFilter = useCallback(() => {
@@ -619,7 +606,7 @@ export function usePartsFilters(
   const setSortParam = useCallback((s?: string) => {
     if (s !== undefined) {
       setSortParamState(s);
-      setCurrentPage(1);
+      setCursor(null);
     }
   }, []);
 
@@ -641,8 +628,8 @@ export function usePartsFilters(
         ? maxCents
         : undefined;
     return {
-      skip: (currentPage - 1) * PARTS_PER_PAGE,
       limit: PARTS_PER_PAGE,
+      ...(cursor && { cursor }),
       ...(userId !== undefined && { user_id: userId }),
       ...(selectedCategoryIds.length > 0 && {
         category_ids: selectedCategoryIds,
@@ -659,7 +646,7 @@ export function usePartsFilters(
       ...(max_price_cents !== undefined && { max_price_cents }),
     };
   }, [
-    currentPage,
+    cursor,
     userId,
     selectedCategoryIds,
     effectiveCarIds,
@@ -671,12 +658,19 @@ export function usePartsFilters(
     priceMax,
   ]);
 
+  const loadMore = useCallback((nextCursor: string) => {
+    setCursor(nextCursor);
+  }, []);
+
+  const resetCursor = useCallback(() => {
+    setCursor(null);
+  }, []);
+
   return {
     params,
-    currentPage,
-    setCurrentPage,
-    paginationInfo,
-    setPaginationInfo,
+    cursor,
+    loadMore,
+    resetCursor,
     selectedCategoryIds,
     setSelectedCategoryIds,
     selectedPartManufacturerIds,

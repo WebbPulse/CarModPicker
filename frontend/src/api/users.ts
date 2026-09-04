@@ -3,7 +3,8 @@
 import { apiClient } from './client';
 import type {
   AdminUserUpdate,
-  PaginatedResponse,
+  CursorPage,
+  CursorParams,
   UserCreate,
   UserRead,
   UserUpdate,
@@ -32,13 +33,13 @@ export const usersApi = {
     apiClient.delete<UserRead>('/users/me/profile-picture'),
 
   // List and count endpoints
-  listUsers: (params?: { skip?: number; limit?: number; search?: string }) =>
-    apiClient.get<UserRead[]>('/users/', { params }),
+  listUsers: (params?: CursorParams & { search?: string }) =>
+    apiClient.get<CursorPage<UserRead>>('/users/', { params }),
   countUsers: () => apiClient.get<{ count: number }>('/users/count'),
 
   // Admin endpoints
-  getAllUsers: (params?: { skip?: number; limit?: number; search?: string }) =>
-    apiClient.get<PaginatedResponse<UserRead>>('/users/admin/users', {
+  getAllUsers: (params?: CursorParams & { search?: string }) =>
+    apiClient.get<CursorPage<UserRead>>('/users/admin/users', {
       params,
     }),
   adminUpdateUser: (userId: string, data: AdminUserUpdate) =>

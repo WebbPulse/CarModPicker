@@ -115,7 +115,7 @@ const BuildListParts: React.FC<BuildListPartsProps> = ({
   );
   const part_manufacturers = part_manufacturersData ?? [];
   const carsById = useMemo(() => {
-    const list = Array.isArray(carsData) ? carsData : [];
+    const list = carsData?.items ?? [];
     const normalized = normalizeCarReadList(list);
     const map: Record<string, CarGenerationRead> = {};
     for (const car of normalized) {

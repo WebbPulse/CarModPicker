@@ -124,17 +124,22 @@ describe('usersApi — list + count', () => {
     vi.clearAllMocks();
   });
 
-  it('listUsers GETs /users/ with pagination params', async () => {
-    getMock.mockResolvedValueOnce({ data: [mockUser] });
-    const params = { skip: 0, limit: 10, search: 'test' };
+  it('listUsers GETs /users/ with cursor pagination params', async () => {
+    getMock.mockResolvedValueOnce({
+      data: { items: [mockUser], next_cursor: null, has_next: false },
+    });
+    const params = { limit: 10, cursor: 'c1', search: 'test' };
 
-    await usersApi.listUsers(params);
+    const result = await usersApi.listUsers(params);
 
     expect(getMock).toHaveBeenCalledWith('/users/', { params });
+    expect(result.data.items).toEqual([mockUser]);
   });
 
   it('listUsers GETs /users/ with undefined params when none provided', async () => {
-    getMock.mockResolvedValueOnce({ data: [mockUser] });
+    getMock.mockResolvedValueOnce({
+      data: { items: [mockUser], next_cursor: null, has_next: false },
+    });
 
     await usersApi.listUsers();
 
@@ -160,17 +165,16 @@ describe('usersApi — admin endpoints', () => {
     getMock.mockResolvedValueOnce({
       data: {
         items: [mockUser],
-        total: 1,
-        skip: 0,
-        limit: 10,
-        has_next: false,
+        next_cursor: 'c2',
+        has_next: true,
       },
     });
-    const params = { skip: 0, limit: 10 };
+    const params = { limit: 10, cursor: 'c1' };
 
-    await usersApi.getAllUsers(params);
+    const result = await usersApi.getAllUsers(params);
 
     expect(getMock).toHaveBeenCalledWith('/users/admin/users', { params });
+    expect(result.data.has_next).toBe(true);
   });
 
   it('adminUpdateUser PUTs /users/admin/users/:id with AdminUserUpdate body', async () => {

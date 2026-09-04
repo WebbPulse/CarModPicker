@@ -200,8 +200,8 @@ function CreatePartForm({ onPartCreated }: CreatePartFormProps) {
   }, []); // Only fetch once on mount - request functions are stable
 
   useEffect(() => {
-    if (carsData && Array.isArray(carsData)) {
-      setCars(carsData);
+    if (carsData) {
+      setCars(carsData.items);
       setIsLoadingCars(false);
     }
   }, [carsData]);

@@ -4,24 +4,29 @@
 // Co-located response types per D-04 (these are not pydantic-generated; they
 // describe the bespoke search-result envelope produced by the search router).
 import { apiClient } from './client';
-import type { BuildListRead, PartRead, UserRead } from '../types/Api';
-
-export interface SearchCategoryResults<T> {
-  data: T[];
-  total: number;
-  has_next: boolean;
-  skip: number;
-  limit: number;
-}
+import type {
+  BuildListRead,
+  CursorPage,
+  PartRead,
+  UserRead,
+} from '../types/Api';
 
 export interface SearchResults {
-  build_lists: SearchCategoryResults<BuildListRead>;
-  users: SearchCategoryResults<UserRead>;
-  parts: SearchCategoryResults<PartRead>;
+  build_lists: CursorPage<BuildListRead>;
+  users: CursorPage<UserRead>;
+  parts: CursorPage<PartRead>;
   query: string;
 }
 
+export interface SearchParams {
+  q: string;
+  limit?: number;
+  build_lists_cursor?: string | null;
+  users_cursor?: string | null;
+  parts_cursor?: string | null;
+}
+
 export const searchApi = {
-  search: (params: { q: string; skip?: number; limit?: number }) =>
+  search: (params: SearchParams) =>
     apiClient.get<SearchResults>('/search/', { params }),
 };

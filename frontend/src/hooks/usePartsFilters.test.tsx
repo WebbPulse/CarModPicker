@@ -121,8 +121,8 @@ describe('usePartsFilters — initial state', () => {
       wrapper: routerWrapper(['/parts']),
     });
 
-    expect(result.current.currentPage).toBe(1);
-    expect(result.current.params.skip).toBe(0);
+    expect(result.current.cursor).toBeNull();
+    expect(result.current.params.cursor).toBeUndefined();
     expect(result.current.params.limit).toBe(100);
     expect(result.current.params.sort).toBe('votes_desc');
   });

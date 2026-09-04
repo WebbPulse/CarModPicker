@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { carGenerationsApi } from '../../services/Api';
-import type { CarGenerationRead } from '../../types/Api';
+import type { CarGenerationRead, CursorPage } from '../../types/Api';
 import { normalizeCarReadList } from '../../utils/carUtils';
 import AddItemTile from '../buildLists/AddItemTile';
 import { ErrorAlert } from '../ui/alert';
+import { Button } from '../ui/button';
 import Spinner from '../ui/spinner';
 import SectionHeader from '../layout/SectionHeader';
 import CarListItem from './CarListItem';
@@ -20,7 +21,6 @@ interface CarListProps {
   onAddCarClick?: () => void;
   showAddCarTile?: boolean;
   limit?: number;
-  skip?: number;
 }
 
 const CarList: React.FC<CarListProps> = ({
@@ -34,66 +34,79 @@ const CarList: React.FC<CarListProps> = ({
   onAddCarClick,
   showAddCarTile = false,
   limit = 100,
-  skip = 0,
 }) => {
   const [internalCars, setInternalCars] = useState<CarGenerationRead[] | null>(
     null
   );
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
 
   const fetchCarsRequestFn = useCallback(
-    // Payload unused; useApiRequest requires matching signature
-    async (payload?: unknown) => {
-      void payload;
+    async (cursor?: string | null) => {
+      const params = cursor ? { limit, cursor } : { limit };
       let response: Awaited<ReturnType<typeof carGenerationsApi.listCars>>;
       if (searchQuery) {
-        response = await carGenerationsApi.searchCars(searchQuery, {
-          skip,
-          limit,
-        });
+        response = await carGenerationsApi.searchCars(searchQuery, params);
       } else if (generationId) {
-        // In the new backend, a Car is a generation; get single car by id
         const single = await carGenerationsApi.getCar(generationId);
-        return { ...single, data: [single.data] };
+        return {
+          ...single,
+          data: { items: [single.data], next_cursor: null, has_next: false },
+        };
       } else if (make && year) {
-        response = await carGenerationsApi.searchCars(`${make} ${year}`, {
-          skip,
-          limit,
-        });
+        response = await carGenerationsApi.searchCars(
+          `${make} ${year}`,
+          params
+        );
       } else if (make) {
-        response = await carGenerationsApi.getCarsByMake(make, { skip, limit });
+        response = await carGenerationsApi.getCarsByMake(make, params);
       } else if (year) {
-        response = await carGenerationsApi.searchCars(String(year), {
-          skip,
-          limit,
-        });
+        response = await carGenerationsApi.searchCars(String(year), params);
       } else {
-        response = await carGenerationsApi.listCars({ skip, limit });
+        response = await carGenerationsApi.listCars(params);
       }
       return response;
     },
-    [searchQuery, make, year, generationId, skip, limit]
+    [searchQuery, make, year, generationId, limit]
   );
 
   const {
-    data: fetchedApiCars,
+    data: fetchedPage,
     isLoading,
     error,
     executeRequest: fetchCars,
-  } = useApiRequest<CarGenerationRead[]>(fetchCarsRequestFn);
+  } = useApiRequest<CursorPage<CarGenerationRead>, string | null | undefined>(
+    fetchCarsRequestFn
+  );
+  const appendNextPageRef = useRef(false);
 
   useEffect(() => {
+    appendNextPageRef.current = false;
+    setInternalCars(null);
+    setNextCursor(null);
     void fetchCars();
   }, [fetchCars, refreshKey]);
 
   useEffect(() => {
-    if (fetchedApiCars != null) {
-      setInternalCars(normalizeCarReadList(fetchedApiCars));
+    if (fetchedPage != null) {
+      const pageCars = normalizeCarReadList(fetchedPage.items);
+      const append = appendNextPageRef.current;
+      appendNextPageRef.current = false;
+      setInternalCars((prev) =>
+        append && prev ? [...prev, ...pageCars] : pageCars
+      );
+      setNextCursor(fetchedPage.next_cursor ?? null);
     } else if (!isLoading && !error) {
       setInternalCars([]);
     }
-  }, [fetchedApiCars, isLoading, error]);
+  }, [fetchedPage, isLoading, error]);
 
-  if (isLoading) {
+  const handleLoadMore = () => {
+    if (!nextCursor) return;
+    appendNextPageRef.current = true;
+    void fetchCars(nextCursor);
+  };
+
+  if (isLoading && !appendNextPageRef.current) {
     return (
       <>
         <SectionHeader title={title} />
@@ -134,6 +147,18 @@ const CarList: React.FC<CarListProps> = ({
         <p className="text-gray-400 mt-4">
           No cars found. Click the tile above to add one (Admin only)!
         </p>
+      )}
+      {nextCursor && (
+        <div className="flex justify-center mt-4">
+          <Button
+            variant="outline"
+            onClick={handleLoadMore}
+            disabled={isLoading}
+            loading={isLoading}
+          >
+            Load More
+          </Button>
+        </div>
       )}
     </div>
   );
