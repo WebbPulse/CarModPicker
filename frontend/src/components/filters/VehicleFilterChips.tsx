@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import type { CarGenerationRead } from '../../types/Api';
 import { carFullDisplayName } from '../../utils/carUtils';
 

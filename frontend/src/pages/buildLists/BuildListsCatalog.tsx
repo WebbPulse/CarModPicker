@@ -1,10 +1,5 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import BuildListCard from '../../components/buildLists/BuildListCard';
 import BuildListCatalogList from '../../components/buildLists/BuildListCatalogList';

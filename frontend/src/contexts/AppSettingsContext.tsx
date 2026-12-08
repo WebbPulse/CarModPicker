@@ -4,7 +4,8 @@
  */
 
 import type { ReactNode } from 'react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { AppSettings } from '../api/app_settings';
 import { appSettingsApi } from '../api/app_settings';

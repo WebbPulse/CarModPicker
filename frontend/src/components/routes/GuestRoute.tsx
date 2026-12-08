@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { isSafeReturnPath } from '@webbpulse/auth';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';

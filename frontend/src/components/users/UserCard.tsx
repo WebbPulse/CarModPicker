@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { Link } from 'react-router-dom';
 import type { PublicUserRead } from '../../types/Api';
 import { Card } from '../ui/card';

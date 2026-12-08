@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { carGenerationsApi } from '../../api/car_generations';
 import { buildListVotesApi } from '../../api/votes';
