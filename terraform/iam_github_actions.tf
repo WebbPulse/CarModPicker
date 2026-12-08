@@ -18,6 +18,8 @@ locals {
 
   shared_base_image_repository_arn = "arn:aws:ecr:us-west-2:${local.artifacts_account_id}:repository/webbpulse/python-lambda-base"
 
+  lambda_artifact_bucket_arn = "arn:aws:s3:::webbpulse-lambda-artifacts-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
+
   lambda_domain_function_arns = [
     for domain in sort(local.lambda_domain_names) :
     "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${local.prefix}-${domain}"
@@ -152,6 +154,18 @@ module "github_actions_role" {
           "arn:aws:apigateway:${var.aws_region}::/apis/${module.api.api_id}",
           "arn:aws:apigateway:${var.aws_region}::/apis/${module.api.api_id}/*",
         ]
+      },
+    ],
+    [
+      {
+        sid       = "LambdaArtifactObjects"
+        actions   = ["s3:GetObject", "s3:PutObject"]
+        resources = ["${local.lambda_artifact_bucket_arn}/lambda/*"]
+      },
+      {
+        sid       = "LambdaArtifactList"
+        actions   = ["s3:ListBucket"]
+        resources = [local.lambda_artifact_bucket_arn]
       },
     ],
     local.gate_policy_statements,
