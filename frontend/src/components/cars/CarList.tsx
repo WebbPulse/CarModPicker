@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { carGenerationsApi } from '../../api/car_generations';
 import type { CarGenerationRead } from '../../types/Api';

@@ -5,7 +5,8 @@
  * fixed by the identity service contract; both paths stay so links already in
  * a mailbox keep working. The token is read at render and spent on submit.
  */
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { RESET_PASSWORD_PATH, readLinkToken } from '@webbpulse/auth';
 import AuthCard from '../../components/auth/AuthCard';
 import AuthForm from '../../components/auth/AuthForm';

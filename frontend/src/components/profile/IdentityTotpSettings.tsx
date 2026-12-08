@@ -4,7 +4,8 @@
  * is the markup. Recovery codes are issued once on activation and sit behind a
  * confirmation, since the server keeps only hashes and cannot show them again.
  */
-import React, { useCallback, useState } from 'react';
+import type React from 'react';
+import { useCallback, useState } from 'react';
 import { FaShieldAlt } from 'react-icons/fa';
 import { useTotpPanel, type TotpPanel } from '@webbpulse/auth/panels';
 import { qrCodeSvgPath } from '@webbpulse/qrcode';

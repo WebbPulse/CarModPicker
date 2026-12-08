@@ -1,4 +1,5 @@
-import React, { useCallback, useState } from 'react';
+import type React from 'react';
+import { useCallback, useState } from 'react';
 import PartList from '../../components/parts/PartList';
 import PartsFilterSidebar from '../../components/parts/PartsFilterSidebar';
 import PartsActiveFilterChips from '../../components/parts/PartsActiveFilterChips';

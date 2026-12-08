@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { Link } from 'react-router-dom';
 import type { PartRead } from '../../types/Api';
 import { buildExternalImageUrl } from '../../utils/externalImageUrls';
