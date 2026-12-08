@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   BUILDER_FIRST_PAGE_BUILD_LISTS,
   BUILDER_ITEMS_PER_PAGE,
