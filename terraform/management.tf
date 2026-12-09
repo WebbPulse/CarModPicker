@@ -1,6 +1,6 @@
 module "app_baseline" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/app-baseline"
-  version = "~> 1.6"
+  version = "1.8.0"
 
   name                = local.prefix
   notification_emails = ["tyler@webbpulse.com", "tylert2610@gmail.com"]
