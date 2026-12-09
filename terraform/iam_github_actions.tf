@@ -172,6 +172,13 @@ module "github_actions_role" {
         resources = [local.lambda_artifact_bucket_arn]
       },
     ],
+    [
+      for api in module.lambda_api : {
+        sid       = "LambdaApiSmokeInvoke"
+        actions   = ["lambda:InvokeFunction"]
+        resources = [api.alias_arn]
+      }
+    ],
     local.gate_policy_statements,
     local.e2e_signing_policy_statements,
     local.codeartifact_read_policy_statements,
