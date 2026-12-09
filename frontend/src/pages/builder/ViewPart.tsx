@@ -122,10 +122,9 @@ function ViewPart() {
   const { user: currentUser } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // Admins opening a part from the Parts Curation page can pass
-  // ?admin_curation=1 to inspect the raw (non-canonical) record instead of
-  // being silently redirected to the canonical. Gated on is_admin so
-  // end users can't manufacture the param to see hidden duplicates.
+  // Admins can pass ?admin_curation=1 to inspect the raw (non-canonical)
+  // record instead of being silently redirected to the canonical. Gated on
+  // is_admin so end users can't manufacture the param to see hidden duplicates.
   const adminCurationView =
     searchParams.get('admin_curation') === '1' && !!currentUser?.is_admin;
 
@@ -229,8 +228,8 @@ function ViewPart() {
 
   // If the loaded part is a duplicate (canonical_part_id is set), redirect to
   // the canonical so the user lands on the surface record for this product.
-  // Admins inspecting from /admin/parts-curation opt out via ?admin_curation=1
-  // so they can validate the dedup by seeing the raw duplicate record.
+  // Admins opt out via ?admin_curation=1 so they can validate the dedup by
+  // seeing the raw duplicate record.
   useEffect(() => {
     if (adminCurationView) return;
     if (part?.canonical_part_id && part.canonical_part_id !== partId) {
@@ -438,7 +437,7 @@ function ViewPart() {
             This record is hidden from public browsing — the canonical drives
             the surface page. Canonical:{' '}
             <Link
-              to={`/admin/parts-curation?part=${part.canonical_part_id}`}
+              to={`/parts/${part.canonical_part_id}`}
               className="underline hover:text-white font-mono"
             >
               {part.canonical_part_id}

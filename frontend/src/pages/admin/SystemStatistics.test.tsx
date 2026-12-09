@@ -13,9 +13,9 @@
 // bucket-summary endpoint on user click.
 //
 // Per D-02 "full happy path per admin tab/section" the happy-path test asserts
-// each of the 7 StatPanel section headings renders: Users & vehicles / Builds
-// & logs / Parts & catalog / Crawling & listings / Media & storage / Community
-// / System. We also assert specific numeric values surface from the stats API
+// each of the 6 StatPanel section headings renders: Users & vehicles / Builds
+// & logs / Parts & catalog / Listings & pricing / Media & storage / Community.
+// We also assert specific numeric values surface from the stats API
 // response (e.g. 42 users) so the StatRow pipeline end-to-end is exercised.
 //
 // Auth-deny coverage mirrors AdminDashboard.test.tsx — null user shows the
@@ -79,16 +79,6 @@ function seedStatsApi(stats = makeSystemStats()) {
     if (url === '/admin/stats/table-counts') {
       return Promise.resolve({ data: stats });
     }
-    if (url === '/admin/stats/crawl-bucket') {
-      return Promise.resolve({
-        data: {
-          crawl_bucket_configured: true,
-          crawl_bucket_total: 0,
-          crawl_bucket_by_prefix: {},
-          crawl_bucket_size_gb: 0,
-        },
-      });
-    }
     if (url === '/images/admin/count-by-entity-type') {
       return Promise.resolve({
         data: {
@@ -126,16 +116,15 @@ describe('SystemStatistics page', () => {
       expect(screen.getByText('42')).toBeInTheDocument();
     });
 
-    // Each of the 7 StatPanels renders an <h3> with its title prop. D-02:
+    // Each of the 6 StatPanels renders an <h3> with its title prop. D-02:
     // "full happy-path per admin tab/section" — assert every panel surfaces.
     const panelTitles = [
       'Users & vehicles',
       'Builds & logs',
       'Parts & catalog',
-      'Crawling & listings',
+      'Listings & pricing',
       'Media & storage',
       'Community',
-      'System',
     ];
     for (const title of panelTitles) {
       expect(
@@ -156,7 +145,6 @@ describe('SystemStatistics page', () => {
       makeSystemStats({
         build_logs: 99,
         part_cars: 321,
-        background_jobs: 456,
       })
     );
 
@@ -177,7 +165,6 @@ describe('SystemStatistics page', () => {
     // Values chosen to not collide with the plain-count fixture values above.
     expect(screen.getByText('99')).toBeInTheDocument(); // build_logs
     expect(screen.getByText('321')).toBeInTheDocument(); // part_cars
-    expect(screen.getByText('456')).toBeInTheDocument(); // background_jobs
 
     // Refresh button present once loading completes.
     expect(

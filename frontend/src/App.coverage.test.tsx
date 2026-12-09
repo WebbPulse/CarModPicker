@@ -23,7 +23,7 @@ import { ALL_ROUTES, type RouteGroup } from './test/route-coverage-list';
  * Reviewers must reject any PR that weakens the assertion to a generic body
  * check.
  *
- * Drift guard: ALL_ROUTES.length must stay >= 38 (conservative floor;
+ * Drift guard: ALL_ROUTES.length must stay >= 35 (conservative floor;
  * `grep -cE 'path="' frontend/src/App.tsx` currently returns 39). Adding a
  * <Route> without categorising it here breaks CI, forcing the developer to
  * assign a group.
@@ -188,7 +188,7 @@ describe('App route coverage (FE-03 drift guard, D-10, D-24)', () => {
     //     ::test_admin_route_count_at_or_above_expected
     //
     // Count source: `grep -cE 'path="' frontend/src/App.tsx` returns 39.
-    expect(ALL_ROUTES.length).toBeGreaterThanOrEqual(38);
+    expect(ALL_ROUTES.length).toBeGreaterThanOrEqual(35);
   });
 
   describe.each(ALL_ROUTES)(

@@ -40,8 +40,6 @@ vi.mock('../../services/Api', async () => {
     default: client,
     apiClient: client,
     adminApi: {
-      runMigrations: () => client.post('/admin/db-ops/migrations/run'),
-      getCurrentRevision: () => client.get('/admin/db-ops/migrations/current'),
       initCarGenerations: () =>
         client.post('/admin/db-ops/init/car-generations'),
       initPartCategories: () =>
@@ -92,13 +90,10 @@ describe('SystemAdmin page', () => {
       logout: vi.fn(),
       checkAuthStatus: vi.fn(),
     });
-    // Default: current-revision fetch resolves to a known rev string.
-    vi.mocked(apiClient.get).mockResolvedValue({
-      data: { current_revision: 'abc123' },
-    });
+    vi.mocked(apiClient.get).mockResolvedValue({ data: {} });
   });
 
-  it('renders the page header and all major section headings for admin', async () => {
+  it('renders the page header and all major section headings for admin', () => {
     render(
       <BrowserRouter>
         <SystemAdmin />
@@ -113,18 +108,8 @@ describe('SystemAdmin page', () => {
       screen.getByRole('heading', { name: /global app settings/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: /database migrations/i })
-    ).toBeInTheDocument();
-    expect(
       screen.getByRole('heading', { name: /data initialization/i })
     ).toBeInTheDocument();
-
-    // On mount, fetchCurrentRevision fires — assert the GET landed.
-    await waitFor(() =>
-      expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-        '/admin/db-ops/migrations/current'
-      )
-    );
   });
 
   it('toggles the premium-system kill switch via appSettingsApi.update', async () => {
@@ -155,41 +140,6 @@ describe('SystemAdmin page', () => {
       )
     );
     expect(mockSetAppSettings).toHaveBeenCalled();
-  });
-
-  it('runs database migrations when the "Run Migrations" button is clicked', async () => {
-    const user = userEvent.setup();
-    vi.mocked(apiClient.post).mockResolvedValueOnce({
-      data: {
-        success: true,
-        output: 'alembic: ok',
-        error: null,
-        current_revision: 'def456',
-      },
-    });
-
-    render(
-      <BrowserRouter>
-        <SystemAdmin />
-      </BrowserRouter>
-    );
-
-    const runMigrations = await screen.findByRole('button', {
-      name: /run migrations/i,
-    });
-    await user.click(runMigrations);
-
-    await waitFor(() =>
-      expect(vi.mocked(apiClient.post)).toHaveBeenCalledWith(
-        '/admin/db-ops/migrations/run'
-      )
-    );
-    // Success message renders after resolution.
-    await waitFor(() =>
-      expect(
-        screen.getByText(/migrations completed successfully/i)
-      ).toBeInTheDocument()
-    );
   });
 
   it('initializes car generations from the Data Initialization section', async () => {
@@ -223,9 +173,6 @@ describe('SystemAdmin page', () => {
 
   it('lists orphaned bucket objects from the destructive-ops section', async () => {
     const user = userEvent.setup();
-    // First GET is for current_revision (auto-fired). Queue a second GET for
-    // the orphan-listing click — use mockResolvedValueOnce chained via the
-    // default resolver.
     vi.mocked(apiClient.get).mockImplementation((url: string) => {
       if (url === '/images/admin/orphaned') {
         return Promise.resolve({
@@ -237,7 +184,7 @@ describe('SystemAdmin page', () => {
           },
         });
       }
-      return Promise.resolve({ data: { current_revision: 'abc123' } });
+      return Promise.resolve({ data: {} });
     });
 
     render(

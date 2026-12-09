@@ -4,11 +4,11 @@
  *   - frontend/e2e/polish-coverage.spec.ts (M003/S05/T06 visual regression)
  *
  * Adding a new <Route> in App.tsx requires a matching entry here; the vitest
- * drift guard (`ALL_ROUTES.length >= 38`) and the Playwright per-route
+ * drift guard (`ALL_ROUTES.length >= 35`) and the Playwright per-route
  * screenshot loop both consume this list.
  *
  * Source-of-truth count:
- *   `grep -cE 'path="' frontend/src/App.tsx` returns 38 (2026-04-25).
+ *   `grep -cE 'path="' frontend/src/App.tsx` returns 35 (2026-09-03).
  */
 
 export type RouteGroup = 'admin' | 'authentication' | 'builder' | 'public';
@@ -64,14 +64,11 @@ export const ALL_ROUTES: ReadonlyArray<CoverageRoute> = [
   { path: '/checkout', group: 'builder' },
   { path: '/verify-email', group: 'builder' },
 
-  // ── admin ── 9 entries (no auth guard around admin routes in App.tsx)
+  // ── admin ── 6 entries (no auth guard around admin routes in App.tsx)
   { path: '/admin', group: 'admin' },
   { path: '/admin/reports', group: 'admin' },
   { path: '/admin/bug-reports', group: 'admin' },
   { path: '/admin/users', group: 'admin' },
-  { path: '/admin/crawler', group: 'admin' },
   { path: '/admin/system', group: 'admin' },
   { path: '/admin/statistics', group: 'admin' },
-  { path: '/admin/parts-curation', group: 'admin' },
-  { path: '/admin/extraction-health', group: 'admin' },
 ] as const;

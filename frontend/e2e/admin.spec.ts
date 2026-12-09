@@ -5,14 +5,8 @@ import { test, expect, type Route, type Request } from '@playwright/test';
 // ---------------------------------------------------------------------------
 //
 // Slice this spec covers (S11): /admin (AdminDashboard) reskinned onto the
-// S08 ui/Button design-system primitive AND the new /admin/extraction-health
-// page that consumes GET /api/admin/extraction-health. The spec asserts:
+// S08 ui/Button design-system primitive. The spec asserts:
 //   1. /admin visual regression at mobile / tablet / desktop (3 baselines).
-//   2. /admin/extraction-health visual regression at mobile / tablet / desktop
-//      (3 baselines), exercising compliance pills, per-tier coverage heatmap,
-//      and the 7d failure-rate table.
-//   3. Keyboard focus on /admin/extraction-health: first Tab lands on a
-//      focusable control whose computed style shows a focus ring (R020).
 //
 // Conventions inherited from frontend/e2e/parts-catalog.spec.ts (S10/T04)
 // and frontend/e2e/build-list.spec.ts (S09/T04):
@@ -30,10 +24,6 @@ import { test, expect, type Route, type Request } from '@playwright/test';
 //   - page.on('pageerror') re-throws runtime React errors as hard failures.
 
 const FIXED_NOW_ISO = '2026-04-25T12:00:00.000Z';
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-const SEVEN_DAYS_AGO_ISO = new Date(
-  Date.parse(FIXED_NOW_ISO) - 7 * ONE_DAY_MS,
-).toISOString();
 
 const USER_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
@@ -53,82 +43,6 @@ const MOCK_ADMIN_USER = {
   subscription_tier: 'free',
   subscription_status: 'inactive',
   totp_enabled: false,
-};
-
-// Mirrors the backend ExtractionHealthResponse shape exactly
-// (`backend/app/api/endpoints/admin/extraction_health.py`). Fixture values
-// chosen to exercise the empty / partial / full rendering paths:
-//   - compliance shows the canonical 108/108 (T0:83 / T1:15 / T2:10).
-//   - coverage.per_tier.browser is intentionally empty (parts_total: 0) to
-//     exercise the "—" empty-summary path in ExtractionHealth.tsx.
-//   - failure_rate_7d includes a 100% rate row (1.0) to exercise the full-ratio
-//     rendering path alongside zero-failure rows.
-const MOCK_EXTRACTION_HEALTH = {
-  compliance: {
-    compliant: 108,
-    total: 108,
-    per_tier: {
-      http: '83/83',
-      tls: '15/15',
-      browser: '10/10',
-    },
-  },
-  coverage: {
-    per_tier: {
-      http: {
-        parts_with_specs: 4200,
-        parts_total: 9000,
-        per_field: {
-          weight_grams: 0.42,
-          material: 0.18,
-          dimensions_mm: 0.31,
-        },
-      },
-      tls: {
-        parts_with_specs: 1100,
-        parts_total: 2400,
-        per_field: {
-          weight_grams: 0.55,
-          material: 0.22,
-        },
-      },
-      browser: {
-        parts_with_specs: 0,
-        parts_total: 0,
-        per_field: {
-          weight_grams: 0,
-          material: 0,
-        },
-      },
-    },
-  },
-  failure_rate_7d: [
-    {
-      adapter: 'amazon_browser',
-      failed: 12,
-      parsed: 12,
-      rate: 1.0,
-      tier: 'browser',
-    },
-    {
-      adapter: 'rockauto_http',
-      failed: 5,
-      parsed: 95,
-      rate: 0.05,
-      tier: 'http',
-    },
-    {
-      adapter: 'tirerack_tls',
-      failed: 0,
-      parsed: 80,
-      rate: 0.0,
-      tier: 'tls',
-    },
-  ],
-  window: {
-    days: 7,
-    since: SEVEN_DAYS_AGO_ISO,
-  },
 };
 
 // ---------------------------------------------------------------------------
@@ -161,18 +75,6 @@ async function mockApi(page: import('@playwright/test').Page): Promise<void> {
           premium_disabled: true,
           updated_at: FIXED_NOW_ISO,
         });
-      }
-
-      // ---------- Extraction health ----------
-      // adminApi.getExtractionHealth() targets `/admin/extraction-health` (no
-      // trailing slash); FastAPI redirects to the trailing-slash form mounted
-      // by the router. Match both shapes defensively.
-      if (
-        (path === '/admin/extraction-health' ||
-          path === '/admin/extraction-health/') &&
-        method === 'GET'
-      ) {
-        return jsonResponse(route, MOCK_EXTRACTION_HEALTH);
       }
 
       // Defensive fallthrough for any unexpected admin endpoint hit during
@@ -254,95 +156,14 @@ test('admin dashboard visual regression', async ({ page }) => {
   await page.goto('/admin');
   await waitForPageReady(page);
 
-  // Spot-check that the dashboard rendered the new /admin/extraction-health
-  // entry card (added in S11/T02) so a route/registration regression fails
-  // here loudly rather than silently producing a stale baseline.
+  // Spot-check that the dashboard rendered its section cards so a
+  // route/registration regression fails here loudly rather than silently
+  // producing a stale baseline.
   await expect(
-    page.getByRole('heading', { name: 'Extraction Health' }),
+    page.getByRole('heading', { name: 'System Statistics' }),
   ).toBeVisible();
 
   await expect(page).toHaveScreenshot('admin-dashboard-1.png', {
     fullPage: true,
   });
-});
-
-test('admin extraction-health visual regression', async ({ page }) => {
-  await setupPage(page);
-
-  await page.goto('/admin/extraction-health');
-  await waitForPageReady(page);
-
-  // Compliance pills are the headline signal — assert they rendered before
-  // taking the snapshot so a fetch failure can't masquerade as a layout-only
-  // diff. Pills come from data-testid="compliance-pill-{tier}" in
-  // ExtractionHealth.tsx.
-  await expect(page.getByTestId('compliance-pill-http')).toBeVisible();
-  await expect(page.getByTestId('compliance-pill-tls')).toBeVisible();
-  await expect(page.getByTestId('compliance-pill-browser')).toBeVisible();
-  await expect(page.getByTestId('failure-rate-table')).toBeVisible();
-
-  await expect(page).toHaveScreenshot('admin-extraction-health-1.png', {
-    fullPage: true,
-  });
-});
-
-test('extraction-health: keyboard Tab lands visible focus on a control', async ({
-  page,
-}, testInfo) => {
-  test.skip(
-    testInfo.project.name !== 'desktop',
-    'Keyboard focus is asserted once on desktop',
-  );
-
-  await setupPage(page);
-
-  await page.goto('/admin/extraction-health');
-  await waitForPageReady(page);
-
-  // Wait for the page to be interactive (Refresh button is the first
-  // page-local control after the global header).
-  await expect(
-    page.getByRole('button', { name: /Refresh extraction health/i }),
-  ).toBeVisible();
-
-  // Move focus to the document start so Tab progresses from the top of the
-  // page rather than from whatever element happened to be focused after
-  // navigation.
-  await page.evaluate(() => {
-    document.body.focus();
-    if (document.activeElement !== document.body) {
-      document.body.setAttribute('tabindex', '-1');
-      document.body.focus();
-    }
-  });
-
-  await page.keyboard.press('Tab');
-
-  // R020: the focused control must exist and be visible.
-  const focused = page.locator(':focus');
-  await expect(focused).toBeVisible();
-
-  // ui/Button uses `focus-visible:ring-2 focus-visible:ring-ring` (see
-  // frontend/src/components/ui/button.tsx). Most focusable controls on this
-  // page are either Buttons (Refresh) or links/anchors (skip-link, header
-  // nav) — all of which use Tailwind ring/outline focus utilities. Verify
-  // either the class string contains "ring" OR the computed style applies
-  // a non-empty outline/box-shadow when focus-visible matches.
-  const focusRingPresent = await focused.evaluate((el) => {
-    const cls = el.className;
-    if (typeof cls === 'string' && cls.includes('ring')) {
-      return true;
-    }
-    if (!el.matches(':focus-visible')) {
-      return false;
-    }
-    const styles = window.getComputedStyle(el);
-    const outline = styles.outlineStyle;
-    const boxShadow = styles.boxShadow;
-    return (
-      (outline !== 'none' && outline !== '') ||
-      (boxShadow !== 'none' && boxShadow !== '')
-    );
-  });
-  expect(focusRingPresent).toBe(true);
 });

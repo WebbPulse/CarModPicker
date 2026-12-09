@@ -47,7 +47,7 @@ const FIXED_NOW_ISO = '2026-04-25T12:00:00.000Z';
 
 // Slugify a route path so snapshot filenames are readable and stable.
 //   '/'                          -> 'root'
-//   '/admin/extraction-health'   -> 'admin-extraction-health'
+//   '/admin/statistics'          -> 'admin-statistics'
 //   '/parts/some-part/edit'      -> 'parts-some-part-edit'
 function slugForRoute(path: string): string {
   if (path === '/') return 'root';

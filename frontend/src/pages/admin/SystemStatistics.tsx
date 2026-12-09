@@ -12,7 +12,6 @@ import Spinner from '../../components/ui/spinner';
 import type {
   AdminTableCountsResponse,
   BucketEntityTypeCountResponse,
-  CrawlBucketSummaryResponse,
 } from '../../services/Api';
 import {
   adminApi,
@@ -143,7 +142,6 @@ interface EntityCounts {
   buildLogPosts: number | null;
   buildListParts: number | null;
   buildListPhases: number | null;
-  crawledPages: number | null;
   partListings: number | null;
   partPriceHistories: number | null;
   imageSourceMappings: number | null;
@@ -154,10 +152,6 @@ interface EntityCounts {
   bugReports: number | null;
   oauthAccounts: number | null;
   webauthnCredentials: number | null;
-  crawlerAdapterConfigs: number | null;
-  crawlerSchedules: number | null;
-  crawlerScheduleAdapters: number | null;
-  backgroundJobs: number | null;
 }
 
 function SystemStatistics() {
@@ -176,7 +170,6 @@ function SystemStatistics() {
     buildLogPosts: null,
     buildListParts: null,
     buildListPhases: null,
-    crawledPages: null,
     partListings: null,
     partPriceHistories: null,
     imageSourceMappings: null,
@@ -187,15 +180,9 @@ function SystemStatistics() {
     bugReports: null,
     oauthAccounts: null,
     webauthnCredentials: null,
-    crawlerAdapterConfigs: null,
-    crawlerSchedules: null,
-    crawlerScheduleAdapters: null,
-    backgroundJobs: null,
   });
   const [bucketEntitySummary, setBucketEntitySummary] =
     useState<BucketEntityTypeCountResponse | null>(null);
-  const [crawlBucketSummary, setCrawlBucketSummary] =
-    useState<CrawlBucketSummaryResponse | null>(null);
   const [adminTableCounts, setAdminTableCounts] =
     useState<AdminTableCountsResponse | null>(null);
   const [isLoadingCounts, setIsLoadingCounts] = useState(true);
@@ -304,7 +291,6 @@ function SystemStatistics() {
         buildLogPosts: buildLogPostsCount,
         buildListParts: buildListPartsCount,
         buildListPhases: adminTable?.build_list_phases ?? null,
-        crawledPages: adminTable?.crawled_pages ?? null,
         partListings: adminTable?.part_listings ?? null,
         partPriceHistories: adminTable?.part_price_histories ?? null,
         imageSourceMappings: adminTable?.image_source_mappings ?? null,
@@ -315,10 +301,6 @@ function SystemStatistics() {
         bugReports: bugReportsCount,
         oauthAccounts: adminTable?.oauth_accounts ?? null,
         webauthnCredentials: adminTable?.webauthn_credentials ?? null,
-        crawlerAdapterConfigs: adminTable?.crawler_adapter_configs ?? null,
-        crawlerSchedules: adminTable?.crawler_schedules ?? null,
-        crawlerScheduleAdapters: adminTable?.crawler_schedule_adapters ?? null,
-        backgroundJobs: adminTable?.background_jobs ?? null,
       });
 
       const allFailed =
@@ -393,24 +375,9 @@ function SystemStatistics() {
         }
       };
 
-    const fetchCrawlBucket =
-      async (): Promise<CrawlBucketSummaryResponse | null> => {
-        try {
-          const response = await adminApi.getCrawlBucketSummary();
-          return response.data;
-        } catch {
-          failed.push('crawl HTML bucket (S3)');
-          return null;
-        }
-      };
-
-    const [userImages, crawl] = await Promise.all([
-      fetchUserImages(),
-      fetchCrawlBucket(),
-    ]);
+    const userImages = await fetchUserImages();
 
     setBucketEntitySummary(userImages);
-    setCrawlBucketSummary(crawl);
 
     if (failed.length > 0) {
       setBucketsError(`Failed to load: ${failed.join(', ')}.`);
@@ -472,11 +439,11 @@ function SystemStatistics() {
                   variant="secondary"
                   onClick={() => void fetchBucketSummaries()}
                   disabled={isLoadingBuckets}
-                  title="Lists every object in the user-images + crawl HTML buckets. Slow on large archives."
+                  title="Lists every object in the user-images bucket. Slow on large buckets."
                 >
                   {isLoadingBuckets
                     ? 'Loading S3…'
-                    : bucketEntitySummary || crawlBucketSummary
+                    : bucketEntitySummary
                       ? 'Refresh S3 counts'
                       : 'Load S3 counts'}
                 </Button>
@@ -530,21 +497,11 @@ function SystemStatistics() {
             <StatRow label="Part ↔ car links" value={counts.partCars} />
           </StatPanel>
 
-          <StatPanel title="Crawling & listings">
-            <StatRow label="Crawled pages" value={counts.crawledPages} />
+          <StatPanel title="Listings & pricing">
             <StatRow label="Part listings" value={counts.partListings} />
             <StatRow
               label="Price history rows"
               value={counts.partPriceHistories}
-            />
-            <StatRow
-              label="Adapter configs"
-              value={counts.crawlerAdapterConfigs}
-            />
-            <StatRow label="Schedules" value={counts.crawlerSchedules} />
-            <StatRow
-              label="Schedule ↔ adapter links"
-              value={counts.crawlerScheduleAdapters}
             />
           </StatPanel>
 
@@ -620,73 +577,6 @@ function SystemStatistics() {
                 )
               }
             />
-            <StatRowWithDetail
-              label="Crawl HTML S3 (CRAWL_BUCKET)"
-              value={
-                crawlBucketSummary == null
-                  ? null
-                  : crawlBucketSummary.crawl_bucket_configured
-                    ? crawlBucketSummary.crawl_bucket_total
-                    : null
-              }
-              subValue={
-                crawlBucketSummary?.crawl_bucket_configured &&
-                crawlBucketSummary.crawl_bucket_size_gb != null &&
-                !crawlBucketSummary.crawl_bucket_error
-                  ? `${crawlBucketSummary.crawl_bucket_size_gb.toFixed(3)} GB`
-                  : undefined
-              }
-              detail={
-                crawlBucketSummary &&
-                !crawlBucketSummary.crawl_bucket_configured ? (
-                  <p className="text-xs text-muted-foreground leading-snug">
-                    Bucket not configured: scraped page HTML is saved under{' '}
-                    <span className="font-mono text-muted-foreground">
-                      crawl_html/
-                    </span>{' '}
-                    on disk instead. Set{' '}
-                    <span className="font-mono text-muted-foreground">
-                      CRAWL_BUCKET
-                    </span>{' '}
-                    (and AWS / LocalStack) to store archives in S3—then counts
-                    appear here (about two objects per archived page: .html +
-                    .url).
-                  </p>
-                ) : crawlBucketSummary?.crawl_bucket_error ? (
-                  <p className="text-xs text-destructive">
-                    {crawlBucketSummary.crawl_bucket_error}
-                  </p>
-                ) : crawlBucketSummary &&
-                  crawlBucketSummary.crawl_bucket_configured &&
-                  Object.keys(crawlBucketSummary.crawl_bucket_by_prefix)
-                    .length > 0 ? (
-                  <div className="rounded border border-border bg-background/40 px-1.5 py-1">
-                    <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-0.5">
-                      By top-level prefix
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-2 gap-y-0.5 text-xs font-mono text-muted-foreground">
-                      {Object.entries(crawlBucketSummary.crawl_bucket_by_prefix)
-                        .sort(([a], [b]) => a.localeCompare(b))
-                        .map(([prefix, n]) => (
-                          <div
-                            key={prefix}
-                            className="flex justify-between gap-1 min-w-0 leading-tight"
-                          >
-                            <span className="truncate">{prefix}</span>
-                            <span className="tabular-nums shrink-0 text-foreground">
-                              {n.toLocaleString()}
-                            </span>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-                ) : crawlBucketSummary?.crawl_bucket_configured ? (
-                  <p className="text-xs text-muted-foreground leading-snug">
-                    Bucket is configured but empty (no archived HTML keys yet).
-                  </p>
-                ) : undefined
-              }
-            />
             <StatRow
               label="Image source mappings"
               value={counts.imageSourceMappings}
@@ -745,10 +635,6 @@ function SystemStatistics() {
               }
             />
             <StatRow label="Bug reports" value={counts.bugReports} />
-          </StatPanel>
-
-          <StatPanel title="System">
-            <StatRow label="Background jobs" value={counts.backgroundJobs} />
           </StatPanel>
         </div>
       </Card>
