@@ -98,8 +98,9 @@ before writing this:
     response model can fail on a missing column.
   - No repository method reads the attribute since the users domain follow up
     deleted `get_legacy_password_hash`, so a row without it cannot fail a read.
-  - `totp_enabled` stays on the model and is untouched here. It is the flag the
-    profile UI renders; the seed it refers to lives sealed in `totp-factors`.
+  - `totp_enabled` is untouched here. Since CAR-52 the users domain derives it
+    from `totp-factors` and the model no longer declares it;
+    `clear_stale_totp_flag.py` removes the leftover attribute.
 
 ## Dry run by default
 
