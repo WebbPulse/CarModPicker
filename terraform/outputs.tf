@@ -172,3 +172,18 @@ output "stream_consumer_event_source_mapping_uuids" {
   description = "Event source mapping UUID keyed by consumer. This is the id `aws lambda get-event-source-mapping` takes, which is how you read the mapping's LastProcessingResult and its state when records are not being consumed."
   value       = { for name, fn in module.lambda_stream_consumer : name => one(values(fn.dynamodb_stream_event_source_mapping_uuids)) }
 }
+
+output "lambda_api_function_name" {
+  description = "Name of the consolidated API function, null until lambda_api_bootstrap_artifact is set."
+  value       = one(module.lambda_api[*].function_name)
+}
+
+output "lambda_api_worker_function_names" {
+  description = "Worker key to function name of the lambda-api workers, empty until lambda_api_bootstrap_artifact is set."
+  value       = { for k, w in try(module.lambda_api[0].workers, {}) : k => w.function_name }
+}
+
+output "lambda_deploy_targets" {
+  description = "Function name to the aliases the deploy job moves after publishing it. Set the GitHub Environment variable LAMBDA_DEPLOY_TARGETS to its JSON. Empty until lambda_api_bootstrap_artifact is set."
+  value       = try(module.lambda_api[0].deploy_targets, {})
+}

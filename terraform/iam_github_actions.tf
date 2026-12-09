@@ -194,3 +194,18 @@ module "github_actions_ci_role" {
 
   policy_statements = local.codeartifact_read_policy_statements
 }
+
+resource "aws_iam_policy" "github_actions_lambda_api_deploy" {
+  count = local.lambda_api_count
+
+  name        = "${local.prefix}-github-actions-lambda-api-deploy"
+  description = "Lets deploy-backend.yml publish the lambda-api functions from their zip and move their live aliases."
+  policy      = module.lambda_api[0].deploy_policy_json
+}
+
+resource "aws_iam_role_policy_attachment" "github_actions_lambda_api_deploy" {
+  count = local.lambda_api_count
+
+  role       = module.github_actions_role.role_name
+  policy_arn = aws_iam_policy.github_actions_lambda_api_deploy[0].arn
+}
