@@ -57,7 +57,8 @@ uv run ruff format . && uv run ruff check . && uv run pyright && uv run bandit -
 ```
 
 The token is short lived, so re-export it when `uv sync` reports a 401. To pick up
-a newer `webbpulse` release, run `uv lock --upgrade-package webbpulse`.
+a newer `webbpulse` release, run `uv lock --upgrade-package webbpulse` and commit
+`uv.lock` in a pull request; CI and deploys install the lockfile as committed.
 
 ### Frontend
 
