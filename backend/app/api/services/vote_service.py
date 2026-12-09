@@ -1,340 +1,180 @@
-"""
-Unified vote service for all entity types.
-"""
-
 import logging
-from datetime import UTC, datetime, timedelta
-from typing import Any, List, Optional, Union
+from collections import defaultdict
+from datetime import timedelta
+from typing import Optional, Union
 from uuid import UUID
 
-from fastapi import HTTPException
-from sqlalchemy import Float, and_, case, exists, func, or_, select
-from sqlalchemy.orm import Session
+from fastapi import HTTPException, status
 
 from app.api.dependencies.repositories import Repositories, get_repositories
-from app.api.models.build_list import BuildList as DBBuildList
-from app.api.models.report import Report as DBReport
-from app.api.models.vote import Vote as DBVote
-from app.api.schemas.vote import (
-    EntityType,
-    FlaggedEntitySummary,
-    VoteCreate,
-    VoteSummary,
-)
+from app.api.schemas.vote import EntityType, FlaggedEntitySummary, VoteCreate, VoteSummary, VoteType
+from app.api.services.car_generation_service import CarGenerationService
+from app.db.dynamo.builds import BuildList, Report, Vote
 from app.db.dynamo.catalog import CarGeneration, Part
-from app.db.dynamo.repository import ItemNotFound
+from app.db.dynamo.errors import ItemNotFound
+from app.db.dynamo.models import utc_now
 
-VotableEntity = Union[CarGeneration, DBBuildList, Part]
+VotableEntity = Union[CarGeneration, BuildList, Part]
+
+FLAG_MIN_VOTES = 5
+FLAG_DOWNVOTE_RATIO = 0.3
+FLAG_RECENT_DOWNVOTES = 3
+FLAG_RECENT_WINDOW = timedelta(days=7)
+
+
+def count_votes(votes: list[Vote]) -> tuple[int, int]:
+    upvotes = sum(1 for vote in votes if vote.vote_type == VoteType.UPVOTE.value)
+    downvotes = sum(1 for vote in votes if vote.vote_type == VoteType.DOWNVOTE.value)
+    return upvotes, downvotes
 
 
 class VoteService:
-    """
-    Unified vote service for all entity types.
-
-    This service handles voting operations for cars, build lists, and global parts
-    using the unified Vote model.
-    """
-
     def __init__(self, repos: Optional[Repositories] = None) -> None:
-        """Initialize the unified vote service."""
         self.repos = repos or get_repositories()
+
+    def _find_entity(self, entity_type: EntityType, entity_id: UUID) -> Optional[VotableEntity]:
+        if entity_type == EntityType.CAR_GENERATION:
+            return self.repos.car_generations.get(str(entity_id))
+        if entity_type == EntityType.BUILD_LIST:
+            return self.repos.build_lists.get(str(entity_id))
+        return self.repos.parts.get(str(entity_id))
+
+    def _require_entity(self, entity_type: EntityType, entity_id: UUID) -> VotableEntity:
+        entity = self._find_entity(entity_type, entity_id)
+        if entity is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"{entity_type.value.title()} not found"
+            )
+        return entity
+
+    def _sync_part_net_votes(self, entity_type: EntityType, entity_id: UUID) -> None:
+        if entity_type != EntityType.PART:
+            return
+        upvotes, downvotes = count_votes(self.repos.votes.list_for_entity(entity_type.value, entity_id))
+        try:
+            self.repos.parts.update(str(entity_id), net_votes=upvotes - downvotes)
+        except ItemNotFound:
+            pass
 
     def vote_on_entity(
         self,
-        db: Session,
         entity_type: EntityType,
         entity_id: UUID,
         user_id: UUID,
         vote_data: VoteCreate,
         logger: logging.Logger,
-    ) -> DBVote:
-        """
-        Vote on an entity (car, build list, or global part).
-
-        Args:
-            db: Database session
-            entity_type: Type of entity being voted on
-            entity_id: ID of the entity
-            user_id: ID of the user voting
-            vote_data: Vote data
-            logger: Logger instance
-
-        Returns:
-            The created or updated vote
-
-        Raises:
-            HTTPException: If entity doesn't exist
-        """
-        self._get_entity_or_404(db, entity_type, entity_id)
-
-        existing_vote = db.scalars(
-            select(DBVote).where(
-                DBVote.user_id == user_id,
-                DBVote.entity_type == entity_type.value,
-                DBVote.entity_id == entity_id,
+    ) -> Vote:
+        self._require_entity(entity_type, entity_id)
+        existing = self.repos.votes.get_user_vote(entity_type.value, entity_id, user_id)
+        if existing is not None:
+            vote = self.repos.votes.update(str(existing.id), vote_type=vote_data.vote_type.value)
+            logger.info(f"Vote updated: user {user_id} {vote_data.vote_type.value} on {entity_type.value} {entity_id}")
+        else:
+            vote = self.repos.votes.create(
+                Vote(
+                    user_id=user_id,
+                    vote_type=vote_data.vote_type.value,
+                    entity_type=entity_type.value,
+                    entity_id=entity_id,
+                )
             )
-        ).first()
+            logger.info(f"Vote created: user {user_id} {vote_data.vote_type.value} on {entity_type.value} {entity_id}")
+        self._sync_part_net_votes(entity_type, entity_id)
+        return vote
 
-        if existing_vote:
-            existing_vote.vote_type = vote_data.vote_type.value
-            existing_vote.updated_at = datetime.now(UTC)
-            db.commit()
-            db.refresh(existing_vote)
-            self._sync_part_net_votes(db, entity_type, entity_id)
-
-            logger.info(f"Vote updated: {existing_vote.id} by user {user_id} on {entity_type.value} {entity_id}")
-            return existing_vote
-
-        db_vote = DBVote(
-            user_id=user_id,
-            entity_type=entity_type.value,
-            entity_id=entity_id,
-            vote_type=vote_data.vote_type.value,
-        )
-        db.add(db_vote)
-        db.commit()
-        db.refresh(db_vote)
-        self._sync_part_net_votes(db, entity_type, entity_id)
-
-        logger.info(f"Vote created: {db_vote.id} by user {user_id} on {entity_type.value} {entity_id}")
-        return db_vote
-
-    def remove_vote(
-        self,
-        db: Session,
-        entity_type: EntityType,
-        entity_id: UUID,
-        user_id: UUID,
-        logger: logging.Logger,
-    ) -> bool:
-        """
-        Remove a vote from an entity.
-
-        Args:
-            db: Database session
-            entity_type: Type of entity
-            entity_id: ID of the entity
-            user_id: ID of the user
-            logger: Logger instance
-
-        Returns:
-            True if vote was removed, False if no vote existed
-        """
-        vote = db.scalars(
-            select(DBVote).where(
-                DBVote.user_id == user_id,
-                DBVote.entity_type == entity_type.value,
-                DBVote.entity_id == entity_id,
-            )
-        ).first()
-
-        if vote:
-            db.delete(vote)
-            db.commit()
-            self._sync_part_net_votes(db, entity_type, entity_id)
-            logger.info(f"Vote removed: {vote.id} by user {user_id} on {entity_type.value} {entity_id}")
-            return True
-
-        return False
+    def remove_vote(self, entity_type: EntityType, entity_id: UUID, user_id: UUID, logger: logging.Logger) -> bool:
+        existing = self.repos.votes.get_user_vote(entity_type.value, entity_id, user_id)
+        if existing is None:
+            return False
+        self.repos.votes.delete(str(existing.id))
+        self._sync_part_net_votes(entity_type, entity_id)
+        logger.info(f"Vote removed: user {user_id} on {entity_type.value} {entity_id}")
+        return True
 
     def get_vote_summary(
         self,
-        db: Session,
         entity_type: EntityType,
         entity_id: UUID,
         user_id: Optional[UUID] = None,
         logger: Optional[logging.Logger] = None,
     ) -> VoteSummary:
-        """
-        Get vote summary for an entity.
-
-        Args:
-            db: Database session
-            entity_type: Type of entity
-            entity_id: ID of the entity
-            user_id: Optional user ID to get their vote
-            logger: Optional logger instance
-
-        Returns:
-            Vote summary
-
-        Raises:
-            HTTPException: If entity not found
-        """
-        self._get_entity_or_404(db, entity_type, entity_id)
-
-        upvotes, downvotes = self._vote_counts(db, entity_type, entity_id)
-        total_votes = upvotes + downvotes
-        vote_score = upvotes - downvotes
-
+        self._require_entity(entity_type, entity_id)
+        votes = self.repos.votes.list_for_entity(entity_type.value, entity_id)
+        upvotes, downvotes = count_votes(votes)
         user_vote = None
-        if user_id:
-            user_vote_obj = db.scalars(
-                select(DBVote).where(
-                    DBVote.user_id == user_id,
-                    DBVote.entity_type == entity_type.value,
-                    DBVote.entity_id == entity_id,
-                )
-            ).first()
-            user_vote = user_vote_obj.vote_type if user_vote_obj else None
-
+        if user_id is not None:
+            user_vote = next((vote.vote_type for vote in votes if vote.user_id == user_id), None)
         return VoteSummary(
             entity_id=entity_id,
             entity_type=entity_type.value,
             upvotes=upvotes,
             downvotes=downvotes,
-            total_votes=total_votes,
-            vote_score=vote_score,
+            total_votes=upvotes + downvotes,
+            vote_score=upvotes - downvotes,
             user_vote=user_vote,
         )
 
+    def _entity_name(self, entity: VotableEntity) -> str:
+        if isinstance(entity, CarGeneration):
+            read = CarGenerationService(self.repos).hydrate_one(entity)
+            return f"{read.car_make_name} {read.car_model_name} {read.generation_name} ({read.start_year}-{read.end_year})"
+        return str(entity.name)
+
+    def _has_pending_reports(self, entity_type: EntityType, entity_id: UUID) -> bool:
+        reports: list[Report] = self.repos.reports.list_for_entity(entity_type.value, entity_id)
+        return any(report.status == "pending" for report in reports)
+
     def get_flagged_entities(
         self,
-        db: Session,
         entity_type: EntityType,
         limit: int = 50,
         logger: Optional[logging.Logger] = None,
-    ) -> List[FlaggedEntitySummary]:
-        """
-        Get flagged entities (those with high downvote ratios or reports).
+    ) -> list[FlaggedEntitySummary]:
+        votes_by_entity: dict[UUID, list[Vote]] = defaultdict(list)
+        for vote in self.repos.votes.list_by_entity_type(entity_type.value):
+            votes_by_entity[vote.entity_id].append(vote)
 
-        Args:
-            db: Database session
-            entity_type: Type of entity to get flagged instances of
-            limit: Maximum number of entities to return
-            logger: Optional logger instance
-
-        Returns:
-            List of flagged entity summaries
-        """
-        vote_stats = (
-            select(
-                DBVote.entity_id,
-                func.sum(case((DBVote.vote_type == "upvote", 1), else_=0)).label("upvotes"),
-                func.sum(case((DBVote.vote_type == "downvote", 1), else_=0)).label("downvotes"),
-                func.count(DBVote.id).label("total_votes"),
-                func.sum(
-                    case(
-                        (
-                            and_(
-                                DBVote.vote_type == "downvote",
-                                DBVote.created_at >= datetime.now(UTC) - timedelta(days=7),
-                            ),
-                            1,
-                        ),
-                        else_=0,
-                    )
-                ).label("recent_downvotes"),
+        now = utc_now()
+        recent_cutoff = now - FLAG_RECENT_WINDOW
+        candidates: list[tuple[float, int, UUID, int, int]] = []
+        for entity_id, votes in votes_by_entity.items():
+            upvotes, downvotes = count_votes(votes)
+            total = upvotes + downvotes
+            if total < FLAG_MIN_VOTES:
+                continue
+            recent_downvotes = sum(
+                1
+                for vote in votes
+                if vote.vote_type == VoteType.DOWNVOTE.value and vote.created_at >= recent_cutoff
             )
-            .where(DBVote.entity_type == entity_type.value)
-            .group_by(DBVote.entity_id)
-            .having(func.count(DBVote.id) >= 5)
-            .subquery()
-        )
-        downvote_ratio = case(
-            (
-                vote_stats.c.total_votes > 0,
-                vote_stats.c.downvotes.cast(Float) / vote_stats.c.total_votes,
-            ),
-            else_=0.0,
-        )
+            ratio = downvotes / total
+            if ratio >= FLAG_DOWNVOTE_RATIO or recent_downvotes >= FLAG_RECENT_DOWNVOTES:
+                candidates.append((ratio, recent_downvotes, entity_id, upvotes, downvotes))
 
-        rows = db.execute(
-            select(
-                vote_stats.c.entity_id,
-                vote_stats.c.upvotes,
-                vote_stats.c.downvotes,
-                vote_stats.c.total_votes,
-                vote_stats.c.recent_downvotes,
-                downvote_ratio.label("downvote_ratio"),
-                exists(
-                    select(1)
-                    .select_from(DBReport)
-                    .where(
-                        and_(
-                            DBReport.entity_type == entity_type.value,
-                            DBReport.entity_id == vote_stats.c.entity_id,
-                        )
-                    )
-                ).label("has_reports"),
-            )
-            .where(or_(downvote_ratio >= 0.3, vote_stats.c.recent_downvotes >= 3))
-            .order_by(downvote_ratio.desc(), vote_stats.c.recent_downvotes.desc())
-            .limit(limit)
-        ).all()
+        candidates.sort(key=lambda row: (-row[0], -row[1], str(row[2])))
 
-        entities = self._get_entities(db, entity_type, [row[0] for row in rows])
-        flagged: List[FlaggedEntitySummary] = []
-        for entity_id, upvotes, downvotes, total_votes, recent_downvotes, ratio, has_reports in rows:
-            entity = entities.get(entity_id)
+        flagged: list[FlaggedEntitySummary] = []
+        for ratio, recent_downvotes, entity_id, upvotes, downvotes in candidates[:limit]:
+            entity = self._find_entity(entity_type, entity_id)
             if entity is None:
                 continue
             flagged.append(
                 FlaggedEntitySummary(
-                    entity_id=entity.id,
+                    entity_id=entity_id,
                     entity_type=entity_type.value,
-                    entity_name=self._get_entity_name(entity, entity_type),
+                    entity_name=self._entity_name(entity),
                     entity_description=getattr(entity, "description", None),
-                    upvotes=upvotes or 0,
-                    downvotes=downvotes or 0,
-                    total_votes=total_votes or 0,
-                    vote_score=(upvotes or 0) - (downvotes or 0),
-                    downvote_ratio=ratio or 0.0,
-                    recent_downvotes=recent_downvotes or 0,
-                    has_reports=bool(has_reports),
+                    upvotes=upvotes,
+                    downvotes=downvotes,
+                    total_votes=upvotes + downvotes,
+                    vote_score=upvotes - downvotes,
+                    downvote_ratio=ratio,
+                    recent_downvotes=recent_downvotes,
+                    has_reports=self._has_pending_reports(entity_type, entity_id),
                     created_at=entity.created_at,
-                    flagged_at=datetime.now(UTC),
+                    flagged_at=now,
                 )
             )
+        if logger:
+            logger.info(f"Found {len(flagged)} flagged {entity_type.value} entities")
         return flagged
-
-    def _vote_counts(self, db: Session, entity_type: EntityType, entity_id: UUID) -> tuple[int, int]:
-        vote_counts = db.execute(
-            select(DBVote.vote_type, func.count(DBVote.id).label("count"))
-            .where(
-                DBVote.entity_type == entity_type.value,
-                DBVote.entity_id == entity_id,
-            )
-            .group_by(DBVote.vote_type)
-        ).all()
-        upvotes = sum(int(count[1]) for count in vote_counts if count[0] == "upvote")
-        downvotes = sum(int(count[1]) for count in vote_counts if count[0] == "downvote")
-        return upvotes, downvotes
-
-    def _sync_part_net_votes(self, db: Session, entity_type: EntityType, entity_id: UUID) -> None:
-        if entity_type != EntityType.PART:
-            return
-        upvotes, downvotes = self._vote_counts(db, entity_type, entity_id)
-        try:
-            self.repos.parts.update(str(entity_id), net_votes=upvotes - downvotes)
-        except ItemNotFound:
-            return
-
-    def _get_entities(self, db: Session, entity_type: EntityType, ids: List[Any]) -> dict[UUID, VotableEntity]:
-        if not ids:
-            return {}
-        if entity_type == EntityType.BUILD_LIST:
-            rows = db.scalars(select(DBBuildList).where(DBBuildList.id.in_(ids))).all()
-            return {row.id: row for row in rows}
-        if entity_type == EntityType.CAR_GENERATION:
-            return dict(self.repos.car_generations.get_many(ids))
-        if entity_type == EntityType.PART:
-            return dict(self.repos.parts.get_many(ids))
-        raise ValueError(f"Unknown entity type: {entity_type}")
-
-    def _get_entity_or_404(self, db: Session, entity_type: EntityType, entity_id: UUID) -> VotableEntity:
-        entity = self._get_entities(db, entity_type, [entity_id]).get(entity_id)
-        if entity is None:
-            raise HTTPException(status_code=404, detail=f"{entity_type.value.title()} not found")
-        return entity
-
-    def _get_entity_name(self, entity: VotableEntity, entity_type: EntityType) -> str:
-        """Get the display name for an entity."""
-        if isinstance(entity, CarGeneration):
-            from app.api.services.car_generation_service import CarGenerationService
-
-            read = CarGenerationService(self.repos).hydrate_one(entity)
-            return (
-                f"{read.car_make_name} {read.car_model_name} {read.generation_name} ({read.start_year}-{read.end_year})"
-            )
-        return str(entity.name)

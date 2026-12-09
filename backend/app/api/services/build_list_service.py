@@ -1,232 +1,92 @@
-"""
-Build list service that extends the base CRUD service.
-"""
-
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Optional
 from uuid import UUID
 
-from fastapi import HTTPException
-from sqlalchemy import func, select
+from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.repositories import get_repositories
-from app.api.models.build_list import BuildList as DBBuildList
-from app.api.models.build_list_part import BuildListPart as DBBuildListPart
-from app.api.models.build_list_phase import BuildListPhase as DBBuildListPhase
-from app.api.models.build_log import BuildLog as DBBuildLog
-from app.api.schemas.build_list import BuildListCreate, BuildListRead, BuildListUpdate
-from app.api.services.base_crud_service import BaseCRUDService
-from app.api.utils.common_operations import verify_entity_exists
+from app.api.dependencies.repositories import Repositories, get_repositories
+from app.api.schemas.build_list import BuildListCreate, BuildListUpdate
+from app.api.services.base_dynamo_crud_service import BaseDynamoCRUDService
 from app.api.utils.subscription_utils import is_user_premium
-from app.core.logging import get_logger
+from app.db.dynamo.builds import BuildList, BuildListPart, BuildListPhase, BuildLog
 from app.db.dynamo.users import User as DBUser
 
-logger = get_logger()
+FREE_TIER_BUILD_LIST_LIMIT = 1
+FREE_TIER_LIMIT_MESSAGE = "Free accounts are limited to 1 build list. Upgrade to premium for unlimited build lists."
+BUILD_LIST_ENTITY_TYPE = "build_list"
 
 
-class BuildListService(BaseCRUDService[DBBuildList, BuildListCreate, BuildListRead, BuildListUpdate]):
-    """Build list service that extends the base CRUD service."""
-
-    def __init__(self) -> None:
-        super().__init__(
-            model=DBBuildList,
-            entity_name="build list",
-        )
-
-    def create(
-        self,
-        db: Session,
-        data: BuildListCreate,
-        current_user: DBUser,
-        logger: logging.Logger,
-        additional_data: Optional[Dict[str, Any]] = None,
-    ) -> DBBuildList:
-        """
-        Create a new build list, ensuring the associated car exists.
-
-        Args:
-            db: Database session
-            data: Build list creation data
-            current_user: Current authenticated user
-            logger: Logger instance
-            additional_data: Additional data to include
-
-        Returns:
-            The created build list
-
-        Raises:
-            HTTPException: If car not found, creation fails, or free user limit reached (402)
-        """
-        # Verify the car exists
-        self._verify_car_exists(data.car_id)
-
-        # Enforce build list cap for free users (premium = unlimited).
-        # When the admin kill switch is on, is_user_premium returns True for everyone.
-        if not is_user_premium(current_user, db):
-            count = self.count_by_user(db, current_user.id, logger=logger)
-            if count >= 1:
-                raise HTTPException(
-                    status_code=402,
-                    detail="Free accounts are limited to 1 build list. Upgrade to premium for unlimited build lists.",
-                )
-
-        # Call parent create method
-        build_list = super().create(
-            db=db,
-            data=data,
-            current_user=current_user,
-            logger=logger,
-            additional_data=additional_data,
-        )
-
-        # Auto-create a build log thread for this build list
-        build_log = DBBuildLog(
-            build_list_id=build_list.id,
-            title=f"Build Log: {build_list.name}",
-        )
-        db.add(build_log)
-        db.flush()
-
-        logger.info(f"Auto-created build log thread {build_log.id} for build list {build_list.id}")
-
-        return build_list
-
-    def update(
-        self,
-        db: Session,
-        entity_id: UUID,
-        data: BuildListUpdate,
-        current_user: DBUser,
-        logger: logging.Logger,
-    ) -> DBBuildList:
-        """
-        Update a build list, ensuring the associated car exists if car_id is being updated.
-
-        Args:
-            db: Database session
-            entity_id: ID of the build list to update
-            data: Build list update data
-            current_user: Current authenticated user
-            logger: Logger instance
-
-        Returns:
-            The updated build list
-
-        Raises:
-            HTTPException: If car not found or update fails
-        """
-        # If car_id is being updated, verify the car exists (if not None)
-        update_dict = data.model_dump(exclude_unset=True)
-        if "car_id" in update_dict and update_dict["car_id"] is not None:
-            self._verify_car_exists(update_dict["car_id"])
-
-        # Call parent update method
-        return super().update(
-            db=db,
-            entity_id=entity_id,
-            data=data,
-            current_user=current_user,
-            logger=logger,
-        )
-
-    def delete(
-        self,
-        db: Session,
-        entity_id: UUID,
-        current_user: DBUser,
-        logger: logging.Logger,
-    ) -> Dict[str, str]:
-        """
-        Delete a build list and all its associated parts.
-
-        This method ensures that all build list parts are deleted before
-        deleting the build list itself to maintain data integrity.
-
-        Args:
-            db: Database session
-            entity_id: ID of the build list to delete
-            current_user: Current authenticated user
-            logger: Logger instance
-
-        Returns:
-            Success message
-
-        Raises:
-            HTTPException: If build list not found, access denied, or deletion fails
-        """
-        from app.api.utils.common_operations import delete_entity, verify_entity_ownership
-
-        # Verify ownership
-        build_list = verify_entity_ownership(db, DBBuildList, entity_id, current_user, self.entity_name)
-
-        # Delete all associated build list parts first
-        # This ensures proper cascade deletion and avoids foreign key constraint violations
-        build_list_parts = db.scalars(select(DBBuildListPart).where(DBBuildListPart.build_list_id == entity_id)).all()
-        for part in build_list_parts:
-            db.delete(part)
-
-        # Commit the deletion of parts before deleting the build list
-        db.flush()
-
-        # Now delete the build list itself
-        return delete_entity(
-            db=db,
-            entity=build_list,
-            user_id=current_user.id,
-            logger=logger,
-            entity_name=self.entity_name,
-        )
-
-    def get_build_lists_by_car(
-        self,
-        db: Session,
-        car_id: UUID,
-        skip: int = 0,
-        limit: int = 100,
-        logger: Optional[logging.Logger] = None,
-    ) -> List[DBBuildList]:
-        """Get build lists by car ID with pagination."""
-        log = logger if logger is not None else get_logger()
-        build_lists = list(
-            db.scalars(select(DBBuildList).where(DBBuildList.car_id == car_id).offset(skip).limit(limit)).all()
-        )
-
-        log.info(f"Retrieved {len(build_lists)} build lists for car {car_id}")
-        return build_lists
-
-    def get_build_lists_by_user(
-        self,
-        db: Session,
-        user_id: UUID,
-        skip: int = 0,
-        limit: int = 100,
-        logger: Optional[logging.Logger] = None,
-    ) -> List[DBBuildList]:
-        """Get build lists by user ID with pagination."""
-        log = logger if logger is not None else get_logger()
-        build_lists = list(
-            db.scalars(select(DBBuildList).where(DBBuildList.user_id == user_id).offset(skip).limit(limit)).all()
-        )
-
-        log.info(f"Retrieved {len(build_lists)} build lists for user {user_id}")
-        return build_lists
+class BuildListService(BaseDynamoCRUDService[BuildList, BuildListCreate, BuildListUpdate]):
+    def __init__(self, repos: Optional[Repositories] = None) -> None:
+        self.repos = repos or get_repositories()
+        super().__init__(self.repos.build_lists, "build list")
 
     def _verify_car_exists(self, car_id: UUID) -> None:
-        if get_repositories().car_generations.get(str(car_id)) is None:
-            raise HTTPException(status_code=404, detail="Car not found")
+        if self.repos.car_generations.get(str(car_id)) is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Car not found")
 
-    def count_by_user(
-        self,
-        db: Session,
-        user_id: UUID,
-        logger: Optional[logging.Logger] = None,
-    ) -> int:
-        """Count build lists owned by a specific user."""
-        log = logger if logger is not None else get_logger()
-        count = db.scalar(select(func.count()).select_from(DBBuildList).where(DBBuildList.user_id == user_id)) or 0
-        log.info(f"Counted {count} build lists for user {user_id}")
-        return count
+    def _enforce_free_tier_limit(self, db: Session, current_user: DBUser) -> None:
+        if is_user_premium(current_user, db):
+            return
+        if self.repos.build_lists.count_by_user(current_user.id) >= FREE_TIER_BUILD_LIST_LIMIT:
+            raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=FREE_TIER_LIMIT_MESSAGE)
+
+    def _create_build_log(self, build_list: BuildList, logger: logging.Logger) -> BuildLog:
+        build_log = self.repos.build_logs.create(
+            BuildLog(build_list_id=build_list.id, title=f"Build Log: {build_list.name}")
+        )
+        logger.info(f"Auto-created build log thread {build_log.id} for build list {build_list.id}")
+        return build_log
+
+    def get_or_404(self, build_list_id: UUID) -> BuildList:
+        return self.get_by_id(build_list_id, allow_public=True)
+
+    def create_build_list(
+        self, db: Session, data: BuildListCreate, current_user: DBUser, logger: logging.Logger
+    ) -> BuildList:
+        self._verify_car_exists(data.car_id)
+        self._enforce_free_tier_limit(db, current_user)
+        build_list = self.repository.create(BuildList(user_id=current_user.id, **data.model_dump()))
+        self._create_build_log(build_list, logger)
+        logger.info(f"User {current_user.id} created build list {build_list.id}")
+        return build_list
+
+    def update(self, entity_id: UUID, data: BuildListUpdate, current_user: DBUser) -> BuildList:
+        if data.car_id is not None:
+            self._verify_car_exists(data.car_id)
+        return super().update(entity_id, data, current_user)
+
+    def delete(self, entity_id: UUID, current_user: DBUser) -> BuildList:
+        build_list = self.get_or_404(entity_id)
+        if not self.can_modify(build_list, current_user):
+            raise self.forbidden("delete")
+        self.purge(build_list)
+        return build_list
+
+    def purge(self, build_list: BuildList) -> None:
+        repos = self.repos
+        repos.build_list_parts.delete_for_build_list(build_list.id)
+        repos.build_list_phases.delete_for_build_list(build_list.id)
+        repos.build_list_labor_estimates.delete_for_build_list(build_list.id)
+        for build_log in repos.build_logs.delete_for_build_list(build_list.id):
+            repos.build_log_posts.delete_for_build_log(build_log.id)
+        repos.votes.delete_for_entity(BUILD_LIST_ENTITY_TYPE, build_list.id)
+        repos.reports.delete_for_entity(BUILD_LIST_ENTITY_TYPE, build_list.id)
+        self.repository.delete(str(build_list.id))
+
+    def purge_for_user(self, user_id: UUID) -> None:
+        for build_list in self.repos.build_lists.list_by_user(user_id):
+            self.purge(build_list)
+
+    def get_build_lists_by_car(self, car_id: UUID) -> list[BuildList]:
+        return self.repos.build_lists.list_by_car(car_id)
+
+    def get_build_lists_by_user(self, user_id: UUID) -> list[BuildList]:
+        return self.repos.build_lists.list_by_user(user_id)
+
+    def count_by_user(self, user_id: UUID) -> int:
+        return self.repos.build_lists.count_by_user(user_id)
 
     def copy_build_list(
         self,
@@ -235,126 +95,44 @@ class BuildListService(BaseCRUDService[DBBuildList, BuildListCreate, BuildListRe
         current_user: DBUser,
         logger: logging.Logger,
         new_name: Optional[str] = None,
-    ) -> DBBuildList:
-        """
-        Copy a build list and all its parts for the current user.
+    ) -> BuildList:
+        original = self.get_or_404(build_list_id)
+        self._enforce_free_tier_limit(db, current_user)
+        copied = self.repository.create(
+            BuildList(
+                name=new_name or f"Copy of {original.name}",
+                description=original.description,
+                car_id=original.car_id,
+                user_id=current_user.id,
+                image_urls=list(original.image_urls) if original.image_urls else None,
+                base_price_cents=original.base_price_cents,
+            )
+        )
+        self._create_build_log(copied, logger)
 
-        This method creates completely new, independent entities:
-        - A new BuildList entity with a new primary key
-        - New BuildListPart entities (one for each original part) with new primary keys
-        - Each new BuildListPart references the same Part (by part_id)
-          but is a separate entity in the database
+        phase_ids: dict[UUID, UUID] = {}
+        for phase in self.repos.build_list_phases.list_by_build_list(original.id):
+            new_phase = self.repos.build_list_phases.create(
+                BuildListPhase(build_list_id=copied.id, name=phase.name, sort_order=phase.sort_order)
+            )
+            phase_ids[phase.id] = new_phase.id
 
-        This ensures that modifications or deletions to the original build list
-        or its parts do not affect the copied build list, as they are completely
-        independent entities in separate dependency chains.
-
-        Args:
-            db: Database session
-            build_list_id: ID of the build list to copy
-            current_user: Current authenticated user (will own the copy)
-            logger: Logger instance
-            new_name: Optional new name for the copied build list. If not provided,
-                     defaults to "Copy of {original_name}"
-
-        Returns:
-            The newly created build list copy
-
-        Raises:
-            HTTPException: If build list not found or copy fails
-        """
-        # Get the original build list
-        original_build_list = verify_entity_exists(db, DBBuildList, build_list_id, "build list")
-
-        # IN-02: enforce the free-tier cap on the copy path too. `create` already
-        # checks this for direct creates, but `copy_build_list` previously bypassed
-        # it — a free user at the 1-list cap could keep pressing "copy" and grow
-        # their own list count unbounded. The admin kill switch still makes
-        # is_user_premium return True for everyone when enabled.
-        if not is_user_premium(current_user, db):
-            count = self.count_by_user(db, current_user.id, logger=logger)
-            if count >= 1:
-                raise HTTPException(
-                    status_code=402,
-                    detail="Free accounts are limited to 1 build list. Upgrade to premium for unlimited build lists.",
+        for part in self.repos.build_list_parts.list_by_build_list(original.id):
+            self.repos.build_list_parts.create(
+                BuildListPart(
+                    build_list_id=copied.id,
+                    part_id=part.part_id,
+                    added_by=current_user.id,
+                    quantity=part.quantity,
+                    notes=part.notes,
+                    build_list_phase_id=(
+                        phase_ids.get(part.build_list_phase_id) if part.build_list_phase_id is not None else None
+                    ),
                 )
-
-        # Generate the new name
-        if new_name is None:
-            new_name = f"Copy of {original_build_list.name}"
-
-        # Create a NEW BuildList entity (new primary key, independent entity)
-        new_build_list = DBBuildList(
-            name=new_name,
-            description=original_build_list.description,
-            car_id=original_build_list.car_id,
-            image_urls=original_build_list.image_urls,
-            base_price_cents=original_build_list.base_price_cents,
-            user_id=current_user.id,
-        )
-        db.add(new_build_list)
-        db.flush()  # Get the ID without committing yet
-
-        # Auto-create a build log thread for the copied build list
-        build_log = DBBuildLog(
-            build_list_id=new_build_list.id,
-            title=f"Build Log: {new_build_list.name}",
-        )
-        db.add(build_log)
-        db.flush()
-
-        # Copy phases: create new phases for the new build list in sort_order
-        original_phases = list(
-            db.scalars(
-                select(DBBuildListPhase)
-                .where(DBBuildListPhase.build_list_id == build_list_id)
-                .order_by(DBBuildListPhase.sort_order, DBBuildListPhase.id)
-            ).all()
-        )
-        phase_id_mapping: Dict[UUID, UUID] = {}  # old_phase_id -> new_phase_id
-        for orig_phase in original_phases:
-            new_phase = DBBuildListPhase(
-                build_list_id=new_build_list.id,
-                name=orig_phase.name,
-                sort_order=orig_phase.sort_order,
             )
-            db.add(new_phase)
-            db.flush()
-            phase_id_mapping[orig_phase.id] = new_phase.id
 
-        # Get all build list parts from the original build list
-        original_parts = list(
-            db.scalars(select(DBBuildListPart).where(DBBuildListPart.build_list_id == build_list_id)).all()
-        )
+        logger.info(f"User {current_user.id} copied build list {original.id} to {copied.id}")
+        return copied
 
-        # Create NEW BuildListPart entities for each original part
-        # Each new part is a completely separate entity with its own primary key
-        # They reference the same Part entities (by part_id) but are
-        # independent relationship entities, ensuring separate dependency chains
-        for original_part in original_parts:
-            new_phase_id = (
-                phase_id_mapping.get(original_part.build_list_phase_id)
-                if original_part.build_list_phase_id is not None
-                else None
-            )
-            # Create a new BuildListPart entity (new primary key, independent from original)
-            new_part = DBBuildListPart(
-                build_list_id=new_build_list.id,  # Points to the new build list
-                part_id=original_part.part_id,  # References same part (correct - we share parts)
-                added_by=current_user.id,  # New owner
-                quantity=original_part.quantity,  # Copy the quantity value
-                notes=original_part.notes,  # Copy the notes value
-                build_list_phase_id=new_phase_id,
-                # added_at will be set automatically by the model's default
-            )
-            db.add(new_part)
 
-        db.commit()
-        db.refresh(new_build_list)
-
-        logger.info(
-            f"User {current_user.id} copied build list {build_list_id} to new build list {new_build_list.id} "
-            f"with {len(original_parts)} new independent build list part entities"
-        )
-
-        return new_build_list
+build_list_service = BuildListService()

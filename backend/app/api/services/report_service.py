@@ -1,394 +1,241 @@
-"""
-Unified report service for all entity types.
-"""
-
 import logging
-from datetime import UTC, datetime
-from typing import Any, Dict, List, Optional, Union
+from typing import Optional, Union
 from uuid import UUID
 
-from fastapi import HTTPException
-from sqlalchemy import desc, func, select
-from sqlalchemy.orm import Session
+from fastapi import HTTPException, status
 
-from app.api.dependencies.repositories import get_repositories
-from app.api.models.build_list import BuildList as DBBuildList
-from app.api.models.report import Report as DBReport
-from app.api.schemas.report import (
-    EntityType,
-    ReportCreate,
-    ReportRead,
-    ReportWithDetails,
-)
+from app.api.dependencies.repositories import Repositories, get_repositories
+from app.api.schemas.pagination import CursorPage
+from app.api.schemas.report import EntityType, ReportCreate, ReportRead, ReportWithDetails
+from app.api.utils.cursor_pagination import paginate_in_memory
+from app.db.dynamo import search
+from app.db.dynamo.builds import BuildList, Report
 from app.db.dynamo.catalog import Part
-from app.db.dynamo.users import UserRepository
+from app.db.dynamo.models import utc_now
+
+ReportableEntity = Union[BuildList, Part]
+
+PENDING = "pending"
+
+
+def _newest_first(report: Report) -> str:
+    return search.datetime_key(report.created_at, descending=True)
 
 
 class ReportService:
-    """
-    Unified report service for all entity types.
+    def __init__(self, repos: Optional[Repositories] = None) -> None:
+        self.repos = repos or get_repositories()
 
-    This service handles reporting operations for build lists and global parts
-    using the unified Report model.
-    """
+    def _find_entity(self, entity_type: str, entity_id: UUID) -> Optional[ReportableEntity]:
+        if entity_type == EntityType.BUILD_LIST.value:
+            return self.repos.build_lists.get(str(entity_id))
+        if entity_type == EntityType.PART.value:
+            return self.repos.parts.get(str(entity_id))
+        return None
 
-    def __init__(self) -> None:
-        self.users = UserRepository()
+    def _get_or_404(self, report_id: UUID) -> Report:
+        report = self.repos.reports.get(str(report_id))
+        if report is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
+        return report
+
+    def _filter(self, reports: list[Report], entity_type: Optional[EntityType]) -> list[Report]:
+        if entity_type is None:
+            return reports
+        return [report for report in reports if report.entity_type == entity_type.value]
+
+    def _list(self, entity_type: Optional[EntityType], status_filter: Optional[str]) -> list[Report]:
+        if status_filter is not None:
+            reports = self.repos.reports.list_by_status(status_filter)
+        else:
+            reports = self.repos.reports.list_all()
+        return sorted(self._filter(reports, entity_type), key=lambda report: (_newest_first(report), str(report.id)))
 
     def create_report(
         self,
-        db: Session,
         entity_type: EntityType,
         entity_id: UUID,
         user_id: UUID,
         report_data: ReportCreate,
         logger: logging.Logger,
-    ) -> DBReport:
-        """
-        Create a report for an entity.
-
-        Args:
-            db: Database session
-            entity_type: Type of entity being reported
-            entity_id: ID of the entity
-            user_id: ID of the user reporting
-            report_data: Report data
-            logger: Logger instance
-
-        Returns:
-            The created report
-
-        Raises:
-            HTTPException: If entity doesn't exist or user tries to report their own entity
-        """
-        # Verify entity exists
-        entity = self._get_entity_or_404(db, entity_type, entity_id)
-
-        # Check if user is trying to report their own entity
+    ) -> Report:
+        entity = self._find_entity(entity_type.value, entity_id)
+        if entity is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"{entity_type.value.title()} not found"
+            )
         if entity.user_id == user_id:
             raise HTTPException(
-                status_code=400,
-                detail=f"You cannot report your own {entity_type.value}",
+                status_code=status.HTTP_400_BAD_REQUEST, detail=f"You cannot report your own {entity_type.value}"
             )
-
-        # Check if user has already reported this entity with a pending report
-        existing_report = db.scalars(
-            select(DBReport).where(
-                DBReport.user_id == user_id,
-                DBReport.entity_type == entity_type.value,
-                DBReport.entity_id == entity_id,
-                DBReport.status == "pending",
+        existing = self.repos.reports.list_for_user_and_entity(entity_type.value, entity_id, user_id)
+        if any(report.status == PENDING for report in existing):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="You have already reported this entity"
             )
-        ).first()
-
-        if existing_report:
-            raise HTTPException(status_code=400, detail="You have already reported this entity")
-
-        # Create new report
-        db_report = DBReport(
-            user_id=user_id,
-            entity_type=entity_type.value,
-            entity_id=entity_id,
-            reason=report_data.reason.value,
-            description=report_data.description,
+        report = self.repos.reports.create(
+            Report(
+                user_id=user_id,
+                entity_type=entity_type.value,
+                entity_id=entity_id,
+                reason=report_data.reason.value,
+                description=report_data.description,
+            )
         )
-        db.add(db_report)
-        db.commit()
-        db.refresh(db_report)
-
-        logger.info(f"Report created: {db_report.id} by user {user_id} on {entity_type.value} {entity_id}")
-        return db_report
+        logger.info(f"Report created: user {user_id} reported {entity_type.value} {entity_id} for {report.reason}")
+        return report
 
     def get_reports(
         self,
-        db: Session,
         entity_type: Optional[EntityType] = None,
-        status: Optional[str] = None,
-        skip: int = 0,
-        limit: int = 100,
+        status_filter: Optional[str] = None,
         logger: Optional[logging.Logger] = None,
-    ) -> List[ReportRead]:
-        """
-        Get reports with optional filtering.
+    ) -> list[Report]:
+        reports = self._list(entity_type, status_filter)
+        if logger:
+            logger.info(f"Retrieved {len(reports)} reports")
+        return reports
 
-        Args:
-            db: Database session
-            entity_type: Optional entity type filter
-            status: Optional status filter
-            skip: Number of reports to skip
-            limit: Maximum number of reports to return
-            logger: Optional logger instance
+    def page_reports(
+        self,
+        entity_type: Optional[EntityType],
+        status_filter: Optional[str],
+        *,
+        limit: int,
+        cursor: Optional[str],
+    ) -> CursorPage[ReportRead]:
+        return paginate_in_memory(
+            self._list(entity_type, status_filter),
+            limit=limit,
+            cursor=cursor,
+            sort_key=_newest_first,
+            item_id=lambda report: str(report.id),
+            transform=ReportRead.model_validate,
+        )
 
-        Returns:
-            List of reports
-        """
-        stmt = select(DBReport)
-
-        if entity_type:
-            stmt = stmt.where(DBReport.entity_type == entity_type.value)
-
-        if status:
-            stmt = stmt.where(DBReport.status == status)
-
-        reports = db.scalars(stmt.order_by(desc(DBReport.created_at)).offset(skip).limit(limit)).all()
-
-        return [ReportRead.model_validate(report) for report in reports]
+    def page_reports_with_details(
+        self,
+        entity_type: Optional[EntityType],
+        status_filter: Optional[str],
+        *,
+        limit: int,
+        cursor: Optional[str],
+    ) -> CursorPage[ReportWithDetails]:
+        reports = self._list(entity_type, status_filter)
+        page = paginate_in_memory(
+            reports,
+            limit=limit,
+            cursor=cursor,
+            sort_key=_newest_first,
+            item_id=lambda report: str(report.id),
+            transform=lambda report: report,
+        )
+        return CursorPage(
+            items=self.with_details(page.items),
+            next_cursor=page.next_cursor,
+            has_next=page.has_next,
+        )
 
     def get_reports_with_details(
         self,
-        db: Session,
         entity_type: Optional[EntityType] = None,
-        status: Optional[str] = None,
-        skip: int = 0,
-        limit: int = 100,
+        status_filter: Optional[str] = None,
         logger: Optional[logging.Logger] = None,
-    ) -> tuple[List[ReportWithDetails], int]:
-        """
-        Get reports with detailed information including reporter and entity details.
-
-        Args:
-            db: Database session
-            entity_type: Optional entity type filter
-            status: Optional status filter
-            skip: Number of reports to skip
-            limit: Maximum number of reports to return
-            logger: Optional logger instance
-
-        Returns:
-            Tuple of (list of reports with details, total count)
-        """
-        base_stmt = select(DBReport)
-
-        if entity_type:
-            base_stmt = base_stmt.where(DBReport.entity_type == entity_type.value)
-
-        if status:
-            base_stmt = base_stmt.where(DBReport.status == status)
-
-        # Get total count before pagination
-        total_count = db.scalar(select(func.count()).select_from(base_stmt.subquery())) or 0
-
-        reports = db.scalars(base_stmt.order_by(desc(DBReport.created_at)).offset(skip).limit(limit)).all()
-        user_ids = [report.user_id for report in reports] + [
-            report.reviewed_by for report in reports if report.reviewed_by
-        ]
-        users_by_id = self.users.get_many(user_ids)
-
-        entity_details: List[ReportWithDetails] = []
-        for report in reports:
-            entity = self._get_entity_details(db, report.entity_type, report.entity_id)
-            reporter = users_by_id.get(report.user_id)
-            reporter_username = reporter.username if reporter else ""
-            reviewer = users_by_id.get(report.reviewed_by) if report.reviewed_by else None
-            reviewer_username = reviewer.username if reviewer else None
-
-            entity_details.append(
-                ReportWithDetails(
-                    id=report.id,
-                    user_id=report.user_id,
-                    entity_type=report.entity_type,
-                    entity_id=report.entity_id,
-                    reason=report.reason,
-                    description=report.description,
-                    status=report.status,
-                    admin_notes=report.admin_notes,
-                    reviewed_by=report.reviewed_by,
-                    reviewed_at=report.reviewed_at,
-                    created_at=report.created_at,
-                    updated_at=report.updated_at,
-                    reporter_username=reporter_username,
-                    entity_name=entity["name"],
-                    entity_description=entity.get("description"),
-                    reviewer_username=reviewer_username,
-                )
-            )
-
-        return entity_details, total_count
-
-    def update_report(
-        self,
-        db: Session,
-        report_id: UUID,
-        status: str,
-        admin_notes: Optional[str] = None,
-        reviewer_id: Optional[UUID] = None,
-        logger: Optional[logging.Logger] = None,
-    ) -> DBReport:
-        """
-        Update a report (typically for admin review).
-
-        Args:
-            db: Database session
-            report_id: ID of the report to update
-            status: New status for the report
-            admin_notes: Optional admin notes
-            reviewer_id: Optional reviewer ID
-            logger: Optional logger instance
-
-        Returns:
-            The updated report
-
-        Raises:
-            HTTPException: If report doesn't exist
-        """
-        report = db.scalars(select(DBReport).where(DBReport.id == report_id)).first()
-        if not report:
-            raise HTTPException(status_code=404, detail="Report not found")
-
-        report.status = status
-        report.admin_notes = admin_notes
-        report.reviewed_by = reviewer_id
-        report.reviewed_at = datetime.now(UTC)
-        report.updated_at = datetime.now(UTC)
-
-        db.commit()
-        db.refresh(report)
-
-        if logger:
-            logger.info(f"Report updated: {report_id} by reviewer {reviewer_id} to status {status}")
-
-        return report
-
-    def delete_report(
-        self,
-        db: Session,
-        report_id: UUID,
-        logger: Optional[logging.Logger] = None,
-    ) -> None:
-        """
-        Delete a report (admin only).
-
-        Args:
-            db: Database session
-            report_id: ID of the report to delete
-            logger: Optional logger instance
-
-        Raises:
-            HTTPException: If report doesn't exist
-        """
-        report = db.scalars(select(DBReport).where(DBReport.id == report_id)).first()
-        if not report:
-            raise HTTPException(status_code=404, detail="Report not found")
-
-        db.delete(report)
-        db.commit()
-
-        if logger:
-            logger.info(f"Report deleted: {report_id}")
+    ) -> list[ReportWithDetails]:
+        return self.with_details(self.get_reports(entity_type, status_filter, logger))
 
     def get_user_reports(
         self,
-        db: Session,
         user_id: UUID,
-        status: Optional[str] = None,
-        skip: int = 0,
-        limit: int = 100,
+        status_filter: Optional[str] = None,
         logger: Optional[logging.Logger] = None,
-    ) -> List[ReportRead]:
-        """
-        Get all reports created by a specific user.
-
-        Args:
-            db: Database session
-            user_id: ID of the user
-            status: Optional status filter
-            skip: Number of reports to skip
-            limit: Maximum number of reports to return
-            logger: Optional logger instance
-
-        Returns:
-            List of reports created by the user
-        """
-        stmt = select(DBReport).where(DBReport.user_id == user_id)
-
-        if status:
-            stmt = stmt.where(DBReport.status == status)
-
-        reports = db.scalars(stmt.order_by(desc(DBReport.created_at)).offset(skip).limit(limit)).all()
-
+    ) -> list[Report]:
+        reports = self.repos.reports.list_by_user(user_id)
+        if status_filter is not None:
+            reports = [report for report in reports if report.status == status_filter]
+        reports.sort(key=lambda report: (_newest_first(report), str(report.id)))
         if logger:
-            logger.info(f"Retrieved {len(reports)} reports by user {user_id}")
+            logger.info(f"Retrieved {len(reports)} reports for user {user_id}")
+        return reports
 
-        return [ReportRead.model_validate(report) for report in reports]
+    def page_user_reports(
+        self, user_id: UUID, status_filter: Optional[str], *, limit: int, cursor: Optional[str]
+    ) -> CursorPage[ReportRead]:
+        return paginate_in_memory(
+            self.get_user_reports(user_id, status_filter),
+            limit=limit,
+            cursor=cursor,
+            sort_key=_newest_first,
+            item_id=lambda report: str(report.id),
+            transform=ReportRead.model_validate,
+        )
+
+    def update_report(
+        self,
+        report_id: UUID,
+        status_value: str,
+        admin_notes: Optional[str] = None,
+        reviewer_id: Optional[UUID] = None,
+        logger: Optional[logging.Logger] = None,
+    ) -> Report:
+        self._get_or_404(report_id)
+        report = self.repos.reports.update(
+            str(report_id),
+            status=status_value,
+            admin_notes=admin_notes,
+            reviewed_by=reviewer_id,
+            reviewed_at=utc_now(),
+        )
+        if logger:
+            logger.info(f"Report {report_id} updated to status {status_value} by {reviewer_id}")
+        return report
+
+    def delete_report(self, report_id: UUID, logger: Optional[logging.Logger] = None) -> None:
+        report = self._get_or_404(report_id)
+        self.repos.reports.delete(str(report.id))
+        if logger:
+            logger.info(f"Report {report_id} deleted")
 
     def get_report_by_id(
         self,
-        db: Session,
         report_id: UUID,
         current_user_id: UUID,
         is_admin: bool = False,
         logger: Optional[logging.Logger] = None,
     ) -> Optional[ReportWithDetails]:
-        """
-        Get a specific report by ID with authorization check.
-
-        Args:
-            db: Database session
-            report_id: ID of the report to retrieve
-            current_user_id: ID of the current user
-            is_admin: Whether the current user is an admin
-            logger: Optional logger instance
-
-        Returns:
-            Report with details if found and authorized, None otherwise
-        """
-        report = db.scalars(select(DBReport).where(DBReport.id == report_id)).first()
-
-        if not report:
+        report = self.repos.reports.get(str(report_id))
+        if report is None:
             return None
-
-        # Authorization check: user can only see their own reports unless they're admin
         if not is_admin and report.user_id != current_user_id:
+            if logger:
+                logger.warning(f"User {current_user_id} attempted to access report {report_id} they do not own")
             return None
+        return self.with_details([report])[0]
 
-        # Get entity details
-        entity = self._get_entity_details(db, report.entity_type, report.entity_id)
-
-        reporter = self.users.get(report.user_id)
-        reporter_username = reporter.username if reporter else ""
-        reviewer = self.users.get(report.reviewed_by) if report.reviewed_by else None
-        reviewer_username = reviewer.username if reviewer else None
-
-        return ReportWithDetails(
-            id=report.id,
-            user_id=report.user_id,
-            entity_type=report.entity_type,
-            entity_id=report.entity_id,
-            reason=report.reason,
-            description=report.description,
-            status=report.status,
-            admin_notes=report.admin_notes,
-            reviewed_by=report.reviewed_by,
-            reviewed_at=report.reviewed_at,
-            created_at=report.created_at,
-            updated_at=report.updated_at,
-            reporter_username=reporter_username,
-            entity_name=entity["name"],
-            entity_description=entity.get("description"),
-            reviewer_username=reviewer_username,
-        )
-
-    def _get_entity_or_404(self, db: Session, entity_type: EntityType, entity_id: UUID) -> Union[DBBuildList, Part]:
-        entity: Union[DBBuildList, Part, None]
-        if entity_type == EntityType.BUILD_LIST:
-            entity = db.scalars(select(DBBuildList).where(DBBuildList.id == entity_id)).first()
-        elif entity_type == EntityType.PART:
-            entity = get_repositories().parts.get(str(entity_id))
-        else:
-            raise ValueError(f"Unknown entity type: {entity_type}")
+    def _entity_details(self, entity_type: str, entity_id: UUID) -> dict[str, Optional[str]]:
+        entity = self._find_entity(entity_type, entity_id)
         if entity is None:
-            raise HTTPException(status_code=404, detail=f"{entity_type.value.title()} not found")
-        return entity
+            return {"name": f"Unknown {entity_type}", "description": None}
+        return {"name": entity.name, "description": entity.description}
 
-    def _get_entity_details(self, db: Session, entity_type: str, entity_id: UUID) -> Dict[str, Any]:
-        """Get entity details for report display."""
-        if entity_type == "build_list":
-            bl = db.scalars(select(DBBuildList).where(DBBuildList.id == entity_id)).first()
-            if bl:
-                return {"name": bl.name, "description": bl.description}
-        elif entity_type == "part":
-            part = get_repositories().parts.get(str(entity_id))
-            if part:
-                return {"name": part.name, "description": part.description}
-
-        return {"name": f"Unknown {entity_type}", "description": None}
+    def with_details(self, reports: list[Report]) -> list[ReportWithDetails]:
+        if not reports:
+            return []
+        user_ids = [report.user_id for report in reports]
+        user_ids.extend(report.reviewed_by for report in reports if report.reviewed_by is not None)
+        users = self.repos.users.get_many(user_ids)
+        detailed: list[ReportWithDetails] = []
+        for report in reports:
+            reporter = users.get(report.user_id)
+            reviewer = users.get(report.reviewed_by) if report.reviewed_by is not None else None
+            entity = self._entity_details(report.entity_type, report.entity_id)
+            detailed.append(
+                ReportWithDetails(
+                    **ReportRead.model_validate(report).model_dump(),
+                    reporter_username=reporter.username if reporter else "Unknown",
+                    entity_name=entity["name"] or "",
+                    entity_description=entity["description"],
+                    reviewer_username=reviewer.username if reviewer else None,
+                )
+            )
+        return detailed
