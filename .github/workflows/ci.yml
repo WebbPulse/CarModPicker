@@ -333,6 +333,7 @@ jobs:
     uses: WebbPulse/.github/.github/workflows/terraform-lint.yml@668bf4aa8351450b62b1b0b4f64efd6365db5958 # v3.42.0
     with:
       working-directories: terraform
+      tooling-ref: 668bf4aa8351450b62b1b0b4f64efd6365db5958
 
   all-checks-passed:
     name: all-checks-passed
