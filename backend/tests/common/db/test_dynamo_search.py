@@ -5,15 +5,15 @@ from typing import Any
 
 import pytest
 
-from app.common.db.dynamo import client as dynamo_client
+from app.common.core.config import settings
 from app.common.db.dynamo import search
 from app.common.db.dynamo.models import TimestampedDynamoModel
 from app.common.db.dynamo.repository import DynamoRepository
-from app.common.db.dynamo.tables import TableSpec, gsi
+from app.common.db.dynamo.tables import CarTableSpec, gsi
 
-GADGETS = TableSpec(
-    suffix="gadgets",
-    indexes=(gsi("owner_id", "created_at"),),
+GADGETS = CarTableSpec(
+    logical_name="gadgets",
+    gsis=(gsi("owner_id", "created_at"),),
     lowercase_mirrors=(("name", "name_lower"),),
 )
 
@@ -30,7 +30,7 @@ class Gadget(TimestampedDynamoModel):
 @pytest.fixture
 def gadgets(dynamo_tables: Any) -> DynamoRepository[Gadget]:
     """A repository of 300 gadgets spread across families, owners, prices and timestamps."""
-    dynamo_tables.create_table(**GADGETS.create_table_request(dynamo_client.table_name(GADGETS)))
+    dynamo_tables.create_table(**GADGETS.create_table_request(settings.dynamodb_table_prefix))
     repo = DynamoRepository(Gadget, GADGETS)
     base = datetime(2024, 1, 1, tzinfo=UTC)
     items = []

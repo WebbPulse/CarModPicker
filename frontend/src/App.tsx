@@ -3,6 +3,7 @@
  * around every route.
  */
 
+import { lazyWithRecovery as lazy } from '@webbpulse/app-shell';
 import { Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 
@@ -27,7 +28,6 @@ import ErrorBoundary from './components/shell/ErrorBoundary';
 import SubscriptionPromo from './components/shell/SubscriptionPromo';
 import Spinner from './components/ui/spinner';
 import { useIsPremium, useIsPremiumSystemDisabled } from './hooks/useIsPremium';
-import { lazyWithReload as lazy } from './utils/lazyWithReload';
 
 const ADSENSE_SCRIPT_ATTR = 'data-adsense-loader';
 

@@ -106,6 +106,7 @@ locals {
       DEBUG                 = "false"
       APP_ENVIRONMENT       = var.environment
       DYNAMODB_TABLE_PREFIX = local.prefix
+      RUN_STARTUP_TASKS     = "false"
 
       RATE_LIMITS_TABLE = module.dynamodb.table_names["rate-limits"]
 
@@ -251,7 +252,7 @@ module "lambda_api" {
   count = local.lambda_api_count
 
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/lambda-api"
-  version = "~> 2.49"
+  version = "2.54.0"
 
   name = local.prefix
 

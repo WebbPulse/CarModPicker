@@ -28,7 +28,7 @@ def store(credentials_table: Any) -> Any:
 @pytest.fixture
 def users(credentials_table: Any) -> Any:
     """The raw moto users table, written to directly so rows the model refuses can be built."""
-    return dynamo_client.get_resource().Table(f"{PREFIX}-{USERS.suffix}")
+    return dynamo_client.get_resource().Table(f"{PREFIX}-{USERS.logical_name}")
 
 
 def make_user(users: Any, password: str | None = "legacy-password", **overrides: Any) -> str:

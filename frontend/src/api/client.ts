@@ -9,7 +9,6 @@ import {
   type QueryParams,
   type RequestOptions,
 } from '@webbpulse/api-client';
-import { withAuthorizerDenialAsUnauthorized } from './authorizerDenial';
 import { getIdentityClient } from './identityClient';
 import { appConfig } from '../config/app';
 
@@ -37,7 +36,8 @@ export const removeStoredToken = (): void => {};
 
 /**
  * The identity token provider. Passing `auth` turns on the shared client's
- * retry-once-on-401 pipeline.
+ * retry-once-on-401 pipeline, which `treatGatewayDenialAsUnauthorized` extends
+ * to the API Gateway authorizer's bare 403 on a bearer request.
  */
 const identityAuth = getIdentityClient();
 
@@ -45,7 +45,7 @@ const sharedClient = createApiClient({
   baseUrl: appConfig.apiBaseUrl,
   credentials: 'include',
   timeoutMs: 30000,
-  fetch: withAuthorizerDenialAsUnauthorized(() => globalThis.fetch),
+  treatGatewayDenialAsUnauthorized: true,
   ...(identityAuth !== null ? { auth: identityAuth } : {}),
 });
 

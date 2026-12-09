@@ -11,7 +11,7 @@ import pytest
 from boto3.dynamodb.conditions import Attr
 from webbpulse.dynamodb import ConditionFailed, ItemNotFound, TransactionCanceled
 
-from app.common.db.dynamo import client as dynamo_client
+from app.common.core.config import settings
 from app.common.db.dynamo.models import DynamoModel, TimestampedDynamoModel
 from app.common.db.dynamo.repository import (
     DynamoRepository,
@@ -20,11 +20,11 @@ from app.common.db.dynamo.repository import (
     encode_cursor,
     transact_write,
 )
-from app.common.db.dynamo.tables import PART_CARS, USERS, VOTES, TableSpec, gsi
+from app.common.db.dynamo.tables import PART_CARS, USERS, VOTES, CarTableSpec, gsi
 
-WIDGETS = TableSpec(
-    suffix="widgets",
-    indexes=(gsi("owner_id", "created_at"), gsi("name_lower")),
+WIDGETS = CarTableSpec(
+    logical_name="widgets",
+    gsis=(gsi("owner_id", "created_at"), gsi("name_lower")),
     lowercase_mirrors=(("name", "name_lower"),),
 )
 
@@ -65,7 +65,7 @@ class PartCar(DynamoModel):
 @pytest.fixture
 def widgets(dynamo_tables: Any) -> DynamoRepository[Widget]:
     """A repository over a freshly created widgets table."""
-    dynamo_tables.create_table(**WIDGETS.create_table_request(dynamo_client.table_name(WIDGETS)))
+    dynamo_tables.create_table(**WIDGETS.create_table_request(settings.dynamodb_table_prefix))
     return DynamoRepository(Widget, WIDGETS)
 
 

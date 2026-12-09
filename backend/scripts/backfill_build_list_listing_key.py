@@ -45,7 +45,7 @@ def build_table(prefix: str, endpoint_url: str | None = None, region_name: str |
     from webbpulse.dynamodb import Repository
 
     return Repository(
-        BUILD_LISTS.suffix,
+        BUILD_LISTS.logical_name,
         prefix=prefix,
         endpoint_url=endpoint_url or None,
         region_name=region_name or None,

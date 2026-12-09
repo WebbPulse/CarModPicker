@@ -11,6 +11,11 @@ identity's purge of deleted users. Each of those has its own event source mappin
 own alias, so such routes name the alias and the dispatcher matches it against the
 invoked function ARN the adapter forwards. A batch no route claims is an error, never a
 silent success, so its records are retried and then dead-lettered rather than dropped.
+
+Terraform also invokes the worker directly with a `WorkerTask`, an event carrying a
+`task` key and no `Records`. Today that is only the car generation seed, which
+`terraform/car_generation_seed.tf` runs whenever the seed data changes, so no cold start
+pays for it.
 """
 
 from __future__ import annotations
@@ -19,7 +24,7 @@ import json
 import logging
 import os
 from collections.abc import Awaitable, Callable, Collection, Mapping
-from typing import TYPE_CHECKING, Any, Dict, Final, List, Literal, Optional, get_args
+from typing import TYPE_CHECKING, Any, Dict, Final, List, Literal, Optional, TypedDict, get_args
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -67,8 +72,48 @@ BatchTarget = Callable[[Mapping[str, Any]], Awaitable[BatchEnvelope]]
 """One consumer, as the dispatcher calls it: the whole event in, its envelope out."""
 
 
+TASK_KEY: Final = "task"
+"""The key that marks an invocation as a `WorkerTask` rather than a batch."""
+
+TaskName = Literal["seed-car-generations"]
+"""Every one-off task the worker runs when Terraform invokes it directly."""
+
+
 class UnroutableBatch(RuntimeError):
     """A batch the routing table cannot hand to exactly one consumer."""
+
+
+class StaleSeedData(RuntimeError):
+    """The worker's bundled seed data is not the data the task asked it to seed."""
+
+
+class WorkerTask(BaseModel):
+    """A one-off job Terraform invokes the worker with, instead of a batch.
+
+    Attributes:
+        task: The job to run.
+        seed_data_sha256: The digest of the seed data Terraform was applied from. The
+            worker refuses the task unless its own bundled data has the same digest, so
+            an invocation that reaches code older than the data fails rather than
+            recording stale data as seeded.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    task: TaskName
+    seed_data_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class TaskResult(TypedDict):
+    """What a finished `WorkerTask` answers, which Terraform stores as the invocation result.
+
+    Attributes:
+        task: The job that ran.
+        seed_data_sha256: The digest of the data it ran against.
+    """
+
+    task: TaskName
+    seed_data_sha256: str
 
 
 class WorkerRoute(BaseModel):
@@ -320,6 +365,36 @@ class Dispatcher:
         return await self._targets[consumer](event)
 
 
+def run_task(task: WorkerTask) -> TaskResult:
+    """Run one `WorkerTask` to completion, letting any failure propagate.
+
+    Args:
+        task: The validated task.
+
+    Returns:
+        The task's name and the digest of the data it ran against.
+
+    Raises:
+        StaleSeedData: When the bundled seed data digests differently from the task's.
+    """
+    from app.common.seeds.car_generations import seed_data_sha256
+    from app.common.seeds.init_cars import init_car_generations
+
+    bundled = seed_data_sha256()
+    if bundled != task.seed_data_sha256:
+        logger.error(
+            "The worker refused a seed task for data it does not carry; the next apply retries it.",
+            extra={"event": "worker.stale_seed_data", "requested": task.seed_data_sha256, "bundled": bundled},
+        )
+        raise StaleSeedData(
+            f"Asked to seed data {task.seed_data_sha256}, but this deployment carries {bundled}. "
+            "Deploy the code that carries that data, then apply again."
+        )
+    logger.info("Running a worker task.", extra={"event": "worker.task", "task": task.task})
+    init_car_generations()
+    return TaskResult(task=task.task, seed_data_sha256=bundled)
+
+
 def threadpool_target(handle: Callable[[Mapping[str, Any]], BatchEnvelope]) -> BatchTarget:
     """Wrap a consumer's synchronous `handle_batch` so it runs off the event loop.
 
@@ -399,7 +474,7 @@ def build_targets(consumers: Collection[ConsumerName]) -> Dict[ConsumerName, Bat
 
 
 def build_app(dispatcher: Dispatcher) -> "FastAPI":
-    """The worker's application: `GET /health` and the dispatching events route.
+    """The worker's application: `GET /health` and the events route for batches and tasks.
 
     Args:
         dispatcher: Routes each batch to its consumer.
@@ -408,6 +483,7 @@ def build_app(dispatcher: Dispatcher) -> "FastAPI":
         The application the adapter forwards batches to.
     """
     from fastapi import APIRouter, HTTPException
+    from starlette.concurrency import run_in_threadpool
     from webbpulse.events import arrived_through_api_gateway, events_path
     from webbpulse.http import LAMBDA_CONTEXT_HEADER, create_app
 
@@ -421,12 +497,15 @@ def build_app(dispatcher: Dispatcher) -> "FastAPI":
 
     @router.post(events_path(), include_in_schema=False)
     async def dispatch_events(request: Request) -> JSONResponse:
-        """Route one batch to its consumer and answer with that consumer's envelope."""
+        """Run a task, or route one batch to its consumer and answer with that consumer's envelope."""
         if arrived_through_api_gateway(request):
             raise HTTPException(status_code=404, detail="Not Found.")
         event = await request.json()
         if not isinstance(event, dict):
             raise UnroutableBatch("The invocation is not a batch event.")
+        if TASK_KEY in event:
+            result = await run_in_threadpool(run_task, WorkerTask.model_validate(event))
+            return JSONResponse(dict(result))
         envelope = await dispatcher.dispatch(event, invoked_alias(request.headers.get(LAMBDA_CONTEXT_HEADER)))
         return JSONResponse(dict(envelope))
 

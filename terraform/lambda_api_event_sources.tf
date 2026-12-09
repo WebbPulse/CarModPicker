@@ -43,7 +43,7 @@ module "lambda_api_event_sources" {
   count = local.lambda_api_event_sources_count
 
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/lambda-event-source"
-  version = "~> 2.49"
+  version = "2.54.0"
 
   function_name = local.lambda_api_worker_alias_arn
   role_name     = local.lambda_api_worker_role_name
