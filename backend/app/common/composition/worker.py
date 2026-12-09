@@ -29,7 +29,6 @@ from app.common.composition.service import SERVICE_NAME_TEMPLATE
 
 if TYPE_CHECKING:  # pragma: no cover
     from fastapi import FastAPI
-    from starlette.types import ASGIApp
 
 logger = logging.getLogger(__name__)
 
@@ -339,64 +338,24 @@ def threadpool_target(handle: Callable[[Mapping[str, Any]], BatchEnvelope]) -> B
     return run
 
 
-def forwarding_target(app: "ASGIApp", path: str) -> BatchTarget:
-    """Post each batch to another application's events route, in process.
-
-    For a consumer that exists only as a route, which is identity's purge until the
-    package exposes it as a callable.
-
-    Args:
-        app: The application that mounts the route.
-        path: The route's path.
-
-    Returns:
-        A target returning the route's JSON body.
-    """
-    import httpx
-
-    async def run(event: Mapping[str, Any]) -> BatchEnvelope:
-        """Post the batch and return the response body.
-
-        Raises:
-            httpx.HTTPStatusError: When the route answers anything but a 2xx.
-            ValueError: When the body is not a JSON object.
-        """
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://worker.internal") as client:
-            response = await client.post(path, json=dict(event))
-        response.raise_for_status()
-        body = response.json()
-        if not isinstance(body, dict):
-            raise ValueError(f"{path} answered {type(body).__name__}, not a batch envelope.")
-        return body
-
-    return run
-
-
 def _identity_purge_target() -> BatchTarget:
-    """Identity's users-stream purge, through the identity domain's own application.
+    """Identity's users-stream purge, as the package's `UserPurge` over this product's flows.
+
+    Built at cold start, so an incomplete `IDENTITY_*` environment stops the worker before
+    it takes a batch rather than failing every users-stream record.
 
     Returns:
-        A forwarding target for the purge route.
+        A target running `UserPurge.handle` off the event loop.
 
     Raises:
-        RuntimeError: When the identity application mounts no purge route, which it
-            omits when the `IDENTITY_*` settings are incomplete.
+        pydantic.ValidationError: When the `IDENTITY_*` environment is incomplete.
     """
-    from fastapi.routing import APIRoute
-    from webbpulse.events import events_path
+    from webbpulse.identity import UserPurge
 
-    from app.domains.identity.entrypoint import build_app as build_identity_app
+    from app.common.core.config import settings
+    from app.domains.identity.package_glue import build_identity_flows
 
-    identity_app = build_identity_app()
-    path = events_path()
-    mounted = any(
-        isinstance(route, APIRoute) and route.path == path and "POST" in (route.methods or set())
-        for route in identity_app.routes
-    )
-    if not mounted:
-        raise RuntimeError(f"The identity application mounts no POST {path}, so it cannot purge deleted users.")
-    return forwarding_target(identity_app, path)
+    return threadpool_target(UserPurge(build_identity_flows(settings)).handle)
 
 
 def build_target(consumer: ConsumerName) -> BatchTarget:
