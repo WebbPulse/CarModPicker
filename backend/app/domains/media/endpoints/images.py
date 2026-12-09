@@ -21,7 +21,7 @@ from app.common.api.services.storage_service import storage_service
 from app.common.db.dynamo.users import User as DBUser
 from app.domains.media.utils.bucket_orphan_utils import get_all_referenced_file_keys
 from app.domains.media.utils.image_url_utils import get_canonical_image_url, get_high_res_image_url
-from app.domains.media.utils.remote_image_fetch import assert_url_is_fetchable, fetch_remote_image
+from app.domains.media.utils.remote_image_fetch import check_source_url, fetch_remote_image
 
 logger = logging.getLogger(__name__)
 
@@ -217,7 +217,7 @@ async def fetch_image_from_url(
             "message": "Image already cached; reused existing",
         }
 
-    assert_url_is_fetchable(source_url)
+    check_source_url(source_url)
     content, extension = fetch_remote_image(get_high_res_image_url(source_url))
 
     upload = UploadFile(filename=f"image.{extension}", file=BytesIO(content))

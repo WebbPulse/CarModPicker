@@ -799,7 +799,7 @@ class TestFetchImageFromUrl:
 
         headers = get_auth_headers(get_auth_token(client, test_user.username))
         with (
-            patch("app.domains.media.endpoints.images.assert_url_is_fetchable"),
+            patch("app.domains.media.endpoints.images.check_source_url"),
             patch("app.domains.media.endpoints.images.fetch_remote_image") as mock_fetch,
         ):
             mock_fetch.side_effect = RemoteImageError("Unsupported image content type: text/html")
@@ -820,7 +820,7 @@ class TestFetchImageFromUrl:
 
         headers = get_auth_headers(get_auth_token(client, test_user.username))
         with (
-            patch("app.domains.media.endpoints.images.assert_url_is_fetchable"),
+            patch("app.domains.media.endpoints.images.check_source_url"),
             patch("app.domains.media.endpoints.images.fetch_remote_image") as mock_fetch,
         ):
             mock_fetch.side_effect = RemoteImageError(
@@ -841,7 +841,7 @@ class TestFetchImageFromUrl:
         """A public https image is fetched server side and stored through the normal pipeline."""
         headers = get_auth_headers(get_auth_token(client, test_user.username))
         with (
-            patch("app.domains.media.endpoints.images.assert_url_is_fetchable"),
+            patch("app.domains.media.endpoints.images.check_source_url"),
             patch("app.domains.media.endpoints.images.fetch_remote_image", return_value=(png_bytes(), "png")),
             patch(
                 "app.domains.media.endpoints.images.storage_service.upload_image",
