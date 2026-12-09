@@ -95,6 +95,8 @@ class FakeAlert:
         self.threshold_cents = threshold_cents
         self.last_fired_at = last_fired_at
         self.active = True
+        self.armed_at: Optional[datetime] = OBSERVED_AT - timedelta(days=1)
+        self.updated_at = OBSERVED_AT - timedelta(days=1)
 
 
 class FakeAlerts:
