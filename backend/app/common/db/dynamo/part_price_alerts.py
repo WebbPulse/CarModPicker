@@ -20,7 +20,14 @@ PART_INDEX = "part_id-index"
 
 
 class PartPriceAlert(TimestampedDynamoModel):
-    """A user's subscription to a price threshold on a part."""
+    """A user's subscription to a price threshold on a part.
+
+    Attributes:
+        armed_at: When the subscription last took its current form: created,
+            re-activated or given a new threshold. Observations older than this
+            never fire it. None on items written before the field existed, which
+            fall back to ``updated_at``.
+    """
 
     id: UUID = Field(default_factory=uuid7)  # pyright: ignore[reportIncompatibleVariableOverride]
     user_id: UUID
@@ -28,6 +35,7 @@ class PartPriceAlert(TimestampedDynamoModel):
     threshold_cents: int = Field(ge=0)
     active: bool = True
     last_fired_at: datetime | None = None
+    armed_at: datetime | None = None
 
 
 class PartPriceAlertRepository(DynamoRepository[PartPriceAlert]):

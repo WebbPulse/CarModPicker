@@ -19,7 +19,12 @@ from app.common.db.dynamo.catalog import Retailer as DBRetailer
 from app.common.db.dynamo.part_price_alerts import PartPriceAlert as DBPartPriceAlert
 from app.common.db.dynamo.part_price_alerts import PartPriceAlertRepository
 from app.common.db.dynamo.users import User, UserRepository
-from app.domains.admin.services.part_price_alert_service import evaluate_alerts_for_listing
+from app.domains.admin.services.part_price_alert_service import (
+    create_or_update_alert,
+    deactivate_alert,
+    evaluate_alerts_for_listing,
+    update_alert,
+)
 from tests.conftest import get_default_category_id, save_catalog
 
 
@@ -66,6 +71,7 @@ def _make_alert(
     *,
     last_fired_at: datetime | None = None,
     active: bool = True,
+    armed_at: datetime | None = None,
 ) -> DBPartPriceAlert:
     """Create a price alert for a user on a part at the given threshold."""
     return PartPriceAlertRepository().create(
@@ -75,6 +81,7 @@ def _make_alert(
             threshold_cents=threshold_cents,
             active=active,
             last_fired_at=last_fired_at,
+            armed_at=armed_at,
         )
     )
 
@@ -354,3 +361,133 @@ def test_create_or_update_listing_and_price_does_not_invoke_evaluator(
         observed_at=listing.last_price_updated_at,
     )
     assert len(calls) == 1
+
+
+def test_observation_older_than_alert_creation_sends_nothing(db_session: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A replayed observation from before the subscription existed never fires it."""
+    user = _make_user(db_session, "stale_create")
+    part = _make_part(db_session, user)
+    retailer = _make_retailer(db_session)
+    observed_at = datetime.now(UTC) - timedelta(minutes=30)
+    alert = create_or_update_alert(user.id, part.id, threshold_cents=10_000)
+
+    stub, calls = _stub_email_send(return_value=True)
+    monkeypatch.setattr("app.domains.admin.services.price_drop_alert_email.send_price_drop_alert_email", stub)
+
+    evaluate_alerts_for_listing(part_id=part.id, retailer_id=retailer.id, price_cents=8_000, observed_at=observed_at)
+
+    assert calls == [], "an observation older than the alert must not fire it"
+    assert _reload(alert).last_fired_at is None
+
+
+def test_observation_older_than_reactivation_sends_nothing(db_session: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Re-subscribing to a soft-deleted alert re-arms it from now, not from its creation."""
+    user = _make_user(db_session, "stale_reactivate")
+    part = _make_part(db_session, user)
+    retailer = _make_retailer(db_session)
+    alert = _make_alert(db_session, user, part, threshold_cents=10_000, armed_at=datetime.now(UTC) - timedelta(days=3))
+    assert deactivate_alert(alert.id, user.id)
+    observed_at = datetime.now(UTC) - timedelta(minutes=30)
+    create_or_update_alert(user.id, part.id, threshold_cents=10_000)
+
+    stub, calls = _stub_email_send(return_value=True)
+    monkeypatch.setattr("app.domains.admin.services.price_drop_alert_email.send_price_drop_alert_email", stub)
+
+    evaluate_alerts_for_listing(part_id=part.id, retailer_id=retailer.id, price_cents=8_000, observed_at=observed_at)
+
+    assert calls == [], "an observation older than the re-activation must not fire"
+
+
+def test_observation_older_than_threshold_change_sends_nothing(
+    db_session: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Raising the threshold does not let an earlier observation fire under the new one."""
+    user = _make_user(db_session, "stale_threshold")
+    part = _make_part(db_session, user)
+    retailer = _make_retailer(db_session)
+    alert = _make_alert(db_session, user, part, threshold_cents=5_000, armed_at=datetime.now(UTC) - timedelta(days=3))
+    observed_at = datetime.now(UTC) - timedelta(minutes=30)
+    update_alert(alert, threshold_cents=10_000)
+
+    stub, calls = _stub_email_send(return_value=True)
+    monkeypatch.setattr("app.domains.admin.services.price_drop_alert_email.send_price_drop_alert_email", stub)
+
+    evaluate_alerts_for_listing(part_id=part.id, retailer_id=retailer.id, price_cents=8_000, observed_at=observed_at)
+
+    assert calls == [], "an observation older than the threshold change must not fire"
+
+
+def test_observation_after_arming_fires(db_session: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An observation newer than the alert's arming fires as before."""
+    user = _make_user(db_session, "fresh_after_arm")
+    part = _make_part(db_session, user)
+    retailer = _make_retailer(db_session)
+    _make_alert(db_session, user, part, threshold_cents=10_000, armed_at=datetime.now(UTC) - timedelta(hours=1))
+
+    stub, calls = _stub_email_send(return_value=True)
+    monkeypatch.setattr("app.domains.admin.services.price_drop_alert_email.send_price_drop_alert_email", stub)
+
+    evaluate_alerts_for_listing(
+        part_id=part.id,
+        retailer_id=retailer.id,
+        price_cents=8_000,
+        observed_at=datetime.now(UTC) - timedelta(minutes=30),
+    )
+
+    assert len(calls) == 1
+
+
+def test_legacy_alert_without_armed_at_falls_back_to_updated_at(
+    db_session: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Items written before armed_at existed compare against updated_at instead."""
+    user = _make_user(db_session, "stale_legacy")
+    part = _make_part(db_session, user)
+    retailer = _make_retailer(db_session)
+    alert = _make_alert(db_session, user, part, threshold_cents=10_000)
+    assert alert.armed_at is None
+
+    stub, calls = _stub_email_send(return_value=True)
+    monkeypatch.setattr("app.domains.admin.services.price_drop_alert_email.send_price_drop_alert_email", stub)
+
+    evaluate_alerts_for_listing(
+        part_id=part.id,
+        retailer_id=retailer.id,
+        price_cents=8_000,
+        observed_at=alert.updated_at - timedelta(minutes=1),
+    )
+    assert calls == [], "an observation older than a legacy alert's updated_at must not fire"
+
+    evaluate_alerts_for_listing(
+        part_id=part.id,
+        retailer_id=retailer.id,
+        price_cents=8_000,
+        observed_at=datetime.now(UTC),
+    )
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(("hours_since_fire", "expected_sends"), [(1, 0), (23, 0), (25, 1)])
+def test_cooldown_is_unchanged_for_an_armed_alert(
+    db_session: Any, monkeypatch: pytest.MonkeyPatch, hours_since_fire: int, expected_sends: int
+) -> None:
+    """The 24 hour cooldown still governs observations newer than the alert's arming."""
+    user = _make_user(db_session, f"cooldown_armed_{hours_since_fire}")
+    part = _make_part(db_session, user)
+    retailer = _make_retailer(db_session)
+    observed_at = datetime.now(UTC)
+    _make_alert(
+        db_session,
+        user,
+        part,
+        threshold_cents=10_000,
+        armed_at=observed_at - timedelta(days=3),
+        last_fired_at=observed_at - timedelta(hours=hours_since_fire),
+    )
+
+    stub, calls = _stub_email_send(return_value=True)
+    monkeypatch.setattr("app.domains.admin.services.price_drop_alert_email.send_price_drop_alert_email", stub)
+
+    evaluate_alerts_for_listing(part_id=part.id, retailer_id=retailer.id, price_cents=8_000, observed_at=observed_at)
+
+    assert len(calls) == expected_sends
