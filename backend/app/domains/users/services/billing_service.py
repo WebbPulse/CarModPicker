@@ -10,6 +10,7 @@ from webbpulse.dynamodb import IdempotencyStore
 from webbpulse.dynamodb import Repository as SharedRepository
 from webbpulse.integrations.stripe import (
     BillingGateway,
+    StripeEvent,
     StripeGateway,
     StripeNotConfigured,
     StripeSettings,
@@ -156,22 +157,6 @@ def subscription_state(subscription: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _object_id(value: Any) -> str | None:
-    """The id of a Stripe reference that may be an id string or an expanded object."""
-    if isinstance(value, dict):
-        return value.get("id")
-    return value or None
-
-
-def _invoice_subscription_id(invoice: dict[str, Any]) -> str | None:
-    """The subscription an invoice bills, across old and new API shapes."""
-    direct = _object_id(invoice.get("subscription"))
-    if direct:
-        return direct
-    details = ((invoice.get("parent") or {}).get("subscription_details")) or {}
-    return _object_id(details.get("subscription"))
-
-
 def _parse_user_id(value: Any) -> UUID | None:
     """A user id parsed from a reference string, or None when it is not a UUID."""
     if not value:
@@ -209,7 +194,9 @@ def _sync_subscription(
 ) -> bool:
     """Fetch a subscription and write its state onto the owning user."""
     subscription = gateway.retrieve_subscription(subscription_id)
-    customer_id = customer_id or _object_id(subscription.get("customer"))
+    subscription_customer = subscription.get("customer")
+    if not customer_id and isinstance(subscription_customer, str):
+        customer_id = subscription_customer or None
     user_ref = user_ref or (subscription.get("metadata") or {}).get("user_id")
     user = find_user(users, customer_id=customer_id, user_ref=user_ref)
     if user is None:
@@ -223,37 +210,29 @@ def _sync_subscription(
     return True
 
 
-def apply_event(event_type: str, obj: dict[str, Any], users: UserRepository, gateway: BillingGateway) -> bool:
-    """Apply one verified Stripe event, answering whether it changed a user."""
-    if event_type == "checkout.session.completed":
-        subscription_id = _object_id(obj.get("subscription"))
-        if not subscription_id:
-            return False
-        return _sync_subscription(
-            users,
-            gateway,
-            subscription_id=subscription_id,
-            customer_id=_object_id(obj.get("customer")),
-            user_ref=obj.get("client_reference_id"),
-        )
-    if event_type in SUBSCRIPTION_EVENTS:
-        return _sync_subscription(
-            users,
-            gateway,
-            subscription_id=obj["id"],
-            customer_id=_object_id(obj.get("customer")),
-        )
-    if event_type == "invoice.payment_failed":
-        subscription_id = _invoice_subscription_id(obj)
-        if not subscription_id:
-            return False
-        return _sync_subscription(
-            users,
-            gateway,
-            subscription_id=subscription_id,
-            customer_id=_object_id(obj.get("customer")),
-        )
-    return False
+def apply_event(event: StripeEvent, users: UserRepository, gateway: BillingGateway) -> bool:
+    """Apply one verified Stripe event, answering whether it changed a user.
+
+    Args:
+        event: The verified event, parsed into its shared accessors.
+        users: The repository the owning user is read from and written to.
+        gateway: The Stripe gateway the subscription is fetched through.
+
+    Returns:
+        True when the event's subscription was synced onto a user.
+    """
+    if event.type not in HANDLED_EVENTS:
+        return False
+    subscription_id = event.subscription_id
+    if not subscription_id:
+        return False
+    return _sync_subscription(
+        users,
+        gateway,
+        subscription_id=subscription_id,
+        customer_id=event.customer_id,
+        user_ref=event.reference_id,
+    )
 
 
 def process_webhook_event(
@@ -271,8 +250,7 @@ def process_webhook_event(
     if not claim_webhook_event(event, store):
         return False, True
     try:
-        payload = event.to_dict()
-        apply_event(event.type, payload["data"]["object"], users, gateway)
+        apply_event(StripeEvent.from_stripe(event), users, gateway)
     except Exception:
         store.release(event_claim_key(event.id))
         raise
