@@ -50,7 +50,7 @@ def store(totp_factors_table: Any) -> Any:
 @pytest.fixture
 def users(totp_factors_table: Any) -> Any:
     """The raw moto `users` table, written to directly."""
-    return dynamo_client.get_resource().Table(f"{PREFIX}-{USERS.suffix}")
+    return dynamo_client.get_resource().Table(f"{PREFIX}-{USERS.logical_name}")
 
 
 def make_user(

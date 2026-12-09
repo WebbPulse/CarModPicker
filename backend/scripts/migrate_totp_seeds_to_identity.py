@@ -223,7 +223,7 @@ def iter_user_rows(
     from webbpulse.dynamodb import Repository
 
     repository = Repository(
-        USERS.suffix,
+        USERS.logical_name,
         prefix=prefix,
         endpoint_url=endpoint_url or None,
         region_name=region_name or None,
@@ -443,7 +443,7 @@ def clear_plaintext(
     from webbpulse.dynamodb import Repository
 
     repository = Repository(
-        USERS.suffix,
+        USERS.logical_name,
         prefix=prefix,
         endpoint_url=endpoint_url or None,
         region_name=region_name or None,

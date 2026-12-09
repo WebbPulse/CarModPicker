@@ -10,7 +10,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app.common.db.dynamo.tables import TableSpec
+from app.common.db.dynamo.tables import CarTableSpec
 from app.common.db.dynamo.tombstones import DELETED_ATTRIBUTE
 
 TModel = TypeVar("TModel", bound=BaseModel)
@@ -89,7 +89,7 @@ def from_dynamo_value(value: Any) -> Any:
     return value
 
 
-def apply_derived_attributes(item: dict[str, Any], spec: TableSpec) -> dict[str, Any]:
+def apply_derived_attributes(item: dict[str, Any], spec: CarTableSpec) -> dict[str, Any]:
     """Add the index attributes `spec` derives from other fields, in place.
 
     A sparse constant is left off a tombstoned item so the sparse index skips it.
@@ -116,7 +116,7 @@ def apply_derived_attributes(item: dict[str, Any], spec: TableSpec) -> dict[str,
     return item
 
 
-def to_item(model: BaseModel, spec: TableSpec | None = None) -> dict[str, Any]:
+def to_item(model: BaseModel, spec: CarTableSpec | None = None) -> dict[str, Any]:
     """Serialize `model` to an item, dropping None and adding derived attributes."""
     item: dict[str, Any] = {}
     for name, value in model.model_dump().items():

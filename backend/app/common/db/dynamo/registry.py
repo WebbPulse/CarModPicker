@@ -1,7 +1,7 @@
 """One name per repository, and the table each one owns.
 
 Entries are factories, never instances, so importing this catalogue constructs
-no repository and reaches no DynamoDB client. `table` is the `TableSpec.suffix`.
+no repository and reaches no DynamoDB client. `table` is the `TableSpec.logical_name`.
 """
 
 from __future__ import annotations

@@ -69,7 +69,7 @@ def get_idempotency_store() -> IdempotencyStore:
     """The dependency naming the webhook event claim store."""
     kwargs = resource_kwargs()
     repository = SharedRepository(
-        IDEMPOTENCY.suffix,
+        IDEMPOTENCY.logical_name,
         region_name=kwargs.get("region_name"),
         endpoint_url=kwargs.get("endpoint_url"),
     )
