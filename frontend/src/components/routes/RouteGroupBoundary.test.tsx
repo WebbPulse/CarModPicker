@@ -1,14 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
 
-import { RouteGroupBoundary } from './RouteGroupBoundary';
+import { RouteGroupBoundary, RouteGroupFallback } from './RouteGroupBoundary';
 
 /**
  * Covers RouteGroupBoundary: containment, the Retry / Go Home fallback, and
- * the data-route-group attribute other tests query.
+ * the data-route-group attribute other tests query, clearing the error on
+ * navigation, and the spinner drawn while a chunk reload is on its way.
  */
 
 function Thrower(): ReactNode {
@@ -83,5 +84,48 @@ describe('RouteGroupBoundary', () => {
     shouldThrow = false;
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(screen.getByText('recovered')).toBeInTheDocument();
+  });
+
+  it('clears the error when the path changes', () => {
+    render(
+      <MemoryRouter initialEntries={['/broken']}>
+        <Link to="/elsewhere">leave</Link>
+        <RouteGroupBoundary groupName="public">
+          <Routes>
+            <Route path="/broken" element={<Thrower />} />
+            <Route path="/elsewhere" element={<Safe />} />
+          </Routes>
+        </RouteGroupBoundary>
+      </MemoryRouter>
+    );
+    expect(
+      document.querySelector('[data-route-group="public"]')
+    ).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('link', { name: 'leave' }));
+
+    expect(screen.getByText('safe content')).toBeInTheDocument();
+    expect(document.querySelector('[data-route-group]')).toBeNull();
+  });
+
+  it('draws a spinner instead of the error while a chunk reload is on its way', () => {
+    render(
+      <MemoryRouter>
+        <RouteGroupFallback
+          groupName="builder"
+          error={new Error('Failed to fetch dynamically imported module')}
+          retry={vi.fn()}
+          isChunkError
+          reloading
+        />
+      </MemoryRouter>
+    );
+    expect(
+      document.querySelector('[data-route-group="builder"]')
+    ).not.toBeNull();
+    expect(
+      screen.getByText('Loading the latest version...')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
   });
 });
