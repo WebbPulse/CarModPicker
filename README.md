@@ -34,18 +34,16 @@ resolve through the committed `backend/uv.lock`. Third-party packages come from
 public PyPI; `webbpulse` comes only from the CodeArtifact index.
 
 Install uv once ([docs](https://docs.astral.sh/uv/getting-started/installation/)),
-then export the index credentials in any shell that installs:
-
-```bash
-export UV_INDEX_CODEARTIFACT_USERNAME=aws
-export UV_INDEX_CODEARTIFACT_PASSWORD="$(aws codeartifact get-authorization-token \
-  --domain webbpulse --domain-owner 432410731887 --region us-west-2 \
-  --query authorizationToken --output text)"
-```
+then install from the lockfile, fetching the index token inside the same command
+so it is never exported into the shell:
 
 ```bash
 cd backend
-uv sync                                    # create .venv from uv.lock
+UV_INDEX_CODEARTIFACT_USERNAME=aws \
+UV_INDEX_CODEARTIFACT_PASSWORD="$(aws codeartifact get-authorization-token \
+  --domain webbpulse --domain-owner 432410731887 --region us-west-2 \
+  --query authorizationToken --output text)" \
+  uv sync --frozen                         # create .venv from uv.lock
 docker-compose up -d                       # DynamoDB Local (:8001) + MinIO (:9000)
 uv run python scripts/create_dynamo_tables.py  # needs DYNAMODB_ENDPOINT_URL in .env
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
@@ -56,8 +54,9 @@ uv run pytest -n auto     # always -n auto; moto in-memory DynamoDB, no services
 uv run ruff format . && uv run ruff check . && uv run pyright && uv run bandit -r app
 ```
 
-The token is short lived, so re-export it when `uv sync` reports a 401. To pick up
-a newer `webbpulse` release, run `uv lock --upgrade-package webbpulse` and commit
+The token is short lived, so run the command again when `uv sync` reports a 401. To
+pick up a newer `webbpulse` release, run `uv lock --upgrade-package webbpulse` with the
+same two variables prefixed to it, and commit
 `uv.lock` in a pull request; CI and deploys install the lockfile as committed.
 
 ### Frontend

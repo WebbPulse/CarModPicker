@@ -49,10 +49,12 @@ usage: build_image.sh <domain> [tag]
           ECR repositories' immutable tag prefix expects.
 
 environment:
-  CODEARTIFACT_AUTH_TOKEN   required. Mint one with:
-      export CODEARTIFACT_AUTH_TOKEN="$(aws codeartifact get-authorization-token \
+  CODEARTIFACT_AUTH_TOKEN   required. Fetch it in the same command, never with
+                            a standalone export:
+      CODEARTIFACT_AUTH_TOKEN="$(aws codeartifact get-authorization-token \
         --domain webbpulse --domain-owner 432410731887 \
-        --region us-west-2 --query authorizationToken --output text)"
+        --region us-west-2 --query authorizationToken --output text)" \
+        scripts/build_image.sh media
   PLATFORM                  default linux/arm64, matching the architectures the
                             plan's section 3.3 gives the domain functions
   ENVIRONMENT               default staging, used to build the default repo name

@@ -19,14 +19,15 @@ Backend is nine Lambda container images from one tree (Python 3.13); frontend is
 
 Backend: `docker-compose up -d` (DynamoDB Local :8001, MinIO :9000), `python scripts/create_dynamo_tables.py`, `uvicorn app.main:app --reload --port 8000`.
 
-Images need a CodeArtifact token and an ECR login to the artifacts account:
+Images need a CodeArtifact token and an ECR login to the artifacts account. Fetch the token inside the build command, never with a standalone `export`:
 
 ```bash
-export CODEARTIFACT_AUTH_TOKEN="$(aws codeartifact get-authorization-token --domain webbpulse \
-  --domain-owner 432410731887 --region us-west-2 --query authorizationToken --output text)"
 aws ecr get-login-password --region us-west-2 | docker login --username AWS --password-stdin \
   432410731887.dkr.ecr.us-west-2.amazonaws.com
-scripts/build_image.sh media && scripts/run_image.sh media   # :8080 against DynamoDB Local
+CODEARTIFACT_AUTH_TOKEN="$(aws codeartifact get-authorization-token --domain webbpulse \
+  --domain-owner 432410731887 --region us-west-2 --query authorizationToken --output text)" \
+  scripts/build_image.sh media
+scripts/run_image.sh media   # :8080 against DynamoDB Local
 ```
 
 Frontend `npm ci` 401s without a token for the private `@webbpulse/*` packages. From the **repository root** (inside `frontend/` the CLI overwrites the tracked `frontend/.npmrc`):
