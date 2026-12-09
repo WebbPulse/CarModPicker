@@ -132,7 +132,10 @@ module "github_actions_role" {
       local.lambda_domain_function_arns,
       local.lambda_stream_consumer_function_arns,
     )
-    invoke_function_arns = local.lambda_domain_function_arns
+    invoke_function_arns = concat(
+      local.lambda_domain_function_arns,
+      [for api in module.lambda_api : api.alias_arn],
+    )
   }
 
   ecr_push = {
