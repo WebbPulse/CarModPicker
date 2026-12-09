@@ -70,8 +70,10 @@ jobs:
       artifact-name: carmodpicker-api
       source-paths: |
         backend/app
-      handler: app.main.app
-      import-target: app.main
+        backend/run.sh
+        backend/run_worker.sh
+      handler: run.sh
+      import-target: app.common.composition.api
       lockfile: backend/uv.lock
       upgrade-packages: webbpulse
       aws-region: us-west-2
