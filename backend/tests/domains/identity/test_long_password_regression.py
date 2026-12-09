@@ -17,7 +17,7 @@ any other password. Byte truncation is what keeps the hash identical to what any
 other implementation writes for the same input; trimming back to the last whole
 character would feed bcrypt different bytes.
 
-Row 13 of `docs/identity-adoption.md` deleted the four routers under `/api/auth`,
+Row 13 of the "CarModPicker identity adoption" Standupless document deleted the four routers under `/api/auth`,
 and the users domain follow up deleted `POST /api/users/` and the password change
 on `PUT /api/users/{user_id}`. No route in this application takes a password any
 more, so what is left here is the primitive: the hashing helpers that

@@ -207,7 +207,7 @@ def get_default_category_id(db_session: TestDatabase) -> UUID:
 def identity_context(subject: str) -> str:
     """The `x-amzn-request-context` header an authorizer produces for `subject`.
 
-    Row 13 of `docs/identity-adoption.md` deleted `POST /api/auth/token`, which
+    Row 13 of the "CarModPicker identity adoption" Standupless document deleted `POST /api/auth/token`, which
     is what this suite used to call to get a credential. There is no in-process
     replacement for it: the package's login is mounted only where the
     `IDENTITY_*` settings and a KMS signing key exist, and verifying an RS256

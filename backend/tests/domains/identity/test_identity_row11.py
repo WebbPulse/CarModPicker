@@ -1,6 +1,6 @@
 """Tests for resolving a caller from the authorizer's claims, where sub is the user id.
 
-Row 11 of `docs/identity-adoption.md`. Rows 8 and 9 put the identity access
+Row 11 of the "CarModPicker identity adoption" Standupless document. Rows 8 and 9 put the identity access
 token in front of fifteen `/api/auth` route keys at the gateway; this row is
 where `app/api/dependencies/auth.py` turns a verified token into a `DBUser`.
 Row 11 did that alongside the legacy HS256 session rather than instead of it;

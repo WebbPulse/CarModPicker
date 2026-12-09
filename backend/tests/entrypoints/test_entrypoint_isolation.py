@@ -117,7 +117,7 @@ def test_only_the_domains_that_verify_a_legacy_token_need_the_secret(
 ) -> None:
     """The least-privilege claim the split rests on, asserted rather than assumed.
 
-    After row 13 of `docs/identity-adoption.md` exactly one domain names
+    After row 13 of the "CarModPicker identity adoption" Standupless document exactly one domain names
     `SECRET_KEY`, and the inversion is the point of this test.
 
     Before row 13 seven domains named it, because `get_current_user` and its
@@ -155,7 +155,7 @@ def test_only_the_domains_that_verify_a_legacy_token_need_the_secret(
         assert probes[domain]["requires_secrets"] == expected, (
             f"{domain} declares {probes[domain]['requires_secrets']}, expected {expected}. "
             "After row 13 only `admin` reads SECRET_KEY, for the price alert "
-            "unsubscribe link. See docs/identity-adoption.md row 13."
+            "unsubscribe link. See row 13 of the 'CarModPicker identity adoption' Standupless document."
         )
 
 
