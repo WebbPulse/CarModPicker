@@ -208,6 +208,21 @@ locals {
     ])
   }
 
+  lambda_domain_identity_lookup_tables = {
+    users = ["totp-factors"]
+  }
+
+  dynamodb_identity_lookup_actions = [
+    "dynamodb:BatchGetItem",
+    "dynamodb:GetItem",
+  ]
+
+  lambda_domain_identity_lookup_arns = {
+    for name in keys(local.lambda_domains) : name => [
+      for table in lookup(local.lambda_domain_identity_lookup_tables, name, []) : module.identity.table_arns[table]
+    ]
+  }
+
   lambda_domain_environment = {
     for name, domain in local.lambda_domains : name => merge(
       {
@@ -340,6 +355,14 @@ resource "aws_iam_role_policy" "lambda_domain" {
           Effect   = "Allow"
           Action   = local.dynamodb_domain_read_actions
           Resource = local.lambda_domain_read_arns[each.key]
+        },
+      ] : [],
+      length(local.lambda_domain_identity_lookup_arns[each.key]) > 0 ? [
+        {
+          Sid      = "LookUpIdentityTables"
+          Effect   = "Allow"
+          Action   = local.dynamodb_identity_lookup_actions
+          Resource = local.lambda_domain_identity_lookup_arns[each.key]
         },
       ] : [],
       each.value.s3 ? [
