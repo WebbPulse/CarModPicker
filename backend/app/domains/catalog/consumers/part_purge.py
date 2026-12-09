@@ -12,6 +12,7 @@ import os
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 from uuid import UUID
 
+from app.common.db.dynamo.streams import stream_images
 from app.common.db.dynamo.tombstones import DELETED_ATTRIBUTE
 
 logger = logging.getLogger(__name__)
@@ -25,45 +26,13 @@ MESSAGE_VERSION = 1
 MESSAGE_KIND = "part-purge"
 
 
-def _plain(value: Any) -> Any:
-    """One attribute value out of a stream image's low level wire format.
-
-    The string, boolean, number and null forms are unwrapped; anything else is
-    returned untouched for the caller to reject.
-    """
-    if not isinstance(value, Mapping):
-        return value
-    if "S" in value:
-        return value["S"]
-    if "BOOL" in value:
-        return value["BOOL"]
-    if "N" in value:
-        return value["N"]
-    if "NULL" in value:
-        return None
-    return value
-
-
-def _images(record: Mapping[str, Any]) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
-    """`(new, old)` for one record, each `{}` when the record does not carry it."""
-    dynamodb = record.get("dynamodb")
-    if not isinstance(dynamodb, Mapping):
-        return {}, {}
-    new_image = dynamodb.get("NewImage")
-    old_image = dynamodb.get("OldImage")
-    return (
-        new_image if isinstance(new_image, Mapping) else {},
-        old_image if isinstance(old_image, Mapping) else {},
-    )
-
-
 def _tombstoned(image: Mapping[str, Any]) -> bool:
     """Whether an image carries the `deleted` flag.
 
     The flag is the state and `deleted_at` is only the audit trail, so the
     timestamp is deliberately not consulted.
     """
-    return bool(_plain(image.get(DELETED_ATTRIBUTE)))
+    return bool(image.get(DELETED_ATTRIBUTE))
 
 
 def part_id_from_record(record: Mapping[str, Any]) -> Optional[UUID]:
@@ -72,7 +41,7 @@ def part_id_from_record(record: Mapping[str, Any]) -> Optional[UUID]:
     An ordinary edit, an already-tombstoned row, a REMOVE and an unreadable id
     all answer `None`, because none of them is retryable.
     """
-    new_image, old_image = _images(record)
+    new_image, old_image = stream_images(record)
     if not new_image:
         return None
     if not _tombstoned(new_image):
@@ -80,7 +49,7 @@ def part_id_from_record(record: Mapping[str, Any]) -> Optional[UUID]:
     if _tombstoned(old_image):
         return None
 
-    part_id = _plain(new_image.get("id"))
+    part_id = new_image.get("id")
     if not isinstance(part_id, str):
         return None
     try:

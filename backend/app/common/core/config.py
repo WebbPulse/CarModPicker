@@ -74,7 +74,7 @@ class Settings(BaseServiceSettings):
         hostname = urlparse(self.FRONTEND_URL).hostname if self.FRONTEND_URL else None
         if hostname:
             return hostname
-        if not self.is_production:
+        if not self.is_deployed:
             return "localhost"
         if self.APP_ENVIRONMENT.lower() == "staging":
             return "staging.carmodpicker.com"
@@ -97,7 +97,7 @@ class Settings(BaseServiceSettings):
             if len(labels) == 3 and labels[0] == "www":
                 return [origin, f"{parsed.scheme}://{parsed.netloc[4:]}"]
             return [origin]
-        if not self.is_production:
+        if not self.is_deployed:
             return ["http://localhost:4000", "http://localhost:8000"]
         if self.APP_ENVIRONMENT.lower() == "staging":
             return ["https://staging.carmodpicker.com"]
@@ -115,7 +115,7 @@ class Settings(BaseServiceSettings):
         """
         if self.FRONTEND_URL:
             return self.FRONTEND_URL.strip().rstrip("/")
-        if not self.is_production:
+        if not self.is_deployed:
             return "http://localhost:4000"
         if self.APP_ENVIRONMENT.lower() == "staging":
             return "https://staging.carmodpicker.com"
@@ -130,7 +130,7 @@ class Settings(BaseServiceSettings):
         """
         if self.API_URL:
             return self.API_URL.strip().rstrip("/")
-        if not self.is_production:
+        if not self.is_deployed:
             return f"http://localhost:{self.PORT}"
         if self.APP_ENVIRONMENT.lower() == "staging":
             return "https://api.staging.carmodpicker.com"
@@ -296,14 +296,18 @@ class Settings(BaseServiceSettings):
         return self.DYNAMODB_TABLE_PREFIX or f"carmodpicker-{self.APP_ENVIRONMENT.lower()}"
 
     @property
-    def is_production(self) -> bool:
-        """True outside debug mode and the development environment."""
-        return not self.DEBUG and self.APP_ENVIRONMENT.lower() != "development"
+    def is_deployed(self) -> bool:
+        """True on a real deployment, staging or production, with debug mode off.
+
+        Hardening that staging must share with production branches on this.
+        `is_production`, inherited from the base, is true in production only.
+        """
+        return not self.DEBUG and self.environment in ("staging", "production")
 
     @property
     def secure_cookies(self) -> bool:
         """Whether cookies should carry the Secure flag (HTTPS only)."""
-        return self.is_production
+        return self.is_deployed
 
     EMAIL_ENABLED: bool = Field(
         default=False,

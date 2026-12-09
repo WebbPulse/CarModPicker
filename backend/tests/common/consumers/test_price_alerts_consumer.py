@@ -6,7 +6,7 @@ with only the SES transport faked.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 from uuid import UUID, uuid4
 
 import pytest
@@ -95,6 +95,8 @@ class FakeAlert:
         self.threshold_cents = threshold_cents
         self.last_fired_at = last_fired_at
         self.active = True
+        self.armed_at: Optional[datetime] = OBSERVED_AT - timedelta(days=1)
+        self.updated_at = OBSERVED_AT - timedelta(days=1)
 
 
 class FakeAlerts:
@@ -208,7 +210,7 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> List[Tuple[str, Any, Any, int, Any]
         calls.append((to_email, part, retailer, price_cents, alert))
         return True
 
-    monkeypatch.setattr("app.common.core.email.send_price_drop_alert_email", fake_send)
+    monkeypatch.setattr("app.domains.admin.services.price_drop_alert_email.send_price_drop_alert_email", fake_send)
     return calls
 
 
@@ -244,6 +246,19 @@ class TestDropDetection:
     def test_a_listing_with_no_price_is_not_a_drop(self) -> None:
         """A listing with no price is not a drop."""
         assert price_drop_from_record(stream_record(price_cents=None)) is None
+
+    def test_a_fractional_price_is_not_a_drop(self) -> None:
+        """A fractional number of cents is no price, never a truncated one."""
+        record = stream_record(price_cents=9_000, previous_cents=11_000)
+        record["dynamodb"]["NewImage"]["last_known_price_cents"] = {"N": "8999.5"}
+        assert price_drop_from_record(record) is None
+
+    def test_a_price_decoded_as_a_number_is_a_whole_int(self) -> None:
+        """The decoded `Decimal` price reaches the drop as a plain `int`."""
+        drop = price_drop_from_record(stream_record(price_cents=9_000, previous_cents=11_000))
+        assert drop is not None
+        assert drop.price_cents == 9_000
+        assert type(drop.price_cents) is int
 
     def test_an_unreadable_part_id_is_skipped_rather_than_failed(self) -> None:
         """An unreadable part id is skipped rather than failed, because no redelivery
@@ -421,7 +436,7 @@ class TestIdempotency:
             calls.append(to_email)
             return outcomes[len(calls) - 1]
 
-        monkeypatch.setattr("app.common.core.email.send_price_drop_alert_email", flaky_send)
+        monkeypatch.setattr("app.domains.admin.services.price_drop_alert_email.send_price_drop_alert_email", flaky_send)
         record = stream_record(part_id=part_id, retailer_id=retailer_id, previous_cents=15_000)
 
         handle({"Records": [record]}, repos)
@@ -481,17 +496,28 @@ class TestAgainstTheRealSendPath:
     unsubscribe token and the send request shape are all exercised.
     """
 
+    @pytest.fixture(autouse=True)
+    def _fresh_sender(self, dynamo_tables: Any) -> Iterator[None]:
+        """Count the send cap in moto's DynamoDB, and drop the injected sender afterwards."""
+        from app.common.email import reset_email_sender
+
+        yield
+        reset_email_sender()
+
     @staticmethod
     def enable_ses(monkeypatch: pytest.MonkeyPatch) -> FakeSesClient:
-        """Point the email module at a fake SES client and enable sending."""
-        from app.common.core import email as email_module
+        """Install the product's capped sender over a fake SES client."""
+        from webbpulse.email_cap import EmailSendCap
+
         from app.common.core.config import settings
+        from app.common.email import EMAIL_CAP_POLICY, build_email_sender, reset_email_sender
 
         client = FakeSesClient()
-        monkeypatch.setattr(email_module.boto3, "client", lambda *args, **kwargs: client)
         monkeypatch.setattr(settings, "EMAIL_ENABLED", True, raising=False)
         monkeypatch.setattr(settings, "EMAIL_FROM", "alerts@example.com", raising=False)
         monkeypatch.setattr(settings, "SECRET_KEY_SETTING", "test-signing-key-not-a-real-one")
+        cap = EmailSendCap(EMAIL_CAP_POLICY, prefix=settings.dynamodb_table_prefix, region_name="us-east-1")
+        reset_email_sender(build_email_sender(client, cap))
         return client
 
     def test_a_drop_reaches_ses_with_the_expected_request(self, monkeypatch: pytest.MonkeyPatch) -> None:

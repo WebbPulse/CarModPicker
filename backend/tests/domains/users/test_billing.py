@@ -350,6 +350,27 @@ def test_subscription_deleted_downgrades_by_customer(
     assert stored.subscription_status == "cancelled"
 
 
+def test_subscription_updated_resolves_expanded_customer(
+    client: TestClient, test_user: User, gateway: FakeGateway, stripe_env: None
+) -> None:
+    """A subscription event names its subscription by the object itself and reads an expanded customer."""
+    UserRepository().update_user(test_user.id, stripe_customer_id="cus_expanded")
+    gateway.subscriptions["sub_8"] = _subscription("sub_8", "cus_expanded", "active")
+
+    response = _deliver(
+        client,
+        "customer.subscription.updated",
+        {"id": "sub_8", "object": "subscription", "customer": {"id": "cus_expanded", "object": "customer"}},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["handled"] is True
+    assert gateway.retrieved == ["sub_8"]
+    stored = _reload(test_user)
+    assert stored.subscription_tier == "premium"
+    assert stored.stripe_customer_id == "cus_expanded"
+
+
 def test_payment_failed_reads_subscription_from_invoice_parent(
     client: TestClient, premium_test_user: User, gateway: FakeGateway, stripe_env: None
 ) -> None:

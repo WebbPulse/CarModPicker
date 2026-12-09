@@ -2,7 +2,8 @@
 locals {
   stream_consumer_dlqs = keys(local.dynamodb_stream_view_types)
 
-  work_queue_consumer_timeout = 29
+  work_queue_consumer_timeout   = var.lambda_api_event_sources_enabled ? local.lambda_api_worker_timeout : 29
+  work_queue_visibility_timeout = local.work_queue_consumer_timeout * 6
 
   work_queues = {
     part-purge = {
@@ -34,7 +35,7 @@ module "work_queue" {
 
   name = "${local.prefix}-${each.key}"
 
-  visibility_timeout_seconds = local.work_queue_consumer_timeout * 6
+  visibility_timeout_seconds = local.work_queue_visibility_timeout
   consumer_timeout_seconds   = local.work_queue_consumer_timeout
 }
 

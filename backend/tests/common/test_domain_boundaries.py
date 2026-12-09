@@ -15,12 +15,14 @@ COMPOSITION_ROOT = {
     COMMON_DIR / "composition" / "wiring.py",
     COMMON_DIR / "composition" / "app.py",
     COMMON_DIR / "composition" / "domains.py",
+    COMMON_DIR / "composition" / "worker.py",
 }
 
 LAZY_DOMAIN_HOSTS = {
     COMMON_DIR / "composition" / "domains.py": "the per-domain router loaders",
     COMMON_DIR / "composition" / "wiring.py": "the vehicles seeder",
     COMMON_DIR / "api" / "dependencies" / "identity_claims.py": "the identity settings builder",
+    COMMON_DIR / "composition" / "worker.py": "the worker's per-consumer target builders",
 }
 """The only files under `app/common` allowed to name a domain, and why. Each
 imports one domain inside a function body, so importing the module itself still

@@ -9,30 +9,49 @@ from app.common.api.schemas.auth import OAuthAccountRead
 from app.common.api.schemas.user import UserRead
 from app.common.core.logging import get_logger
 from app.common.db.dynamo.users import User as DBUser
+from app.domains.users.services.totp_status import active_totp_user_ids
 
 logger = get_logger()
 
 
 def user_read(user: DBUser, repos: Optional[Repositories] = None) -> UserRead:
-    """Build a UserRead with the user's linked OAuth accounts attached."""
-    repos = repos if repos is not None else get_repositories()
-    accounts = repos.oauth_accounts.list_by_user(user.id)
-    return UserRead.model_validate(user).model_copy(
-        update={"oauth_accounts": [OAuthAccountRead.model_validate(account) for account in accounts]}
-    )
+    """Build a UserRead with the user's linked OAuth accounts and live TOTP status.
+
+    Args:
+        user: The stored user.
+        repos: The repository bundle, or None for the bound one.
+
+    Returns:
+        The user as returned to its owner or an admin.
+    """
+    return user_reads([user], repos)[0]
 
 
 def user_reads(users: Iterable[DBUser], repos: Optional[Repositories] = None) -> List[UserRead]:
-    """Build UserReads for many users in one OAuth account lookup."""
+    """Build UserReads for many users with one OAuth lookup and one factor batch read.
+
+    `totp_enabled` comes from the identity package's factor store, never from the
+    users row, so it is true exactly when sign-in will challenge for a TOTP code.
+
+    Args:
+        users: The stored users, in the order the reads are wanted.
+        repos: The repository bundle, or None for the bound one.
+
+    Returns:
+        One read per user, in the same order.
+    """
     repos = repos if repos is not None else get_repositories()
     user_list = list(users)
-    accounts_by_user = repos.oauth_accounts.list_by_users([user.id for user in user_list])
+    user_ids = [user.id for user in user_list]
+    accounts_by_user = repos.oauth_accounts.list_by_users(user_ids)
+    totp_active = active_totp_user_ids(user_ids)
     return [
         UserRead.model_validate(user).model_copy(
             update={
                 "oauth_accounts": [
                     OAuthAccountRead.model_validate(account) for account in accounts_by_user.get(user.id, [])
-                ]
+                ],
+                "totp_enabled": user.id in totp_active,
             }
         )
         for user in user_list

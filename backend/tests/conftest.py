@@ -230,7 +230,7 @@ def identity_context(subject: str) -> str:
         "aud": "carmodpicker-test-api",
         "typ": "access",
         "iat": "1788938046",
-        "exp": "1788938646",
+        "exp": "4102444800",
         "jti": "976037a1ea4847da8a633b3338d61f65",
         "username": "test",
         "roles": "[]",
@@ -464,12 +464,20 @@ def _primary_keys_only(primary_keys_only: "list[CheckedKey]") -> "list[CheckedKe
 
 @pytest.fixture
 def dynamo_tables(monkeypatch: pytest.MonkeyPatch) -> Generator[Any, None, None]:
-    """Create every DynamoDB table under moto for one test and reset the clients around it."""
+    """Create every DynamoDB table under moto for one test and reset the clients around it.
+
+    Also the identity package's `totp-factors` table, because every full user read
+    asks it whether the user's TOTP factor is active.
+    """
     from moto import mock_aws
+    from webbpulse.identity import TOTP_FACTORS_TABLE
+    from webbpulse.identity.storage import TABLES as IDENTITY_TABLES
 
     from app.common.core.config import settings as app_settings
     from app.common.db.dynamo import client as dynamo_client
     from app.common.db.dynamo.tables import TABLES
+
+    totp_factors_spec = next(spec for spec in IDENTITY_TABLES if spec.logical_name == TOTP_FACTORS_TABLE)
 
     monkeypatch.setattr(app_settings, "AWS_REGION", "us-east-1")
     monkeypatch.setattr(app_settings, "DYNAMODB_TABLE_PREFIX", "test")
@@ -480,6 +488,7 @@ def dynamo_tables(monkeypatch: pytest.MonkeyPatch) -> Generator[Any, None, None]
         resource = dynamo_client.get_resource()
         for spec in TABLES:
             resource.create_table(**spec.create_table_request(dynamo_client.table_name(spec)))
+        resource.meta.client.create_table(**totp_factors_spec.create_table_request(app_settings.dynamodb_table_prefix))
         try:
             yield resource
         finally:

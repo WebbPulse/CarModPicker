@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 from uuid import UUID
+
+from app.common.db.dynamo.streams import stream_images
 
 logger = logging.getLogger(__name__)
 
@@ -57,41 +60,9 @@ class PriceDrop:
         )
 
 
-def _plain(value: Any) -> Any:
-    """One attribute value out of a stream image's low level wire format.
-
-    The string, number, null and boolean forms are unwrapped; anything else is
-    returned untouched for the caller to reject.
-    """
-    if not isinstance(value, Mapping):
-        return value
-    if "S" in value:
-        return value["S"]
-    if "N" in value:
-        return value["N"]
-    if "NULL" in value:
-        return None
-    if "BOOL" in value:
-        return value["BOOL"]
-    return value
-
-
-def _images(record: Mapping[str, Any]) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
-    """`(new, old)` for one record, each `{}` when the record does not carry it."""
-    dynamodb = record.get("dynamodb")
-    if not isinstance(dynamodb, Mapping):
-        return {}, {}
-    new_image = dynamodb.get("NewImage")
-    old_image = dynamodb.get("OldImage")
-    return (
-        new_image if isinstance(new_image, Mapping) else {},
-        old_image if isinstance(old_image, Mapping) else {},
-    )
-
-
 def _uuid(image: Mapping[str, Any], key: str) -> Optional[UUID]:
     """One UUID-valued attribute off an image, or `None` when unreadable."""
-    value = _plain(image.get(key))
+    value = image.get(key)
     if not isinstance(value, str):
         return None
     try:
@@ -104,10 +75,17 @@ def _price_cents(image: Mapping[str, Any]) -> Optional[int]:
     """`last_known_price_cents` off an image, or `None` when it has no price.
 
     A negative price is treated as no price, matching the capture path, which
-    only records an observation when `price_cents >= 0`.
+    only records an observation when `price_cents >= 0`. A fractional number
+    of cents is no price rather than a truncated one.
+
+    Args:
+        image: One decoded stream image.
+
+    Returns:
+        The price in whole cents, or `None`.
     """
-    value = _plain(image.get("last_known_price_cents"))
-    if value is None or isinstance(value, bool):
+    value = image.get("last_known_price_cents")
+    if not isinstance(value, Decimal) or value != value.to_integral_value():
         return None
     try:
         price = int(value)
@@ -122,7 +100,7 @@ def _observed_at(image: Mapping[str, Any]) -> Optional[datetime]:
     A naive value is read as UTC, matching the alert service, because crawler
     timestamps have historically arrived both ways.
     """
-    value = _plain(image.get("last_price_updated_at"))
+    value = image.get("last_price_updated_at")
     if not isinstance(value, str):
         return None
     try:
@@ -138,7 +116,7 @@ def price_drop_from_record(record: Mapping[str, Any]) -> Optional[PriceDrop]:
     `None` covers a REMOVE, an unchanged or raised price, and an unreadable
     image alike, because none of those is retryable.
     """
-    new_image, old_image = _images(record)
+    new_image, old_image = stream_images(record)
     if not new_image:
         return None
 
@@ -220,7 +198,7 @@ def _listing_id(record: Mapping[str, Any]) -> Optional[UUID]:
             listing_id = _uuid(keys, "id")
             if listing_id is not None:
                 return listing_id
-    new_image, old_image = _images(record)
+    new_image, old_image = stream_images(record)
     return _uuid(new_image, "id") or _uuid(old_image, "id")
 
 

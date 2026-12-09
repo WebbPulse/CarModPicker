@@ -2,7 +2,7 @@
 
 import hmac
 from datetime import timedelta
-from typing import Any, Optional
+from typing import Any, Final, Optional
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
@@ -25,9 +25,12 @@ from app.common.core.config import settings
 from app.common.db.dynamo.users import User as DBUser
 
 ALGORITHM = settings.JWT_ALGORITHM
+PRICE_ALERT_UNSUBSCRIBE_AUDIENCE: Final = "carmodpicker:price-alert-unsubscribe"
+_REQUIRED_UNSUBSCRIBE_CLAIMS: Final = ("aud", "exp", "sub")
 
 __all__ = [
     "ALGORITHM",
+    "PRICE_ALERT_UNSUBSCRIBE_AUDIENCE",
     "create_access_token",
     "decode_access_token",
     "get_current_active_user_optional",
@@ -74,11 +77,21 @@ def verify_password(plain_password: str, hashed_password_str: Optional[str]) -> 
 
 
 def create_access_token(data: dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
-    """Sign a short lived HS256 token with `SECRET_KEY`.
+    """Sign a price alert unsubscribe token with `SECRET_KEY`.
 
     Not a session token since row 13. The only caller is the one-click
-    unsubscribe link that `app/core/email.py` signs into price drop alert
-    emails, which no identity access token can replace.
+    unsubscribe link that `app/domains/admin/services/price_drop_alert_email.py`
+    signs into price drop alert emails, so every token carries `aud` set to
+    `PRICE_ALERT_UNSUBSCRIBE_AUDIENCE` and verifies nowhere that asks for
+    another audience.
+
+    Args:
+        data: The claims to sign, such as `sub` and `purpose`.
+        expires_delta: How long the token lives. Defaults to
+            `ACCESS_TOKEN_EXPIRE_MINUTES`.
+
+    Returns:
+        The signed HS256 JWT.
     """
     return create_token(
         data,
@@ -87,17 +100,37 @@ def create_access_token(data: dict[str, Any], expires_delta: Optional[timedelta]
             expires_delta if expires_delta is not None else timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         ),
         algorithm=ALGORITHM,
+        audience=PRICE_ALERT_UNSUBSCRIBE_AUDIENCE,
     )
 
 
 def decode_access_token(token: str) -> dict[str, Any]:
-    """Verify a token minted by `create_access_token` and return its claims.
+    """Verify a price alert unsubscribe token and return its claims.
 
-    Raises `webbpulse.security.ExpiredToken` or `InvalidToken`, both of which
-    are `TokenError`. The only caller since row 13 is the price alert
-    unsubscribe route; no resolver in this module decodes anything.
+    The only caller since row 13 is the price alert unsubscribe route; no
+    resolver in this module decodes anything. A token is accepted only when
+    its `aud` is `PRICE_ALERT_UNSUBSCRIBE_AUDIENCE` and it carries `aud`,
+    `exp` and `sub`, so a token signed with the same key for any other
+    purpose, or one minted before the audience existed, is refused.
+
+    Args:
+        token: The encoded JWT from the unsubscribe link.
+
+    Returns:
+        The verified claims.
+
+    Raises:
+        webbpulse.security.ExpiredToken: The token's `exp` has passed.
+        webbpulse.security.InvalidToken: The token is malformed, wrongly
+            signed, lacks a required claim or names another audience.
     """
-    return decode_token(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
+    return decode_token(
+        token,
+        settings.SECRET_KEY,
+        algorithms=[ALGORITHM],
+        audience=PRICE_ALERT_UNSUBSCRIBE_AUDIENCE,
+        require=_REQUIRED_UNSUBSCRIBE_CLAIMS,
+    )
 
 
 def _subject_from_request(request: Optional[Request]) -> str:

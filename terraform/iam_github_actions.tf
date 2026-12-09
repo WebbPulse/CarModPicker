@@ -1,3 +1,7 @@
+data "aws_kms_alias" "ssm" {
+  name = "alias/aws/ssm"
+}
+
 
 locals {
   artifacts_account_id = "432410731887"
@@ -24,6 +28,13 @@ locals {
     for domain in sort(local.lambda_domain_names) :
     "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${local.prefix}-${domain}"
   ]
+
+  lambda_api_deploy_function_arns = flatten([
+    for api in module.lambda_api : [
+      for name in sort(keys(api.deploy_targets)) :
+      "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${name}"
+    ]
+  ])
 
   lambda_stream_consumer_function_arns = [
     for name in sort(keys(local.lambda_stream_consumers_declared)) :
@@ -79,7 +90,7 @@ locals {
       {
         sid       = "E2EDecryptGateParameter"
         actions   = ["kms:Decrypt"]
-        resources = ["*"]
+        resources = [data.aws_kms_alias.ssm.target_key_arn]
         condition = {
           StringEquals = {
             "kms:ViaService" = ["ssm.${var.aws_region}.amazonaws.com"]
@@ -118,10 +129,14 @@ locals {
 
 module "github_actions_role" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/github-actions-role"
-  version = "~> 2.39"
+  version = "~> 2.51"
 
   role_name = "${local.prefix}-github-actions-deploy"
   subjects  = local.github_deploy_subjects
+
+  lambda_zip_deploy = local.lambda_api_enabled ? {
+    function_arns = local.lambda_api_deploy_function_arns
+  } : null
 
   lambda_image_deploy = {
     function_arns = concat(
@@ -167,6 +182,20 @@ module "github_actions_role" {
         actions   = ["s3:ListBucket"]
         resources = [local.lambda_artifact_bucket_arn]
       },
+    ],
+    [
+      for api in module.lambda_api : {
+        sid       = "LambdaApiReadArtifacts"
+        actions   = ["s3:GetObject", "s3:GetObjectVersion"]
+        resources = ["${local.lambda_artifact_bucket_arn}/lambda/${local.lambda_api_artifact_name}/*"]
+      }
+    ],
+    [
+      for api in module.lambda_api : {
+        sid       = "LambdaApiSmokeInvoke"
+        actions   = ["lambda:InvokeFunction"]
+        resources = [api.alias_arn]
+      }
     ],
     local.gate_policy_statements,
     local.e2e_signing_policy_statements,

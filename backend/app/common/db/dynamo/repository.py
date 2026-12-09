@@ -5,7 +5,7 @@ import json
 import time
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, Generic, Iterable, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Iterable, TypeVar, cast
 
 from boto3.dynamodb.conditions import Attr, ConditionBase, Key
 from botocore.exceptions import ClientError
@@ -142,8 +142,30 @@ def _chunks(values: list[Any], size: int) -> Iterable[list[Any]]:
         yield values[start : start + size]
 
 
+class ForbiddenAttribute(ValueError):
+    """A write named an attribute its repository must never persist."""
+
+    def __init__(self, table: str, attributes: Iterable[str]) -> None:
+        """Record the table and the forbidden attribute names, never their values.
+
+        Args:
+            table: The table the write was aimed at.
+            attributes: The forbidden attribute names the write carried.
+        """
+        self.table = table
+        self.attributes = tuple(sorted(attributes))
+        super().__init__(f"refusing to write {', '.join(self.attributes)} to {table}")
+
+
 class DynamoRepository(Generic[TModel]):
-    """Typed access to one table: reads, writes, pagination and transaction actions."""
+    """Typed access to one table: reads, writes, pagination and transaction actions.
+
+    `forbidden_attributes` names attributes no write through this repository may
+    carry. Every put, create, update and transaction action is checked against it
+    before any request is built, and a match raises `ForbiddenAttribute`.
+    """
+
+    forbidden_attributes: ClassVar[frozenset[str]] = frozenset()
 
     def __init__(self, model_cls: type[TModel], spec: TableSpec) -> None:
         """Bind this repository to a model class and the table spec it is stored in."""
@@ -191,8 +213,27 @@ class DynamoRepository(Generic[TModel]):
         return {name: item[name] for name in self.spec.key_attribute_names}
 
     def to_item(self, model: TModel) -> dict[str, Any]:
-        """Serialize `model` to a stored item, including derived attributes."""
-        return to_item(model, self.spec)
+        """Serialize `model` to a stored item, including derived attributes.
+
+        Raises:
+            ForbiddenAttribute: The item carries an attribute in `forbidden_attributes`.
+        """
+        item = to_item(model, self.spec)
+        self._refuse_forbidden(item)
+        return item
+
+    def _refuse_forbidden(self, attributes: Iterable[str]) -> None:
+        """Raise when any of `attributes` is one this repository must never write.
+
+        Args:
+            attributes: The attribute names a write is about to send.
+
+        Raises:
+            ForbiddenAttribute: At least one name is in `forbidden_attributes`.
+        """
+        named = self.forbidden_attributes.intersection(attributes)
+        if named:
+            raise ForbiddenAttribute(self.table_name, named)
 
     def from_item(self, item: dict[str, Any]) -> TModel:
         """Deserialize a stored item into this repository's model."""
@@ -274,6 +315,7 @@ class DynamoRepository(Generic[TModel]):
         A None value becomes a REMOVE, so the attribute is deleted rather than stored
         as a null.
         """
+        self._refuse_forbidden(changes)
         names: dict[str, str] = {}
         values: dict[str, Any] = {}
         sets: list[str] = []

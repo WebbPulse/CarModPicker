@@ -90,7 +90,7 @@ def access_claims(subject: str, **overrides: Any) -> dict[str, str]:
         "aud": AUDIENCE,
         "typ": "access",
         "iat": "1788938046",
-        "exp": "1788938646",
+        "exp": "4102444800",
         "jti": "976037a1ea4847da8a633b3338d61f65",
         "username": "whoever",
         "roles": "[]",
@@ -197,7 +197,7 @@ def test_both_shapes_coerce_to_the_same_claims() -> None:
     native = identity_claims(_request(native_context(subject)))
     gate = identity_claims(_request(gate_context(subject)))
     assert native is not None and gate is not None
-    assert native["exp"] == gate["exp"] == 1788938646
+    assert native["exp"] == gate["exp"] == 4102444800
     assert isinstance(native["exp"], int) and isinstance(gate["exp"], int)
     assert native["sub"] == gate["sub"] == subject
 
@@ -206,6 +206,14 @@ def test_a_request_with_no_authorizer_is_nobody_rather_than_an_error() -> None:
     """A request with no authorizer resolves to nobody rather than raising."""
     assert identity_subject(_request()) == ""
     assert identity_subject(_request(json.dumps({"http": {"sourceIp": "203.0.113.1"}}))) == ""
+
+
+@pytest.mark.parametrize("context", [native_context, gate_context])
+def test_expired_authorizer_claims_are_nobody(context: Any) -> None:
+    """Claims whose own `exp` has passed resolve to nobody, whichever authorizer shaped them."""
+    expired = context(str(uuid4()), exp=1788938646)
+    assert identity_claims(_request(expired)) is None
+    assert identity_subject(_request(expired)) == ""
 
 
 def test_an_unparseable_gate_payload_is_refused_rather_than_guessed() -> None:
@@ -401,7 +409,7 @@ def test_an_unsubscribe_token_is_not_a_session_for_the_user_it_names(
 ) -> None:
     """The concrete form of the risk above, with the real token this key still signs.
 
-    `app/core/email.py` mints a 30 day token whose `sub` is a price alert id and
+    `app/domains/admin/services/price_drop_alert_email.py` mints a 30 day token whose `sub` is a price alert id and
     whose purpose is `price_alert_unsubscribe`, and it is the one caller of
     `create_access_token` that outlived the legacy session. A resolver that
     still read HS256 would turn every unsubscribe link in every inbox into a

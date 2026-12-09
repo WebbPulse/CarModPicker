@@ -7,7 +7,7 @@ T02 surface: subscribe upsert, list-mine, deactivate.
 import logging
 import time
 from datetime import UTC, datetime, timedelta
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 from uuid import UUID
 
 from app.common.api.dependencies.repositories import get_repositories
@@ -18,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 ALERT_COOLDOWN = timedelta(hours=24)
 
+SuppressedVerdict = Literal["suppressed_stale", "suppressed_cooldown"]
+
 
 def create_or_update_alert(user_id: UUID, part_id: UUID, threshold_cents: int) -> PartPriceAlert:
     """Subscribe-or-update upsert keyed on (user_id, part_id).
@@ -26,9 +28,12 @@ def create_or_update_alert(user_id: UUID, part_id: UUID, threshold_cents: int) -
     """
     alerts = get_repositories().part_price_alerts
     existing = alerts.get_for_user_part(user_id, part_id)
+    now = utc_now()
     if existing is not None:
-        return alerts.update(existing.id, threshold_cents=threshold_cents, active=True, updated_at=utc_now())
-    return alerts.create(PartPriceAlert(user_id=user_id, part_id=part_id, threshold_cents=threshold_cents))
+        return alerts.update(existing.id, threshold_cents=threshold_cents, active=True, armed_at=now, updated_at=now)
+    return alerts.create(
+        PartPriceAlert(user_id=user_id, part_id=part_id, threshold_cents=threshold_cents, armed_at=now)
+    )
 
 
 def list_active_alerts_for_user(user_id: UUID) -> list[PartPriceAlert]:
@@ -59,7 +64,10 @@ def update_alert(
         changes["active"] = active
     if not changes:
         return alert
-    return get_repositories().part_price_alerts.update(alert.id, updated_at=utc_now(), **changes)
+    now = utc_now()
+    if threshold_cents is not None or active is True:
+        changes["armed_at"] = now
+    return get_repositories().part_price_alerts.update(alert.id, updated_at=now, **changes)
 
 
 def deactivate_alert(alert_id: UUID, user_id: UUID) -> bool:
@@ -91,6 +99,42 @@ def _ensure_aware(ts: datetime) -> datetime:
     return ts
 
 
+def _armed_at(alert: PartPriceAlert) -> datetime:
+    """Return when the alert last took its current form, as an aware datetime.
+
+    Args:
+        alert: The alert being evaluated.
+
+    Returns:
+        ``armed_at``, or ``updated_at`` for items written before ``armed_at`` existed.
+    """
+    return _ensure_aware(alert.armed_at or alert.updated_at)
+
+
+def _log_suppressed(
+    alert: PartPriceAlert, part_id: UUID, price_cents: int, verdict: SuppressedVerdict, start: float
+) -> None:
+    """Log an evaluation that sent nothing.
+
+    Args:
+        alert: The alert that was suppressed.
+        part_id: The part the observation is for.
+        price_cents: The observed price.
+        verdict: Why the alert was suppressed.
+        start: The ``time.monotonic()`` reading taken when evaluation began.
+    """
+    elapsed_ms = int((time.monotonic() - start) * 1000)
+    logger.info(
+        "price_alert_evaluated: alert_id=%s part_id=%s price_cents=%d threshold_cents=%d verdict=%s elapsed_ms=%d",
+        alert.id,
+        part_id,
+        price_cents,
+        alert.threshold_cents,
+        verdict,
+        elapsed_ms,
+    )
+
+
 def evaluate_alerts_for_listing(
     part_id: UUID,
     retailer_id: UUID,
@@ -103,7 +147,7 @@ def evaluate_alerts_for_listing(
     fire emails for those whose threshold is breached.
     Split plan row 25 moved the only caller. This is no longer invoked from
     """
-    from app.common.core import email as email_module
+    from app.domains.admin.services import price_drop_alert_email
 
     observed_at = _ensure_aware(observed_at)
 
@@ -128,18 +172,12 @@ def evaluate_alerts_for_listing(
     for alert in candidate_alerts:
         start = time.monotonic()
         try:
+            if observed_at < _armed_at(alert):
+                _log_suppressed(alert, part_id, price_cents, "suppressed_stale", start)
+                continue
+
             if alert.last_fired_at is not None and observed_at - _ensure_aware(alert.last_fired_at) < ALERT_COOLDOWN:
-                elapsed_ms = int((time.monotonic() - start) * 1000)
-                logger.info(
-                    "price_alert_evaluated: alert_id=%s part_id=%s "
-                    "price_cents=%d threshold_cents=%d verdict=suppressed_cooldown "
-                    "elapsed_ms=%d",
-                    alert.id,
-                    part_id,
-                    price_cents,
-                    alert.threshold_cents,
-                    elapsed_ms,
-                )
+                _log_suppressed(alert, part_id, price_cents, "suppressed_cooldown", start)
                 continue
 
             user = repos.users.get(alert.user_id)
@@ -151,7 +189,7 @@ def evaluate_alerts_for_listing(
                 )
                 continue
 
-            success = email_module.send_price_drop_alert_email(user.email, part, retailer, price_cents, alert)
+            success = price_drop_alert_email.send_price_drop_alert_email(user.email, part, retailer, price_cents, alert)
             logger.info(
                 "price_alert_email_sent: alert_id=%s user_id=%s success=%s",
                 alert.id,

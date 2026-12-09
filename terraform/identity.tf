@@ -16,7 +16,7 @@ locals {
 module "identity" {
   source = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/identity"
 
-  version = "~> 2.17"
+  version = "~> 2.48"
 
   name_prefix        = local.prefix
   issuer             = local.identity_issuer
@@ -32,8 +32,16 @@ module "identity" {
 
   users_stream_enabled   = true
   users_table_stream_arn = module.dynamodb.stream_arns["users"]
-  identity_function_name = module.lambda_domain["identity"].function_name
+  identity_function_name = var.lambda_api_event_sources_enabled ? local.lambda_api_worker_identity_purge_alias_arn : module.lambda_domain["identity"].function_name
   users_key_attribute    = "id"
+
+  users_stream_lwa_pass_through_enabled = !var.lambda_api_event_sources_enabled
+
+  additional_identity_roles = {
+    for key, role in {
+      worker = { role_name = local.lambda_api_worker_role_name, users_stream = true, grants = toset([]) }
+    } : key => role if var.lambda_api_event_sources_enabled
+  }
 
   point_in_time_recovery = true
 

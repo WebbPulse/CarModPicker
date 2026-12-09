@@ -11,6 +11,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 from uuid import UUID
 
 from app.common.db.dynamo.repository import ItemNotFound
+from app.common.db.dynamo.streams import stream_images
 from app.common.db.dynamo.tombstones import is_tombstoned
 
 logger = logging.getLogger(__name__)
@@ -20,48 +21,17 @@ PART_ENTITY_TYPE = "part"
 SEQUENCE_NUMBER = "sequenceNumber"
 
 
-def _plain(value: Any) -> Any:
-    """One attribute value out of a stream image's low level wire format.
-
-    Only the string, number and null forms this module reads are unwrapped;
-    anything else is returned untouched for the caller to reject.
-    """
-    if not isinstance(value, Mapping):
-        return value
-    if "S" in value:
-        return value["S"]
-    if "N" in value:
-        return value["N"]
-    if "NULL" in value:
-        return None
-    return value
-
-
-def _image(record: Mapping[str, Any]) -> Mapping[str, Any]:
-    """The image to read the entity off, new preferred over old.
-
-    INSERT and MODIFY carry `NewImage`, REMOVE only `OldImage`.
-    """
-    dynamodb = record.get("dynamodb")
-    if not isinstance(dynamodb, Mapping):
-        return {}
-    for key in ("NewImage", "OldImage"):
-        image = dynamodb.get(key)
-        if isinstance(image, Mapping) and image:
-            return image
-    return {}
-
-
 def part_id_from_record(record: Mapping[str, Any]) -> Optional[UUID]:
     """The part this record's vote is on, or `None` if it is not a part vote.
 
     `None` also covers a missing image and a malformed id, because none of those
     is retryable and failing would send a record to the dead letter queue.
     """
-    image = _image(record)
-    if _plain(image.get("entity_type")) != PART_ENTITY_TYPE:
+    new_image, old_image = stream_images(record)
+    image = new_image or old_image
+    if image.get("entity_type") != PART_ENTITY_TYPE:
         return None
-    entity_id = _plain(image.get("entity_id"))
+    entity_id = image.get("entity_id")
     if not isinstance(entity_id, str):
         return None
     try:

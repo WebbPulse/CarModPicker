@@ -20,6 +20,7 @@ EMAIL = "email"
 PROVIDER_ACCOUNT = "provider_account"
 USER_PROVIDER = "user_provider"
 CREDENTIAL_ID = "credential_id"
+LEGACY_TOTP_SEED = "totp_secret"
 
 
 def _not_tombstoned() -> Any:
@@ -56,7 +57,6 @@ class User(TimestampedDynamoModel):
     subscription_expires_at: datetime | None = None
     subscription_status: str = "active"
     stripe_customer_id: str | None = None
-    totp_enabled: bool = False
     session_expire_minutes: int | None = None
     instagram_url: str | None = None
     facebook_url: str | None = None
@@ -111,7 +111,14 @@ def run_unique_transaction(actions: list[dict[str, Any]], labels: list[str | Non
 
 
 class UserRepository(DynamoRepository[User]):
-    """User accounts, with username and email uniqueness held by reservation rows."""
+    """User accounts, with username and email uniqueness held by reservation rows.
+
+    A user row never holds a TOTP seed. The seed lives sealed in the identity
+    package's `totp-factors` table, so the legacy plaintext `totp_secret` attribute
+    is forbidden on every write.
+    """
+
+    forbidden_attributes = frozenset({LEGACY_TOTP_SEED})
 
     def __init__(self) -> None:
         """Bind to the users table."""

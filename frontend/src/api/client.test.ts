@@ -261,3 +261,126 @@ describe('client.ts — response shape', () => {
     expect(response.data).toEqual({ id: 5, name: 'Coilovers' });
   });
 });
+
+/** A fake identity provider whose refresh hands out the next token, or null. */
+interface FakeAuth {
+  getAccessToken: () => string | null;
+  refresh: ReturnType<typeof vi.fn<() => Promise<string | null>>>;
+}
+
+/**
+ * Mocks the identity client with a session holding `stale-token` whose refresh
+ * resolves `refreshed`, and returns the fake so a case can count refreshes.
+ */
+function mockSession(refreshed: string | null): FakeAuth {
+  let token: string | null = 'stale-token';
+  const auth: FakeAuth = {
+    getAccessToken: () => token,
+    refresh: vi.fn(() => {
+      token = refreshed;
+      return Promise.resolve(refreshed);
+    }),
+  };
+  vi.doMock('./identityClient', () => ({ getIdentityClient: () => auth }));
+  return auth;
+}
+
+/**
+ * Installs a fetch stub answering each call with the next response in turn,
+ * repeating the last one once the list runs out.
+ */
+function stubFetchSequence(responses: (() => Response)[]): Captured[] {
+  const calls: Captured[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: string, init?: RequestInit) => {
+      calls.push({ url: input, init: init ?? {} });
+      const next = responses[Math.min(calls.length, responses.length) - 1];
+      if (next === undefined) throw new Error('no response queued');
+      return Promise.resolve(next());
+    })
+  );
+  return calls;
+}
+
+const json = (status: number, body: unknown) => (): Response =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+
+describe('client.ts — authorizer denial', () => {
+  afterEach(() => {
+    vi.doUnmock('./identityClient');
+  });
+
+  it.each(['Forbidden', 'Unauthorized'])(
+    'refreshes and retries once on an authorizer 403 {"message":"%s"}',
+    async (message) => {
+      const auth = mockSession('fresh-token');
+      const calls = stubFetchSequence([
+        json(403, { message }),
+        json(200, { id: 1 }),
+      ]);
+      const { apiClient } = await import('./client');
+
+      const response = await apiClient.get<{ id: number }>('/users/me');
+
+      expect(response.data).toEqual({ id: 1 });
+      expect(auth.refresh).toHaveBeenCalledTimes(1);
+      expect(calls).toHaveLength(2);
+      expect(headerValue(calls[0]?.init ?? {}, 'authorization')).toBe(
+        'Bearer stale-token'
+      );
+      expect(headerValue(calls[1]?.init ?? {}, 'authorization')).toBe(
+        'Bearer fresh-token'
+      );
+    }
+  );
+
+  it('does not refresh on an application 403 carrying the error envelope', async () => {
+    const auth = mockSession('fresh-token');
+    const envelope = {
+      success: false,
+      status: 403,
+      message: 'Forbidden',
+      request_id: 'req-1',
+      error_code: 'FORBIDDEN',
+    };
+    const calls = stubFetchSequence([json(403, envelope)]);
+    const { apiClient, isApiErrorWithStatus } = await import('./client');
+
+    const error: unknown = await apiClient
+      .get('/admin/users')
+      .catch((caught: unknown) => caught);
+
+    expect(isApiErrorWithStatus(error)).toBe(true);
+    if (!isApiErrorWithStatus(error)) throw new Error('expected an ApiError');
+    expect(error.status).toBe(403);
+    expect(error.body).toEqual(envelope);
+    expect(auth.refresh).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+  });
+
+  it('does not loop when the retried request is denied again', async () => {
+    const auth = mockSession('fresh-token');
+    const calls = stubFetchSequence([json(403, { message: 'Forbidden' })]);
+    const { apiClient } = await import('./client');
+
+    await expect(apiClient.get('/users/me')).rejects.toThrow();
+
+    expect(auth.refresh).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('does not replay when the refresh finds no session', async () => {
+    const auth = mockSession(null);
+    const calls = stubFetchSequence([json(403, { message: 'Forbidden' })]);
+    const { apiClient } = await import('./client');
+
+    await expect(apiClient.get('/users/me')).rejects.toThrow();
+
+    expect(auth.refresh).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(1);
+  });
+});
