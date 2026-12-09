@@ -18,6 +18,7 @@ from app.domains.admin.consumers.price_alerts import (
     price_drop_from_record,
     process_records,
 )
+from tests.common.consumers.delivered import as_delivered
 
 OBSERVED_AT = datetime(2026, 9, 9, 12, 0, 0, tzinfo=UTC)
 
@@ -766,3 +767,59 @@ def test_price_drop_equality_is_by_value() -> None:
     assert PriceDrop(part_id, retailer_id, 9_000, OBSERVED_AT) == PriceDrop(part_id, retailer_id, 9_000, OBSERVED_AT)
     assert PriceDrop(part_id, retailer_id, 9_000, OBSERVED_AT) != PriceDrop(part_id, retailer_id, 8_000, OBSERVED_AT)
     assert PriceDrop(part_id, retailer_id, 9_000, OBSERVED_AT) != "not a drop"
+
+
+class TestDeliveredShape:
+    """Records shaped exactly as the event source mapping sends them."""
+
+    def test_a_partial_failure_reports_sequence_numbers_and_keeps_the_good_listing(self, sent: List[Any]) -> None:
+        """Failures name `dynamodb.SequenceNumber`, never `eventID`, and the good listing still mails."""
+        repos, part_id, retailer_id, _ = build_world()
+        bad_part_id = str(uuid4())
+        original = repos.part_price_alerts.active_at_or_below
+
+        def flaky(query_part_id: UUID, price_cents: int) -> List[FakeAlert]:
+            """Raise for one part id and delegate for the rest."""
+            if str(query_part_id) == bad_part_id:
+                raise RuntimeError("ProvisionedThroughputExceededException")
+            return original(query_part_id, price_cents)
+
+        repos.part_price_alerts.active_at_or_below = flaky  # type: ignore[method-assign]
+        bad_listing = str(uuid4())
+        records = [
+            as_delivered(
+                stream_record(part_id=part_id, retailer_id=retailer_id, previous_cents=15_000, sequence_number="100"),
+                "evt-a",
+            ),
+            as_delivered(
+                stream_record(
+                    listing_id=bad_listing,
+                    part_id=bad_part_id,
+                    retailer_id=retailer_id,
+                    previous_cents=15_000,
+                    sequence_number="200",
+                ),
+                "evt-b",
+            ),
+        ]
+
+        result = handle({"Records": records}, repos)
+
+        assert result == {"batchItemFailures": [{"itemIdentifier": "200"}]}
+        assert len(sent) == 1
+
+    def test_bool_and_map_attributes_arrive_with_the_drop(self, sent: List[Any]) -> None:
+        """A listing image carrying `BOOL` and `M` attributes decodes and still evaluates its drop."""
+        repos, part_id, retailer_id, _ = build_world()
+        record = stream_record(part_id=part_id, retailer_id=retailer_id, previous_cents=15_000, sequence_number="5")
+        image = record["dynamodb"]["NewImage"]
+        image["in_stock"] = {"BOOL": True}
+        image["shipping"] = {"M": {"free": {"BOOL": True}, "days": {"N": "3"}}}
+
+        drop = price_drop_from_record(record)
+        result = handle({"Records": [as_delivered(record, "evt-1")]}, repos)
+
+        assert drop is not None
+        assert drop.price_cents == 9_000
+        assert result == {"batchItemFailures": []}
+        assert len(sent) == 1
