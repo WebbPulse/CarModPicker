@@ -470,6 +470,7 @@ def dynamo_tables(monkeypatch: pytest.MonkeyPatch) -> Generator[Any, None, None]
     asks it whether the user's TOTP factor is active.
     """
     from moto import mock_aws
+    from webbpulse.dynamodb import create_tables
     from webbpulse.identity import TOTP_FACTORS_TABLE
     from webbpulse.identity.storage import TABLES as IDENTITY_TABLES
 
@@ -486,9 +487,13 @@ def dynamo_tables(monkeypatch: pytest.MonkeyPatch) -> Generator[Any, None, None]
     with mock_aws():
         dynamo_client.reset_clients()
         resource = dynamo_client.get_resource()
-        for spec in TABLES:
-            resource.create_table(**spec.create_table_request(dynamo_client.table_name(spec)))
-        resource.meta.client.create_table(**totp_factors_spec.create_table_request(app_settings.dynamodb_table_prefix))
+        create_tables(
+            resource.meta.client,
+            (*TABLES, totp_factors_spec),
+            app_settings.dynamodb_table_prefix,
+            wait=False,
+            allow_aws=True,
+        )
         try:
             yield resource
         finally:

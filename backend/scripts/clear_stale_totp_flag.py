@@ -282,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
         The process exit status.
     """
     args = parse_args(argv)
-    users = build_repository(USERS.suffix, args.prefix, args.endpoint_url, args.region)
+    users = build_repository(USERS.logical_name, args.prefix, args.endpoint_url, args.region)
     factors = build_repository(TOTP_FACTORS_TABLE, args.prefix, args.endpoint_url, args.region)
     summary = sweep(users, factors, apply=args.apply)
     report(summary, apply=args.apply)

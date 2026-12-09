@@ -45,10 +45,10 @@ def test_dynamodb_tables_json_covers_every_spec() -> None:
 
     exported = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
 
-    assert set(exported) == {spec.suffix for spec in TABLES}
+    assert set(exported) == {spec.logical_name for spec in TABLES}
     for spec in TABLES:
-        definition = exported[spec.suffix]
+        definition = exported[spec.logical_name]
         assert definition["hash_key"] == spec.partition_key.name
         assert {index["name"] for index in definition["global_secondary_indexes"]} == {
-            index.name for index in spec.indexes
+            index.name for index in spec.gsis
         }
