@@ -65,6 +65,12 @@ def _authorize_image_target(
             detail=f"Invalid entity_type. Allowed types: {', '.join(ALLOWED_ENTITY_TYPES)}",
         )
 
+    if entity_type == "car_generation" and not current_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only admins can upload images for cars",
+        )
+
     if not entity_id:
         return
 
@@ -81,11 +87,6 @@ def _authorize_image_target(
         if entity_id == current_user.id:
             entity_owned = True
     elif entity_type == "car_generation":
-        if not current_user.is_admin:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only admins can upload images for cars",
-            )
         entity_owned = True
     elif entity_type == "build_log_post":
         build_list = repos.build_lists.get(entity_id)
