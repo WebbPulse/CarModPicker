@@ -42,6 +42,20 @@ def resolve_to(monkeypatch: pytest.MonkeyPatch, mapping: dict[str, str]) -> None
     monkeypatch.setattr("app.domains.media.utils.remote_image_fetch.socket.getaddrinfo", fake)
 
 
+EMBEDDED_IPV4_FORMS = [
+    "::ffff:169.254.169.254",
+    "::ffff:127.0.0.1",
+    "64:ff9b::a9fe:a9fe",
+    "64:ff9b::7f00:1",
+    "64:ff9b:1::a00:5",
+    "2002:a9fe:a9fe::1",
+    "2002:7f00:1::1",
+    "2001:0:4136:e378:8000:63bf:80ff:fffe",
+    "2001:0:a9fe:a9fe:8000:63bf:3fd:fefe",
+    "::a9fe:a9fe",
+]
+
+
 class TestUrlGuards:
     """`assert_url_is_fetchable` rejects everything that is not public https."""
 
@@ -91,6 +105,25 @@ class TestUrlGuards:
         with pytest.raises(RemoteImageError):
             assert_url_is_fetchable("https://internal.example.com/a.jpg")
 
+    @pytest.mark.parametrize("address", EMBEDDED_IPV4_FORMS)
+    def test_embedded_ipv4_literals_rejected(self, address: str) -> None:
+        """Mapped, NAT64, 6to4, Teredo and compatible forms of a private v4 are refused as literals."""
+        with pytest.raises(RemoteImageError) as exc:
+            assert_url_is_fetchable(f"https://[{address}]/a.jpg")
+        assert "disallowed address" in str(exc.value.detail)
+
+    @pytest.mark.parametrize("address", EMBEDDED_IPV4_FORMS)
+    def test_hostname_resolving_to_embedded_ipv4_rejected(self, monkeypatch: pytest.MonkeyPatch, address: str) -> None:
+        """A hostname whose AAAA answer embeds a private v4 is refused."""
+
+        def fake(host: str, *args: Any, **kwargs: Any) -> list[tuple[int, int, int, str, tuple[str, int, int, int]]]:
+            return [(10, 1, 6, "", (address, 0, 0, 0))]
+
+        monkeypatch.setattr("app.domains.media.utils.remote_image_fetch.socket.getaddrinfo", fake)
+        with pytest.raises(RemoteImageError) as exc:
+            assert_url_is_fetchable("https://v6.example.com/a.jpg")
+        assert "disallowed address" in str(exc.value.detail)
+
     def test_public_host_allowed(self) -> None:
         """A public https host passes the guard without raising."""
         assert_url_is_fetchable("https://cdn.example.com/a.jpg")
@@ -108,14 +141,11 @@ class TestUrlGuards:
 
 
 def mount_transport(monkeypatch: pytest.MonkeyPatch, handler: Any) -> None:
-    """Make the module's httpx.Client answer from a mock transport."""
-    real_init = httpx.Client.__init__
-
-    def patched(self: httpx.Client, *args: Any, **kwargs: Any) -> None:
-        kwargs["transport"] = httpx.MockTransport(handler)
-        real_init(self, *args, **kwargs)
-
-    monkeypatch.setattr("app.domains.media.utils.remote_image_fetch.httpx.Client.__init__", patched)
+    """Make the connection layer under the pinned transport answer from a mock transport."""
+    monkeypatch.setattr(
+        "app.domains.media.utils.remote_image_fetch._transport_for_host",
+        lambda host: httpx.MockTransport(handler),
+    )
 
 
 def image_response(content: bytes = b"\xff\xd8\xff\xe0fake", content_type: str = "image/jpeg") -> httpx.Response:
@@ -226,7 +256,7 @@ class TestFetchRemoteImage:
         """A redirect pointing at a private IP is refused as a disallowed address."""
 
         def handler(request: httpx.Request) -> httpx.Response:
-            if request.url.host == "cdn.example.com":
+            if request.headers["host"] == "cdn.example.com":
                 return httpx.Response(302, headers={"location": "https://10.0.0.5/secret.jpg"})
             return image_response()
 
@@ -239,7 +269,7 @@ class TestFetchRemoteImage:
         """A redirect pointing at the metadata endpoint is refused as a disallowed address."""
 
         def handler(request: httpx.Request) -> httpx.Response:
-            if request.url.host == "cdn.example.com":
+            if request.headers["host"] == "cdn.example.com":
                 return httpx.Response(
                     302,
                     headers={"location": "https://169.254.169.254/latest/meta-data/iam/security-credentials/"},
@@ -294,6 +324,74 @@ class TestFetchRemoteImage:
         mount_transport(monkeypatch, handler)
         with pytest.raises(RemoteImageError):
             fetch_remote_image("https://169.254.169.254/latest/meta-data/")
+
+    def test_rebinding_second_answer_never_reached(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A host answering public then private is fetched from the checked public address only."""
+        answers = iter([PUBLIC_IP, "127.0.0.1", "127.0.0.1", "127.0.0.1"])
+
+        def rebinding(host: str, *args: Any, **kwargs: Any) -> list[tuple[int, int, int, str, tuple[str, int]]]:
+            return [(2, 1, 6, "", (next(answers), 0))]
+
+        monkeypatch.setattr("app.domains.media.utils.remote_image_fetch.socket.getaddrinfo", rebinding)
+        connected: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            connected.append(request)
+            return image_response()
+
+        mount_transport(monkeypatch, handler)
+        fetch_remote_image("https://rebind.example.com/a.jpg")
+        assert [request.url.host for request in connected] == [PUBLIC_IP]
+        assert connected[0].headers["host"] == "rebind.example.com"
+        assert connected[0].extensions["sni_hostname"] == "rebind.example.com"
+
+    def test_redirect_hop_is_resolved_and_pinned(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Each redirect hop connects to that hop's own checked address under its own hostname."""
+        resolve_to(monkeypatch, {"cdn2.example.com": "93.184.216.35"})
+        connected: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            connected.append(request)
+            if request.url.path == "/start.jpg":
+                return httpx.Response(302, headers={"location": "https://cdn2.example.com/final.jpg"})
+            return image_response()
+
+        mount_transport(monkeypatch, handler)
+        fetch_remote_image("https://cdn.example.com/start.jpg")
+        assert [(r.url.host, r.headers["host"]) for r in connected] == [
+            (PUBLIC_IP, "cdn.example.com"),
+            ("93.184.216.35", "cdn2.example.com"),
+        ]
+
+    def test_relative_redirect_keeps_original_host(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A relative Location resolves against the hostname, not the pinned address."""
+        connected: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            connected.append(request)
+            if request.url.path == "/start.jpg":
+                return httpx.Response(302, headers={"location": "/final.jpg"})
+            return image_response()
+
+        mount_transport(monkeypatch, handler)
+        fetch_remote_image("https://cdn.example.com/start.jpg")
+        assert [r.headers["host"] for r in connected] == ["cdn.example.com", "cdn.example.com"]
+        assert connected[1].extensions["sni_hostname"] == "cdn.example.com"
+
+    def test_redirect_to_host_rebinding_private_rejected(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A redirect to a hostname that resolves private is refused before connecting."""
+        resolve_to(monkeypatch, {"inner.example.com": "10.0.0.7"})
+        connected: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            connected.append(request.headers["host"])
+            return httpx.Response(302, headers={"location": "https://inner.example.com/x.jpg"})
+
+        mount_transport(monkeypatch, handler)
+        with pytest.raises(RemoteImageError) as exc:
+            fetch_remote_image("https://cdn.example.com/a.jpg")
+        assert "disallowed address" in str(exc.value.detail)
+        assert connected == ["cdn.example.com"]
 
     def test_http_url_never_connects(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """An http URL is refused by the guard before any request is sent."""
