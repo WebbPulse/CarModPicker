@@ -35,7 +35,7 @@ locals {
 
       ses = true
 
-      tables      = ["part_price_alerts"]
+      tables      = ["part_price_alerts", "rate-limits"]
       read_tables = ["parts", "retailers", "users"]
     }
 

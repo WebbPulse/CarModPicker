@@ -77,7 +77,7 @@ def create_access_token(data: dict[str, Any], expires_delta: Optional[timedelta]
     """Sign a short lived HS256 token with `SECRET_KEY`.
 
     Not a session token since row 13. The only caller is the one-click
-    unsubscribe link that `app/core/email.py` signs into price drop alert
+    unsubscribe link that `app/domains/admin/services/price_drop_alert_email.py` signs into price drop alert
     emails, which no identity access token can replace.
     """
     return create_token(
