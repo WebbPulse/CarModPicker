@@ -15,6 +15,10 @@ permissions:
   actions: read
   id-token: write
 
+concurrency:
+  group: e2e-${{ github.event.workflow_run.head_branch || github.ref_name }}-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
+
 jobs:
   staging:
     name: Suite (staging)
@@ -28,7 +32,7 @@ jobs:
     with:
       deploy-workflows: "Deploy Backend, Frontend Deploy"
       working-directory: backend
-      install-command: uv lock --upgrade-package webbpulse && uv sync --locked --group e2e
+      install-command: uv sync --locked --group e2e
       pytest-args: "--no-cov -n auto --dist loadgroup"
       codeartifact-domain: webbpulse
       terraform-workspaces: CarModPicker-staging
@@ -47,7 +51,7 @@ jobs:
     with:
       deploy-workflows: "Deploy Backend, Frontend Deploy"
       working-directory: backend
-      install-command: uv lock --upgrade-package webbpulse && uv sync --locked --group e2e
+      install-command: uv sync --locked --group e2e
       pytest-args: "--no-cov"
       codeartifact-domain: webbpulse
       terraform-workspaces: CarModPicker

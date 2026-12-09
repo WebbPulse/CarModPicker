@@ -5,10 +5,9 @@ on:
     inputs:
       fresh-dependencies:
         description: >-
-          Force a fresh dependency resolution instead of keying the layer on the
-          newest published webbpulse version. The images are pushed under their
-          own tag, so this rebuilds and redeploys even on a commit that is
-          already deployed.
+          Rebuild every domain image from the locked dependencies without the
+          layer cache. The images are pushed under their own tag, so this
+          rebuilds and redeploys even on a commit that is already deployed.
         type: boolean
         required: false
         default: false
@@ -46,7 +45,6 @@ jobs:
       unattributed: none
       smoke-user-agent: carmodpicker-deploy-smoke
       fresh-dependencies: ${{ inputs.fresh-dependencies || false }}
-      dependency-package: webbpulse
       codeartifact-domain: webbpulse
       codeartifact-repository: python
       additional-ecr-registries: "432410731887"
@@ -64,7 +62,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: WebbPulse/WebbPulse-Artifacts/.github/workflows/python-lambda-zip.yml@84fd30388f224ceecf8317646ce03856b98f29c2
+    uses: WebbPulse/WebbPulse-Artifacts/.github/workflows/python-lambda-zip.yml@a01e134c36e82ea338c6537fceec173edb9b6d71
     with:
       environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
       artifact-name: carmodpicker-api
@@ -73,9 +71,8 @@ jobs:
         backend/run.sh
         backend/run_worker.sh
       handler: run.sh
-      import-target: app.common.composition.api
+      import-targets: app.common.composition.api app.common.composition.worker
       lockfile: backend/uv.lock
-      upgrade-packages: webbpulse
       seed-bootstrap-key: lambda/carmodpicker-api/bootstrap.zip
       aws-region: us-west-2
 

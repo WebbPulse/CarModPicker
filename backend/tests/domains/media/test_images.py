@@ -178,6 +178,48 @@ class TestImages:
         )
         assert response.status_code == 403
 
+    @pytest.mark.parametrize("with_entity_id", [True, False])
+    def test_upload_image_car_generation_non_admin_forbidden(
+        self, client: TestClient, test_user: DBUser, db_session: Any, with_entity_id: bool
+    ) -> None:
+        """A non-admin is refused car_generation uploads whether or not an entity id is given."""
+        url = f"{settings.API_STR}/images/upload?entity_type=car_generation"
+        if with_entity_id:
+            url += f"&entity_id={create_car_in_db(db_session)['id']}"
+        files = {"file": ("test_image.png", create_test_image(), "image/png")}
+        with patch("app.domains.media.endpoints.images.storage_service.upload_image") as mock_upload:
+            response = client.post(
+                url, files=files, headers=get_auth_headers(get_auth_token(client, test_user.username))
+            )
+        assert response.status_code == 403
+        assert response.json()["message"] == "Only admins can upload images for cars"
+        mock_upload.assert_not_called()
+
+    @pytest.mark.parametrize("with_entity_id", [True, False])
+    def test_upload_image_car_generation_admin_allowed(
+        self, client: TestClient, test_admin_user: DBUser, db_session: Any, with_entity_id: bool
+    ) -> None:
+        """An admin may upload car_generation images with or without an entity id."""
+        url = f"{settings.API_STR}/images/upload?entity_type=car_generation"
+        if with_entity_id:
+            url += f"&entity_id={create_car_in_db(db_session)['id']}"
+        files = {"file": ("test_image.png", create_test_image(), "image/png")}
+        with (
+            patch(
+                "app.domains.media.endpoints.images.storage_service.upload_image",
+                return_value="car_generation/abcdef0123456789/img.png",
+            ),
+            patch(
+                "app.domains.media.endpoints.images.storage_service.get_presigned_url",
+                return_value="https://example.com/presigned",
+            ),
+        ):
+            response = client.post(
+                url, files=files, headers=get_auth_headers(get_auth_token(client, test_admin_user.username))
+            )
+        assert response.status_code == 200, response.text
+        assert response.json()["file_key"] == "car_generation/abcdef0123456789/img.png"
+
     def test_get_presigned_url_success(self, client: TestClient, test_user: DBUser) -> None:
         """Test getting a presigned URL for an image."""
         headers = get_auth_headers(get_auth_token(client, test_user.username))
@@ -799,7 +841,7 @@ class TestFetchImageFromUrl:
 
         headers = get_auth_headers(get_auth_token(client, test_user.username))
         with (
-            patch("app.domains.media.endpoints.images.assert_url_is_fetchable"),
+            patch("app.domains.media.endpoints.images.check_source_url"),
             patch("app.domains.media.endpoints.images.fetch_remote_image") as mock_fetch,
         ):
             mock_fetch.side_effect = RemoteImageError("Unsupported image content type: text/html")
@@ -820,7 +862,7 @@ class TestFetchImageFromUrl:
 
         headers = get_auth_headers(get_auth_token(client, test_user.username))
         with (
-            patch("app.domains.media.endpoints.images.assert_url_is_fetchable"),
+            patch("app.domains.media.endpoints.images.check_source_url"),
             patch("app.domains.media.endpoints.images.fetch_remote_image") as mock_fetch,
         ):
             mock_fetch.side_effect = RemoteImageError(
@@ -841,7 +883,7 @@ class TestFetchImageFromUrl:
         """A public https image is fetched server side and stored through the normal pipeline."""
         headers = get_auth_headers(get_auth_token(client, test_user.username))
         with (
-            patch("app.domains.media.endpoints.images.assert_url_is_fetchable"),
+            patch("app.domains.media.endpoints.images.check_source_url"),
             patch("app.domains.media.endpoints.images.fetch_remote_image", return_value=(png_bytes(), "png")),
             patch(
                 "app.domains.media.endpoints.images.storage_service.upload_image",
@@ -879,3 +921,45 @@ class TestFetchImageFromUrl:
             headers=headers,
         )
         assert response.status_code == 403
+
+    @pytest.mark.parametrize("with_entity_id", [True, False])
+    def test_car_generation_non_admin_forbidden(
+        self, client: TestClient, test_user: DBUser, db_session: Any, with_entity_id: bool
+    ) -> None:
+        """A non-admin cannot fetch a car_generation image whether or not an entity id is given."""
+        body: Dict[str, str] = {"source_url": "https://cdn.example.com/car.jpg", "entity_type": "car_generation"}
+        if with_entity_id:
+            body["entity_id"] = str(create_car_in_db(db_session)["id"])
+        with patch("app.domains.media.endpoints.images.fetch_remote_image") as mock_fetch:
+            response = client.post(
+                self.URL, json=body, headers=get_auth_headers(get_auth_token(client, test_user.username))
+            )
+        assert response.status_code == 403
+        assert response.json()["message"] == "Only admins can upload images for cars"
+        mock_fetch.assert_not_called()
+
+    @pytest.mark.parametrize("with_entity_id", [True, False])
+    def test_car_generation_admin_allowed(
+        self, client: TestClient, test_admin_user: DBUser, db_session: Any, with_entity_id: bool
+    ) -> None:
+        """An admin may fetch a car_generation image with or without an entity id."""
+        body: Dict[str, str] = {"source_url": "https://cdn.example.com/car.jpg", "entity_type": "car_generation"}
+        if with_entity_id:
+            body["entity_id"] = str(create_car_in_db(db_session)["id"])
+        with (
+            patch("app.domains.media.endpoints.images.check_source_url"),
+            patch("app.domains.media.endpoints.images.fetch_remote_image", return_value=(png_bytes(), "png")),
+            patch(
+                "app.domains.media.endpoints.images.storage_service.upload_image",
+                return_value="car_generation/abcdef0123456789/img.png",
+            ),
+            patch(
+                "app.domains.media.endpoints.images.storage_service.get_presigned_url",
+                return_value="https://example.com/presigned",
+            ),
+        ):
+            response = client.post(
+                self.URL, json=body, headers=get_auth_headers(get_auth_token(client, test_admin_user.username))
+            )
+        assert response.status_code == 200, response.text
+        assert response.json()["file_key"] == "car_generation/abcdef0123456789/img.png"

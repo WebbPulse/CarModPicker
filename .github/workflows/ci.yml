@@ -15,6 +15,7 @@ jobs:
   changes:
     name: Detect changed components
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
@@ -22,7 +23,7 @@ jobs:
       scripts: ${{ steps.filter.outputs.scripts }}
       playwright: ${{ steps.filter.outputs.playwright }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
@@ -39,6 +40,7 @@ jobs:
               - '.github/workflows/ci.yml'
             scripts:
               - 'scripts/**'
+              - '.github/requirements/scripts-tests.txt'
               - '.github/workflows/ci.yml'
             playwright:
               - 'frontend/**'
@@ -50,25 +52,33 @@ jobs:
     needs: changes
     if: needs.changes.outputs.scripts == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.12.10"
           python-version: "3.13"
 
+      - name: Install the hash-pinned test requirements
+        run: |
+          set -euo pipefail
+          uv venv .venv
+          uv pip install --require-hashes -r .github/requirements/scripts-tests.txt
+
       - name: Test the route key resolver
-        run: uv run --no-project --with pytest python -m pytest scripts/test_expected_route_key.py -q
+        run: .venv/bin/python -m pytest scripts/test_expected_route_key.py -q
 
       - name: Test the identity smoke expectations
-        run: uv run --no-project --with pytest python -m pytest scripts/test_identity_smoke.py -q
+        run: .venv/bin/python -m pytest scripts/test_identity_smoke.py -q
 
   affected:
     name: Resolve the affected domains
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -77,7 +87,7 @@ jobs:
       reason: ${{ steps.affected.outputs.reason }}
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -108,7 +118,6 @@ jobs:
       working-directory: backend
       install-command: >-
         uv lock --check &&
-        uv lock --upgrade-package webbpulse &&
         uv sync --locked &&
         uv run --no-sync python -c
         'import importlib.metadata as m; print("webbpulse", m.version("webbpulse"))'
@@ -150,7 +159,7 @@ jobs:
       node-version: "22"
       working-directory: frontend
       install-command: |
-        npm ci && npm update $(node -p "const p=require('./package.json');Object.keys({...p.dependencies,...p.devDependencies}).filter(n=>n.startsWith('@webbpulse/')).join(' ')") && { npm ls --depth=0 2>/dev/null | grep @webbpulse || true; }
+        npm ci
       lint-command: npm run lint
       format-check-command: npm run format:check
       typecheck-command: ""
@@ -183,13 +192,14 @@ jobs:
     needs: changes
     if: needs.changes.outputs.chrome-extension == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "22"
           cache: "npm"
@@ -224,7 +234,7 @@ jobs:
         run: node scripts/check-host-permissions.js
 
       - name: Upload built extension as artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: chrome-extension-dist-${{ github.sha }}
           path: chrome-extension/dist/
@@ -243,7 +253,6 @@ jobs:
       working-directory: backend
       install-command: >-
         uv lock --check &&
-        uv lock --upgrade-package webbpulse &&
         uv sync --locked --group e2e &&
         uv run --no-sync python -c "import importlib.metadata as m; print('webbpulse', m.version('webbpulse'))"
       pytest-args: "-o addopts="
@@ -254,7 +263,7 @@ jobs:
       frontend-directory: frontend
       frontend-build-env-json: >-
         {"VITE_API_URL": "http://127.0.0.1:8000"}
-      preview-command: npx vite preview --host 127.0.0.1 --port 5173
+      preview-command: npx --no-install vite preview --host 127.0.0.1 --port 5173
       web-base-url: http://127.0.0.1:5173
       backend-env-json: >-
         {
@@ -311,9 +320,16 @@ jobs:
       role-to-assume: ${{ vars.CI_AWS_ROLE_ARN }}
       codeartifact-domain-owner: ${{ vars.CODEARTIFACT_DOMAIN_OWNER }}
 
+  workflow-lint:
+    name: Workflow lint
+    permissions:
+      contents: read
+    uses: WebbPulse/.github/.github/workflows/workflow-lint.yml@v3
+
   all-checks-passed:
     name: all-checks-passed
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs:
       - changes
       - affected
@@ -322,6 +338,7 @@ jobs:
       - playwright
       - chrome-extension
       - scripts
+      - workflow-lint
     if: always()
     steps:
       - name: Fail unless every upstream job succeeded or was skipped

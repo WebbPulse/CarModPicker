@@ -56,10 +56,10 @@ environment:
 
 Build the image first:
 
-  export CODEARTIFACT_AUTH_TOKEN="$(aws codeartifact get-authorization-token \
+  CODEARTIFACT_AUTH_TOKEN="$(aws codeartifact get-authorization-token \
     --domain webbpulse --domain-owner 432410731887 \
-    --region us-west-2 --query authorizationToken --output text)"
-  scripts/build_image.sh media
+    --region us-west-2 --query authorizationToken --output text)" \
+    scripts/build_image.sh media
 
 Then, in another shell:
 

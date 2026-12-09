@@ -17,7 +17,6 @@ import boto3
 from botocore.config import Config as BotoConfig
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import HTTPException, UploadFile, status
-from PIL import Image
 from webbpulse.storage import MAX_EXPIRES_IN, S3Presigner, presigned_get
 
 from app.common.core.config import settings
@@ -121,6 +120,8 @@ class StorageService:
 
     def _validate_file(self, file: UploadFile) -> tuple[str, bytes]:
         """Validate uploaded file for security."""
+        from PIL import Image
+
         file_content = file.file.read()
         file.file.seek(0)
 
@@ -182,6 +183,8 @@ class StorageService:
         The image is cropped to the center square of the original image,
         then resized to the target size.
         """
+        from PIL import Image
+
         try:
             image = Image.open(BytesIO(file_content))
 

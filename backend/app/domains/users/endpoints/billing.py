@@ -1,9 +1,8 @@
 """Stripe billing routes: checkout, the customer portal and the webhook receiver."""
 
 import logging
-from typing import Any, NoReturn
+from typing import TYPE_CHECKING, Any, NoReturn
 
-import stripe
 from fastapi import APIRouter, Depends, Header, Request, status
 from starlette.concurrency import run_in_threadpool
 from webbpulse.dynamodb import IdempotencyStore
@@ -30,6 +29,9 @@ from app.domains.users.services.billing_service import (
     start_checkout,
     user_has_active_premium,
 )
+
+if TYPE_CHECKING:  # pragma: no cover
+    import stripe
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +61,7 @@ def _raise_not_configured(error: StripeNotConfigured) -> NoReturn:
     )
 
 
-def _raise_stripe_error(error: stripe.StripeError) -> NoReturn:
+def _raise_stripe_error(error: "stripe.StripeError") -> NoReturn:
     """Answer 502 when Stripe refuses or fails a call."""
     logger.error("Stripe call failed: %s", type(error).__name__)
     ResponsePatterns.raise_http_exception(
@@ -94,6 +96,8 @@ def create_checkout_session(
             "You already have an active premium subscription",
             error_code="ALREADY_PREMIUM",
         )
+    import stripe
+
     gateway = gateway_factory(_settings_or_503())
     try:
         url = start_checkout(current_user, repos.users, gateway)
@@ -125,6 +129,8 @@ def create_portal_session(
             "There is no billing account to manage yet",
             error_code="NO_BILLING_ACCOUNT",
         )
+    import stripe
+
     gateway = gateway_factory(_settings_or_503())
     try:
         url = gateway.create_portal_session(customer_id=current_user.stripe_customer_id, return_url=portal_return_url())

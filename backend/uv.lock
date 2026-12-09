@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -383,7 +383,7 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "uuid6" },
     { name = "webauthn" },
-    { name = "webbpulse", extra = ["aws-otel", "dynamodb", "fastapi", "identity", "oauth", "otel", "passkeys", "security", "stripe"] },
+    { name = "webbpulse", extra = ["aws-otel", "dynamodb", "fastapi", "identity", "oauth", "otel", "passkeys", "safe-http", "security", "stripe"] },
 ]
 
 [package.dev-dependencies]
@@ -409,7 +409,7 @@ e2e = [
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
     { name = "pytest-xdist" },
-    { name = "webbpulse", extra = ["dynamodb", "e2e", "fastapi", "identity", "oauth", "passkeys", "security", "stripe"] },
+    { name = "webbpulse", extra = ["dynamodb", "e2e", "fastapi", "identity", "oauth", "passkeys", "safe-http", "security", "stripe"] },
 ]
 
 [package.metadata]
@@ -435,7 +435,7 @@ requires-dist = [
     { name = "typing-extensions", specifier = ">=4.16.0" },
     { name = "uuid6", specifier = ">=2025.0.1" },
     { name = "webauthn", specifier = ">=3.0.1" },
-    { name = "webbpulse", extras = ["fastapi", "otel", "dynamodb", "aws-otel", "security", "identity", "oauth", "passkeys", "stripe"], specifier = ">=0.119.0,<1", index = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/" },
+    { name = "webbpulse", extras = ["fastapi", "otel", "dynamodb", "aws-otel", "security", "identity", "oauth", "passkeys", "stripe", "safe-http"], specifier = ">=0.121.0,<1", index = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/" },
 ]
 
 [package.metadata.requires-dev]
@@ -461,7 +461,7 @@ e2e = [
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
-    { name = "webbpulse", extras = ["e2e", "fastapi", "dynamodb", "identity", "oauth", "passkeys", "security", "stripe"], specifier = ">=0.119.0,<1", index = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/" },
+    { name = "webbpulse", extras = ["e2e", "fastapi", "dynamodb", "identity", "oauth", "passkeys", "security", "stripe", "safe-http"], specifier = ">=0.121.0,<1", index = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/" },
 ]
 
 [[package]]
@@ -3530,15 +3530,15 @@ wheels = [
 
 [[package]]
 name = "webbpulse"
-version = "0.119.0"
+version = "0.121.0"
 source = { registry = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/" }
 dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
 ]
-sdist = { url = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/webbpulse/0.119.0/webbpulse-0.119.0.tar.gz", hash = "sha512:65d9024bb51466fd112b25db5530928f5e6e61107fa9affd9d37f4c6cc6dd8453852c2586ec1ed5b0664582ae1751417de9dc9d336192dffc4abac0fa6f2f05c", size = 647101, upload-time = "2026-12-09T05:56:15.831Z" }
+sdist = { url = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/webbpulse/0.121.0/webbpulse-0.121.0.tar.gz", hash = "sha512:9a527f37cfb0d126fe76ada1efd803dd00e77924407f8224cbb5f016037adeade0217247752e9c9ea831b3f95c9009bb0f21515b00a19fa36ef4ff598d0dd62f", size = 656343, upload-time = "2026-12-09T06:35:54.027Z" }
 wheels = [
-    { url = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/webbpulse/0.119.0/webbpulse-0.119.0-py3-none-any.whl", hash = "sha512:b6cc0d5cb4e8211b12d964802c607d2cae0bdad5a9c5557d2501f0c11ff726121370cae4bc156a02417de14f906e5625f0874ad045ee410a0a0cb60432d87462", size = 706981, upload-time = "2026-12-09T05:56:15.45Z" },
+    { url = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/webbpulse/0.121.0/webbpulse-0.121.0-py3-none-any.whl", hash = "sha512:308784c6082d9b5646566956638d794839bf1ac944b03a1d88b0dde4d7b3c012f599c2b177e1425a3d8f542e464d456968d198dcbad6ee0781f96a22d5873f85", size = 716759, upload-time = "2026-12-09T06:35:53.718Z" },
 ]
 
 [package.optional-dependencies]
@@ -3578,6 +3578,11 @@ otel = [
 ]
 passkeys = [
     { name = "webauthn" },
+]
+safe-http = [
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "starlette" },
 ]
 security = [
     { name = "bcrypt" },
