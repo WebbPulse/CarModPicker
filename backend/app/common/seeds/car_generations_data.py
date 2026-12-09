@@ -1,7 +1,8 @@
 """The car generation seed data, loaded from `car_generations_seed/`.
 
 Edit the per-make JSON rather than this module; `init_cars` reconciles it on the
-next boot. `CAR_GENERATIONS` is `lru_cache`d, so callers must not mutate it.
+next local boot, and in Lambda when the next apply invokes the worker's seed task.
+`CAR_GENERATIONS` is `lru_cache`d, so callers must not mutate it.
 """
 
 from __future__ import annotations

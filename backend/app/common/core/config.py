@@ -243,7 +243,10 @@ class Settings(BaseServiceSettings):
     APP_ENVIRONMENT: str = "development"
     RUN_STARTUP_TASKS: bool = Field(
         default=True,
-        description="Run lifespan startup work (car generation seed, orphan job sweep). Lambda sets this false.",
+        description=(
+            "Run lifespan startup work (car generation seed, orphan job sweep). Every Lambda sets "
+            "this false; the worker's seed-car-generations task seeds there when the data changes."
+        ),
     )
 
     IDENTITY_ISSUER: str = Field(
