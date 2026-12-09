@@ -1,8 +1,3 @@
-data "aws_kms_alias" "ssm" {
-  name = "alias/aws/ssm"
-}
-
-
 locals {
   artifacts_account_id = "432410731887"
 
@@ -77,29 +72,6 @@ locals {
 }
 
 locals {
-  gate_policy_statements = [
-    for statement in [
-      {
-        sid     = "GateParameterRead"
-        actions = ["ssm:GetParameter"]
-        resources = [
-          one(module.staging_access_gate[*].origin_verify_ssm_parameter_arn),
-          one(module.staging_access_gate[*].signing_key_ssm_parameter_arn),
-        ]
-      },
-      {
-        sid       = "E2EDecryptGateParameter"
-        actions   = ["kms:Decrypt"]
-        resources = [data.aws_kms_alias.ssm.target_key_arn]
-        condition = {
-          StringEquals = {
-            "kms:ViaService" = ["ssm.${var.aws_region}.amazonaws.com"]
-          }
-        }
-      },
-    ] : statement if local.staging_gate_enabled
-  ]
-
   e2e_signing_policy_statements = [
     for statement in [
       {
@@ -197,7 +169,7 @@ module "github_actions_role" {
         resources = [api.alias_arn]
       }
     ],
-    local.gate_policy_statements,
+    flatten(module.staging_access_gate[*].ci_reader_policy_statements),
     local.e2e_signing_policy_statements,
     local.codeartifact_read_policy_statements,
   )
