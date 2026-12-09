@@ -409,7 +409,7 @@ def test_an_unsubscribe_token_is_not_a_session_for_the_user_it_names(
 ) -> None:
     """The concrete form of the risk above, with the real token this key still signs.
 
-    `app/core/email.py` mints a 30 day token whose `sub` is a price alert id and
+    `app/domains/admin/services/price_drop_alert_email.py` mints a 30 day token whose `sub` is a price alert id and
     whose purpose is `price_alert_unsubscribe`, and it is the one caller of
     `create_access_token` that outlived the legacy session. A resolver that
     still read HS256 would turn every unsubscribe link in every inbox into a

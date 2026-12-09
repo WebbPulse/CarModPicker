@@ -103,7 +103,7 @@ def evaluate_alerts_for_listing(
     fire emails for those whose threshold is breached.
     Split plan row 25 moved the only caller. This is no longer invoked from
     """
-    from app.common.core import email as email_module
+    from app.domains.admin.services import price_drop_alert_email
 
     observed_at = _ensure_aware(observed_at)
 
@@ -151,7 +151,7 @@ def evaluate_alerts_for_listing(
                 )
                 continue
 
-            success = email_module.send_price_drop_alert_email(user.email, part, retailer, price_cents, alert)
+            success = price_drop_alert_email.send_price_drop_alert_email(user.email, part, retailer, price_cents, alert)
             logger.info(
                 "price_alert_email_sent: alert_id=%s user_id=%s success=%s",
                 alert.id,
