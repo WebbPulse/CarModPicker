@@ -155,12 +155,78 @@ locals {
     module.identity.identity_environment,
   )
 
+  lambda_api_alias = "live"
+
+  lambda_api_identity_purge_alias = "identity-purge"
+
+  lambda_api_worker_consumers = [
+    "catalog-votes-consumer",
+    "admin-price-alerts-consumer",
+    "catalog-part-purge-consumer",
+    "users-delete-consumer",
+    "identity-user-purge",
+  ]
+
+  lambda_api_worker_routes = [
+    {
+      source_arn = module.dynamodb.stream_arns["votes"]
+      consumer   = "catalog-votes-consumer"
+      alias      = null
+    },
+    {
+      source_arn = module.dynamodb.stream_arns["part_listings"]
+      consumer   = "admin-price-alerts-consumer"
+      alias      = null
+    },
+    {
+      source_arn = module.dynamodb.stream_arns["parts"]
+      consumer   = "catalog-part-purge-consumer"
+      alias      = null
+    },
+    {
+      source_arn = module.work_queue["part-purge"].queue_arn
+      consumer   = "catalog-part-purge-consumer"
+      alias      = null
+    },
+    {
+      source_arn = module.work_queue["user-delete"].queue_arn
+      consumer   = "users-delete-consumer"
+      alias      = null
+    },
+    {
+      source_arn = module.dynamodb.stream_arns["users"]
+      consumer   = "users-delete-consumer"
+      alias      = local.lambda_api_alias
+    },
+    {
+      source_arn = module.dynamodb.stream_arns["users"]
+      consumer   = "identity-user-purge"
+      alias      = local.lambda_api_identity_purge_alias
+    },
+  ]
+
+  lambda_api_worker_routes_json = jsonencode([
+    for route in local.lambda_api_worker_routes :
+    merge(
+      { source_arn = route.source_arn, consumer = route.consumer },
+      route.alias == null ? {} : { alias = route.alias },
+    )
+  ])
+
+  lambda_api_worker_route_keys = [for route in local.lambda_api_worker_routes : "${route.source_arn} ${coalesce(route.alias, "-")}"]
+
+  lambda_api_worker_route_sources = distinct([for route in local.lambda_api_worker_routes : route.source_arn])
+
   lambda_api_worker_environment = merge(
     {
       for name in sort(keys(local.work_queues)) :
       "${upper(replace(name, "-", "_"))}_QUEUE_URL" => module.work_queue[name].queue_url
     },
-    var.lambda_api_worker_routes,
+    {
+      WORKER_ROUTES              = local.lambda_api_worker_routes_json
+      AWS_LWA_PASS_THROUGH_PATH  = "/events"
+      AWS_LWA_ERROR_STATUS_CODES = "500-599"
+    },
   )
 }
 
@@ -179,12 +245,6 @@ variable "lambda_api_bootstrap_artifact" {
   }
 }
 
-variable "lambda_api_worker_routes" {
-  description = "Extra environment variables for the worker function, merged over its queue URLs, for the event source routing the worker dispatcher reads. Empty until the dispatcher's contract lands with the event source mappings."
-  type        = map(string)
-  default     = {}
-}
-
 module "lambda_api" {
   count = local.lambda_api_count
 
@@ -192,6 +252,8 @@ module "lambda_api" {
   version = "~> 2.46"
 
   name = local.prefix
+
+  handler = "run.sh"
 
   artifact = {
     s3_bucket         = local.lambda_artifact_bucket
@@ -206,7 +268,7 @@ module "lambda_api" {
   memory_size = 1024
   timeout     = 29
 
-  alias_name                     = "live"
+  alias_name                     = local.lambda_api_alias
   lambda_permission_statement_id = "AllowHttpApiInvokeLambdaApiLive"
 
   environment_variables = local.lambda_api_environment
@@ -223,7 +285,9 @@ module "lambda_api" {
 
   workers = {
     (local.lambda_api_worker_key) = {
-      handler               = "app.entrypoints.worker.handler"
+      handler               = "run_worker.sh"
+      web_adapter           = true
+      extra_aliases         = [local.lambda_api_identity_purge_alias]
       memory_size           = 1024
       timeout               = 60
       description           = "CarModPicker ${var.environment} stream and queue worker"

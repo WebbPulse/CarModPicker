@@ -187,3 +187,40 @@ output "lambda_deploy_targets" {
   description = "Function name to the aliases the deploy job moves after publishing it. Set the GitHub Environment variable LAMBDA_DEPLOY_TARGETS to its JSON. Empty until lambda_api_bootstrap_artifact is set."
   value       = try(module.lambda_api[0].deploy_targets, {})
 }
+
+output "lambda_api_worker_routes" {
+  description = "The WORKER_ROUTES table the worker dispatcher reads: each event source ARN, the consumer its batches go to, and the alias its mapping invokes when the source feeds more than one consumer. Its preconditions are the checks the worker makes at cold start, so a bad table fails the plan rather than the first batch."
+  value       = local.lambda_api_worker_routes
+
+  precondition {
+    condition     = length(local.lambda_api_worker_routes) > 0
+    error_message = "WORKER_ROUTES lists no route, so the worker would refuse every batch."
+  }
+
+  precondition {
+    condition     = alltrue([for route in local.lambda_api_worker_routes : contains(local.lambda_api_worker_consumers, route.consumer)])
+    error_message = "Every WORKER_ROUTES consumer must be one the worker knows: ${join(", ", local.lambda_api_worker_consumers)}."
+  }
+
+  precondition {
+    condition = alltrue([
+      for route in local.lambda_api_worker_routes :
+      can(regex("^arn:aws[a-z-]*:(dynamodb:[a-z0-9-]+:[0-9]{12}:table/[A-Za-z0-9_.-]+/stream/[^/[:space:]]+|sqs:[a-z0-9-]+:[0-9]{12}:[A-Za-z0-9_-]+(\\.fifo)?)$", route.source_arn))
+    ])
+    error_message = "Every WORKER_ROUTES source_arn must be a DynamoDB stream ARN or an SQS queue ARN."
+  }
+
+  precondition {
+    condition     = length(distinct(local.lambda_api_worker_route_keys)) == length(local.lambda_api_worker_route_keys)
+    error_message = "WORKER_ROUTES repeats a source_arn on the same alias."
+  }
+
+  precondition {
+    condition = alltrue([
+      for source in local.lambda_api_worker_route_sources :
+      length([for route in local.lambda_api_worker_routes : route if route.source_arn == source]) == 1 ||
+      alltrue([for route in local.lambda_api_worker_routes : route.alias != null if route.source_arn == source])
+    ])
+    error_message = "A source feeding more than one consumer must name the alias on every one of its routes."
+  }
+}
