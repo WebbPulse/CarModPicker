@@ -249,7 +249,7 @@ module "lambda_api" {
   count = local.lambda_api_count
 
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/lambda-api"
-  version = "~> 2.46"
+  version = "~> 2.49"
 
   name = local.prefix
 

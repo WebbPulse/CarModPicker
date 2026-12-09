@@ -12,3 +12,7 @@ oauth_google_client_id = "1073035138993-ogc44avds27kkkevo9tb5uc3lf3h9lhl.apps.go
 oauth_github_client_id = "Ov23liSainJAcOqlDWvF"
 
 adopt_spans_log_group = true
+
+lambda_api_bootstrap_artifact = {
+  s3_key = "lambda/carmodpicker-api/bootstrap.zip"
+}
