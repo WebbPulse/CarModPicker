@@ -57,7 +57,6 @@ class User(TimestampedDynamoModel):
     subscription_expires_at: datetime | None = None
     subscription_status: str = "active"
     stripe_customer_id: str | None = None
-    totp_enabled: bool = False
     session_expire_minutes: int | None = None
     instagram_url: str | None = None
     facebook_url: str | None = None

@@ -147,6 +147,6 @@ def test_refusal_names_attribute_not_value(users: UserRepository, user: User) ->
 
 def test_repository_without_forbidden_attributes_is_unchanged(users: UserRepository, user: User) -> None:
     """Ordinary user updates still land."""
-    updated = users.update(user.id, totp_enabled=True)
+    updated = users.update(user.id, session_expire_minutes=60)
 
-    assert updated.totp_enabled is True
+    assert updated.session_expire_minutes == 60

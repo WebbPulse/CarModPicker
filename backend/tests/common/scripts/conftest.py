@@ -53,13 +53,7 @@ def credentials_table(dynamo_tables: Any) -> Any:
 def totp_factors_table(dynamo_tables: Any) -> Any:
     """The identity totp-factors table: hash user_id, no range key, and deliberately no TTL.
 
-    A TTL here would silently drop a user's second factor.
+    The root `dynamo_tables` fixture creates it from the package's own spec, since
+    every full user read consults it; this fixture only names the dependency.
     """
-    resource = dynamo_tables
-    resource.create_table(
-        TableName=f"{PREFIX}-totp-factors",
-        KeySchema=[{"AttributeName": "user_id", "KeyType": "HASH"}],
-        AttributeDefinitions=[{"AttributeName": "user_id", "AttributeType": "S"}],
-        BillingMode="PAY_PER_REQUEST",
-    )
-    return resource
+    return dynamo_tables

@@ -50,19 +50,38 @@ def _delete_user_everywhere(repos: Repositories, user: DBUser) -> None:
     repos.users.delete_user(user)
 
 
+def _full_user_page(users: list[DBUser], params: CursorParams, repos: Repositories) -> CursorPage[UserRead]:
+    """Return one page of users as full reads, building reads for that page only.
+
+    Args:
+        users: Every matching user.
+        params: The requested page size and cursor.
+        repos: The repository bundle.
+
+    Returns:
+        The page, with OAuth links and TOTP status read for its users alone.
+    """
+    page = paginate_in_memory(
+        users,
+        limit=params.limit,
+        cursor=params.cursor,
+        sort_key=lambda user: user.username.lower(),
+        item_id=lambda user: str(user.id),
+        transform=lambda user: user,
+    )
+    return CursorPage[UserRead](
+        items=user_reads(page.items, repos), next_cursor=page.next_cursor, has_next=page.has_next
+    )
+
+
 def _user_page(
     users: list[DBUser], params: CursorParams, repos: Repositories, full: bool
 ) -> CursorPage[Union[UserRead, PublicUserRead]]:
     """Return one page of users, as full or public reads."""
     if full:
-        reads = {read.id: read for read in user_reads(users, repos)}
-        return paginate_in_memory(
-            users,
-            limit=params.limit,
-            cursor=params.cursor,
-            sort_key=lambda user: user.username.lower(),
-            item_id=lambda user: str(user.id),
-            transform=lambda user: reads[user.id],
+        full_page = _full_user_page(users, params, repos)
+        return CursorPage[Union[UserRead, PublicUserRead]](
+            items=list(full_page.items), next_cursor=full_page.next_cursor, has_next=full_page.has_next
         )
     return paginate_in_memory(
         users,
@@ -359,15 +378,7 @@ async def get_all_users(
     Get all users (admin only) with pagination and search.
     """
     users = user_service.get_all_users(search=search, logger=logger, include_email=True)
-    reads = {read.id: read for read in user_reads(users, repos)}
-    page = paginate_in_memory(
-        users,
-        limit=params.limit,
-        cursor=params.cursor,
-        sort_key=lambda user: user.username.lower(),
-        item_id=lambda user: str(user.id),
-        transform=lambda user: reads[user.id],
-    )
+    page = _full_user_page(users, params, repos)
 
     logger.info(
         f"Admin {current_user.id} retrieved {len(page.items)} users (total: {len(users)})"
