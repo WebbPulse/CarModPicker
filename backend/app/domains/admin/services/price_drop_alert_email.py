@@ -1,28 +1,27 @@
 """The price drop alert email: what a watcher gets when a part falls under their threshold.
 
-The unsubscribe link carries a 30 day HS256 token signed with `SECRET_KEY`, because the
-reader is by construction not signed in and no identity access token can stand in for
-it. `GET /api/part-price-alerts/unsubscribe` is what reads it.
+The unsubscribe link carries a 30 day `webbpulse.email_unsubscribe` token signed with
+`SECRET_KEY`, because the reader is by construction not signed in and no identity access
+token can stand in for it. `GET /api/part-price-alerts/unsubscribe` reads it from the
+footer link, and `POST` on the same URL is the RFC 8058 one-click a mail client sends from
+the `List-Unsubscribe` header.
 """
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import Final, Protocol
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 from webbpulse.email_layout import Button, EmailLink, Heading, Paragraph, Strong
+from webbpulse.email_unsubscribe import list_unsubscribe_headers
 from webbpulse.identity.email import EmailMessage, deliver
 
 from app.common.core.config import settings
 from app.common.email import email_sender, render
+from app.domains.admin.services.price_alert_unsubscribe import mint_alert_unsubscribe_token
 
 SUBJECT_PREFIX: Final = "[CarModPicker] Price drop on"
-
-UNSUBSCRIBE_TOKEN_LIFETIME: Final = timedelta(days=30)
-
-UNSUBSCRIBE_PURPOSE: Final = "price_alert_unsubscribe"
 
 DEFAULT_PART_NAME: Final = "your watched part"
 
@@ -57,26 +56,43 @@ class PriceAlert(Protocol):
 
     @property
     def id(self) -> UUID | str:
-        """The alert's id, which the unsubscribe token names."""
+        """The alert's id, which the unsubscribe token's list id names."""
+        ...
+
+    @property
+    def user_id(self) -> UUID | str:
+        """The watcher's user id, which the unsubscribe token names as its subject."""
         ...
 
 
-def unsubscribe_url(alert_id: UUID | str) -> str:
+def unsubscribe_url(alert: PriceAlert) -> str:
     """The one-click unsubscribe link for one alert, signed for 30 days.
 
     Args:
-        alert_id: The alert the link deactivates.
+        alert: The alert the link deactivates.
 
     Returns:
         An absolute API URL carrying the signed token.
     """
-    from app.common.api.dependencies.auth import create_access_token
-
-    token = create_access_token(
-        data={"sub": str(alert_id), "purpose": UNSUBSCRIBE_PURPOSE},
-        expires_delta=UNSUBSCRIBE_TOKEN_LIFETIME,
-    )
+    token = mint_alert_unsubscribe_token(alert)
     return f"{settings.api_base_url}/api/part-price-alerts/unsubscribe?token={quote(token, safe='')}"
+
+
+def unsubscribe_headers(url: str) -> dict[str, str]:
+    """The RFC 8058 one-click headers for an unsubscribe link, or none off HTTPS.
+
+    A local run's API origin is plain HTTP, which RFC 8058 does not allow in the header, and
+    a local run sends no mail; every deployed origin is HTTPS.
+
+    Args:
+        url: The absolute unsubscribe URL.
+
+    Returns:
+        `List-Unsubscribe` and `List-Unsubscribe-Post`, or an empty mapping for a non-HTTPS URL.
+    """
+    if urlsplit(url).scheme != "https":
+        return {}
+    return list_unsubscribe_headers(url)
 
 
 def render_price_drop_alert(
@@ -97,13 +113,13 @@ def render_price_drop_alert(
         alert: The alert being fired.
 
     Returns:
-        The rendered message, with a `List-Unsubscribe` header and footer link.
+        The rendered message, with one-click unsubscribe headers and a footer link.
     """
     part_name = part.name or DEFAULT_PART_NAME
     retailer_name = retailer.name or DEFAULT_RETAILER_NAME
     price = f"${price_cents / 100:.2f}"
     part_url = f"{settings.frontend_base_url}/parts/{quote(str(part.id), safe='')}"
-    unsubscribe = unsubscribe_url(alert.id)
+    unsubscribe = unsubscribe_url(alert)
     return render(
         to=to,
         subject=f"{SUBJECT_PREFIX} {part_name}",
@@ -116,7 +132,7 @@ def render_price_drop_alert(
         footer_note="You are getting this because you set a price alert on this part.",
         footer_links=(EmailLink("Unsubscribe from this alert", unsubscribe),),
         tags={"purpose": "price_drop_alert"},
-        headers={"List-Unsubscribe": f"<{unsubscribe}>"},
+        headers=unsubscribe_headers(unsubscribe),
     )
 
 

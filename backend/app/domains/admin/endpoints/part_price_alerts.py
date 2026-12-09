@@ -8,10 +8,10 @@ import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from webbpulse.security import TokenError
 
-from app.common.api.dependencies.auth import decode_access_token, get_current_user
+from app.common.api.dependencies.auth import get_current_user
 from app.common.api.dependencies.repositories import get_repositories
 from app.common.api.utils.endpoint_decorators import standard_responses
 from app.common.api.utils.response_patterns import ResponsePatterns
@@ -23,6 +23,7 @@ from app.domains.admin.schemas.part_price_alert import (
     PartPriceAlertUpdate,
 )
 from app.domains.admin.services import part_price_alert_service
+from app.domains.admin.services.price_alert_unsubscribe import read_alert_unsubscribe_token
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +94,37 @@ def _unsubscribe_redirect_url(success: bool, message: str) -> str:
     return f"{base}?status={status_word}&message={message}"
 
 
+def _unsubscribe(token: str) -> bool:
+    """Deactivate the alert an unsubscribe token names, answering whether it did.
+
+    Reads the shared `webbpulse:unsubscribe` token, falling back to the pre-library token
+    for links mailed before it, then deactivates the alert regardless of owner.
+
+    Args:
+        token: The token from the link.
+
+    Returns:
+        True when the token verified and named an existing alert, now inactive.
+    """
+    try:
+        alert_id = read_alert_unsubscribe_token(token)
+    except TokenError as e:
+        logger.warning("price_alert_unsubscribe_token_refused: %s", type(e).__name__)
+        return False
+
+    alert = part_price_alert_service.deactivate_by_id(alert_id)
+    if alert is None:
+        logger.warning("price_alert_unsubscribe_alert_missing: alert_id=%s", alert_id)
+        return False
+
+    logger.info(
+        "price_alert_unsubscribe_success: alert_id=%s user_id=%s",
+        alert.id,
+        alert.user_id,
+    )
+    return True
+
+
 @router.get(
     "/unsubscribe",
     include_in_schema=True,
@@ -101,56 +133,46 @@ def _unsubscribe_redirect_url(success: bool, message: str) -> str:
     },
 )
 async def unsubscribe_via_token(token: str = Query(...)) -> RedirectResponse:
-    """One-click unsubscribe via signed JWT (no auth dependency — token IS the auth).
+    """Unsubscribe from the email footer link; the signed token is the only auth.
 
-    Decodes the token, requires ``purpose == 'price_alert_unsubscribe'``, looks
-    up the alert by id, sets ``active=False``, and redirects the browser to the
+    Deactivates the alert the token names and redirects the browser to the alerts page
+    with a success or error flag.
+
+    Args:
+        token: The signed unsubscribe token from the link.
+
+    Returns:
+        A 302 to `/account/alerts` carrying the outcome.
     """
-    try:
-        payload = decode_access_token(token)
-        purpose = payload.get("purpose")
-        sub = payload.get("sub")
+    if _unsubscribe(token):
+        return RedirectResponse(url=_unsubscribe_redirect_url(True, "Unsubscribed"), status_code=302)
+    return RedirectResponse(url=_unsubscribe_redirect_url(False, "Invalid+or+expired+link"), status_code=302)
 
-        if purpose != "price_alert_unsubscribe" or not sub:
-            logger.warning("price_alert_unsubscribe_invalid_purpose")
-            return RedirectResponse(
-                url=_unsubscribe_redirect_url(False, "Invalid+or+expired+link"),
-                status_code=302,
-            )
 
-        try:
-            alert_id = UUID(sub)
-        except ValueError:
-            logger.warning("price_alert_unsubscribe_invalid_sub")
-            return RedirectResponse(
-                url=_unsubscribe_redirect_url(False, "Invalid+or+expired+link"),
-                status_code=302,
-            )
+@router.post(
+    "/unsubscribe",
+    include_in_schema=True,
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        204: {"description": "The alert is unsubscribed"},
+        400: {"description": "The link is invalid or expired, or names no alert"},
+    },
+)
+async def unsubscribe_one_click(token: str = Query(...)) -> Response:
+    """RFC 8058 one-click unsubscribe, POSTed by a mail client from `List-Unsubscribe`.
 
-        alert = part_price_alert_service.deactivate_by_id(alert_id)
-        if alert is None:
-            logger.warning("price_alert_unsubscribe_alert_missing: alert_id=%s", alert_id)
-            return RedirectResponse(
-                url=_unsubscribe_redirect_url(False, "Invalid+or+expired+link"),
-                status_code=302,
-            )
+    The client sends `List-Unsubscribe=One-Click` as its body, which carries nothing the
+    token does not, so only the token is read.
 
-        logger.info(
-            "price_alert_unsubscribe_success: alert_id=%s user_id=%s",
-            alert.id,
-            alert.user_id,
-        )
-        return RedirectResponse(
-            url=_unsubscribe_redirect_url(True, "Unsubscribed"),
-            status_code=302,
-        )
+    Args:
+        token: The signed unsubscribe token from the header's URL.
 
-    except TokenError as e:
-        logger.warning("price_alert_unsubscribe_jwt_error: %s", e)
-        return RedirectResponse(
-            url=_unsubscribe_redirect_url(False, "Invalid+or+expired+link"),
-            status_code=302,
-        )
+    Returns:
+        204 when the alert was deactivated, 400 otherwise.
+    """
+    if _unsubscribe(token):
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return Response(status_code=status.HTTP_400_BAD_REQUEST)
 
 
 @router.patch(

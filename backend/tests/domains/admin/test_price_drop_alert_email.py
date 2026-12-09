@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID, uuid4
 
 import pytest
+from webbpulse.email_unsubscribe import ONE_CLICK_POST, read_unsubscribe_token
 from webbpulse.identity.email import RecordingEmailSender
 
-from app.common.api.dependencies.auth import decode_access_token
 from app.common.core.config import settings
 from app.common.email import reset_email_sender
 from app.domains.admin.services.price_drop_alert_email import (
@@ -38,6 +38,7 @@ class Alert:
     """The alert being fired."""
 
     id: UUID
+    user_id: UUID = field(default_factory=uuid4)
 
 
 @pytest.fixture(autouse=True)
@@ -72,21 +73,37 @@ def test_the_message_names_the_part_price_and_retailer() -> None:
     assert message.tags == {"purpose": "price_drop_alert"}
 
 
-def test_the_unsubscribe_link_carries_a_token_for_this_alert() -> None:
-    """The header and the footer carry one signed token naming the alert."""
+def test_the_unsubscribe_link_carries_a_shared_token_for_this_alert(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The one-click headers and the footer carry one shared token naming the watcher and alert."""
+    monkeypatch.setattr(settings, "API_URL", "https://api.staging.carmodpicker.com")
     alert = Alert(uuid4())
     message = render_price_drop_alert(
         to="watcher@example.com", part=Part(uuid4(), "Intake"), retailer=Retailer("Shop"), price_cents=100, alert=alert
     )
 
     header = message.headers["List-Unsubscribe"]
-    assert header.startswith(f"<{settings.api_base_url}/api/part-price-alerts/unsubscribe?token=")
+    assert header.startswith("<https://api.staging.carmodpicker.com/api/part-price-alerts/unsubscribe?token=")
+    assert message.headers["List-Unsubscribe-Post"] == ONE_CLICK_POST
     token = _token_from(header)
     assert token in message.html
-    claims = decode_access_token(token)
-    assert claims is not None
-    assert claims.get("sub") == str(alert.id)
-    assert claims.get("purpose") == "price_alert_unsubscribe"
+    grant = read_unsubscribe_token(token, secret=settings.SECRET_KEY)
+    assert grant.subject == str(alert.user_id)
+    assert grant.list_id == f"price-alert:{alert.id}"
+
+
+def test_a_plain_http_origin_gets_the_footer_link_but_no_one_click_headers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A local HTTP origin cannot carry RFC 8058 headers, so only the footer link is rendered."""
+    monkeypatch.setattr(settings, "API_URL", "http://localhost:8000")
+    message = render_price_drop_alert(
+        to="watcher@example.com",
+        part=Part(uuid4(), "Intake"),
+        retailer=Retailer("Shop"),
+        price_cents=100,
+        alert=Alert(uuid4()),
+    )
+
+    assert message.headers == {}
+    assert "http://localhost:8000/api/part-price-alerts/unsubscribe?token=" in message.html
 
 
 def test_names_from_user_input_are_escaped() -> None:
