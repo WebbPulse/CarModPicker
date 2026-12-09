@@ -9,6 +9,7 @@ import {
   type QueryParams,
   type RequestOptions,
 } from '@webbpulse/api-client';
+import { withAuthorizerDenialAsUnauthorized } from './authorizerDenial';
 import { getIdentityClient } from './identityClient';
 import { appConfig } from '../config/app';
 
@@ -44,6 +45,7 @@ const sharedClient = createApiClient({
   baseUrl: appConfig.apiBaseUrl,
   credentials: 'include',
   timeoutMs: 30000,
+  fetch: withAuthorizerDenialAsUnauthorized(() => globalThis.fetch),
   ...(identityAuth !== null ? { auth: identityAuth } : {}),
 });
 
