@@ -29,6 +29,13 @@ locals {
     "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${local.prefix}-${domain}"
   ]
 
+  lambda_api_deploy_function_arns = flatten([
+    for api in module.lambda_api : [
+      for name in sort(keys(api.deploy_targets)) :
+      "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${name}"
+    ]
+  ])
+
   lambda_stream_consumer_function_arns = [
     for name in sort(keys(local.lambda_stream_consumers_declared)) :
     "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${local.prefix}-${name}"
@@ -122,10 +129,14 @@ locals {
 
 module "github_actions_role" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/github-actions-role"
-  version = "~> 2.39"
+  version = "~> 2.51"
 
   role_name = "${local.prefix}-github-actions-deploy"
   subjects  = local.github_deploy_subjects
+
+  lambda_zip_deploy = local.lambda_api_enabled ? {
+    function_arns = local.lambda_api_deploy_function_arns
+  } : null
 
   lambda_image_deploy = {
     function_arns = concat(
@@ -174,6 +185,13 @@ module "github_actions_role" {
     ],
     [
       for api in module.lambda_api : {
+        sid       = "LambdaApiReadArtifacts"
+        actions   = ["s3:GetObject", "s3:GetObjectVersion"]
+        resources = ["${local.lambda_artifact_bucket_arn}/lambda/${local.lambda_api_artifact_name}/*"]
+      }
+    ],
+    [
+      for api in module.lambda_api : {
         sid       = "LambdaApiSmokeInvoke"
         actions   = ["lambda:InvokeFunction"]
         resources = [api.alias_arn]
@@ -204,19 +222,4 @@ module "github_actions_ci_role" {
   inline_policy_name = "codeartifact-read"
 
   policy_statements = local.codeartifact_read_policy_statements
-}
-
-resource "aws_iam_policy" "github_actions_lambda_api_deploy" {
-  count = local.lambda_api_count
-
-  name        = "${local.prefix}-github-actions-lambda-api-deploy"
-  description = "Lets deploy-backend.yml publish the lambda-api functions from their zip and move their live aliases."
-  policy      = module.lambda_api[0].deploy_policy_json
-}
-
-resource "aws_iam_role_policy_attachment" "github_actions_lambda_api_deploy" {
-  count = local.lambda_api_count
-
-  role       = module.github_actions_role.role_name
-  policy_arn = aws_iam_policy.github_actions_lambda_api_deploy[0].arn
 }
