@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 
 /** A vertical rule between header navigation groups. */
 const HeaderSeparator: React.FC = () => {

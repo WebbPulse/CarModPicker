@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { filterChipClass } from '../filters/VehicleFilterChips';
 import { Button } from '../ui/button';
 import type {

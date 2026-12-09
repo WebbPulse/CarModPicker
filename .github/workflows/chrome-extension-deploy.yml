@@ -58,7 +58,7 @@ jobs:
             echo "To release: set the \`production\` environment variable"
             echo "\`CHROME_EXTENSION_AUTO_RELEASE\` to \`true\` and re-run, or run this workflow"
             echo "manually with **Run workflow**, which is never gated. See step 14 of"
-            echo "\`docs/prod-promotion-plan.md\`."
+            echo "the \"CarModPicker production promotion plan\" Standupless document."
           } >> "$GITHUB_STEP_SUMMARY"
 
   changes:

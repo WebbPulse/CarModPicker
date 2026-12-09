@@ -935,7 +935,7 @@ class TestBuildListParts:
 
         This used to assert that `POST /api/auth/token` answered 400, and then
         stopped, with a comment saying the build list functionality could not be
-        reached because login had failed. Row 13 of `docs/identity-adoption.md`
+        reached because login had failed. Row 13 of the "CarModPicker identity adoption" Standupless document
         deleted that route and moved the disabled check into `get_current_user`,
         so the test now presents a valid credential to the real endpoint.
         """

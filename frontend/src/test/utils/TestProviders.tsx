@@ -2,7 +2,7 @@
  * Test-only providers that supply routing and a mocked auth state.
  */
 
-import React from 'react';
+import type React from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import type { UserRead } from '../../types/Api';

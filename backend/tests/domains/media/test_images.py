@@ -26,7 +26,7 @@ def get_auth_token(client: TestClient, username: str, password: str = "testpassw
     """The credential for `username`, for use with `auth_headers`.
 
     A thin alias for `login_user` in `tests/conftest.py`, kept because this
-    module's tests call it by this name. Row 13 of `docs/identity-adoption.md`
+    module's tests call it by this name. Row 13 of the "CarModPicker identity adoption" Standupless document
     deleted `POST /api/auth/token`, so what comes back is an identity request
     context rather than a bearer token; `password` is accepted and ignored.
     """

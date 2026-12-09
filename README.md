@@ -15,7 +15,6 @@ backend/          FastAPI app, nine per-domain Lambda images, DynamoDB table def
 frontend/         React + Vite + Tailwind CSS 4
 chrome-extension/ Captures part data from retailer pages
 terraform/        AWS infrastructure, applied by HCP Terraform
-docs/             Runbooks and reference notes
 ```
 
 ---
@@ -92,6 +91,5 @@ Branch from `staging`, PR into `staging`, then release with a PR from `staging` 
 ## Docs
 
 - [CLAUDE.md](CLAUDE.md) is the orientation doc: commands, architecture, the deploy flow, environment variables, conventions and gotchas.
-- [docs/prod-promotion-plan.md](docs/prod-promotion-plan.md) is the live production promotion runbook.
-- [docs/RATE_LIMITING.md](docs/RATE_LIMITING.md), [docs/PARALLEL_TESTING.md](docs/PARALLEL_TESTING.md) and [docs/security/](docs/security/) cover those areas.
+- Runbooks and reference notes (the production promotion plan, rate limiting, parallel testing, identity adoption and migration, the TOTP seed finding, Web Store listing copy) are Standupless documents under the CAR team.
 - [terraform/README.md](terraform/README.md) maps each deploy variable to its Terraform output.

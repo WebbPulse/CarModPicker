@@ -203,7 +203,7 @@ variable "identity_jwt_mode" {
 variable "domain_jwt_enforced" {
   description = <<-EOT
     Whether the 80 domain route keys that need an authenticated caller actually require an
-    identity access token at the gateway. Row 12 of docs/identity-adoption.md.
+    identity access token at the gateway. Row 12 of the "CarModPicker identity adoption" Standupless document.
 
     THE KEYS EXIST EITHER WAY. local.domain_identity_jwt_route_keys writes all 80 route keys into
     the API in both settings, pointing at the same integration the generated `ANY` pair points at,

@@ -8,7 +8,7 @@ in through the legacy `/api/auth/token` route and through nothing else. Running
 it is what makes flipping `VITE_AUTH_MODE` to `identity` a variable change
 rather than a lockout.
 
-`docs/identity-migration-runbook.md` gives the order of operations, and
+the "CarModPicker identity migration runbook" Standupless document gives the order of operations, and
 `migrate_totp_seeds_to_identity.py` is the other half, for second factors.
 
 ## The hash copies verbatim, and here is why that is safe
