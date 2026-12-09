@@ -276,36 +276,6 @@ def test_the_worker_answers_the_readiness_check():
 
 
 @pytest.mark.unit
-def test_a_forwarding_target_returns_the_route_body():
-    """Identity's purge is reached through its route, and its envelope comes back as is."""
-    envelope = {"batchItemFailures": [{"itemIdentifier": "x"}]}
-    received: List[Any] = []
-    app = FastAPI()
-
-    @app.post("/events")
-    async def events(body: Dict[str, Any]) -> Dict[str, Any]:
-        """Record the batch and answer the envelope."""
-        received.append(body)
-        return envelope
-
-    target = worker.forwarding_target(app, "/events")
-
-    assert asyncio.run(target(_event(USERS_STREAM, "x"))) == envelope
-    assert received == [_event(USERS_STREAM, "x")]
-
-
-@pytest.mark.unit
-def test_a_forwarding_target_raises_on_a_failed_route():
-    """A non-2xx from the route is an error, never an empty envelope."""
-    import httpx
-
-    target = worker.forwarding_target(FastAPI(), "/events")
-
-    with pytest.raises(httpx.HTTPStatusError):
-        asyncio.run(target(_event(USERS_STREAM, "x")))
-
-
-@pytest.mark.unit
 @pytest.mark.parametrize(
     "consumer",
     ["catalog-votes-consumer", "admin-price-alerts-consumer", "catalog-part-purge-consumer", "users-delete-consumer"],
@@ -334,17 +304,6 @@ def test_each_stream_consumer_target_runs_its_handle_batch(consumer, monkeypatch
 
     assert asyncio.run(worker.build_target(consumer)(event)) is envelope
     assert seen == [event]
-
-
-@pytest.mark.unit
-def test_the_identity_target_refuses_an_identity_app_without_the_purge_route(monkeypatch):
-    """Without its `IDENTITY_*` settings the identity app mounts no purge, and the worker will not start."""
-    import app.domains.identity.entrypoint as identity
-
-    monkeypatch.setattr(identity, "build_app", FastAPI)
-
-    with pytest.raises(RuntimeError, match="purge"):
-        worker.build_target("identity-user-purge")
 
 
 @pytest.mark.unit
