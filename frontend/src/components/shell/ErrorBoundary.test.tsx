@@ -1,14 +1,16 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MockInstance } from 'vitest';
 
 /**
- * Covers ErrorBoundary: the styled fallback replaces the children tree on a
- * throw and the error is logged with its component stack.
+ * Covers the app-root ErrorBoundary: the styled fallback replaces the children
+ * tree on a throw, the error is logged with its component stack, and a chunk
+ * reload in flight draws a spinner instead of the error.
  */
 
-import ErrorBoundary from './ErrorBoundary';
+import ErrorBoundary, { AppErrorFallback } from './ErrorBoundary';
 
 function Thrower(): ReactNode {
   throw new Error('boom');
@@ -19,9 +21,17 @@ function Safe(): ReactNode {
 }
 
 describe('ErrorBoundary', () => {
-  it('renders children when no error is thrown', () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  let errorSpy: MockInstance<typeof console.error>;
 
+  beforeEach(() => {
+    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    errorSpy.mockRestore();
+  });
+
+  it('renders children when no error is thrown', () => {
     render(
       <ErrorBoundary>
         <Safe />
@@ -30,13 +40,9 @@ describe('ErrorBoundary', () => {
 
     expect(screen.getByText('all good')).toBeInTheDocument();
     expect(errorSpy).not.toHaveBeenCalled();
-
-    errorSpy.mockRestore();
   });
 
   it('renders fallback UI and logs the error when a child throws', () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
     render(
       <ErrorBoundary>
         <Thrower />
@@ -45,14 +51,51 @@ describe('ErrorBoundary', () => {
 
     const logged = errorSpy.mock.calls.find(
       (call) => call[0] === 'ErrorBoundary caught an error:'
-    ) as [string, Error, { componentStack?: string | null }] | undefined;
+    );
     expect(logged).toBeDefined();
-    expect(logged?.[1]).toBeInstanceOf(Error);
-    expect(logged?.[1].message).toBe('boom');
-    expect(typeof logged?.[2].componentStack).toBe('string');
+    const error: unknown = logged?.[1];
+    const info: unknown = logged?.[2];
+    expect(error).toBeInstanceOf(Error);
+    expect(error instanceof Error ? error.message : null).toBe('boom');
+    expect(info).toHaveProperty('componentStack');
 
     expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+    expect(screen.getByText('boom')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /reload page/i })
+    ).toBeInTheDocument();
+  });
+});
 
-    errorSpy.mockRestore();
+describe('AppErrorFallback', () => {
+  it('shows a generic message for a thrown non-Error value', () => {
+    render(
+      <AppErrorFallback
+        error="not an error"
+        retry={vi.fn()}
+        isChunkError={false}
+        reloading={false}
+      />
+    );
+
+    expect(
+      screen.getByText('An unexpected error occurred')
+    ).toBeInTheDocument();
+  });
+
+  it('draws a loading screen while a chunk reload is on its way', () => {
+    render(
+      <AppErrorFallback
+        error={new Error('Failed to fetch dynamically imported module')}
+        retry={vi.fn()}
+        isChunkError
+        reloading
+      />
+    );
+
+    expect(
+      screen.getByText('Loading the latest version...')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Something went wrong')).toBeNull();
   });
 });

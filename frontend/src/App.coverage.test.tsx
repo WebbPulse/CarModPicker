@@ -35,7 +35,8 @@ const { throwState, authState } = vi.hoisted(() => ({
   authState: { isAuthenticated: false, emailVerified: true },
 }));
 
-vi.mock('./utils/lazyWithReload', () => {
+vi.mock('@webbpulse/app-shell', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@webbpulse/app-shell')>();
   const ThrowingStub: ComponentType<unknown> = () => {
     if (throwState.shouldThrow) {
       throw new Error('coverage-test-forced-throw');
@@ -43,7 +44,8 @@ vi.mock('./utils/lazyWithReload', () => {
     return null;
   };
   return {
-    lazyWithReload: () => ThrowingStub,
+    ...actual,
+    lazyWithRecovery: () => ThrowingStub,
   };
 });
 

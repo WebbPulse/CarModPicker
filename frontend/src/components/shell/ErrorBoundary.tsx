@@ -1,62 +1,76 @@
-import type React from 'react';
-import { Component, type ReactNode } from 'react';
+import { ErrorBoundary, type ErrorFallbackProps } from '@webbpulse/app-shell';
+import type { ErrorInfo, ReactNode } from 'react';
+
+import Spinner from '../ui/spinner';
 
 interface Props {
   children: ReactNode;
-  fallback?: ReactNode;
-}
-
-interface State {
-  hasError: boolean;
-  error: Error | null;
 }
 
 /**
- * The app-root error boundary: renders a styled fallback and logs the error
- * with its component stack.
+ * The app-root fallback: a full-screen message with a reload button, or a
+ * spinner while a reload for a stale chunk is already on its way.
+ *
+ * @param props - The caught error and whether a chunk reload is in flight.
+ * @returns The fallback screen.
  */
-class ErrorBoundary extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = { hasError: false, error: null };
+export function AppErrorFallback({
+  error,
+  reloading,
+}: ErrorFallbackProps): ReactNode {
+  if (reloading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Spinner size="lg" text="Loading the latest version..." />
+      </div>
+    );
   }
-
-  static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
-  }
-
-  override componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error('ErrorBoundary caught an error:', error, errorInfo);
-  }
-
-  override render() {
-    if (this.state.hasError) {
-      if (this.props.fallback) {
-        return this.props.fallback;
-      }
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-background">
-          <div className="text-center p-8">
-            <h1 className="text-4xl font-bold text-red-400 mb-4">
-              Something went wrong
-            </h1>
-            <p className="text-foreground mb-4">
-              {this.state.error?.message || 'An unexpected error occurred'}
-            </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-primary text-white rounded hover:bg-primary/80"
-            >
-              Reload Page
-            </button>
-          </div>
-        </div>
-      );
-    }
-
-    return this.props.children;
-  }
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="text-center p-8">
+        <h1 className="text-4xl font-bold text-red-400 mb-4">
+          Something went wrong
+        </h1>
+        <p className="text-foreground mb-4">
+          {error instanceof Error && error.message
+            ? error.message
+            : 'An unexpected error occurred'}
+        </p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="px-4 py-2 bg-primary text-white rounded hover:bg-primary/80"
+        >
+          Reload Page
+        </button>
+      </div>
+    </div>
+  );
 }
 
-export default ErrorBoundary;
+/**
+ * Logs an error the app-root boundary caught, with its component stack.
+ *
+ * @param error - The value that was thrown.
+ * @param info - React's component stack for the throw.
+ */
+function logRootError(error: unknown, info: ErrorInfo): void {
+  console.error('ErrorBoundary caught an error:', error, info);
+}
+
+/**
+ * The app-root error boundary: the shared `@webbpulse/app-shell` boundary,
+ * which reloads once for a stale chunk, drawn with CAR's fallback.
+ *
+ * @param props - The tree to guard.
+ * @returns The children, or the fallback after they throw.
+ */
+function AppErrorBoundary({ children }: Props): ReactNode {
+  return (
+    <ErrorBoundary fallback={AppErrorFallback} onError={logRootError}>
+      {children}
+    </ErrorBoundary>
+  );
+}
+
+export default AppErrorBoundary;

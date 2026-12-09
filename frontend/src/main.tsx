@@ -3,6 +3,7 @@
  * settings providers.
  */
 
+import { installChunkRecovery } from '@webbpulse/app-shell';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
@@ -13,6 +14,8 @@ import { AppSettingsProvider } from './contexts/AppSettingsContext';
 import { AuthProvider } from './contexts/AuthContext';
 import { GOOGLE_CLIENT_ID } from './config/google';
 import './index.css';
+
+installChunkRecovery();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
