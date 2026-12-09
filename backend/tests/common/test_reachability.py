@@ -35,6 +35,14 @@ UNREACHED_ALLOW_LIST = {
         "local `uvicorn app.common.composition.app:app` import it; nothing deploys it."
     ),
     "app/main.py": ("Re-exports Root A for `uvicorn app.main:app` and the route-partition test. Nothing deploys it."),
+    "app/common/composition/api.py": (
+        "The single `api` function's process, which `run.sh` execs by module name, so no static "
+        "import edge from a per-domain image reaches it."
+    ),
+    "app/common/composition/worker.py": (
+        "The single `worker` function's dispatcher, which `run_worker.sh` execs by module name, so "
+        "no static import edge from a per-domain image reaches it."
+    ),
 }
 """Files no entrypoint reaches, each with the reason it still belongs in the tree."""
 
