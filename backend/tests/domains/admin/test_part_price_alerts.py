@@ -8,15 +8,19 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 from typing import Any, Dict, Tuple
+from urllib.parse import parse_qs, urlparse
 
+import pytest
 from fastapi.testclient import TestClient
+from webbpulse.security import create_token, decode_token
 
-from app.common.api.dependencies.auth import create_access_token
+from app.common.api.dependencies.auth import ALGORITHM, PRICE_ALERT_UNSUBSCRIBE_AUDIENCE, create_access_token
 from app.common.core.config import settings
 from app.common.db.dynamo.catalog import Part as DBPart
 from app.common.db.dynamo.part_price_alerts import PartPriceAlertRepository
 from app.common.db.dynamo.users import User as DBUser
 from app.common.db.dynamo.users import UserRepository
+from app.domains.admin.services.price_drop_alert_email import unsubscribe_url
 from tests.conftest import INVALID_UUID_STR, get_default_category_id, save_catalog
 from tests.domains.users.test_users import create_and_login_user, get_auth_headers
 
@@ -416,6 +420,88 @@ def test_unsubscribe_with_wrong_purpose_redirects_to_error(client: TestClient, d
     row = PartPriceAlertRepository().get(uuid.UUID(alert_id))
     assert row is not None
     assert row.active is True
+
+
+def _token_with_audience(alert_id: str, audience: str | None) -> str:
+    """Sign an unsubscribe-shaped token with the real key but the given audience.
+
+    Args:
+        alert_id: The alert the token names in `sub`.
+        audience: The `aud` claim to set, or `None` to leave it out.
+
+    Returns:
+        The signed JWT.
+    """
+    return create_token(
+        {"sub": str(alert_id), "purpose": "price_alert_unsubscribe"},
+        settings.SECRET_KEY,
+        expires_in=timedelta(days=30),
+        algorithm=ALGORITHM,
+        audience=audience,
+    )
+
+
+@pytest.mark.parametrize(
+    ("suffix", "audience"),
+    [("unsub_no_aud", None), ("unsub_other_aud", "carmodpicker:verify-email")],
+)
+def test_unsubscribe_refuses_a_token_without_the_unsubscribe_audience(
+    client: TestClient, db_session: Any, suffix: str, audience: str | None
+) -> None:
+    """A same-key token with no audience, or another one, must not unsubscribe."""
+    _, token, part = _create_user_part_pair(client, db_session, suffix)
+    headers = get_auth_headers(token)
+
+    create_resp = client.post(
+        f"{ALERTS_PATH}/",
+        json={"part_id": str(part.id), "threshold_cents": 1000},
+        headers=headers,
+    )
+    alert_id = create_resp.json()["id"]
+
+    response = client.get(
+        f"{ALERTS_PATH}/unsubscribe",
+        params={"token": _token_with_audience(alert_id, audience)},
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    assert "status=error" in response.headers.get("location", "")
+
+    row = PartPriceAlertRepository().get(uuid.UUID(alert_id))
+    assert row is not None
+    assert row.active is True
+
+
+def test_the_emailed_unsubscribe_url_carries_the_audience_and_unsubscribes(client: TestClient, db_session: Any) -> None:
+    """The link the alert email embeds is audience-bound and deactivates the alert."""
+    _, token, part = _create_user_part_pair(client, db_session, "unsub_email_url")
+    headers = get_auth_headers(token)
+
+    create_resp = client.post(
+        f"{ALERTS_PATH}/",
+        json={"part_id": str(part.id), "threshold_cents": 1000},
+        headers=headers,
+    )
+    alert_id = create_resp.json()["id"]
+
+    url = urlparse(unsubscribe_url(alert_id))
+    unsubscribe_token = parse_qs(url.query)["token"][0]
+    claims = decode_token(
+        unsubscribe_token,
+        settings.SECRET_KEY,
+        algorithms=[ALGORITHM],
+        audience=PRICE_ALERT_UNSUBSCRIBE_AUDIENCE,
+    )
+    assert claims["aud"] == PRICE_ALERT_UNSUBSCRIBE_AUDIENCE
+    assert claims["sub"] == alert_id
+
+    response = client.get(url.path, params={"token": unsubscribe_token}, follow_redirects=False)
+    assert response.status_code == 302
+    assert "status=success" in response.headers.get("location", "")
+
+    row = PartPriceAlertRepository().get(uuid.UUID(alert_id))
+    assert row is not None
+    assert row.active is False
 
 
 def test_unsubscribe_with_expired_token_redirects_to_error(client: TestClient, db_session: Any) -> None:
