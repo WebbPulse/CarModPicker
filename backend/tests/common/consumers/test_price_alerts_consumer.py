@@ -245,6 +245,19 @@ class TestDropDetection:
         """A listing with no price is not a drop."""
         assert price_drop_from_record(stream_record(price_cents=None)) is None
 
+    def test_a_fractional_price_is_not_a_drop(self) -> None:
+        """A fractional number of cents is no price, never a truncated one."""
+        record = stream_record(price_cents=9_000, previous_cents=11_000)
+        record["dynamodb"]["NewImage"]["last_known_price_cents"] = {"N": "8999.5"}
+        assert price_drop_from_record(record) is None
+
+    def test_a_price_decoded_as_a_number_is_a_whole_int(self) -> None:
+        """The decoded `Decimal` price reaches the drop as a plain `int`."""
+        drop = price_drop_from_record(stream_record(price_cents=9_000, previous_cents=11_000))
+        assert drop is not None
+        assert drop.price_cents == 9_000
+        assert type(drop.price_cents) is int
+
     def test_an_unreadable_part_id_is_skipped_rather_than_failed(self) -> None:
         """An unreadable part id is skipped rather than failed, because no redelivery
         could ever fix it.
