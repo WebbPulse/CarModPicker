@@ -6,6 +6,7 @@ import jwt
 
 from app.common.api.dependencies.auth import (
     ALGORITHM,
+    PRICE_ALERT_UNSUBSCRIBE_AUDIENCE,
     create_access_token,
     get_password_hash,
     verify_password,
@@ -54,7 +55,7 @@ def test_create_access_token() -> None:
     assert token is not None
     assert isinstance(token, str)
 
-    payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
+    payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM], audience=PRICE_ALERT_UNSUBSCRIBE_AUDIENCE)
     assert payload["sub"] == "testuser"
     assert "exp" in payload
 
@@ -69,7 +70,7 @@ def test_create_access_token_custom_expiry() -> None:
     custom_delta = timedelta(minutes=10)
     token = create_access_token(data, expires_delta=custom_delta)
 
-    payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
+    payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM], audience=PRICE_ALERT_UNSUBSCRIBE_AUDIENCE)
     assert payload["sub"] == "testuser_custom_exp"
 
     expected_exp_datetime = datetime.now(timezone.utc) + custom_delta

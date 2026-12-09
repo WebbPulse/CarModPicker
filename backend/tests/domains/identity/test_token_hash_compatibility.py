@@ -12,9 +12,12 @@ from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
+import pytest
+from webbpulse.security import InvalidToken
 
 from app.common.api.dependencies.auth import (
     ALGORITHM,
+    PRICE_ALERT_UNSUBSCRIBE_AUDIENCE,
     create_access_token,
     decode_access_token,
     get_password_hash,
@@ -66,33 +69,31 @@ def test_an_account_with_no_password_at_all_verifies_false() -> None:
     assert verify_password(PASSWORD, "") is False
 
 
-def test_a_token_minted_before_the_swap_still_decodes() -> None:
-    """An unsubscribe link already in an inbox: minted by the old code, read by the new."""
+def test_a_token_minted_before_the_audience_is_refused() -> None:
+    """An unsubscribe link minted before CAR-56 carries no `aud` and no longer verifies."""
     legacy_token = _legacy_create_access_token({"sub": ALERT_ID}, timedelta(minutes=60))
 
-    claims = decode_access_token(legacy_token)
-
-    assert claims["sub"] == ALERT_ID
-    assert "exp" in claims
-    assert "iat" not in claims
+    with pytest.raises(InvalidToken):
+        decode_access_token(legacy_token)
 
 
-def test_a_token_minted_after_the_swap_decodes_under_the_old_code() -> None:
-    """The reverse direction, which is what makes a rollback safe."""
+def test_a_new_token_carries_the_unsubscribe_audience() -> None:
+    """PyJWT reads the token only when asked for the unsubscribe audience."""
     token = create_access_token({"sub": ALERT_ID}, expires_delta=timedelta(minutes=60))
 
-    payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
+    payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM], audience=PRICE_ALERT_UNSUBSCRIBE_AUDIENCE)
 
     assert payload["sub"] == ALERT_ID
+    assert payload["aud"] == PRICE_ALERT_UNSUBSCRIBE_AUDIENCE
 
 
-def test_the_new_token_adds_iat_and_nothing_else() -> None:
-    """`iat` is the one claim that changed. Pinned so a third does not appear unnoticed."""
+def test_the_new_token_adds_iat_and_aud_and_nothing_else() -> None:
+    """`iat` and `aud` are the claims that changed. Pinned so another does not appear unnoticed."""
     token = create_access_token({"sub": ALERT_ID, "purpose": "price_alert_unsubscribe"})
 
     claims = decode_access_token(token)
 
-    assert set(claims) == {"sub", "purpose", "exp", "iat"}
+    assert set(claims) == {"sub", "purpose", "exp", "iat", "aud"}
 
 
 def test_the_default_expiry_still_comes_from_settings() -> None:
