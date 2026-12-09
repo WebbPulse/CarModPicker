@@ -17,6 +17,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: frontend-playwright-${{ github.ref }}-${{ inputs.update-snapshots }}
+  cancel-in-progress: true
+
 jobs:
   playwright:
     name: Playwright
