@@ -366,9 +366,16 @@ describe('client.ts — authorizer denial', () => {
     const auth = mockSession('fresh-token');
     const calls = stubFetchSequence([json(403, { message: 'Forbidden' })]);
     const { apiClient } = await import('./client');
+    const { isGatewayDenial } = await import('@webbpulse/api-client');
 
-    await expect(apiClient.get('/users/me')).rejects.toThrow();
+    const error: unknown = await apiClient
+      .get('/users/me')
+      .catch((caught: unknown) => caught);
 
+    expect(isGatewayDenial(error)).toBe(true);
+    if (!isGatewayDenial(error)) throw new Error('expected a gateway denial');
+    expect(error.status).toBe(401);
+    expect(error.gatewayStatus).toBe(403);
     expect(auth.refresh).toHaveBeenCalledTimes(1);
     expect(calls).toHaveLength(2);
   });
