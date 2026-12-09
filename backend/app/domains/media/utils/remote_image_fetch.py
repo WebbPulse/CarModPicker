@@ -1,32 +1,27 @@
-"""SSRF-hardened fetch of a caller-supplied remote image into memory."""
+"""SSRF-hardened fetch of a caller-supplied remote image into memory.
+
+The network guard is `webbpulse.http.safe_client`: https only, every resolved
+address public, each connection pinned to the checked address, every redirect
+hop re-resolved and re-checked, and one size cap and deadline per request.
+This module keeps only what is image specific and maps the client's refusals
+onto client-safe `RemoteImageError` responses.
+"""
 
 from __future__ import annotations
 
-import ipaddress
 import logging
-import socket
-from typing import Optional
-from urllib.parse import urlparse
+from typing import Final, Optional
 
 import httpx
 from fastapi import HTTPException, status
-from webbpulse.identity.pinned_transport import PinnedAddressTransport
+from webbpulse.http.safe_client import ErrorCategory, UnsafeDestination, classify, parse_destination, safe_client
 
 from app.common.core.config import settings
 
 logger = logging.getLogger(__name__)
 
 MAX_REDIRECTS = 3
-CONNECT_TIMEOUT_SECONDS = 5.0
 TOTAL_TIMEOUT_SECONDS = 15.0
-
-type IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
-
-NAT64_NETWORKS: tuple[ipaddress.IPv6Network, ...] = (
-    ipaddress.IPv6Network("64:ff9b::/96"),
-    ipaddress.IPv6Network("64:ff9b:1::/48"),
-)
-IPV4_COMPATIBLE_NETWORK = ipaddress.IPv6Network("::/96")
 
 ALLOWED_CONTENT_TYPES: dict[str, str] = {
     "image/jpeg": "jpg",
@@ -36,159 +31,93 @@ ALLOWED_CONTENT_TYPES: dict[str, str] = {
     "image/gif": "gif",
 }
 
+UPSTREAM_FAILURE: Final = ("Could not fetch the image from its source", status.HTTP_502_BAD_GATEWAY)
+
+FAILURE_RESPONSES: Final[dict[ErrorCategory, tuple[str, int]]] = {
+    "invalid_url": ("Image URL must be a valid https URL", status.HTTP_400_BAD_REQUEST),
+    "non_public": ("Image URL resolves to a disallowed address", status.HTTP_400_BAD_REQUEST),
+    "dns_failure": ("Image host could not be resolved", status.HTTP_400_BAD_REQUEST),
+    "redirect_refused": ("Image URL redirected too many times", status.HTTP_400_BAD_REQUEST),
+}
+
 
 class RemoteImageError(HTTPException):
     """A remote image could not be fetched, with a client-safe reason."""
 
     def __init__(self, detail: str, status_code: int = status.HTTP_400_BAD_REQUEST) -> None:
-        """Build a 4xx carrying a reason that leaks nothing about internal topology."""
+        """Build a 4xx carrying a reason that leaks nothing about internal topology.
+
+        Args:
+            detail: The client-safe reason.
+            status_code: The HTTP status to answer with.
+        """
         super().__init__(status_code=status_code, detail=detail)
 
 
-def _low_ipv4(ip: ipaddress.IPv6Address) -> ipaddress.IPv4Address:
-    """Return the IPv4 address carried in the low 32 bits of an IPv6 address.
-
-    Args:
-        ip: The IPv6 address to read.
+def _too_large() -> RemoteImageError:
+    """Build the 413 for an image over the upload size cap.
 
     Returns:
-        The IPv4 address formed by its last four bytes.
+        The error naming the cap in megabytes.
     """
-    return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    return RemoteImageError(
+        f"Image exceeds maximum size of {settings.MAX_IMAGE_SIZE_MB}MB",
+        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+    )
 
 
-def _embedded_ipv4(ip: ipaddress.IPv6Address) -> list[ipaddress.IPv4Address]:
-    """Return every IPv4 address an IPv6 address carries inside it.
+def remote_image_error(exc: httpx.HTTPError) -> RemoteImageError:
+    """Map an error the safe client raised to the response the caller sees.
 
-    Covers the IPv4-mapped, NAT64 (well-known and local-use), 6to4, Teredo
-    (server and client) and deprecated IPv4-compatible forms.
+    Refused destinations and redirect chains are the caller's fault and answer
+    400, an oversize body 413, and every upstream failure (timeouts, refused
+    connections, TLS errors) 502.
 
     Args:
-        ip: The IPv6 address to unwrap.
+        exc: The error raised while fetching.
 
     Returns:
-        The embedded IPv4 addresses, empty when the address carries none.
+        The client-safe error to raise in its place.
     """
-    if ip.ipv4_mapped is not None:
-        return [ip.ipv4_mapped]
-    if any(ip in network for network in NAT64_NETWORKS):
-        return [_low_ipv4(ip)]
-    if ip.sixtofour is not None:
-        return [ip.sixtofour]
-    if ip.teredo is not None:
-        server, client = ip.teredo
-        return [server, client]
-    if ip in IPV4_COMPATIBLE_NETWORK and int(ip) > 1:
-        return [_low_ipv4(ip)]
-    return []
+    category = classify(exc)
+    if category == "too_large":
+        return _too_large()
+    detail, status_code = FAILURE_RESPONSES.get(category, UPSTREAM_FAILURE)
+    return RemoteImageError(detail, status_code=status_code)
 
 
-def _is_blocked_ip(ip: IPAddress) -> bool:
-    """Report whether an address is anything but a routable public destination.
+def check_source_url(url: str) -> None:
+    """Refuse a source URL whose shape is unsafe, before it is rewritten for fetching.
 
-    An IPv6 address carrying an IPv4 address is blocked when any carried
-    address is blocked, and the outer address must still be public itself.
+    The fetch URL is derived from the source URL and upgrades http to https,
+    so the source URL itself must be checked for scheme, credentials and
+    literal non-public hosts. Resolution is left to the fetch, which vets
+    every hop it actually connects to.
 
     Args:
-        ip: The address to judge.
-
-    Returns:
-        True when the address must not be fetched from.
-    """
-    if isinstance(ip, ipaddress.IPv6Address) and any(_is_blocked_ip(inner) for inner in _embedded_ipv4(ip)):
-        return True
-    if not ip.is_global:
-        return True
-    return bool(ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast)
-
-
-def _resolve_host(host: str) -> list[IPAddress]:
-    """Resolve a hostname to every address it answers with.
-
-    Args:
-        host: The hostname to resolve.
-
-    Returns:
-        Every address the resolver answered with.
+        url: The URL as the caller supplied it.
 
     Raises:
-        RemoteImageError: The host does not resolve to any address.
+        RemoteImageError: The URL is not https or names a non-public literal host.
     """
     try:
-        infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
-    except socket.gaierror:
-        raise RemoteImageError("Image host could not be resolved")
-    addresses: list[IPAddress] = []
-    for info in infos:
-        try:
-            addresses.append(ipaddress.ip_address(info[4][0]))
-        except ValueError:
-            continue
-    if not addresses:
-        raise RemoteImageError("Image host could not be resolved")
-    return addresses
-
-
-def vet_url(url: str) -> list[str]:
-    """Resolve a URL's host once and return its addresses if every one is public.
-
-    Only https is accepted, and every resolved address must be public, not
-    merely the first, since any of them may be the one connected to. The
-    returned addresses are the only ones a fetch may connect to.
-
-    Args:
-        url: The absolute URL to check.
-
-    Returns:
-        The approved IP addresses as strings, never empty.
-
-    Raises:
-        RemoteImageError: The URL is not https, has no host, does not resolve,
-            or resolves to any non-public address.
-    """
-    parsed = urlparse(url)
-    if parsed.scheme != "https":
-        raise RemoteImageError("Image URL must use https")
-    host = parsed.hostname
-    if not host:
-        raise RemoteImageError("Image URL has no host")
-
-    try:
-        addresses: list[IPAddress] = [ipaddress.ip_address(host)]
-    except ValueError:
-        addresses = _resolve_host(host)
-
-    if any(_is_blocked_ip(address) for address in addresses):
-        raise RemoteImageError("Image URL resolves to a disallowed address")
-    return [str(address) for address in addresses]
-
-
-def assert_url_is_fetchable(url: str) -> None:
-    """Reject anything but https pointing at a public address.
-
-    Args:
-        url: The absolute URL to check.
-
-    Raises:
-        RemoteImageError: The URL fails `vet_url`.
-    """
-    vet_url(url)
-
-
-def _transport_for_host(host: str) -> httpx.BaseTransport:
-    """Build the connection transport for one host behind the pinning layer.
-
-    Args:
-        host: The original hostname the transport will serve.
-
-    Returns:
-        A verified HTTPS transport with retries off.
-    """
-    return httpx.HTTPTransport(verify=True, retries=0)
+        parse_destination(url)
+    except UnsafeDestination as exc:
+        raise remote_image_error(exc) from exc
 
 
 def _content_type_extension(content_type: Optional[str]) -> str:
-    """Map a response content type to an allowed image extension, or raise a 400."""
+    """Map a response content type to an allowed image extension.
+
+    Args:
+        content_type: The response's Content-Type header, if any.
+
+    Returns:
+        The file extension for the content type.
+
+    Raises:
+        RemoteImageError: The content type is not an allowed image type.
+    """
     base = (content_type or "").split(";")[0].strip().lower()
     extension = ALLOWED_CONTENT_TYPES.get(base)
     if extension is None:
@@ -196,14 +125,36 @@ def _content_type_extension(content_type: Optional[str]) -> str:
     return extension
 
 
+def _read_image(response: httpx.Response) -> tuple[bytes, str]:
+    """Validate a final response and read its image body.
+
+    Args:
+        response: The streamed response after any redirects.
+
+    Returns:
+        The image bytes and the file extension for its content type.
+
+    Raises:
+        RemoteImageError: The response is a redirect with no destination, is
+            not a 200, is not an allowed image type, or has an empty body.
+        httpx.HTTPError: Reading the body failed or ran past the client's caps.
+    """
+    if response.status_code // 100 == 3:
+        raise RemoteImageError("Image URL redirected without a destination")
+    if response.status_code != 200:
+        raise RemoteImageError(
+            f"Image host returned status {response.status_code}",
+            status_code=status.HTTP_502_BAD_GATEWAY,
+        )
+    extension = _content_type_extension(response.headers.get("content-type"))
+    content = response.read()
+    if not content:
+        raise RemoteImageError("Image host returned an empty body")
+    return content, extension
+
+
 def fetch_remote_image(url: str) -> tuple[bytes, str]:
     """Fetch an image over https and return its bytes and file extension.
-
-    Each hop's host is resolved once by `vet_url` inside a pinned transport,
-    and the connection goes to an approved address with the original Host
-    header and TLS server name, so a second DNS answer cannot redirect it.
-    Redirects are followed manually so every hop is re-resolved, re-checked
-    and re-pinned, and the body streams against the upload size cap.
 
     Args:
         url: The https image URL to fetch.
@@ -215,58 +166,14 @@ def fetch_remote_image(url: str) -> tuple[bytes, str]:
         RemoteImageError: The URL or any redirect hop is refused, the upstream
             fails, or the response is not an acceptable image.
     """
-    max_bytes = settings.max_image_size_bytes
-    current_url = url
-    timeout = httpx.Timeout(TOTAL_TIMEOUT_SECONDS, connect=CONNECT_TIMEOUT_SECONDS)
-
-    transport = PinnedAddressTransport(vet_url, transport_for_host=_transport_for_host)
-
-    with httpx.Client(transport=transport, follow_redirects=False, trust_env=False, timeout=timeout) as client:
-        for _ in range(MAX_REDIRECTS + 1):
-            try:
-                with client.stream("GET", current_url) as response:
-                    if response.is_redirect:
-                        location = response.headers.get("location")
-                        if not location:
-                            raise RemoteImageError("Image URL redirected without a destination")
-                        current_url = str(httpx.URL(current_url).join(location))
-                        continue
-
-                    if response.status_code != 200:
-                        raise RemoteImageError(
-                            f"Image host returned status {response.status_code}",
-                            status_code=status.HTTP_502_BAD_GATEWAY,
-                        )
-
-                    extension = _content_type_extension(response.headers.get("content-type"))
-
-                    declared = response.headers.get("content-length")
-                    if declared is not None and declared.isdigit() and int(declared) > max_bytes:
-                        raise RemoteImageError(
-                            f"Image exceeds maximum size of {settings.MAX_IMAGE_SIZE_MB}MB",
-                            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                        )
-
-                    chunks: list[bytes] = []
-                    total = 0
-                    for chunk in response.iter_bytes():
-                        total += len(chunk)
-                        if total > max_bytes:
-                            raise RemoteImageError(
-                                f"Image exceeds maximum size of {settings.MAX_IMAGE_SIZE_MB}MB",
-                                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                            )
-                        chunks.append(chunk)
-
-                    content = b"".join(chunks)
-                    if not content:
-                        raise RemoteImageError("Image host returned an empty body")
-                    return content, extension
-            except httpx.HTTPError as exc:
-                logger.warning("Remote image fetch failed: %s", exc)
-                raise RemoteImageError(
-                    "Could not fetch the image from its source",
-                    status_code=status.HTTP_502_BAD_GATEWAY,
-                )
-
-    raise RemoteImageError("Image URL redirected too many times")
+    with safe_client(
+        max_redirects=MAX_REDIRECTS,
+        max_bytes=settings.max_image_size_bytes,
+        deadline_seconds=TOTAL_TIMEOUT_SECONDS,
+    ) as client:
+        try:
+            with client.stream("GET", url) as response:
+                return _read_image(response)
+        except httpx.HTTPError as exc:
+            logger.warning("Remote image fetch failed (%s): %s", classify(exc), exc)
+            raise remote_image_error(exc) from exc
