@@ -6,7 +6,10 @@ the payload can incidentally include autofilled form values, personalized widget
 
 from __future__ import annotations
 
-from bs4 import BeautifulSoup, Tag
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from bs4 import Tag
 
 _META_ALLOWED_PROPERTY_PREFIXES = ("og:", "twitter:", "product:")
 _META_ALLOWED_NAMES = frozenset(
@@ -29,6 +32,8 @@ _FORM_VALUE_ATTRS = ("value", "checked", "selected", "placeholder")
 
 def sanitize_html(html: str) -> str:
     """Return ``html`` with PII-risk content removed, preserving product markup."""
+    from bs4 import BeautifulSoup, Tag
+
     soup = BeautifulSoup(html, "html.parser")
 
     for style in soup.find_all("style"):

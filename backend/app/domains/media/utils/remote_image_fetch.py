@@ -10,13 +10,16 @@ onto client-safe `RemoteImageError` responses.
 from __future__ import annotations
 
 import logging
-from typing import Final, Optional
+import time
+from typing import TYPE_CHECKING, Final, Optional
 
-import httpx
 from fastapi import HTTPException, status
-from webbpulse.http.safe_client import ErrorCategory, UnsafeDestination, classify, parse_destination, safe_client
 
 from app.common.core.config import settings
+
+if TYPE_CHECKING:  # pragma: no cover
+    import httpx
+    from webbpulse.http.safe_client import Clock, ErrorCategory
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +57,34 @@ class RemoteImageError(HTTPException):
         super().__init__(status_code=status_code, detail=detail)
 
 
+def safe_client(
+    *,
+    max_redirects: int,
+    max_bytes: int | None,
+    deadline_seconds: float,
+    clock: Clock = time.monotonic,
+) -> httpx.Client:
+    """Build the shared SSRF-safe client, loading httpx only when a fetch needs it.
+
+    Args:
+        max_redirects: The most redirect hops to follow.
+        max_bytes: The response body cap, or None for no cap.
+        deadline_seconds: The deadline for the whole request, redirects included.
+        clock: The monotonic clock the deadline is measured against.
+
+    Returns:
+        The configured client.
+    """
+    from webbpulse.http.safe_client import safe_client as build_safe_client
+
+    return build_safe_client(
+        max_redirects=max_redirects,
+        max_bytes=max_bytes,
+        deadline_seconds=deadline_seconds,
+        clock=clock,
+    )
+
+
 def _too_large() -> RemoteImageError:
     """Build the 413 for an image over the upload size cap.
 
@@ -79,6 +110,8 @@ def remote_image_error(exc: httpx.HTTPError) -> RemoteImageError:
     Returns:
         The client-safe error to raise in its place.
     """
+    from webbpulse.http.safe_client import classify
+
     category = classify(exc)
     if category == "too_large":
         return _too_large()
@@ -100,6 +133,8 @@ def check_source_url(url: str) -> None:
     Raises:
         RemoteImageError: The URL is not https or names a non-public literal host.
     """
+    from webbpulse.http.safe_client import UnsafeDestination, parse_destination
+
     try:
         parse_destination(url)
     except UnsafeDestination as exc:
@@ -166,6 +201,9 @@ def fetch_remote_image(url: str) -> tuple[bytes, str]:
         RemoteImageError: The URL or any redirect hop is refused, the upstream
             fails, or the response is not an acceptable image.
     """
+    import httpx
+    from webbpulse.http.safe_client import classify
+
     with safe_client(
         max_redirects=MAX_REDIRECTS,
         max_bytes=settings.max_image_size_bytes,

@@ -10,10 +10,11 @@ import html as html_module
 import json
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, cast
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, cast
 from urllib.parse import urlparse
 
-from bs4 import BeautifulSoup, Tag
+if TYPE_CHECKING:  # pragma: no cover
+    from bs4 import BeautifulSoup, Tag
 
 
 @dataclass
@@ -85,6 +86,8 @@ def normalize_description_text(raw: Optional[str], max_len: int = 2000) -> Optio
         return None
     s = raw.strip()
     if "<" in s and ">" in s:
+        from bs4 import BeautifulSoup
+
         s = BeautifulSoup(s, "html.parser").get_text(separator=" ", strip=True)
     else:
         s = html_module.unescape(s)
@@ -126,6 +129,8 @@ def part_number_canonical(raw: Optional[str]) -> Optional[str]:
 
 def _meta_content(tag: Optional[Tag]) -> Optional[str]:
     """Return a meta tag's content attribute when it is a string."""
+    from bs4 import Tag
+
     if not isinstance(tag, Tag):
         return None
     content = tag.get("content")
@@ -223,6 +228,8 @@ def _json_ld_type_is_product(t: Any) -> bool:
 
 def _extract_json_ld_product(html: str, *, product_url: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Find the JSON-LD Product block matching ``product_url`` (or first Product if no URL)."""
+    from bs4 import BeautifulSoup
+
     want_key = _canonical_url_key(product_url)
     soup = BeautifulSoup(html, "html.parser")
     fallback_no_url: Optional[Dict[str, Any]] = None
@@ -326,6 +333,8 @@ def _images_from_json_ld(item: Dict[str, Any]) -> List[str]:
 
 def _extract_dom_price(soup: BeautifulSoup) -> Optional[int]:
     """OpenGraph price meta first, then first ``$NN.NN`` in body text."""
+    from bs4 import Tag
+
     for prop in ("product:price:amount", "og:price:amount"):
         meta = soup.find("meta", property=prop)
         if isinstance(meta, Tag):
@@ -351,6 +360,8 @@ def parse_page(html: str, product_url: str) -> Optional[ParsedPage]:
     Generic product-page parser. Tries JSON-LD Product first; falls back to
     OpenGraph + ``<title>`` + DOM price. Returns ``None`` when no usable name.
     """
+    from bs4 import BeautifulSoup, Tag
+
     item = _extract_json_ld_product(html, product_url=product_url)
     if item is not None:
         name_val = item.get("name")

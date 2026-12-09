@@ -2,10 +2,9 @@
 
 import logging
 from datetime import UTC, datetime
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 from uuid import UUID
 
-import stripe
 from webbpulse.dynamodb import IdempotencyStore
 from webbpulse.dynamodb import Repository as SharedRepository
 from webbpulse.integrations.stripe import (
@@ -23,6 +22,9 @@ from app.common.core.config import settings
 from app.common.db.dynamo.client import resource_kwargs, table_name
 from app.common.db.dynamo.tables import IDEMPOTENCY
 from app.common.db.dynamo.users import User, UserRepository
+
+if TYPE_CHECKING:  # pragma: no cover
+    import stripe
 
 logger = logging.getLogger(__name__)
 
@@ -236,7 +238,7 @@ def apply_event(event: StripeEvent, users: UserRepository, gateway: BillingGatew
 
 
 def process_webhook_event(
-    event: stripe.Event,
+    event: "stripe.Event",
     users: UserRepository,
     gateway: BillingGateway,
     store: IdempotencyStore,
