@@ -157,6 +157,8 @@ locals {
 
   lambda_api_alias = "live"
 
+  lambda_api_worker_timeout = 60
+
   lambda_api_identity_purge_alias = "identity-purge"
 
   lambda_api_worker_consumers = [
@@ -289,7 +291,7 @@ module "lambda_api" {
       web_adapter           = true
       extra_aliases         = [local.lambda_api_identity_purge_alias]
       memory_size           = 1024
-      timeout               = 60
+      timeout               = local.lambda_api_worker_timeout
       description           = "CarModPicker ${var.environment} stream and queue worker"
       environment_variables = local.lambda_api_worker_environment
     }

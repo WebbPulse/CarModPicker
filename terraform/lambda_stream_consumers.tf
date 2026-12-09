@@ -95,6 +95,20 @@ locals {
 
   lambda_stream_consumers = local.domain_functions_enabled ? local.lambda_stream_consumers_declared : {}
 
+  stream_consumer_stream_settings = {
+    batch_size                         = 100
+    maximum_batching_window_in_seconds = 5
+    bisect_batch_on_function_error     = true
+    maximum_retry_attempts             = 2
+    maximum_record_age_in_seconds      = 3600
+  }
+
+  work_queue_consumer_queue_settings = {
+    batch_size                         = 10
+    maximum_batching_window_in_seconds = 0
+    maximum_concurrency                = 2
+  }
+
   lambda_stream_consumer_write_arns = {
     for name, consumer in local.lambda_stream_consumers : name => flatten([
       for table in consumer.tables : [
@@ -179,26 +193,18 @@ module "lambda_stream_consumer" {
   enable_xray      = true
   app_secret_arns  = each.value.secrets ? [module.app_secrets.arns["app"]] : []
 
-  dynamodb_stream_event_sources = {
-    (each.value.stream_table) = {
-      stream_arn                         = module.dynamodb.stream_arns[each.value.stream_table]
-      batch_size                         = 100
-      starting_position                  = "LATEST"
-      maximum_batching_window_in_seconds = 5
-      bisect_batch_on_function_error     = true
-      maximum_retry_attempts             = 2
-      maximum_record_age_in_seconds      = 3600
-      on_failure_destination_arn         = aws_sqs_queue.stream_dlq[each.value.stream_table].arn
-    }
+  dynamodb_stream_event_sources = var.lambda_api_event_sources_enabled ? {} : {
+    (each.value.stream_table) = merge(local.stream_consumer_stream_settings, {
+      stream_arn                 = module.dynamodb.stream_arns[each.value.stream_table]
+      starting_position          = "LATEST"
+      on_failure_destination_arn = aws_sqs_queue.stream_dlq[each.value.stream_table].arn
+    })
   }
 
-  sqs_event_sources = each.value.work_queue == null ? {} : {
-    (each.value.work_queue) = {
-      queue_arn                          = module.work_queue[each.value.work_queue].queue_arn
-      batch_size                         = 10
-      maximum_batching_window_in_seconds = 0
-      maximum_concurrency                = 2
-    }
+  sqs_event_sources = var.lambda_api_event_sources_enabled || each.value.work_queue == null ? {} : {
+    (each.value.work_queue) = merge(local.work_queue_consumer_queue_settings, {
+      queue_arn = module.work_queue[each.value.work_queue].queue_arn
+    })
   }
 
   tags = { Name = "${local.prefix}-${each.key}" }
