@@ -233,6 +233,33 @@ class TestRecordParsing:
         record = stream_record(event_name="REMOVE", include_new_image=False)
         assert part_id_from_record(record) is None
 
+    @pytest.mark.parametrize(
+        "falsy_flag",
+        [{"N": "0"}, {"S": ""}, {"M": {}}, {"L": []}, {"NULL": True}],
+        ids=["N-zero", "S-empty", "M-empty", "L-empty", "NULL"],
+    )
+    def test_a_falsy_deleted_of_any_type_is_not_a_tombstone(self, falsy_flag: Dict[str, Any]) -> None:
+        """A `deleted` flag decodes to its value whatever its type, so a falsy one never starts a cascade."""
+        record = stream_record(deleted=False)
+        record["dynamodb"]["NewImage"]["deleted"] = falsy_flag
+        assert part_id_from_record(record) is None
+
+    def test_map_list_and_set_attributes_do_not_disturb_a_tombstone(self) -> None:
+        """An image carrying every other attribute type still yields its id."""
+        entity_id = str(uuid4())
+        record = stream_record(part_id=entity_id)
+        record["dynamodb"]["NewImage"].update(
+            {
+                "meta": {"M": {"k": {"S": "v"}}},
+                "items": {"L": [{"N": "1"}]},
+                "names": {"SS": ["a"]},
+                "nums": {"NS": ["1"]},
+                "blobs": {"BS": [b"x"]},
+                "blob": {"B": b"y"},
+            }
+        )
+        assert part_id_from_record(record) == UUID(entity_id)
+
     def test_a_malformed_id_is_ignored_rather_than_raising(self) -> None:
         """An unparseable id is ignored rather than raising."""
         record = stream_record()
