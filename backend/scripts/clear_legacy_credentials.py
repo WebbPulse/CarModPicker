@@ -10,12 +10,12 @@ and only for a user whose replacement is provably present.
 Mirrors Portfolio's `backend/scripts/clear_legacy_credentials.py`, which cleared
 one column. This one clears two, because CarModPicker carries a plaintext base32
 TOTP seed on the user row as well as the password hash, and
-`docs/security/totp-seed-encryption.md` records that plaintext as a known
+the "CarModPicker TOTP seed encryption finding" Standupless document records that plaintext as a known
 finding. Clearing them in one pass means one read of the users table, one
 refusal rule, and one entry in the runbook rather than two that can be run in
 the wrong order.
 
-`docs/identity-migration-runbook.md` is the runbook and gives the order of
+the "CarModPicker identity migration runbook" Standupless document is the runbook and gives the order of
 operations for row 13.
 
 ## READ THIS BEFORE RUNNING IT

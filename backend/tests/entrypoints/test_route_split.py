@@ -26,7 +26,7 @@ cancelling out in the total.
 
 Section 2.7 of the plan speaks of 176 routes and section 1.1's per-domain table
 sums to 171. Both were right when they were written, and row 13 of
-`docs/identity-adoption.md` subtracted 24 from each: it deleted the four legacy
+the "CarModPicker identity adoption" Standupless document subtracted 24 from each: it deleted the four legacy
 routers under `/api/auth`, which were the whole of the `identity` domain's own
 route list, and the three Stripe billing routes then joined `users`. So the pair
 is 155 against 150 now, and the difference between them is still the five root

@@ -4,7 +4,7 @@ The other half of row 7. `migrate_credentials_to_identity.py` moves first
 factors; this moves second ones, and it is the script that decides whether a
 user with an authenticator app can still sign in after the cutover.
 
-`docs/identity-migration-runbook.md` gives the order of operations.
+the "CarModPicker identity migration runbook" Standupless document gives the order of operations.
 
 ## The seed is unchanged, so no authenticator is re-enrolled
 
@@ -23,7 +23,7 @@ own `MfaService`, which is the code path that runs after the cutover.
 ## What sealing means, and why it is not a copy
 
 The plaintext seed is the one identity secret that cannot be hashed: the server
-recomputes the code, so the value has to come back. `docs/security/totp-seed-encryption.md`
+recomputes the code, so the value has to come back. the "CarModPicker TOTP seed encryption finding" Standupless document
 is the finding that CarModPicker stores it in the clear on the user row, and
 this is the fix.
 
@@ -84,7 +84,7 @@ Three modes, and they are meant to be run as three separate commands:
    copy verifies. It refuses any row it could not verify, so a seed is never
    destroyed while the only other copy is unreadable.
 
-`docs/security/totp-seed-encryption.md` prefers a lazy migrate-on-use, and its
+the "CarModPicker TOTP seed encryption finding" Standupless document prefers a lazy migrate-on-use, and its
 reversibility concern is exactly what the split above answers: until step 3
 runs, rollback is doing nothing.
 
