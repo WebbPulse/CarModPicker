@@ -132,10 +132,7 @@ module "github_actions_role" {
       local.lambda_domain_function_arns,
       local.lambda_stream_consumer_function_arns,
     )
-    invoke_function_arns = concat(
-      local.lambda_domain_function_arns,
-      [for api in module.lambda_api : api.alias_arn],
-    )
+    invoke_function_arns = local.lambda_domain_function_arns
   }
 
   ecr_push = {
@@ -174,6 +171,13 @@ module "github_actions_role" {
         actions   = ["s3:ListBucket"]
         resources = [local.lambda_artifact_bucket_arn]
       },
+    ],
+    [
+      for api in module.lambda_api : {
+        sid       = "LambdaApiSmokeInvoke"
+        actions   = ["lambda:InvokeFunction"]
+        resources = [api.alias_arn]
+      }
     ],
     local.gate_policy_statements,
     local.e2e_signing_policy_statements,
