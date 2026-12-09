@@ -55,17 +55,7 @@ module "frontend" {
 
   distribution_tags = { Name = "${local.prefix}-frontend" }
 
-  access_gate = local.staging_gate_enabled ? {
-    key_group_id                                           = module.staging_access_gate[0].key_group_id
-    viewer_request_function_arn                            = module.staging_access_gate[0].viewer_request_function_arn
-    login_origin_domain_name                               = module.staging_access_gate[0].login_origin_domain_name
-    login_origin_access_control_id                         = module.staging_access_gate[0].login_origin_access_control_id
-    auth_path_pattern                                      = module.staging_access_gate[0].auth_path_pattern
-    cache_policy_id_caching_disabled                       = module.staging_access_gate[0].cache_policy_id_caching_disabled
-    origin_request_policy_id_all_viewer_except_host_header = module.staging_access_gate[0].origin_request_policy_id_all_viewer_except_host_header
-
-    login_origin_id = "${local.prefix}-access-gate-login"
-  } : null
+  access_gate = local.staging_gate_enabled ? merge(module.staging_access_gate[0].spa_frontend_access_gate, { login_origin_id = "${local.prefix}-access-gate-login" }) : null
 
   create_dns_records = local.custom_domain
   zone_id            = module.staging_dns.zone_id
