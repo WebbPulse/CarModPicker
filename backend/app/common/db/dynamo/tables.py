@@ -1,39 +1,28 @@
-"""The declarative shape of every DynamoDB table: keys, indexes, TTL and derived attributes."""
+"""The declarative shape of every DynamoDB table: keys, indexes, TTL and derived attributes.
 
-from dataclasses import dataclass, field
-from typing import Any, Literal
+Keys, indexes and TTL live on the shared `webbpulse.dynamodb.TableSpec`; `CarTableSpec` adds
+the attributes this product's writes derive from model fields.
+"""
 
-KeyType = Literal["S", "N"]
-Projection = Literal["ALL", "KEYS_ONLY"]
+from dataclasses import dataclass
+from typing import Literal, TypedDict
 
-
-@dataclass(frozen=True)
-class KeyAttribute:
-    """One key attribute: its name and its DynamoDB scalar type."""
-
-    name: str
-    type: KeyType = "S"
+from webbpulse.dynamodb import IndexSpec, KeyAttribute, TableSpec
 
 
-@dataclass(frozen=True)
-class IndexSpec:
-    """A global secondary index: its name, its keys and its projection."""
+@dataclass(frozen=True, slots=True)
+class CarTableSpec(TableSpec):
+    """A shared table spec plus the attributes CarModPicker writes derive from fields.
 
-    name: str
-    hash_key: KeyAttribute
-    range_key: KeyAttribute | None = None
-    projection: Projection = "ALL"
+    Attributes:
+        lowercase_mirrors: `(source, target)` pairs; `target` holds `source` lowercased.
+        composite_keys: `(target, sources)` pairs; `target` joins every `sources` value.
+        coalesced_keys: `(target, sources)` pairs; `target` takes the first present `sources` value.
+        constant_attributes: `(target, value)` pairs written on every item.
+        sparse_constants: `(target, value, absent_source)` triples; `target` is written only
+            while `absent_source` is absent.
+    """
 
-
-@dataclass(frozen=True)
-class TableSpec:
-    """One table's keys, indexes, TTL and the attributes writes derive from fields."""
-
-    suffix: str
-    partition_key: KeyAttribute = field(default_factory=lambda: KeyAttribute("id"))
-    sort_key: KeyAttribute | None = None
-    indexes: tuple[IndexSpec, ...] = ()
-    ttl_attribute: str | None = None
     lowercase_mirrors: tuple[tuple[str, str], ...] = ()
     composite_keys: tuple[tuple[str, tuple[str, ...]], ...] = ()
     coalesced_keys: tuple[tuple[str, tuple[str, ...]], ...] = ()
@@ -41,99 +30,49 @@ class TableSpec:
     sparse_constants: tuple[tuple[str, str, str], ...] = ()
 
     @property
-    def key_attribute_names(self) -> tuple[str, ...]:
-        """The table's own key attribute names, partition first."""
-        names = [self.partition_key.name]
-        if self.sort_key is not None:
-            names.append(self.sort_key.name)
-        return tuple(names)
-
-    @property
     def is_composite(self) -> bool:
         """True when the table has a sort key as well as a partition key."""
         return self.sort_key is not None
 
-    def index(self, name: str) -> IndexSpec:
-        """The index named `name`, or KeyError when the table declares no such index."""
-        for index in self.indexes:
-            if index.name == name:
-                return index
-        raise KeyError(f"{self.suffix} has no index {name!r}")
-
-    def attribute_definitions(self) -> list[dict[str, str]]:
-        """Every key attribute across the table and its indexes, deduplicated.
-
-
-        Raises ValueError when one name is declared with two different types, which
-        DynamoDB would reject at create time.
-        """
-        seen: dict[str, str] = {}
-        for attribute in self._all_key_attributes():
-            existing = seen.get(attribute.name)
-            if existing is not None and existing != attribute.type:
-                raise ValueError(
-                    f"{self.suffix}: attribute {attribute.name!r} declared as both {existing} and {attribute.type}"
-                )
-            seen[attribute.name] = attribute.type
-        return [{"AttributeName": name, "AttributeType": type_} for name, type_ in seen.items()]
-
-    def _all_key_attributes(self) -> list[KeyAttribute]:
-        """Every key attribute of the table and of its indexes, with duplicates."""
-        attributes = [self.partition_key]
-        if self.sort_key is not None:
-            attributes.append(self.sort_key)
-        for index in self.indexes:
-            attributes.append(index.hash_key)
-            if index.range_key is not None:
-                attributes.append(index.range_key)
-        return attributes
-
-    def key_schema(self) -> list[dict[str, str]]:
-        """The table's own KeySchema, in the CreateTable shape."""
-        return _key_schema(self.partition_key, self.sort_key)
-
-    def create_table_request(self, table_name: str) -> dict[str, Any]:
-        """The CreateTable request for this spec, on-demand billing."""
-        request: dict[str, Any] = {
-            "TableName": table_name,
-            "KeySchema": self.key_schema(),
-            "AttributeDefinitions": self.attribute_definitions(),
-            "BillingMode": "PAY_PER_REQUEST",
-        }
-        if self.indexes:
-            request["GlobalSecondaryIndexes"] = [
-                {
-                    "IndexName": index.name,
-                    "KeySchema": _key_schema(index.hash_key, index.range_key),
-                    "Projection": {"ProjectionType": index.projection},
-                }
-                for index in self.indexes
-            ]
-        return request
-
-
-def _key_schema(hash_key: KeyAttribute, range_key: KeyAttribute | None) -> list[dict[str, str]]:
-    """A KeySchema for one hash key and an optional range key."""
-    schema = [{"AttributeName": hash_key.name, "KeyType": "HASH"}]
-    if range_key is not None:
-        schema.append({"AttributeName": range_key.name, "KeyType": "RANGE"})
-    return schema
-
 
 def _s(name: str) -> KeyAttribute:
-    """A string key attribute named `name`."""
+    """A string key attribute.
+
+    Args:
+        name: The attribute name.
+
+    Returns:
+        The attribute, typed `S`.
+    """
     return KeyAttribute(name, "S")
 
 
 def _n(name: str) -> KeyAttribute:
-    """A numeric key attribute named `name`."""
+    """A numeric key attribute.
+
+    Args:
+        name: The attribute name.
+
+    Returns:
+        The attribute, typed `N`.
+    """
     return KeyAttribute(name, "N")
 
 
 def gsi(
     hash_key: str, range_key: str | None = None, *, name: str | None = None, numeric_range: bool = False
 ) -> IndexSpec:
-    """A global secondary index, naming itself after its keys when unnamed."""
+    """A global secondary index with string keys, naming itself after its keys when unnamed.
+
+    Args:
+        hash_key: The index partition key.
+        range_key: The index sort key, or `None` for a hash-only index.
+        name: The index name, or `None` for `<hash>-<range>-index` or `<hash>-index`.
+        numeric_range: Type the sort key `N` instead of `S`.
+
+    Returns:
+        The index, projecting every attribute.
+    """
     index_name = name or (f"{hash_key}-{range_key}-index" if range_key else f"{hash_key}-index")
     range_attribute = None
     if range_key is not None:
@@ -141,64 +80,64 @@ def gsi(
     return IndexSpec(name=index_name, hash_key=_s(hash_key), range_key=range_attribute)
 
 
-USERS = TableSpec(
-    suffix="users",
-    indexes=(gsi("username_lower"), gsi("email_lower"), gsi("stripe_customer_id")),
+USERS = CarTableSpec(
+    logical_name="users",
+    gsis=(gsi("username_lower"), gsi("email_lower"), gsi("stripe_customer_id")),
     lowercase_mirrors=(("username", "username_lower"), ("email", "email_lower")),
 )
 
-OAUTH_ACCOUNTS = TableSpec(
-    suffix="oauth_accounts",
-    indexes=(gsi("provider_account_key"), gsi("user_id", "provider")),
+OAUTH_ACCOUNTS = CarTableSpec(
+    logical_name="oauth_accounts",
+    gsis=(gsi("provider_account_key"), gsi("user_id", "provider")),
     composite_keys=(("provider_account_key", ("provider", "provider_account_id")),),
 )
 
-WEBAUTHN_CREDENTIALS = TableSpec(
-    suffix="webauthn_credentials",
-    indexes=(gsi("credential_id"), gsi("user_id", "created_at")),
+WEBAUTHN_CREDENTIALS = CarTableSpec(
+    logical_name="webauthn_credentials",
+    gsis=(gsi("credential_id"), gsi("user_id", "created_at")),
 )
 
-CAR_MAKES = TableSpec(
-    suffix="car_makes",
-    indexes=(gsi("name_lower"),),
+CAR_MAKES = CarTableSpec(
+    logical_name="car_makes",
+    gsis=(gsi("name_lower"),),
     lowercase_mirrors=(("name", "name_lower"),),
 )
 
-CAR_MODELS = TableSpec(
-    suffix="car_models",
-    indexes=(gsi("car_make_id", "slug"), gsi("car_make_id", "name_lower")),
+CAR_MODELS = CarTableSpec(
+    logical_name="car_models",
+    gsis=(gsi("car_make_id", "slug"), gsi("car_make_id", "name_lower")),
     lowercase_mirrors=(("name", "name_lower"),),
 )
 
-CAR_GENERATIONS = TableSpec(
-    suffix="car_generations",
-    indexes=(gsi("car_model_id", "slug"),),
+CAR_GENERATIONS = CarTableSpec(
+    logical_name="car_generations",
+    gsis=(gsi("car_model_id", "slug"),),
 )
 
-CATEGORIES = TableSpec(
-    suffix="categories",
-    indexes=(gsi("name_lower"),),
+CATEGORIES = CarTableSpec(
+    logical_name="categories",
+    gsis=(gsi("name_lower"),),
     lowercase_mirrors=(("name", "name_lower"),),
 )
 
-RETAILERS = TableSpec(
-    suffix="retailers",
-    indexes=(gsi("name_lower"), gsi("domain")),
+RETAILERS = CarTableSpec(
+    logical_name="retailers",
+    gsis=(gsi("name_lower"), gsi("domain")),
     lowercase_mirrors=(("name", "name_lower"),),
 )
 
-PART_MANUFACTURERS = TableSpec(
-    suffix="part_manufacturers",
-    indexes=(gsi("name_lower"),),
+PART_MANUFACTURERS = CarTableSpec(
+    logical_name="part_manufacturers",
+    gsis=(gsi("name_lower"),),
     lowercase_mirrors=(("name", "name_lower"),),
 )
 
 PART_CANONICAL_LISTING_ATTRIBUTE = "canonical_listing"
 PART_CANONICAL_LISTING_PARTITION = "part"
 
-PARTS = TableSpec(
-    suffix="parts",
-    indexes=(
+PARTS = CarTableSpec(
+    logical_name="parts",
+    gsis=(
         gsi("category_id", "created_at"),
         gsi("part_manufacturer_id", "part_number_normalized"),
         gsi("part_manufacturer_id", "created_at"),
@@ -211,34 +150,34 @@ PARTS = TableSpec(
     sparse_constants=((PART_CANONICAL_LISTING_ATTRIBUTE, PART_CANONICAL_LISTING_PARTITION, "canonical_part_id"),),
 )
 
-PART_CARS = TableSpec(
-    suffix="part_cars",
+PART_CARS = CarTableSpec(
+    logical_name="part_cars",
     partition_key=_s("part_id"),
     sort_key=_s("car_id"),
-    indexes=(gsi("car_id", "part_id"),),
+    gsis=(gsi("car_id", "part_id"),),
 )
 
-PART_LISTINGS = TableSpec(
-    suffix="part_listings",
-    indexes=(gsi("part_id", "retailer_id"), gsi("product_url"), gsi("retailer_id", "updated_at")),
+PART_LISTINGS = CarTableSpec(
+    logical_name="part_listings",
+    gsis=(gsi("part_id", "retailer_id"), gsi("product_url"), gsi("retailer_id", "updated_at")),
 )
 
-PART_PRICE_HISTORY = TableSpec(
-    suffix="part_price_history",
-    indexes=(gsi("part_listing_id", "observed_at"),),
+PART_PRICE_HISTORY = CarTableSpec(
+    logical_name="part_price_history",
+    gsis=(gsi("part_listing_id", "observed_at"),),
 )
 
-PART_PRICE_ALERTS = TableSpec(
-    suffix="part_price_alerts",
-    indexes=(gsi("user_id", "part_id"), gsi("part_id")),
+PART_PRICE_ALERTS = CarTableSpec(
+    logical_name="part_price_alerts",
+    gsis=(gsi("user_id", "part_id"), gsi("part_id")),
 )
 
 BUILD_LIST_LISTING_ATTRIBUTE = "listing"
 BUILD_LIST_LISTING_PARTITION = "build_list"
 
-BUILD_LISTS = TableSpec(
-    suffix="build_lists",
-    indexes=(
+BUILD_LISTS = CarTableSpec(
+    logical_name="build_lists",
+    gsis=(
         gsi("user_id", "created_at"),
         gsi("car_id", "created_at"),
         gsi(BUILD_LIST_LISTING_ATTRIBUTE, "created_at"),
@@ -246,72 +185,72 @@ BUILD_LISTS = TableSpec(
     constant_attributes=((BUILD_LIST_LISTING_ATTRIBUTE, BUILD_LIST_LISTING_PARTITION),),
 )
 
-BUILD_LIST_PARTS = TableSpec(
-    suffix="build_list_parts",
-    indexes=(gsi("build_list_id", "added_at"), gsi("part_id")),
+BUILD_LIST_PARTS = CarTableSpec(
+    logical_name="build_list_parts",
+    gsis=(gsi("build_list_id", "added_at"), gsi("part_id")),
 )
 
-BUILD_LIST_PHASES = TableSpec(
-    suffix="build_list_phases",
-    indexes=(gsi("build_list_id", "sort_order", numeric_range=True),),
+BUILD_LIST_PHASES = CarTableSpec(
+    logical_name="build_list_phases",
+    gsis=(gsi("build_list_id", "sort_order", numeric_range=True),),
 )
 
-BUILD_LIST_LABOR_ESTIMATES = TableSpec(
-    suffix="build_list_labor_estimates",
-    indexes=(gsi("build_list_id", "sort_order", numeric_range=True),),
+BUILD_LIST_LABOR_ESTIMATES = CarTableSpec(
+    logical_name="build_list_labor_estimates",
+    gsis=(gsi("build_list_id", "sort_order", numeric_range=True),),
 )
 
-BUILD_LOGS = TableSpec(
-    suffix="build_logs",
-    indexes=(gsi("build_list_id"),),
+BUILD_LOGS = CarTableSpec(
+    logical_name="build_logs",
+    gsis=(gsi("build_list_id"),),
 )
 
-BUILD_LOG_POSTS = TableSpec(
-    suffix="build_log_posts",
-    indexes=(gsi("build_log_id", "created_at"), gsi("user_id", "created_at")),
+BUILD_LOG_POSTS = CarTableSpec(
+    logical_name="build_log_posts",
+    gsis=(gsi("build_log_id", "created_at"), gsi("user_id", "created_at")),
 )
 
-VOTES = TableSpec(
-    suffix="votes",
-    indexes=(gsi("entity_key", "user_id"), gsi("user_id", "created_at")),
+VOTES = CarTableSpec(
+    logical_name="votes",
+    gsis=(gsi("entity_key", "user_id"), gsi("user_id", "created_at")),
     composite_keys=(("entity_key", ("entity_type", "entity_id")),),
 )
 
-REPORTS = TableSpec(
-    suffix="reports",
-    indexes=(gsi("entity_key", "user_id"), gsi("user_id", "created_at"), gsi("status", "created_at")),
+REPORTS = CarTableSpec(
+    logical_name="reports",
+    gsis=(gsi("entity_key", "user_id"), gsi("user_id", "created_at"), gsi("status", "created_at")),
     composite_keys=(("entity_key", ("entity_type", "entity_id")),),
 )
 
-BUG_REPORTS = TableSpec(
-    suffix="bug_reports",
-    indexes=(gsi("user_id", "created_at"), gsi("status", "created_at")),
+BUG_REPORTS = CarTableSpec(
+    logical_name="bug_reports",
+    gsis=(gsi("user_id", "created_at"), gsi("status", "created_at")),
 )
 
-IMAGE_SOURCE_MAPPINGS = TableSpec(
-    suffix="image_source_mappings",
-    indexes=(gsi("source_url"),),
+IMAGE_SOURCE_MAPPINGS = CarTableSpec(
+    logical_name="image_source_mappings",
+    gsis=(gsi("source_url"),),
 )
 
-APP_SETTINGS = TableSpec(
-    suffix="app_settings",
+APP_SETTINGS = CarTableSpec(
+    logical_name="app_settings",
     partition_key=_n("id"),
 )
 
-RATE_LIMITS = TableSpec(
-    suffix="rate-limits",
+RATE_LIMITS = CarTableSpec(
+    logical_name="rate-limits",
     partition_key=_s("pk"),
     ttl_attribute="expires_at",
 )
 
-IDEMPOTENCY = TableSpec(
-    suffix="idempotency",
+IDEMPOTENCY = CarTableSpec(
+    logical_name="idempotency",
     partition_key=_s("pk"),
     ttl_attribute="expires_at",
 )
 
 
-TABLES: tuple[TableSpec, ...] = (
+TABLES: tuple[CarTableSpec, ...] = (
     USERS,
     OAUTH_ACCOUNTS,
     WEBAUTHN_CREDENTIALS,
@@ -342,21 +281,68 @@ TABLES: tuple[TableSpec, ...] = (
 )
 
 
-def table_by_suffix(suffix: str) -> TableSpec:
-    """The spec whose suffix is `suffix`, or KeyError when none matches."""
+def table_by_logical_name(logical_name: str) -> CarTableSpec:
+    """The declared spec for one table.
+
+    Args:
+        logical_name: The table name without the environment prefix.
+
+    Returns:
+        The matching spec.
+
+    Raises:
+        KeyError: When no table is declared under that name.
+    """
     for spec in TABLES:
-        if spec.suffix == suffix:
+        if spec.logical_name == logical_name:
             return spec
-    raise KeyError(f"no table spec with suffix {suffix!r}")
+    raise KeyError(f"no table spec named {logical_name!r}")
 
 
-def export_table_definitions() -> dict[str, dict[str, Any]]:
-    """Every table's shape keyed by suffix, for Terraform to consume."""
-    return {spec.suffix: _table_definition(spec) for spec in TABLES}
+class TerraformAttribute(TypedDict):
+    """One key attribute in the shape Terraform reads."""
+
+    name: str
+    type: Literal["S", "N", "B"]
 
 
-def _table_definition(spec: TableSpec) -> dict[str, Any]:
+class TerraformIndex(TypedDict):
+    """One global secondary index in the shape Terraform reads."""
+
+    name: str
+    hash_key: str
+    range_key: str | None
+    projection_type: Literal["ALL", "KEYS_ONLY", "INCLUDE"]
+
+
+class TerraformTable(TypedDict):
     """One table's keys, indexes and TTL in the shape Terraform reads."""
+
+    hash_key: str
+    range_key: str | None
+    attributes: list[TerraformAttribute]
+    global_secondary_indexes: list[TerraformIndex]
+    ttl_attribute: str | None
+
+
+def export_table_definitions() -> dict[str, TerraformTable]:
+    """Every table's shape keyed by logical name, for Terraform to consume.
+
+    Returns:
+        One definition per declared table.
+    """
+    return {spec.logical_name: _table_definition(spec) for spec in TABLES}
+
+
+def _table_definition(spec: TableSpec) -> TerraformTable:
+    """One table's keys, indexes and TTL in the shape Terraform reads.
+
+    Args:
+        spec: The table to describe.
+
+    Returns:
+        The table definition.
+    """
     return {
         "hash_key": spec.partition_key.name,
         "range_key": spec.sort_key.name if spec.sort_key is not None else None,
@@ -371,7 +357,7 @@ def _table_definition(spec: TableSpec) -> dict[str, Any]:
                 "range_key": index.range_key.name if index.range_key is not None else None,
                 "projection_type": index.projection,
             }
-            for index in spec.indexes
+            for index in spec.gsis
         ],
         "ttl_attribute": spec.ttl_attribute,
     }

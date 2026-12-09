@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Generic, Iterable, TypeVar, cas
 
 from boto3.dynamodb.conditions import Attr, ConditionBase, Key
 from botocore.exceptions import ClientError
-from webbpulse.dynamodb import ConditionFailed, ItemNotFound
+from webbpulse.dynamodb import ConditionFailed, IndexSpec, ItemNotFound
 from webbpulse.dynamodb import Repository as SharedRepository
 from webbpulse.dynamodb import transact_write as shared_transact_write
 
@@ -22,7 +22,7 @@ from app.common.db.dynamo.serialization import (
     to_item,
     unique_lookup_key,
 )
-from app.common.db.dynamo.tables import IndexSpec, TableSpec
+from app.common.db.dynamo.tables import CarTableSpec
 from app.common.db.dynamo.tombstones import DELETED_ATTRIBUTE
 
 if TYPE_CHECKING:
@@ -167,7 +167,7 @@ class DynamoRepository(Generic[TModel]):
 
     forbidden_attributes: ClassVar[frozenset[str]] = frozenset()
 
-    def __init__(self, model_cls: type[TModel], spec: TableSpec) -> None:
+    def __init__(self, model_cls: type[TModel], spec: CarTableSpec) -> None:
         """Bind this repository to a model class and the table spec it is stored in."""
         self.model_cls = model_cls
         self.spec = spec
@@ -181,7 +181,7 @@ class DynamoRepository(Generic[TModel]):
         """
         kwargs = resource_kwargs()
         delegate = SharedRepository(
-            self.spec.suffix,
+            self.spec.logical_name,
             region_name=kwargs.get("region_name"),
             endpoint_url=kwargs.get("endpoint_url"),
         )
@@ -203,7 +203,7 @@ class DynamoRepository(Generic[TModel]):
         key = {self.spec.partition_key.name: to_dynamo_value(partition_value)}
         if self.spec.sort_key is not None:
             if sort_value is None:
-                raise ValueError(f"{self.spec.suffix} requires a sort key value")
+                raise ValueError(f"{self.spec.logical_name} requires a sort key value")
             key[self.spec.sort_key.name] = to_dynamo_value(sort_value)
         return key
 
@@ -395,7 +395,7 @@ class DynamoRepository(Generic[TModel]):
         condition: ConditionBase = Key(hash_name).eq(to_dynamo_value(key_value))
         if range_condition is not None:
             if range_name is None:
-                raise ValueError(f"{self.spec.suffix} index {index!r} has no range key")
+                raise ValueError(f"{self.spec.logical_name} index {index!r} has no range key")
             condition = condition & range_condition.to_key_condition(range_name)
         kwargs: dict[str, Any] = {
             "KeyConditionExpression": condition,
@@ -611,7 +611,9 @@ class DynamoRepository(Generic[TModel]):
         key has no meaning.
         """
         if self.spec.is_composite:
-            raise ValueError(f"{self.spec.suffix} has a composite key; unique lookups need a single-attribute key")
+            raise ValueError(
+                f"{self.spec.logical_name} has a composite key; unique lookups need a single-attribute key"
+            )
         item: dict[str, Any] = {self.spec.partition_key.name: unique_lookup_key(attribute, value)}
         if owner_id is not None:
             item["owner_id"] = owner_id

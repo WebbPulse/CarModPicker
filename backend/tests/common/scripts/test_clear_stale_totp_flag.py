@@ -17,7 +17,7 @@ from tests.common.scripts.conftest import PREFIX
 @pytest.fixture
 def users(totp_factors_table: Any) -> Any:
     """The raw moto `users` table."""
-    return dynamo_client.get_resource().Table(f"{PREFIX}-{USERS.suffix}")
+    return dynamo_client.get_resource().Table(f"{PREFIX}-{USERS.logical_name}")
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ def run(apply: bool = False) -> script.Summary:
         The run's counts.
     """
     return script.sweep(
-        script.build_repository(USERS.suffix, PREFIX),
+        script.build_repository(USERS.logical_name, PREFIX),
         script.build_repository("totp-factors", PREFIX),
         apply=apply,
     )
@@ -142,7 +142,7 @@ def test_reservation_rows_are_not_users(users: Any, factors: Any) -> None:
 def test_a_row_already_cleared_is_not_written_again(users: Any, factors: Any) -> None:
     """The conditional write reports a row that lost the attribute as gone, not removed."""
     user_id = make_user(users, totp_enabled=True)
-    users_repo = script.build_repository(USERS.suffix, PREFIX)
+    users_repo = script.build_repository(USERS.logical_name, PREFIX)
 
     assert script.remove_flag(users_repo, user_id) is True
     assert script.remove_flag(users_repo, user_id) is False

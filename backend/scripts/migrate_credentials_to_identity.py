@@ -75,7 +75,7 @@ exits, so the runbook's first step against any environment is always a read.
 `--prefix` defaults to `DYNAMODB_TABLE_PREFIX`, the variable every function
 already carries and the one `app/db/dynamo/client.py` builds every table name
 from. The logical names are the package's own `CREDENTIALS_TABLE` and this
-repository's `USERS.suffix`, so a rename in either place travels here without an
+repository's `USERS.logical_name`, so a rename in either place travels here without an
 edit.
 
 ## The store is the package's, not a hand rolled PutItem
@@ -226,7 +226,7 @@ def iter_user_rows(
     from webbpulse.dynamodb import Repository
 
     repository = Repository(
-        USERS.suffix,
+        USERS.logical_name,
         prefix=prefix,
         endpoint_url=endpoint_url or None,
         region_name=region_name or None,

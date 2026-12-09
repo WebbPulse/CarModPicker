@@ -10,7 +10,7 @@ from app.domains.media.utils.bucket_orphan_utils import get_all_referenced_file_
 
 def test_source_url_index_is_declared() -> None:
     """The table declares the source URL index the lookups rely on."""
-    assert [index.name for index in IMAGE_SOURCE_MAPPINGS.indexes] == [SOURCE_URL_INDEX]
+    assert [index.name for index in IMAGE_SOURCE_MAPPINGS.gsis] == [SOURCE_URL_INDEX]
 
 
 def test_lookup_by_source_url(dynamo_tables: Any) -> None:

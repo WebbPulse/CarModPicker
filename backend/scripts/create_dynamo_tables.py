@@ -22,15 +22,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from webbpulse.dynamodb import create_tables  # noqa: E402
 from webbpulse.identity import create_identity_tables  # noqa: E402
 
 from app.common.core.config import settings  # noqa: E402
-from app.common.db.dynamo.client import get_client, table_name  # noqa: E402
+from app.common.db.dynamo.client import get_client  # noqa: E402
 from app.common.db.dynamo.tables import TABLES  # noqa: E402
 
 
 def main() -> int:
-    """Create any missing table and return 0, or 1 if DYNAMODB_ENDPOINT_URL is unset."""
+    """Create any missing table and enable its TTL.
+
+    Returns:
+        0 on success, or 1 when DYNAMODB_ENDPOINT_URL is unset.
+    """
     if not settings.DYNAMODB_ENDPOINT_URL:
         print(
             "DYNAMODB_ENDPOINT_URL is not set; refusing to create tables against a real AWS account.",
@@ -38,13 +43,7 @@ def main() -> int:
         )
         return 1
     client = get_client()
-    existing = set(client.list_tables()["TableNames"])
-    for spec in TABLES:
-        name = table_name(spec)
-        if name in existing:
-            print(f"exists  {name}")
-            continue
-        client.create_table(**spec.create_table_request(name))
+    for name in create_tables(client, TABLES, settings.dynamodb_table_prefix):
         print(f"created {name}")
     for name in create_identity_tables(client, settings.dynamodb_table_prefix, include_users=False):
         print(f"created {name}")

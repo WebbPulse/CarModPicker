@@ -54,7 +54,7 @@ def users(identity_tables: Any) -> Any:
     at least one attribute the model no longer declares, which is the whole
     subject of the script.
     """
-    return dynamo_client.get_resource().Table(f"{PREFIX}-{USERS.suffix}")
+    return dynamo_client.get_resource().Table(f"{PREFIX}-{USERS.logical_name}")
 
 
 @pytest.fixture
