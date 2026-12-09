@@ -80,9 +80,10 @@ def check_signing_key(domains: "Sequence[Domain]") -> None:
     """Fail fast on a missing secret, once at startup, per the domains served.
 
     The package's `check_secrets` under this product's own name, kept because the
-    consumer entrypoints and the lifespan both call it.
+    consumer entrypoints and the lifespan both call it. Strict on every deployment,
+    staging included, so a missing secret refuses to start rather than only warning.
     """
-    check_secrets(domains, settings)
+    check_secrets(domains, settings, strict=settings.is_deployed)
 
 
 def tables_for_domain(domain: "Domain") -> "Tuple[str, ...]":
