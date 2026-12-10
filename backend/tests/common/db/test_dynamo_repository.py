@@ -208,6 +208,50 @@ def test_gsi_query_with_range_condition_and_pagination(widgets: DynamoRepository
     assert [w.name for w in filtered.items] == ["w5", "w6"]
 
 
+def test_query_all_follows_pages_a_filter_left_empty(widgets: DynamoRepository[Widget]) -> None:
+    """A filtered walk keeps paging past empty pages and honours the range condition and order."""
+    mine = make_widgets("me", 9)
+    widgets.batch_put(mine)
+
+    high = widgets.query_all(
+        "owner_id-created_at-index",
+        "me",
+        filter_expression=Attr("score").gte(7),
+        page_size=2,
+        scan_forward=False,
+    )
+    assert [w.name for w in high] == ["w8", "w7"]
+
+    since = widgets.query_all("owner_id-created_at-index", "me", range_condition=RangeCondition.gte(mine[6].created_at))
+    assert [w.name for w in since] == ["w6", "w7", "w8"]
+
+    with pytest.raises(ValueError):
+        widgets.query_all("name_lower-index", "x", range_condition=RangeCondition.eq("y"))
+
+
+def test_scan_all_follows_pages_a_filter_left_empty(widgets: DynamoRepository[Widget]) -> None:
+    """A filtered scan keeps paging past empty pages, with or without a page size."""
+    widgets.batch_put(make_widgets("me", 12))
+
+    assert sorted(w.name for w in widgets.scan_all(filter_expression=Attr("score").gt(9), page_size=2)) == [
+        "w10",
+        "w11",
+    ]
+    assert len(widgets.scan_all(filter_expression=Attr("owner_id").eq("me"))) == 12
+
+
+def test_count_query_counts_matches_on_an_index_and_the_table(dynamo_tables: Any) -> None:
+    """The count covers every match of the hash key and nothing outside it."""
+    part_cars = DynamoRepository(PartCar, PART_CARS)
+    part_cars.batch_put(
+        [PartCar(part_id="p1", car_id=f"c{i}") for i in range(4)] + [PartCar(part_id="p2", car_id="c0")]
+    )
+
+    assert part_cars.count_query(None, "p1") == 4
+    assert part_cars.count_query("car_id-part_id-index", "c0") == 2
+    assert part_cars.count_query(None, "missing") == 0
+
+
 def test_query_range_condition_requires_range_key(widgets: DynamoRepository[Widget]) -> None:
     """A range condition on an index with no range key is refused."""
     with pytest.raises(ValueError):

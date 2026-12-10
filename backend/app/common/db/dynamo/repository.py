@@ -25,8 +25,6 @@ if TYPE_CHECKING:
 
 TModel = TypeVar("TModel", bound=DynamoModel)
 
-UNPROCESSED_RETRY_ATTEMPTS = 5
-
 
 @dataclass(frozen=True)
 class Page(Generic[TModel]):
@@ -257,14 +255,13 @@ class DynamoRepository(Generic[TModel]):
         for key_name in self.spec.key_attribute_names:
             if key_name in changes:
                 raise ValueError(f"cannot update key attribute {key_name!r}")
-        expression, names, values = self._build_update_expression(changes)
+        set_values, remove_names = self._split_changes(changes)
         key = self.key(partition_value, sort_value)
         try:
-            stored = self.shared.update(
+            stored = self.shared.update_attributes(
                 key,
-                update_expression=expression,
-                expression_values=values,
-                expression_names=names,
+                set_values=set_values,
+                remove_names=remove_names,
                 condition=self._exists(),
                 return_values="ALL_NEW",
             )
@@ -290,34 +287,31 @@ class DynamoRepository(Generic[TModel]):
         """
         return Attr(self.spec.partition_key.name).not_exists()
 
-    def _build_update_expression(self, changes: dict[str, Any]) -> tuple[str, dict[str, str], dict[str, Any]]:
-        """Build the UPDATE expression and its name and value maps from `changes`.
+    def _split_changes(self, changes: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+        """Split `changes` and the derived attributes they imply into values to set and names to remove.
 
+        A None value becomes a REMOVE, so the attribute is deleted rather than stored as a
+        null and the item leaves any sparse index.
 
-        A None value becomes a REMOVE, so the attribute is deleted rather than stored
-        as a null.
+        Args:
+            changes: The attribute names and new values of a partial update.
+
+        Returns:
+            The attributes to set, as DynamoDB values, and the attribute names to remove.
+
+        Raises:
+            ForbiddenAttribute: When `changes` names an attribute this table refuses.
+            ValueError: When `changes` touches a derived key that needs a full put.
         """
         self._refuse_forbidden(changes)
-        names: dict[str, str] = {}
-        values: dict[str, Any] = {}
-        sets: list[str] = []
-        removes: list[str] = []
-        derived = self._derived_changes(changes)
-        for index, (attribute, value) in enumerate({**changes, **derived}.items()):
-            name_placeholder = f"#u{index}"
-            names[name_placeholder] = attribute
+        set_values: dict[str, Any] = {}
+        remove_names: list[str] = []
+        for attribute, value in {**changes, **self._derived_changes(changes)}.items():
             if value is None:
-                removes.append(name_placeholder)
-                continue
-            value_placeholder = f":u{index}"
-            values[value_placeholder] = to_dynamo_value(value)
-            sets.append(f"{name_placeholder} = {value_placeholder}")
-        clauses: list[str] = []
-        if sets:
-            clauses.append("SET " + ", ".join(sets))
-        if removes:
-            clauses.append("REMOVE " + ", ".join(removes))
-        return " ".join(clauses), names, values
+                remove_names.append(attribute)
+            else:
+                set_values[attribute] = to_dynamo_value(value)
+        return set_values, remove_names
 
     def _derived_changes(self, changes: dict[str, Any]) -> dict[str, Any]:
         """The derived attributes `changes` implies, for the mirrors that can be updated.
@@ -369,28 +363,40 @@ class DynamoRepository(Generic[TModel]):
         filter_expression: ConditionBase | None = None,
     ) -> Page[TModel]:
         """One page of items matching a key, optionally on an index and filtered."""
+        page = self.shared.query(
+            self._key_condition(index, key_value, range_condition),
+            index_name=index,
+            filter_expression=filter_expression,
+            limit=limit,
+            start_key=decode_cursor(cursor),
+            ascending=scan_forward,
+        )
+        items = [self.from_item(item) for item in page.items]
+        return Page(items=items, next_cursor=encode_cursor(page.last_evaluated_key))
+
+    def _key_condition(
+        self, index: str | None, key_value: Any, range_condition: RangeCondition | None
+    ) -> ConditionBase:
+        """The key condition for a query on the table or one of its indexes.
+
+        Args:
+            index: The index to query, or None for the table.
+            key_value: The hash key value to match.
+            range_condition: An optional condition on the range key.
+
+        Returns:
+            The hash key equality, combined with the range condition when one is given.
+
+        Raises:
+            ValueError: When a range condition is given for a table or index with no range key.
+        """
         hash_name, range_name = self._query_key_names(index)
         condition: ConditionBase = Key(hash_name).eq(to_dynamo_value(key_value))
-        if range_condition is not None:
-            if range_name is None:
-                raise ValueError(f"{self.spec.logical_name} index {index!r} has no range key")
-            condition = condition & range_condition.to_key_condition(range_name)
-        kwargs: dict[str, Any] = {
-            "KeyConditionExpression": condition,
-            "ScanIndexForward": scan_forward,
-        }
-        if index is not None:
-            kwargs["IndexName"] = index
-        if limit is not None:
-            kwargs["Limit"] = limit
-        if filter_expression is not None:
-            kwargs["FilterExpression"] = filter_expression
-        start_key = decode_cursor(cursor)
-        if start_key is not None:
-            kwargs["ExclusiveStartKey"] = start_key
-        response = self.table.query(**kwargs)
-        items = [self.from_item(dict(item)) for item in response.get("Items", [])]
-        return Page(items=items, next_cursor=encode_cursor(response.get("LastEvaluatedKey")))
+        if range_condition is None:
+            return condition
+        if range_name is None:
+            raise ValueError(f"{self.spec.logical_name} index {index!r} has no range key")
+        return condition & range_condition.to_key_condition(range_name)
 
     def query_all(
         self,
@@ -402,41 +408,37 @@ class DynamoRepository(Generic[TModel]):
         filter_expression: ConditionBase | None = None,
         page_size: int | None = None,
     ) -> list[TModel]:
-        """Every item matching a key, following the cursor until it is exhausted."""
-        items: list[TModel] = []
-        cursor: str | None = None
-        while True:
-            page = self.query(
-                index,
-                key_value,
-                range_condition=range_condition,
-                limit=page_size,
-                cursor=cursor,
-                scan_forward=scan_forward,
-                filter_expression=filter_expression,
-            )
-            items.extend(page.items)
-            cursor = page.next_cursor
-            if cursor is None:
-                return items
+        """Every item matching a key, following the cursor until it is exhausted.
+
+        `iter_query` owns the paging, so an empty filtered page that still carries a cursor
+        is followed rather than mistaken for the end.
+
+        Args:
+            index: The index to query, or None for the table.
+            key_value: The hash key value to match.
+            range_condition: An optional condition on the range key.
+            scan_forward: Read in ascending range key order when True.
+            filter_expression: An optional filter applied after the key condition.
+            page_size: The `Limit` of each page, or None for DynamoDB's 1 MB page.
+
+        Returns:
+            Every matching item, in range key order.
+
+        Raises:
+            ValueError: When a range condition is given for a table or index with no range key.
+        """
+        items = self.shared.iter_query(
+            self._key_condition(index, key_value, range_condition),
+            page_size=page_size,
+            index_name=index,
+            filter_expression=filter_expression,
+            ascending=scan_forward,
+        )
+        return [self.from_item(item) for item in items]
 
     def count_query(self, index: str | None, key_value: Any) -> int:
         """How many items match a key, counted by the Query itself without returning them."""
-        hash_name, _ = self._query_key_names(index)
-        kwargs: dict[str, Any] = {
-            "KeyConditionExpression": Key(hash_name).eq(to_dynamo_value(key_value)),
-            "Select": "COUNT",
-        }
-        if index is not None:
-            kwargs["IndexName"] = index
-        total = 0
-        while True:
-            response = self.table.query(**kwargs)
-            total += int(response.get("Count", 0))
-            start_key = response.get("LastEvaluatedKey")
-            if start_key is None:
-                return total
-            kwargs["ExclusiveStartKey"] = start_key
+        return self.shared.count(self._key_condition(index, key_value, None), index_name=index)
 
     def _query_key_names(self, index: str | None) -> tuple[str, str | None]:
         """The hash and range attribute names of the table or of one of its indexes."""
@@ -455,28 +457,28 @@ class DynamoRepository(Generic[TModel]):
         """One page of the table, excluding the uniqueness reservation rows."""
         exclude_lookups: ConditionBase = ~Attr(self.spec.partition_key.name).begins_with(UNIQUE_KEY_PREFIX)
         combined = exclude_lookups if filter_expression is None else exclude_lookups & filter_expression
-        kwargs: dict[str, Any] = {"FilterExpression": combined}
-        if limit is not None:
-            kwargs["Limit"] = limit
-        start_key = decode_cursor(cursor)
-        if start_key is not None:
-            kwargs["ExclusiveStartKey"] = start_key
-        response = self.table.scan(**kwargs)
-        items = [self.from_item(dict(item)) for item in response.get("Items", [])]
-        return Page(items=items, next_cursor=encode_cursor(response.get("LastEvaluatedKey")))
+        page = self.shared.scan(filter_expression=combined, limit=limit, start_key=decode_cursor(cursor))
+        items = [self.from_item(item) for item in page.items]
+        return Page(items=items, next_cursor=encode_cursor(page.last_evaluated_key))
 
     def scan_all(self, *, filter_expression: ConditionBase | None = None, page_size: int | None = None) -> list[TModel]:
         """The whole table, following the cursor until it is exhausted.
 
         `iter_scan` owns the paging: an empty page that still carries a cursor is normal
         after a filter, and is the bug a hand-rolled loop reliably has.
+
+        Args:
+            filter_expression: An optional filter, combined with the exclusion of
+                uniqueness reservation rows.
+            page_size: The `Limit` of each page, or None for DynamoDB's 1 MB page.
+
+        Returns:
+            Every item in the table other than the uniqueness reservation rows.
         """
         exclude_lookups: ConditionBase = ~Attr(self.spec.partition_key.name).begins_with(UNIQUE_KEY_PREFIX)
         combined = exclude_lookups if filter_expression is None else exclude_lookups & filter_expression
-        kwargs: dict[str, Any] = {"filter_expression": combined}
-        if page_size is not None:
-            kwargs["page_size"] = page_size
-        return [self.from_item(dict(item)) for item in self.shared.iter_scan(**kwargs)]
+        items = self.shared.iter_scan(filter_expression=combined, page_size=page_size)
+        return [self.from_item(item) for item in items]
 
     def batch_get(self, keys: list[Any], *, consistent: bool = False) -> list[TModel]:
         """Fetch many items by key, chunked and retried while DynamoDB leaves keys unprocessed.
@@ -484,13 +486,8 @@ class DynamoRepository(Generic[TModel]):
         The chunking, the backoff and the cap on retries are the package's. An uncapped
         retry of `UnprocessedKeys` is a hang rather than a retry, so it raises instead.
         """
-        key_dicts = [self._coerce_key(key) for key in keys]
-        items = self.shared.batch_get(
-            key_dicts,
-            consistent=consistent,
-            max_attempts=UNPROCESSED_RETRY_ATTEMPTS,
-        )
-        return [self.from_item(dict(item)) for item in items]
+        items = self.shared.batch_get([self._coerce_key(key) for key in keys], consistent=consistent)
+        return [self.from_item(item) for item in items]
 
     def _coerce_key(self, key: Any) -> dict[str, Any]:
         """Normalise a key given as a dict, a tuple, or a bare partition value."""
@@ -535,12 +532,11 @@ class DynamoRepository(Generic[TModel]):
         """A transaction Update applying `changes` to an item that must already exist."""
         if "updated_at" in self.model_cls.model_fields and "updated_at" not in changes:
             changes["updated_at"] = utc_now()
-        expression, names, values = self._build_update_expression(changes)
-        return self.shared.update_action(
+        set_values, remove_names = self._split_changes(changes)
+        return self.shared.update_attributes_action(
             self.key(partition_value, sort_value),
-            update_expression=expression,
-            expression_values=values,
-            expression_names=names,
+            set_values=set_values,
+            remove_names=remove_names,
             condition=self._exists(),
         )
 
