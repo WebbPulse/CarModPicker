@@ -18,7 +18,10 @@ import { defineConfig } from 'vite';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-/** Inline the vendor chunk into popup.js and options.js, which cannot import. */
+/**
+ * Inline the vendor chunk into popup.js and options.js, which cannot import.
+ * @returns The Vite plugin.
+ */
 const inlineVendorPlugin = () => {
   return {
     name: 'inline-vendor',
@@ -75,6 +78,7 @@ const inlineVendorPlugin = () => {
 /**
  * Wrap the content script in a run-once IIFE, so a second injection does not
  * redeclare its identifiers.
+ * @returns The Vite plugin.
  */
 const contentScriptRunOncePlugin = () => {
   return {
@@ -89,7 +93,10 @@ const contentScriptRunOncePlugin = () => {
   };
 };
 
-/** Drop `crossorigin` from the built HTML and rename each `.entry.html`. */
+/**
+ * Drop `crossorigin` from the built HTML and rename each `.entry.html`.
+ * @returns The Vite plugin.
+ */
 const fixHtmlPlugin = () => {
   return {
     name: 'fix-html',
@@ -150,7 +157,10 @@ const fixHtmlPlugin = () => {
   };
 };
 
-/** Copy the manifest and icons into dist, stripping the `dist/` path prefix. */
+/**
+ * Copy the manifest and icons into dist, stripping the `dist/` path prefix.
+ * @returns The Vite plugin.
+ */
 const copyManifestPlugin = () => {
   return {
     name: 'copy-manifest',

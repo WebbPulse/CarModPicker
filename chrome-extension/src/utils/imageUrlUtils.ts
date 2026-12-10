@@ -23,6 +23,7 @@ const PREFERRED_WIDTH = 5760;
 /**
  * Strip size params so every variant of an image shares one canonical URL.
  * @param url
+ * @returns The URL without size and crop parameters.
  */
 export function getCanonicalImageUrl(url: string): string {
   if (!url?.trim()) return '';
@@ -47,6 +48,7 @@ export function getCanonicalImageUrl(url: string): string {
 /**
  * Request the highest resolution variant, for fetching an image to store.
  * @param url
+ * @returns The URL rewritten to request the largest rendition.
  */
 export function getHighResImageUrl(url: string): string {
   if (!url?.trim()) return url;

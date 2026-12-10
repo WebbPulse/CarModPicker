@@ -8,7 +8,10 @@ interface MainScreenProps {
   statusMessage: { message: string; type: 'info' | 'success' | 'error' } | null;
 }
 
-/** Signed in view: pulls in the current page and shows the result status. */
+/**
+ * Signed in view: pulls in the current page and shows the result status.
+ * @returns The signed in home screen.
+ */
 const MainScreen: React.FC<MainScreenProps> = ({
   user,
   onLogout,

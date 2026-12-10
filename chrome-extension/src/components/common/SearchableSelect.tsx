@@ -29,7 +29,10 @@ interface SearchableSelectProps {
   displayValue?: string | null;
 }
 
-/** Text input with a filtered dropdown, keyboard navigation and optional create. */
+/**
+ * Text input with a filtered dropdown, keyboard navigation and optional create.
+ * @returns The select input with its dropdown.
+ */
 const SearchableSelect: React.FC<SearchableSelectProps> = ({
   options,
   value,

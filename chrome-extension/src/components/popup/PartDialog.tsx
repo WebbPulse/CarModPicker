@@ -2,7 +2,7 @@ import type { FormEvent } from 'react';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
-  ApiResponse,
+  SendMessage,
   PartManufacturer,
   Car,
   Category,
@@ -23,24 +23,51 @@ interface BlockingPart {
   reason: 'non_ugc_exists' | 'own_ugc_exists';
 }
 
-/** The frontend origin matching the configured API environment. */
-async function getFrontendUrl(): Promise<string> {
-  return new Promise((resolve) => {
-    chrome.storage.sync.get(['apiUrl'], (settings) => {
-      const apiUrl =
-        (settings['apiUrl'] as string) || 'https://api.carmodpicker.com/api';
-      if (apiUrl.includes('localhost') || apiUrl.includes('127.0.0.1')) {
-        resolve('http://localhost:4000');
-      } else if (apiUrl.includes('staging')) {
-        resolve('https://staging.carmodpicker.com');
-      } else {
-        resolve('https://www.carmodpicker.com');
-      }
-    });
-  });
+/**
+ * The frontend origin matching a stored API URL setting.
+ * @param apiUrlSetting - The stored `apiUrl` value, which may be missing.
+ * @returns The web app origin for that API environment.
+ */
+function frontendUrlFor(apiUrlSetting: unknown): string {
+  const apiUrl =
+    typeof apiUrlSetting === 'string' && apiUrlSetting
+      ? apiUrlSetting
+      : 'https://api.carmodpicker.com/api';
+  if (apiUrl.includes('localhost') || apiUrl.includes('127.0.0.1')) {
+    return 'http://localhost:4000';
+  }
+  if (apiUrl.includes('staging')) {
+    return 'https://staging.carmodpicker.com';
+  }
+  return 'https://www.carmodpicker.com';
 }
 
-/** Notice offering to open the part that blocked this create. */
+/**
+ * The frontend origin matching the configured API environment.
+ * @returns The web app origin derived from the configured API URL.
+ */
+async function getFrontendUrl(): Promise<string> {
+  const settings = await chrome.storage.sync.get(['apiUrl']);
+  return frontendUrlFor(settings['apiUrl']);
+}
+
+interface PartFormData {
+  name: string;
+  part_manufacturerId: string | null;
+  partNumber: string;
+  description: string;
+  price: string;
+  url: string;
+  imageUrl: string;
+  imageUrls: string[];
+  categoryId: string | null;
+  carId: string | null;
+}
+
+/**
+ * Notice offering to open the part that blocked this create.
+ * @returns The panel linking to the existing part.
+ */
 const BlockingPartPanel: React.FC<{
   blocking: BlockingPart;
   onDismiss: () => void;
@@ -67,11 +94,14 @@ const BlockingPartPanel: React.FC<{
       <div className="flex gap-2 pt-1">
         <button
           type="button"
-          onClick={async () => {
+          onClick={() => {
             setIsOpening(true);
-            const frontend = await getFrontendUrl();
-            chrome.tabs.create({ url: `${frontend}/parts/${blocking.id}` });
-            setIsOpening(false);
+            void getFrontendUrl()
+              .then((frontend) =>
+                chrome.tabs.create({ url: `${frontend}/parts/${blocking.id}` })
+              )
+              .catch(() => undefined)
+              .finally(() => setIsOpening(false));
           }}
           className="px-3 py-1.5 rounded-lg bg-amber-500/30 hover:bg-amber-500/50 border border-amber-500/60 text-amber-100 text-xs font-semibold transition-colors"
           disabled={isOpening}
@@ -94,30 +124,13 @@ interface PartDialogProps {
   scrapedData: ScrapedProductData;
   onClose: () => void;
   onPartCreated: () => void;
-  sendMessage: (message: {
-    action: string;
-    partData?: PartCreate;
-    imageUrl?: string;
-    limit?: number;
-    searchTerm?: string;
-    part_manufacturerName?: string;
-    productUrl?: string;
-    partId?: string;
-    part_manufacturerId?: string;
-    partNumber?: string;
-    domain?: string;
-    listingData?: {
-      part_id: string;
-      retailer_id: string;
-      product_url?: string;
-      price_cents?: number;
-    };
-  }) => Promise<unknown>;
+  sendMessage: SendMessage;
 }
 
 /**
  * The hostname of a URL, for matching a retailer, or null when unparseable.
  * @param url
+ * @returns The lowercased host without `www.`, or null for an unparsable URL.
  */
 function domainFromUrl(url: string): string | null {
   try {
@@ -131,6 +144,7 @@ function domainFromUrl(url: string): string | null {
 /**
  * Strip a leading `www.` so domains compare equal.
  * @param domain
+ * @returns The domain lowercased, trimmed and without `www.`.
  */
 function normalizeDomain(domain: string): string {
   return domain.replace(/^www\./, '');
@@ -139,6 +153,7 @@ function normalizeDomain(domain: string): string {
 /**
  * Strip label prefixes such as "SKU:" so part numbers dedupe correctly.
  * @param raw
+ * @returns The part number in its canonical form.
  */
 function normalizePartNumber(raw: string): string {
   let s = raw.trim();
@@ -157,7 +172,10 @@ function normalizePartNumber(raw: string): string {
   return s.trim();
 }
 
-/** Review a scraped product, then create the part or record its price. */
+/**
+ * Review a scraped product, then create the part or record its price.
+ * @returns The part dialog.
+ */
 const PartDialog: React.FC<PartDialogProps> = ({
   scrapedData,
   onClose,
@@ -170,17 +188,17 @@ const PartDialog: React.FC<PartDialogProps> = ({
   const [recordPriceRetailer, setRecordPriceRetailer] =
     useState<Retailer | null>(null);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<PartFormData>({
     name: scrapedData.name || '',
-    part_manufacturerId: null as string | null,
+    part_manufacturerId: null,
     partNumber: scrapedData.part_number || '',
     description: scrapedData.description || '',
     price: scrapedData.price ? (scrapedData.price / 100).toFixed(2) : '',
     url: scrapedData.product_url || '',
     imageUrl: '',
     imageUrls: scrapedData.image_urls || [],
-    categoryId: null as string | null,
-    carId: null as string | null,
+    categoryId: null,
+    carId: null,
   });
 
   const [pendingPartManufacturerName, setPendingPartManufacturerName] =
@@ -228,10 +246,10 @@ const PartDialog: React.FC<PartDialogProps> = ({
     }
 
     const checkExisting = async () => {
-      const response = (await sendMessage({
+      const response = await sendMessage<{ existing_part_id: string | null }>({
         action: 'checkProductUrl',
         productUrl,
-      })) as ApiResponse<{ existing_part_id: string | null }>;
+      });
 
       if (!response.success || !response.data) {
         setViewMode('create');
@@ -244,10 +262,10 @@ const PartDialog: React.FC<PartDialogProps> = ({
         return;
       }
 
-      const partResponse = (await sendMessage({
+      const partResponse = await sendMessage<PartRead>({
         action: 'getPart',
         partId,
-      })) as ApiResponse<PartRead>;
+      });
 
       if (!partResponse.success || !partResponse.data) {
         setViewMode('create');
@@ -258,10 +276,10 @@ const PartDialog: React.FC<PartDialogProps> = ({
 
       const domain = domainFromUrl(productUrl);
       if (domain) {
-        const retailerResponse = (await sendMessage({
+        const retailerResponse = await sendMessage<Retailer>({
           action: 'getOrCreateRetailerByDomain',
           domain: normalizeDomain(domain),
-        })) as ApiResponse<Retailer>;
+        });
         if (retailerResponse.success && retailerResponse.data) {
           setRecordPriceRetailer(retailerResponse.data);
         }
@@ -271,15 +289,73 @@ const PartDialog: React.FC<PartDialogProps> = ({
     };
 
     void checkExisting();
-  }, [scrapedData.product_url]);
+  }, [scrapedData.product_url, sendMessage]);
 
   useEffect(() => {
     if (viewMode !== 'create') return;
-    loadCategories();
-    loadCars();
-    loadPartManufacturers();
-    loadRetailers();
-  }, [viewMode]);
+
+    /**
+     * Load the active categories, leaving the list empty on failure.
+     * @returns Resolves once the list is set.
+     */
+    const loadCategories = async (): Promise<void> => {
+      const response = await sendMessage<Category[]>({
+        action: 'getCategories',
+      });
+      if (response.success && Array.isArray(response.data)) {
+        setCategories(response.data.filter((cat) => cat.is_active));
+      }
+    };
+
+    /**
+     * Load the part manufacturers, leaving the list empty on failure.
+     * @returns Resolves once the list is set.
+     */
+    const loadPartManufacturers = async (): Promise<void> => {
+      const response = await sendMessage<PartManufacturer[]>({
+        action: 'getPartManufacturers',
+      });
+      if (response.success && Array.isArray(response.data)) {
+        setPartManufacturers(response.data);
+      }
+    };
+
+    /**
+     * Load the retailers, leaving the list empty on failure.
+     * @returns Resolves once the list is set.
+     */
+    const loadRetailers = async (): Promise<void> => {
+      const response = await sendMessage<Retailer[]>({
+        action: 'getRetailers',
+      });
+      if (response.success && Array.isArray(response.data)) {
+        setRetailers(response.data);
+      }
+    };
+
+    /**
+     * Load the car generations, leaving the list empty on failure.
+     * @returns Resolves once the list is set.
+     */
+    const loadCars = async (): Promise<void> => {
+      const response = await sendMessage<Car[]>({
+        action: 'getCars',
+        limit: 1000,
+      });
+      if (response.success && Array.isArray(response.data)) {
+        setCars(response.data);
+      }
+    };
+
+    for (const load of [
+      loadCategories,
+      loadCars,
+      loadPartManufacturers,
+      loadRetailers,
+    ]) {
+      void load().catch(() => undefined);
+    }
+  }, [viewMode, sendMessage]);
 
   useEffect(() => {
     if (
@@ -325,60 +401,10 @@ const PartDialog: React.FC<PartDialogProps> = ({
     }
   }, [formData.imageUrl, formData.imageUrls]);
 
-  /** Load the active categories, leaving the list empty on failure. */
-  const loadCategories = async () => {
-    try {
-      const response = (await sendMessage({
-        action: 'getCategories',
-      })) as ApiResponse<Category[]>;
-
-      if (response.success && Array.isArray(response.data)) {
-        setCategories(response.data.filter((cat) => cat.is_active));
-      }
-    } catch {}
-  };
-
-  /** Load the part manufacturers, leaving the list empty on failure. */
-  const loadPartManufacturers = async () => {
-    try {
-      const response = (await sendMessage({
-        action: 'getPartManufacturers',
-      })) as ApiResponse<PartManufacturer[]>;
-      if (response.success && Array.isArray(response.data)) {
-        setPartManufacturers(response.data);
-      }
-    } catch {}
-  };
-
-  /** Load the retailers, leaving the list empty on failure. */
-  const loadRetailers = async () => {
-    try {
-      const response = (await sendMessage({
-        action: 'getRetailers',
-      })) as ApiResponse<Retailer[]>;
-      if (response.success && Array.isArray(response.data)) {
-        setRetailers(response.data);
-      }
-    } catch {}
-  };
-
-  /** Load the car generations, leaving the list empty on failure. */
-  const loadCars = async () => {
-    try {
-      const response = (await sendMessage({
-        action: 'getCars',
-        limit: 1000,
-      })) as ApiResponse<Car[]>;
-
-      if (response.success && Array.isArray(response.data)) {
-        setCars(response.data);
-      }
-    } catch {}
-  };
-
   /**
    * Resolve the retailer for the product URL, creating it when the catalog has
    * none, so a first scrape still records a listing and its price.
+   * @returns The retailer for the current page, or null when it cannot be resolved.
    */
   const ensureRetailerForCreate = async (): Promise<Retailer | null> => {
     const url = formData.url?.trim() || scrapedData.product_url;
@@ -387,10 +413,10 @@ const PartDialog: React.FC<PartDialogProps> = ({
     const domain = domainFromUrl(url);
     if (!domain) return null;
 
-    const response = (await sendMessage({
+    const response = await sendMessage<Retailer>({
       action: 'getOrCreateRetailerByDomain',
       domain: normalizeDomain(domain),
-    })) as ApiResponse<Retailer>;
+    });
 
     if (response.success && response.data) {
       setResolvedRetailer(response.data);
@@ -402,43 +428,39 @@ const PartDialog: React.FC<PartDialogProps> = ({
   /**
    * Search manufacturers by name, falling back to the loaded list.
    * @param searchTerm
+   * @returns The matching part manufacturers.
    */
   const searchPartManufacturers = async (
     searchTerm: string
   ): Promise<PartManufacturer[]> => {
     if (!searchTerm || searchTerm.length <= 1) return part_manufacturers;
-    try {
-      const response = (await sendMessage({
-        action: 'searchPartManufacturers',
-        searchTerm,
-      })) as ApiResponse<PartManufacturer[]>;
-      if (response.success && Array.isArray(response.data)) {
-        return response.data;
-      }
-    } catch {}
+    const response = await sendMessage<PartManufacturer[]>({
+      action: 'searchPartManufacturers',
+      searchTerm,
+    }).catch(() => null);
+    if (response?.success && Array.isArray(response.data)) {
+      return response.data;
+    }
     return part_manufacturers;
   };
 
   /**
    * Search car generations by name, or return the loaded list for short terms.
    * @param searchTerm
+   * @returns The matching car generations.
    */
   const searchCars = async (searchTerm: string): Promise<Car[]> => {
     if (!searchTerm || searchTerm.length <= 2) {
       return cars;
     }
 
-    try {
-      const response = (await sendMessage({
-        action: 'searchCars',
-        searchTerm,
-      })) as ApiResponse<Car[]>;
-
-      if (response.success && Array.isArray(response.data)) {
-        return response.data;
-      }
-    } catch {}
-
+    const response = await sendMessage<Car[]>({
+      action: 'searchCars',
+      searchTerm,
+    }).catch(() => null);
+    if (response?.success && Array.isArray(response.data)) {
+      return response.data;
+    }
     return [];
   };
 
@@ -474,10 +496,10 @@ const PartDialog: React.FC<PartDialogProps> = ({
 
       let part_manufacturerId: string | null = formData.part_manufacturerId;
       if (!part_manufacturerId && pendingPartManufacturerName) {
-        const part_manufacturerResult = (await sendMessage({
+        const part_manufacturerResult = await sendMessage<PartManufacturer>({
           action: 'createPartManufacturer',
           part_manufacturerName: pendingPartManufacturerName,
-        })) as ApiResponse<PartManufacturer>;
+        });
         if (part_manufacturerResult.success && part_manufacturerResult.data) {
           part_manufacturerId = part_manufacturerResult.data.id;
           setPartManufacturers((prev) => [
@@ -516,9 +538,9 @@ const PartDialog: React.FC<PartDialogProps> = ({
       const MAX_IMAGES_PER_GLOBAL_PART = 12;
       const scrapedImageUrls = [
         ...new Set(
-          [formData.imageUrl.trim() || null, ...formData.imageUrls].filter(
-            Boolean
-          ) as string[]
+          [formData.imageUrl.trim(), ...formData.imageUrls].filter(
+            (imageUrl) => imageUrl !== ''
+          )
         ),
       ].slice(0, MAX_IMAGES_PER_GLOBAL_PART);
 
@@ -526,10 +548,10 @@ const PartDialog: React.FC<PartDialogProps> = ({
         partData.image_urls = scrapedImageUrls;
       }
 
-      const response = (await sendMessage({
+      const response = await sendMessage<{ id: string }>({
         action: 'createPart',
         partData,
-      })) as ApiResponse<{ id: string }>;
+      });
 
       if (!response.success && response.status === 409 && response.errorData) {
         const detail = response.errorData;
@@ -567,7 +589,7 @@ const PartDialog: React.FC<PartDialogProps> = ({
           priceCents != null &&
           priceCents >= 0
         ) {
-          const listingResponse = (await sendMessage({
+          const listingResponse = await sendMessage<unknown>({
             action: 'addPartListing',
             listingData: {
               part_id: partId,
@@ -575,7 +597,7 @@ const PartDialog: React.FC<PartDialogProps> = ({
               product_url: productUrl,
               price_cents: priceCents,
             },
-          })) as ApiResponse<unknown>;
+          });
 
           if (!listingResponse.success) {
             console.warn(
@@ -592,30 +614,17 @@ const PartDialog: React.FC<PartDialogProps> = ({
             const openInNewTab = settings['openInNewTab'] !== false;
 
             if (shouldOpen && partId) {
-              const apiUrl =
-                (settings['apiUrl'] as string) ||
-                'https://api.carmodpicker.com/api';
-              let frontendUrl = 'https://www.carmodpicker.com';
-
-              if (
-                apiUrl.includes('localhost') ||
-                apiUrl.includes('127.0.0.1')
-              ) {
-                frontendUrl = 'http://localhost:4000';
-              } else if (apiUrl.includes('staging')) {
-                frontendUrl = 'https://staging.carmodpicker.com';
-              }
-
+              const frontendUrl = frontendUrlFor(settings['apiUrl']);
               const partUrl = `${frontendUrl}/parts/${partId}`;
 
               if (openInNewTab) {
-                chrome.tabs.create({ url: partUrl });
+                void chrome.tabs.create({ url: partUrl });
               } else {
                 chrome.tabs.query(
                   { active: true, currentWindow: true },
                   (tabs) => {
                     if (tabs[0]?.id) {
-                      chrome.tabs.update(tabs[0].id, { url: partUrl });
+                      void chrome.tabs.update(tabs[0].id, { url: partUrl });
                     }
                   }
                 );
@@ -738,7 +747,7 @@ const PartDialog: React.FC<PartDialogProps> = ({
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-neutral-300 mb-2">
                 Part Name *

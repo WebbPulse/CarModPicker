@@ -17,7 +17,10 @@ type AuthMode = 'legacy' | 'identity';
 
 const DEFAULT_AUTH_MODE: AuthMode = 'identity';
 
-/** Settings page for the API environment, sign in mode and ingestion key. */
+/**
+ * Settings page for the API environment, sign in mode and ingestion key.
+ * @returns The options page.
+ */
 function Options() {
   const [environment, setEnvironment] = useState<ApiEnvironment>('production');
   const [openPartAfterCreation, setOpenPartAfterCreation] = useState(true);
@@ -59,6 +62,7 @@ function Options() {
   /**
    * Map a stored API URL back to the environment it belongs to.
    * @param apiUrl
+   * @returns The environment the URL belongs to.
    */
   const getEnvironmentFromUrl = (apiUrl: string): ApiEnvironment => {
     if (apiUrl.includes('localhost') || apiUrl.includes('127.0.0.1')) {

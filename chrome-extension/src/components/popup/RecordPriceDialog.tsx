@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import type {
-  ApiResponse,
+  SendMessage,
   PartRead,
   Retailer,
   ScrapedProductData,
@@ -14,23 +14,13 @@ interface RecordPriceDialogProps {
   retailer: Retailer | null;
   onClose: () => void;
   onPriceRecorded: () => void;
-  sendMessage: (message: {
-    action: string;
-    listingData?: {
-      part_id: string;
-      retailer_id: string;
-      product_url?: string;
-      price_cents?: number;
-    };
-    domain?: string;
-    sourceUrls?: string[];
-    partId?: string;
-    fileKeys?: string[];
-    imageUrl?: string;
-  }) => Promise<unknown>;
+  sendMessage: SendMessage;
 }
 
-/** Shown when the product URL is already in the catalog: records a new price. */
+/**
+ * Shown when the product URL is already in the catalog: records a new price.
+ * @returns The record price dialog.
+ */
 const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
   existingPart,
   scrapedData,
@@ -100,11 +90,11 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
 
       if (selectedUrls.length > 0 && slotsLeft > 0) {
         const refsToAppend = selectedUrls.slice(0, slotsLeft);
-        const appendRes = (await sendMessage({
+        const appendRes = await sendMessage<unknown>({
           action: 'appendImagesToPart',
           partId: existingPart.id,
           fileKeys: refsToAppend,
-        })) as ApiResponse<unknown>;
+        });
         if (!appendRes.success) {
           console.warn('Append images failed:', appendRes.error);
         }
@@ -123,10 +113,10 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
       if (scrapedData.product_url?.trim()) {
         listingData.product_url = scrapedData.product_url.trim();
       }
-      const response = (await sendMessage({
+      const response = await sendMessage<unknown>({
         action: 'addPartListing',
         listingData,
-      })) as ApiResponse<unknown>;
+      });
 
       if (response.success) {
         chrome.storage.sync.get(
