@@ -27,6 +27,20 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import Spinner from '../ui/spinner';
 
+/** Editable fields of the new-part form. */
+interface PartFormData {
+  name: string;
+  part_number: string;
+  part_manufacturer_id: string | null;
+  description: string;
+  product_url: string;
+  category_id: string | null;
+  car_ids: string[];
+  is_universal: boolean;
+  notes: string;
+  quantity: number;
+}
+
 interface CreateBuildListPartFormProps {
   buildListId: string;
   onPartAdded: () => void;
@@ -59,14 +73,14 @@ function CreateBuildListPartForm({
 }: CreateBuildListPartFormProps) {
   const [mode, setMode] = useState<'create' | 'select'>('select');
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<PartFormData>({
     name: '',
     part_number: '',
-    part_manufacturer_id: null as string | null,
+    part_manufacturer_id: null,
     description: '',
     product_url: '',
-    category_id: null as string | null,
-    car_ids: [] as string[],
+    category_id: null,
+    car_ids: [],
     is_universal: false,
     notes: '',
     quantity: 1,

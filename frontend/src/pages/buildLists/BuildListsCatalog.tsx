@@ -32,8 +32,16 @@ import {
   normalizeCarRead,
   normalizeCarReadList,
 } from '../../utils/carUtils';
+import { findOption } from '../../utils/options';
 
-type CatalogSort = 'votes' | 'votes_asc' | 'price_asc' | 'price_desc';
+const CATALOG_SORTS = [
+  'votes',
+  'votes_asc',
+  'price_asc',
+  'price_desc',
+] as const;
+
+type CatalogSort = (typeof CATALOG_SORTS)[number];
 
 /** Catalog filters read from the page URL. */
 interface CatalogUrlFilters {
@@ -102,9 +110,7 @@ const BuildListsCatalog: React.FC = () => {
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [costMin, setCostMin] = useState('');
   const [costMax, setCostMax] = useState('');
-  const [sortBy, setSortBy] = useState<
-    'votes' | 'votes_asc' | 'price_asc' | 'price_desc'
-  >('votes');
+  const [sortBy, setSortBy] = useState<CatalogSort>('votes');
   const [currentPage, setCurrentPage] = useState(1);
   const [isInitializedFromUrl, setIsInitializedFromUrl] = useState(false);
   const [initialSearchParams] = useState(
@@ -528,8 +534,7 @@ const BuildListsCatalog: React.FC = () => {
                   value={sortBy}
                   onChange={(e) =>
                     setSortBy(
-                      e.target.value as
-                        'votes' | 'votes_asc' | 'price_asc' | 'price_desc'
+                      findOption(CATALOG_SORTS, e.target.value) ?? 'votes'
                     )
                   }
                   className="w-full px-3 py-2 bg-background border border-input rounded-lg text-foreground text-sm focus:ring-2 focus:ring-info focus:border-info/50 transition-colors"

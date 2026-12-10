@@ -26,6 +26,18 @@ import {
   getApiErrorMessage,
 } from '../../utils/apiError';
 
+/** Editable fields of the new-part form. */
+interface PartFormData {
+  name: string;
+  part_number: string;
+  part_manufacturer_id: string | null;
+  description: string;
+  product_url: string;
+  category_id: string | null;
+  car_ids: string[];
+  is_universal: boolean;
+}
+
 interface CreatePartFormProps {
   onPartCreated: () => void;
 }
@@ -46,14 +58,14 @@ const fetchCarsRequestFn = () =>
  * @returns The part creation form.
  */
 function CreatePartForm({ onPartCreated }: CreatePartFormProps) {
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<PartFormData>({
     name: '',
     part_number: '',
-    part_manufacturer_id: null as string | null,
+    part_manufacturer_id: null,
     description: '',
     product_url: '',
-    category_id: null as string | null,
-    car_ids: [] as string[],
+    category_id: null,
+    car_ids: [],
     is_universal: false,
   });
   const [imageFileKey, setImageFileKey] = useState<string | null>(null);

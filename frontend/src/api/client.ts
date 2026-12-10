@@ -62,6 +62,15 @@ export interface ApiClientResponse<T> {
   data: T;
 }
 
+/**
+ * Tells whether a value is a non-null object whose fields can be enumerated.
+ *
+ * @param value - The value to check.
+ * @returns True when `value` is a non-null object.
+ */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
 /** The axios-shaped request options this application's call sites pass. */
 export interface ApiRequestConfig {
   params?: QueryParams | URLSearchParams | undefined;
@@ -81,7 +90,7 @@ const toQuery = (
 ): QueryParams | undefined => {
   if (params === undefined) return undefined;
   if (params instanceof URLSearchParams) {
-    const query: QueryParams = {};
+    const query: Record<string, string | string[]> = {};
     for (const [key, value] of params.entries()) {
       const existing = query[key];
       if (existing === undefined) {
@@ -89,7 +98,7 @@ const toQuery = (
       } else if (Array.isArray(existing)) {
         existing.push(value);
       } else {
-        query[key] = [existing as string, value];
+        query[key] = [existing, value];
       }
     }
     return query;
@@ -125,15 +134,12 @@ const toRequestOptions = (
     }
     if (contentType?.includes('application/x-www-form-urlencoded') === true) {
       if (
-        typeof encodedBody === 'object' &&
-        encodedBody !== null &&
+        isRecord(encodedBody) &&
         !(encodedBody instanceof URLSearchParams) &&
         !(encodedBody instanceof FormData)
       ) {
         const search = new URLSearchParams();
-        for (const [field, fieldValue] of Object.entries(
-          encodedBody as Record<string, unknown>
-        )) {
+        for (const [field, fieldValue] of Object.entries(encodedBody)) {
           if (
             typeof fieldValue === 'string' ||
             typeof fieldValue === 'number' ||

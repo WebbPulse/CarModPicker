@@ -68,6 +68,13 @@ interface GroupedPart {
   parts: BuildListPartReadWithPart[];
 }
 
+/** One rendered group of parts, whichever view mode produced it. */
+interface DisplayGroup extends GroupedPart {
+  groupLabel: string;
+  groupIcon: string;
+  groupPhaseId: string | null;
+}
+
 interface BuildListPartTableProps {
   group: GroupedPart;
   categoryName: string;
@@ -359,7 +366,10 @@ const BuildListPartTable: React.FC<BuildListPartTableProps> = ({
           if (!isDragOver) setIsDragOver(true);
         },
         onDragLeave: (e: React.DragEvent) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          if (
+            !(e.relatedTarget instanceof Node) ||
+            !e.currentTarget.contains(e.relatedTarget)
+          ) {
             setIsDragOver(false);
           }
         },
@@ -949,14 +959,14 @@ const BuildListPartList: React.FC<BuildListPartListProps> = ({
     return groups;
   }, [buildListParts]);
 
-  const displayGroups = useMemo(() => {
+  const displayGroups = useMemo((): DisplayGroup[] => {
     const cmp = buildSortComparator(sort, part_manufacturers, carsById);
     const withActiveSort = (parts: BuildListPartReadWithPart[]) =>
       [...parts].sort(cmp);
 
     if (viewMode === 'phase') {
       return groupedByPhase.map((g) => ({
-        category: null as CategoryResponse | null,
+        category: null,
         parts: withActiveSort(g.parts),
         groupLabel: g.phaseName,
         groupIcon: PHASE_ICON,
@@ -965,11 +975,11 @@ const BuildListPartList: React.FC<BuildListPartListProps> = ({
     }
     if (viewMode === 'purchased') {
       return groupedByPurchased.map((g) => ({
-        category: null as CategoryResponse | null,
+        category: null,
         parts: withActiveSort(g.parts),
         groupLabel: g.label,
         groupIcon: g.icon,
-        groupPhaseId: null as string | null,
+        groupPhaseId: null,
       }));
     }
     return groupedParts.map((g) => ({
@@ -978,7 +988,7 @@ const BuildListPartList: React.FC<BuildListPartListProps> = ({
       groupLabel:
         g.category?.display_name || g.category?.name || 'Uncategorized',
       groupIcon: g.category?.icon || '📦',
-      groupPhaseId: null as string | null,
+      groupPhaseId: null,
     }));
   }, [
     viewMode,

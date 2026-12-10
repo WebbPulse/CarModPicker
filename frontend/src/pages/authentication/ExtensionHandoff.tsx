@@ -98,7 +98,11 @@ function ExtensionHandoff() {
 
     let code: unknown;
     try {
-      code = ((await response.json()) as { code?: unknown }).code;
+      const body: unknown = await response.json();
+      code =
+        typeof body === 'object' && body !== null && 'code' in body
+          ? body.code
+          : undefined;
     } catch {
       code = undefined;
     }

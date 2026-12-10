@@ -143,10 +143,11 @@ function UserManagement() {
   useEffect(() => {
     if (wasFocusedRef.current) {
       requestAnimationFrame(() => {
-        const input = document.getElementById(
-          'user-search'
-        ) as HTMLInputElement;
-        if (input && document.activeElement !== input) {
+        const input = document.getElementById('user-search');
+        if (
+          input instanceof HTMLInputElement &&
+          document.activeElement !== input
+        ) {
           input.focus();
           if (searchTerm.length > 0) {
             input.setSelectionRange(searchTerm.length, searchTerm.length);

@@ -25,6 +25,7 @@ import { reportsApi } from '../../api/reports';
 import { retailersApi } from '../../api/retailers';
 import { usersApi } from '../../api/users';
 import { votesApi } from '../../api/votes';
+import { findOption } from '../../utils/options';
 
 /**
  * The HTTP status a failed API call carried, if any.
@@ -560,9 +561,8 @@ function SystemStatistics() {
                       {Object.keys(bucketEntitySummary.by_entity_type)
                         .filter(
                           (k) =>
-                            !BUCKET_ENTITY_TYPE_ORDER.includes(
-                              k as (typeof BUCKET_ENTITY_TYPE_ORDER)[number]
-                            )
+                            findOption(BUCKET_ENTITY_TYPE_ORDER, k) ===
+                            undefined
                         )
                         .sort()
                         .map((prefix) => {

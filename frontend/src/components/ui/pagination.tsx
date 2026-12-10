@@ -27,8 +27,8 @@ const Pagination: React.FC<PaginationProps> = ({
   totalItems,
   className,
 }) => {
-  const getPageNumbers = (): (number | string)[] => {
-    const pages: (number | string)[] = [];
+  const getPageNumbers = (): (number | 'ellipsis-start' | 'ellipsis-end')[] => {
+    const pages: (number | 'ellipsis-start' | 'ellipsis-end')[] = [];
     const maxVisible = PAGINATION_MAX_VISIBLE_PAGES;
 
     if (totalPages <= maxVisible) {
@@ -105,7 +105,7 @@ const Pagination: React.FC<PaginationProps> = ({
               );
             }
 
-            const pageNum = page as number;
+            const pageNum = page;
             const isActive = pageNum === currentPage;
 
             return (
