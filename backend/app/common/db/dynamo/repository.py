@@ -1,15 +1,12 @@
 """A typed repository over one DynamoDB table: reads, writes, pagination and transactions."""
 
-import base64
-import json
 import time
 from dataclasses import dataclass
-from decimal import Decimal
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Iterable, TypeVar, cast
 
 from boto3.dynamodb.conditions import Attr, ConditionBase, Key
 from botocore.exceptions import ClientError
-from webbpulse.dynamodb import ConditionFailed, IndexSpec, ItemNotFound
+from webbpulse.dynamodb import ConditionFailed, IndexSpec, ItemNotFound, decode_start_key, encode_start_key
 from webbpulse.dynamodb import Repository as SharedRepository
 from webbpulse.dynamodb import transact_write as shared_transact_write
 
@@ -98,37 +95,31 @@ class RangeCondition:
 
 
 def encode_cursor(last_evaluated_key: dict[str, Any] | None) -> str | None:
-    """Encode a LastEvaluatedKey as an opaque cursor, None when there is no more."""
-    if not last_evaluated_key:
-        return None
-    payload = json.dumps(last_evaluated_key, default=_json_default, separators=(",", ":"))
-    return base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii")
+    """Encode a LastEvaluatedKey as an opaque cursor through the package's start-key format.
+
+    Args:
+        last_evaluated_key: The key DynamoDB returned, or None when the read is exhausted.
+
+    Returns:
+        The cursor, or None when there is no next page.
+    """
+    return encode_start_key(last_evaluated_key)
 
 
 def decode_cursor(cursor: str | None) -> dict[str, Any] | None:
-    """Decode a cursor back to an ExclusiveStartKey.
+    """Decode a cursor from `encode_cursor` back to an ExclusiveStartKey.
 
+    Args:
+        cursor: The client-supplied cursor, None or empty for the first page.
 
-    Raises ValueError on anything that is not a cursor this module produced, so a
-    client-supplied value cannot reach DynamoDB malformed.
+    Returns:
+        The start key, or None for the first page.
+
+    Raises:
+        InvalidStartKey: The value is not a cursor `encode_cursor` produced. It is a
+            ValueError, so a client-supplied value cannot reach DynamoDB malformed.
     """
-    if not cursor:
-        return None
-    try:
-        payload = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8")
-        decoded = json.loads(payload, parse_float=Decimal)
-    except (ValueError, UnicodeDecodeError) as exc:
-        raise ValueError("invalid pagination cursor") from exc
-    if not isinstance(decoded, dict):
-        raise ValueError("invalid pagination cursor")
-    return cast(dict[str, Any], decoded)
-
-
-def _json_default(value: Any) -> Any:
-    """Encode Decimal as int or float for the cursor, rejecting other types."""
-    if isinstance(value, Decimal):
-        return int(value) if value == value.to_integral_value() else float(value)
-    raise TypeError(f"cannot encode {type(value).__name__} in cursor")
+    return decode_start_key(cursor)
 
 
 def _error_code(exc: ClientError) -> str:

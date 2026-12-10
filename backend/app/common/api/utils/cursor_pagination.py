@@ -1,12 +1,10 @@
 """Opaque cursor pagination helpers shared by the list endpoints."""
 
-import base64
-import binascii
-import json
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, TypeVar
 
 from fastapi import Query
+from webbpulse.dynamodb import InvalidStartKey, decode_start_key, encode_start_key
 
 from app.common.api.schemas.pagination import CursorPage
 from app.common.api.utils.response_patterns import ResponsePatterns
@@ -19,6 +17,7 @@ TModel = TypeVar("TModel", bound=DynamoModel)
 
 MAX_PAGE_SIZE = 1000
 DEFAULT_PAGE_SIZE = 100
+POSITION_CURSOR_SCOPE = "in-memory-position"
 
 
 @dataclass(frozen=True)
@@ -37,24 +36,41 @@ def get_cursor_params(
     return CursorParams(limit=limit, cursor=cursor)
 
 
-def encode_position(position: dict[str, Any]) -> str:
-    """Encode a sort position into an opaque cursor string."""
-    raw = json.dumps(position, separators=(",", ":"), sort_keys=True).encode()
-    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+def encode_position(position: dict[str, str]) -> str:
+    """Encode an in-memory sort position as an opaque cursor scoped to `POSITION_CURSOR_SCOPE`.
+
+    Args:
+        position: The sort key and id of the last item on the page.
+
+    Returns:
+        The cursor.
+
+    Raises:
+        ValueError: The position is empty, which has no next page to point at.
+    """
+    cursor = encode_start_key(position, scope=POSITION_CURSOR_SCOPE)
+    if cursor is None:
+        raise ValueError("a pagination position needs at least one attribute")
+    return cursor
 
 
 def decode_position(cursor: str | None) -> dict[str, Any] | None:
-    """Decode an opaque cursor, raising 400 when it is malformed."""
-    if not cursor:
-        return None
-    padded = cursor + "=" * (-len(cursor) % 4)
+    """Decode a cursor from `encode_position`, raising 400 when it is malformed.
+
+    Args:
+        cursor: The client-supplied cursor, None or empty for the first page.
+
+    Returns:
+        The sort position, or None for the first page.
+
+    Raises:
+        HTTPException: 400 when the cursor is malformed or was minted under another scope,
+            such as a repository start key.
+    """
     try:
-        decoded = json.loads(base64.urlsafe_b64decode(padded))
-    except (binascii.Error, ValueError, UnicodeDecodeError):
+        return decode_start_key(cursor, scope=POSITION_CURSOR_SCOPE)
+    except InvalidStartKey:
         ResponsePatterns.raise_bad_request("Invalid pagination cursor")
-    if not isinstance(decoded, dict):
-        ResponsePatterns.raise_bad_request("Invalid pagination cursor")
-    return decoded
 
 
 def page_from_repository(page: Page[TModel], transform: Callable[[TModel], U]) -> CursorPage[U]:
