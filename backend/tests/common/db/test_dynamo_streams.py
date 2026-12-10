@@ -1,4 +1,4 @@
-"""Covers `stream_images`, the one decoder every DynamoDB stream consumer reads through."""
+"""Covers `stream_images`, which every DynamoDB stream consumer reads through."""
 
 from __future__ import annotations
 

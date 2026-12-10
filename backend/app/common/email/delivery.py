@@ -1,32 +1,24 @@
-"""The CarModPicker brand, the process-wide capped sender, and a send that never raises.
+"""The CarModPicker brand and the process-wide capped sender.
 
-`deliver` is the only entry point a caller uses. It answers whether the message went
-rather than raising, because no email this product sends is the thing the caller is
-doing: a price alert is already evaluated by the time its message is rendered, and a
-`False` leaves the alert unstamped so the next observation retries.
+Sending goes through `webbpulse.identity.email.deliver(email_sender(), message, event=...)`,
+which answers whether the message went rather than raising, because no email this product
+sends is the thing the caller is doing: a price alert is already evaluated by the time its
+message is rendered, and a `False` leaves the alert unstamped so the next observation
+retries. The sender itself is composed by the library's `build_email_sender`, so SES, the
+cap and their order are the same in every product.
 """
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Final
 
 from webbpulse.email_cap import EmailCapLimits, EmailCapPolicy, EmailSendCap
 from webbpulse.email_layout import EmailBlock, EmailBrand, EmailLink, Paragraph
-from webbpulse.identity.email import (
-    CappedEmailSender,
-    EmailMessage,
-    EmailSender,
-    EmailSendFailed,
-    SesV2Client,
-    SesV2EmailSender,
-    render_branded,
-)
+from webbpulse.identity.email import EmailMessage, EmailSender, build_email_sender, render_branded
 
 from app.common.core.config import settings
-
-_log = logging.getLogger(__name__)
 
 CONFIGURATION_SET: Final = "carmodpicker-transactional"
 """The SES configuration set `terraform/ses.tf` creates, which every send names."""
@@ -38,6 +30,20 @@ EMAIL_CAP_POLICY: Final = EmailCapPolicy(
 
 Identity mail is sent by the identity function's own sender and is not counted here.
 """
+
+
+@dataclass(frozen=True, slots=True)
+class ProductEmailSettings:
+    """The two fields `webbpulse.identity.email.EmailSenderSettings` reads, for product mail.
+
+    Attributes:
+        email_from: The verified SES identity product mail is sent from; empty sends none.
+        ses_configuration_set: The SES configuration set every send names.
+    """
+
+    email_from: str
+    ses_configuration_set: str | None = CONFIGURATION_SET
+
 
 _sender: EmailSender | None = None
 
@@ -83,6 +89,7 @@ def render(
     footer_note: str = "",
     footer_links: Sequence[EmailLink] = (),
     headers: dict[str, str] | None = None,
+    reply_to: Sequence[str] = (),
 ) -> EmailMessage:
     """Render one CarModPicker message in HTML and plain text through the shared shell.
 
@@ -95,6 +102,7 @@ def render(
         footer_note: A muted paragraph above the footer links, omitted when empty.
         footer_links: Links added to the brand's own footer links.
         headers: Extra message headers, such as `List-Unsubscribe`.
+        reply_to: The addresses a reply goes to; empty for mail nobody should answer.
 
     Returns:
         The rendered message, ready for any `EmailSender`.
@@ -109,24 +117,17 @@ def render(
         footer_links=footer_links,
         tags=tags,
         headers=headers,
+        reply_to=reply_to,
     )
 
 
-def build_email_sender(client: SesV2Client, cap: EmailSendCap) -> CappedEmailSender:
-    """Put an SES v2 sender from `EMAIL_FROM` behind a send cap.
-
-    Args:
-        client: An SES v2 client.
-        cap: The cap every send is counted against.
+def sender_settings() -> ProductEmailSettings:
+    """The sender settings for product mail, read from `EMAIL_FROM`.
 
     Returns:
-        The capped sender.
-
-    Raises:
-        ValueError: When `EMAIL_FROM` is empty.
+        The from address and the transactional configuration set.
     """
-    ses = SesV2EmailSender(client, from_address=settings.EMAIL_FROM, configuration_set=CONFIGURATION_SET)
-    return CappedEmailSender(ses, cap)
+    return ProductEmailSettings(email_from=settings.EMAIL_FROM)
 
 
 def email_sender() -> EmailSender | None:
@@ -148,8 +149,6 @@ def email_sender() -> EmailSender | None:
         _sender = None
         return None
 
-    import boto3
-
     region = _region_name()
     cap = EmailSendCap(
         EMAIL_CAP_POLICY,
@@ -157,7 +156,7 @@ def email_sender() -> EmailSender | None:
         region_name=region,
         endpoint_url=settings.DYNAMODB_ENDPOINT_URL or None,
     )
-    _sender = build_email_sender(boto3.client("sesv2", region_name=region), cap)
+    _sender = build_email_sender(sender_settings(), cap=cap, region_name=region)
     return _sender
 
 
@@ -170,36 +169,3 @@ def reset_email_sender(sender: EmailSender | None = None) -> None:
     global _sender, _resolved
     _sender = sender
     _resolved = sender is not None
-
-
-def deliver(message: EmailMessage, *, event: str) -> bool:
-    """Send one message, answering whether it went, and never raising.
-
-    No sender configured, a capped send and a provider refusal all answer `False`,
-    and are logged with the event rather than the recipient's address.
-
-    Args:
-        message: The rendered message.
-        event: A short name for the send, used only in log lines.
-
-    Returns:
-        True when the provider accepted the message.
-    """
-    sender = email_sender()
-    if sender is None:
-        _log.debug("Email disabled, skipping a send.", extra={"event": event})
-        return False
-
-    try:
-        message_id = sender.send(message)
-    except EmailSendFailed as exc:
-        _log.info(
-            "An email was not delivered.",
-            extra={"event": event, "reason": "send_failed", "error": type(exc.__cause__ or exc).__name__},
-        )
-        return False
-
-    if not message_id:
-        _log.info("An email was not delivered.", extra={"event": event, "reason": "capped"})
-        return False
-    return True

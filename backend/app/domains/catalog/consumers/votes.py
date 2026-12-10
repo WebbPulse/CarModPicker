@@ -10,6 +10,8 @@ import logging
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 from uuid import UUID
 
+from webbpulse.events import batch_item_failures, event_records, record_id
+
 from app.common.db.dynamo.repository import ItemNotFound
 from app.common.db.dynamo.streams import stream_images
 from app.common.db.dynamo.tombstones import is_tombstoned
@@ -17,8 +19,6 @@ from app.common.db.dynamo.tombstones import is_tombstoned
 logger = logging.getLogger(__name__)
 
 PART_ENTITY_TYPE = "part"
-
-SEQUENCE_NUMBER = "sequenceNumber"
 
 
 def part_id_from_record(record: Mapping[str, Any]) -> Optional[UUID]:
@@ -55,15 +55,11 @@ def group_records_by_part(records: Iterable[Mapping[str, Any]]) -> Dict[UUID, Li
         part_id = part_id_from_record(record)
         if part_id is None:
             continue
-        sequence_number = record.get(SEQUENCE_NUMBER)
-        if sequence_number is None:
-            dynamodb = record.get("dynamodb")
-            if isinstance(dynamodb, Mapping):
-                sequence_number = dynamodb.get("SequenceNumber")
-        if sequence_number is None:
+        sequence_number = record_id(record)
+        if not sequence_number:
             grouped.setdefault(part_id, [])
             continue
-        grouped.setdefault(part_id, []).append(str(sequence_number))
+        grouped.setdefault(part_id, []).append(sequence_number)
     return grouped
 
 
@@ -126,11 +122,11 @@ def handle(event: Mapping[str, Any], repos: Any) -> Dict[str, List[Dict[str, str
     Returns the `batchItemFailures` shape the event source mapping expects; an
     empty list is returned explicitly, since an unparseable result retries all.
     """
-    records = event.get("Records") or []
+    records = event_records(event)
     failures = process_records(repos, records)
     if failures:
         logger.warning(
             "Vote stream: reporting partial batch failure.",
             extra={"failed": len(failures), "records": len(records)},
         )
-    return {"batchItemFailures": [{"itemIdentifier": sequence} for sequence in failures]}
+    return batch_item_failures(failures)

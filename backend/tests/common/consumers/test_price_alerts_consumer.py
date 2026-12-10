@@ -18,6 +18,7 @@ from app.domains.admin.consumers.price_alerts import (
     price_drop_from_record,
     process_records,
 )
+from tests.common.consumers.delivered import as_delivered
 
 OBSERVED_AT = datetime(2026, 9, 9, 12, 0, 0, tzinfo=UTC)
 
@@ -508,16 +509,17 @@ class TestAgainstTheRealSendPath:
     def enable_ses(monkeypatch: pytest.MonkeyPatch) -> FakeSesClient:
         """Install the product's capped sender over a fake SES client."""
         from webbpulse.email_cap import EmailSendCap
+        from webbpulse.identity.email import build_email_sender
 
         from app.common.core.config import settings
-        from app.common.email import EMAIL_CAP_POLICY, build_email_sender, reset_email_sender
+        from app.common.email import EMAIL_CAP_POLICY, reset_email_sender, sender_settings
 
         client = FakeSesClient()
         monkeypatch.setattr(settings, "EMAIL_ENABLED", True, raising=False)
         monkeypatch.setattr(settings, "EMAIL_FROM", "alerts@example.com", raising=False)
         monkeypatch.setattr(settings, "SECRET_KEY_SETTING", "test-signing-key-not-a-real-one")
         cap = EmailSendCap(EMAIL_CAP_POLICY, prefix=settings.dynamodb_table_prefix, region_name="us-east-1")
-        reset_email_sender(build_email_sender(client, cap))
+        reset_email_sender(build_email_sender(sender_settings(), client=client, cap=cap))
         return client
 
     def test_a_drop_reaches_ses_with_the_expected_request(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -554,12 +556,9 @@ class TestAgainstTheRealSendPath:
         assert "unsubscribe?token=" in html
 
         token = html.split("unsubscribe?token=")[1].split('"')[0].split("&")[0]
-        from app.common.api.dependencies.auth import decode_access_token
+        from app.domains.admin.services.price_alert_unsubscribe import read_alert_unsubscribe_token
 
-        claims = decode_access_token(token)
-        assert claims is not None
-        assert claims.get("purpose") == "price_alert_unsubscribe"
-        assert claims.get("sub") == str(alert.id)
+        assert read_alert_unsubscribe_token(token).alert_id == alert.id
 
     def test_a_redelivery_sends_nothing_to_ses(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The idempotency claim, restated where the side effect is real."""
@@ -766,3 +765,59 @@ def test_price_drop_equality_is_by_value() -> None:
     assert PriceDrop(part_id, retailer_id, 9_000, OBSERVED_AT) == PriceDrop(part_id, retailer_id, 9_000, OBSERVED_AT)
     assert PriceDrop(part_id, retailer_id, 9_000, OBSERVED_AT) != PriceDrop(part_id, retailer_id, 8_000, OBSERVED_AT)
     assert PriceDrop(part_id, retailer_id, 9_000, OBSERVED_AT) != "not a drop"
+
+
+class TestDeliveredShape:
+    """Records shaped exactly as the event source mapping sends them."""
+
+    def test_a_partial_failure_reports_sequence_numbers_and_keeps_the_good_listing(self, sent: List[Any]) -> None:
+        """Failures name `dynamodb.SequenceNumber`, never `eventID`, and the good listing still mails."""
+        repos, part_id, retailer_id, _ = build_world()
+        bad_part_id = str(uuid4())
+        original = repos.part_price_alerts.active_at_or_below
+
+        def flaky(query_part_id: UUID, price_cents: int) -> List[FakeAlert]:
+            """Raise for one part id and delegate for the rest."""
+            if str(query_part_id) == bad_part_id:
+                raise RuntimeError("ProvisionedThroughputExceededException")
+            return original(query_part_id, price_cents)
+
+        repos.part_price_alerts.active_at_or_below = flaky  # type: ignore[method-assign]
+        bad_listing = str(uuid4())
+        records = [
+            as_delivered(
+                stream_record(part_id=part_id, retailer_id=retailer_id, previous_cents=15_000, sequence_number="100"),
+                "evt-a",
+            ),
+            as_delivered(
+                stream_record(
+                    listing_id=bad_listing,
+                    part_id=bad_part_id,
+                    retailer_id=retailer_id,
+                    previous_cents=15_000,
+                    sequence_number="200",
+                ),
+                "evt-b",
+            ),
+        ]
+
+        result = handle({"Records": records}, repos)
+
+        assert result == {"batchItemFailures": [{"itemIdentifier": "200"}]}
+        assert len(sent) == 1
+
+    def test_bool_and_map_attributes_arrive_with_the_drop(self, sent: List[Any]) -> None:
+        """A listing image carrying `BOOL` and `M` attributes decodes and still evaluates its drop."""
+        repos, part_id, retailer_id, _ = build_world()
+        record = stream_record(part_id=part_id, retailer_id=retailer_id, previous_cents=15_000, sequence_number="5")
+        image = record["dynamodb"]["NewImage"]
+        image["in_stock"] = {"BOOL": True}
+        image["shipping"] = {"M": {"free": {"BOOL": True}, "days": {"N": "3"}}}
+
+        drop = price_drop_from_record(record)
+        result = handle({"Records": [as_delivered(record, "evt-1")]}, repos)
+
+        assert drop is not None
+        assert drop.price_cents == 9_000
+        assert result == {"batchItemFailures": []}
+        assert len(sent) == 1

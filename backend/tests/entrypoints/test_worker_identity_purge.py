@@ -101,21 +101,22 @@ def staging_worker(staging_worker_env: None) -> Iterator[FastAPI]:
     yield served[0]
 
 
-def _removed_user(event_id: str, user_id: str) -> Dict[str, Any]:
+def _removed_user(sequence_number: str, user_id: str) -> Dict[str, Any]:
     """A users stream `REMOVE` record for `user_id`.
 
     Args:
-        event_id: The record's `eventID`.
+        sequence_number: The record's `dynamodb.SequenceNumber`; its `eventID` is a
+            distinct id, as Lambda sends it.
         user_id: The deleted user's id.
 
     Returns:
         The record as the event source mapping delivers it.
     """
     return {
-        "eventID": event_id,
+        "eventID": f"evt-{sequence_number}",
         "eventName": "REMOVE",
         "eventSourceARN": USERS_STREAM,
-        "dynamodb": {"Keys": {"id": {"S": user_id}}},
+        "dynamodb": {"Keys": {"id": {"S": user_id}}, "SequenceNumber": sequence_number},
     }
 
 
@@ -168,7 +169,7 @@ def test_an_identity_purge_batch_reaches_user_purge(staging_worker_env: None, mo
     monkeypatch.setattr(IdentityFlows, "purge_user", lambda self, user_id: purged.append(user_id))
     served: List[FastAPI] = []
     worker.main(serve=served.append)
-    event = {"Records": [_removed_user("e1", "user-1")]}
+    event = {"Records": [_removed_user("101", "user-1")]}
 
     response = _post_on_alias(served[0], event, "identity-purge")
 
@@ -200,18 +201,18 @@ def test_a_failed_identity_purge_is_reported_as_a_batch_item_failure(
             raise RuntimeError("purge failed")
 
     monkeypatch.setattr(IdentityFlows, "purge_user", fail_for_user_2)
-    event = {"Records": [_removed_user("e1", "user-1"), _removed_user("e2", "user-2")]}
+    event = {"Records": [_removed_user("101", "user-1"), _removed_user("102", "user-2")]}
 
     response = _post_on_alias(staging_worker, event, "identity-purge")
 
     assert response.status_code == 200
-    assert response.json() == {"batchItemFailures": [{"itemIdentifier": "e2"}]}
+    assert response.json() == {"batchItemFailures": [{"itemIdentifier": "102"}]}
 
 
 @pytest.mark.unit
 def test_a_users_batch_on_an_unrouted_alias_is_refused(staging_worker: FastAPI) -> None:
     """A users stream batch on neither alias answers 500, so it is retried rather than dropped."""
-    response = _post_on_alias(staging_worker, {"Records": [_removed_user("e1", "user-1")]}, "other")
+    response = _post_on_alias(staging_worker, {"Records": [_removed_user("101", "user-1")]}, "other")
 
     assert response.status_code == 500
 

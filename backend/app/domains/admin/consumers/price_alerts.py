@@ -12,11 +12,11 @@ from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 from uuid import UUID
 
+from webbpulse.events import batch_item_failures, event_records, record_id
+
 from app.common.db.dynamo.streams import stream_images
 
 logger = logging.getLogger(__name__)
-
-SEQUENCE_NUMBER = "sequenceNumber"
 
 
 class PriceDrop:
@@ -168,11 +168,7 @@ def group_records_by_listing(
         if listing_id is None:
             continue
 
-        sequence_number = record.get(SEQUENCE_NUMBER)
-        if sequence_number is None:
-            dynamodb = record.get("dynamodb")
-            if isinstance(dynamodb, Mapping):
-                sequence_number = dynamodb.get("SequenceNumber")
+        sequence_number = record_id(record)
 
         existing = grouped.get(listing_id)
         if existing is None:
@@ -180,8 +176,8 @@ def group_records_by_listing(
         elif drop.price_cents < existing[0].price_cents:
             grouped[listing_id] = (drop, existing[1])
 
-        if sequence_number is not None:
-            grouped[listing_id][1].append(str(sequence_number))
+        if sequence_number:
+            grouped[listing_id][1].append(sequence_number)
     return grouped
 
 
@@ -243,11 +239,11 @@ def handle(event: Mapping[str, Any], repos: Any) -> Dict[str, List[Dict[str, str
     Returns the `batchItemFailures` shape the event source mapping expects; an
     empty list is returned explicitly, since an unparseable result retries all.
     """
-    records = event.get("Records") or []
+    records = event_records(event)
     failures = process_records(repos, records)
     if failures:
         logger.warning(
             "Price alert stream: reporting partial batch failure.",
             extra={"failed": len(failures), "records": len(records)},
         )
-    return {"batchItemFailures": [{"itemIdentifier": sequence} for sequence in failures]}
+    return batch_item_failures(failures)

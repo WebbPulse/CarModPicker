@@ -1,19 +1,14 @@
 """A typed repository over one DynamoDB table: reads, writes, pagination and transactions."""
 
-import base64
-import json
-import time
 from dataclasses import dataclass
-from decimal import Decimal
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Iterable, TypeVar, cast
 
 from boto3.dynamodb.conditions import Attr, ConditionBase, Key
-from botocore.exceptions import ClientError
-from webbpulse.dynamodb import ConditionFailed, IndexSpec, ItemNotFound
+from webbpulse.dynamodb import ConditionFailed, IndexSpec, ItemNotFound, decode_start_key, encode_start_key
 from webbpulse.dynamodb import Repository as SharedRepository
 from webbpulse.dynamodb import transact_write as shared_transact_write
 
-from app.common.db.dynamo.client import get_client, get_table, resource_kwargs, table_name
+from app.common.db.dynamo.client import get_table, resource_kwargs, table_name
 from app.common.db.dynamo.models import DynamoModel, utc_now
 from app.common.db.dynamo.serialization import (
     UNIQUE_KEY_PREFIX,
@@ -30,11 +25,7 @@ if TYPE_CHECKING:
 
 TModel = TypeVar("TModel", bound=DynamoModel)
 
-BATCH_WRITE_LIMIT = 25
 UNPROCESSED_RETRY_ATTEMPTS = 5
-UNPROCESSED_RETRY_BASE_DELAY_SEC = 0.05
-
-CONDITIONAL_CHECK_FAILED = "ConditionalCheckFailedException"
 
 
 @dataclass(frozen=True)
@@ -98,48 +89,31 @@ class RangeCondition:
 
 
 def encode_cursor(last_evaluated_key: dict[str, Any] | None) -> str | None:
-    """Encode a LastEvaluatedKey as an opaque cursor, None when there is no more."""
-    if not last_evaluated_key:
-        return None
-    payload = json.dumps(last_evaluated_key, default=_json_default, separators=(",", ":"))
-    return base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii")
+    """Encode a LastEvaluatedKey as an opaque cursor through the package's start-key format.
+
+    Args:
+        last_evaluated_key: The key DynamoDB returned, or None when the read is exhausted.
+
+    Returns:
+        The cursor, or None when there is no next page.
+    """
+    return encode_start_key(last_evaluated_key)
 
 
 def decode_cursor(cursor: str | None) -> dict[str, Any] | None:
-    """Decode a cursor back to an ExclusiveStartKey.
+    """Decode a cursor from `encode_cursor` back to an ExclusiveStartKey.
 
+    Args:
+        cursor: The client-supplied cursor, None or empty for the first page.
 
-    Raises ValueError on anything that is not a cursor this module produced, so a
-    client-supplied value cannot reach DynamoDB malformed.
+    Returns:
+        The start key, or None for the first page.
+
+    Raises:
+        InvalidStartKey: The value is not a cursor `encode_cursor` produced. It is a
+            ValueError, so a client-supplied value cannot reach DynamoDB malformed.
     """
-    if not cursor:
-        return None
-    try:
-        payload = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8")
-        decoded = json.loads(payload, parse_float=Decimal)
-    except (ValueError, UnicodeDecodeError) as exc:
-        raise ValueError("invalid pagination cursor") from exc
-    if not isinstance(decoded, dict):
-        raise ValueError("invalid pagination cursor")
-    return cast(dict[str, Any], decoded)
-
-
-def _json_default(value: Any) -> Any:
-    """Encode Decimal as int or float for the cursor, rejecting other types."""
-    if isinstance(value, Decimal):
-        return int(value) if value == value.to_integral_value() else float(value)
-    raise TypeError(f"cannot encode {type(value).__name__} in cursor")
-
-
-def _error_code(exc: ClientError) -> str:
-    """The AWS error code from a ClientError, empty when absent."""
-    return str(exc.response.get("Error", {}).get("Code", ""))
-
-
-def _chunks(values: list[Any], size: int) -> Iterable[list[Any]]:
-    """Split `values` into consecutive lists of at most `size`."""
-    for start in range(0, len(values), size):
-        yield values[start : start + size]
+    return decode_start_key(cursor)
 
 
 class ForbiddenAttribute(ValueError):
@@ -241,11 +215,10 @@ class DynamoRepository(Generic[TModel]):
 
     def get(self, partition_value: Any, sort_value: Any = None, *, consistent: bool = False) -> TModel | None:
         """The item at this key, or None when it does not exist."""
-        response = self.table.get_item(Key=self.key(partition_value, sort_value), ConsistentRead=consistent)
-        item = response.get("Item")
+        item = self.shared.get(self.key(partition_value, sort_value), consistent=consistent)
         if item is None:
             return None
-        return self.from_item(dict(item))
+        return self.from_item(item)
 
     def get_or_raise(self, partition_value: Any, sort_value: Any = None, *, consistent: bool = False) -> TModel:
         """The item at this key, raising ItemNotFound when it does not exist."""
@@ -255,17 +228,12 @@ class DynamoRepository(Generic[TModel]):
         return model
 
     def put(self, model: TModel, *, condition: ConditionBase | None = None) -> TModel:
-        """Write `model`, translating a failed condition into ConditionFailed."""
+        """Write `model`, translating a failed condition into ConditionFailed carrying its key."""
         item = self.to_item(model)
-        kwargs: dict[str, Any] = {"Item": item}
-        if condition is not None:
-            kwargs["ConditionExpression"] = condition
         try:
-            self.table.put_item(**kwargs)
-        except ClientError as exc:
-            if _error_code(exc) == CONDITIONAL_CHECK_FAILED:
-                raise ConditionFailed(self.table_name, "put condition", self.key_of(model)) from exc
-            raise
+            self.shared.put(item, condition=condition)
+        except ConditionFailed as exc:
+            raise ConditionFailed(self.table_name, "put condition", self.key_of(model)) from exc
         return model
 
     def create(self, model: TModel) -> TModel:
@@ -290,23 +258,37 @@ class DynamoRepository(Generic[TModel]):
             if key_name in changes:
                 raise ValueError(f"cannot update key attribute {key_name!r}")
         expression, names, values = self._build_update_expression(changes)
-        names["#pk"] = self.spec.partition_key.name
-        kwargs: dict[str, Any] = {
-            "Key": self.key(partition_value, sort_value),
-            "UpdateExpression": expression,
-            "ExpressionAttributeNames": names,
-            "ConditionExpression": "attribute_exists(#pk)",
-            "ReturnValues": "ALL_NEW",
-        }
-        if values:
-            kwargs["ExpressionAttributeValues"] = values
+        key = self.key(partition_value, sort_value)
         try:
-            response = self.table.update_item(**kwargs)
-        except ClientError as exc:
-            if _error_code(exc) == CONDITIONAL_CHECK_FAILED:
-                raise ItemNotFound(self.table_name, self.key(partition_value, sort_value)) from exc
-            raise
-        return self.from_item(dict(response["Attributes"]))
+            stored = self.shared.update(
+                key,
+                update_expression=expression,
+                expression_values=values,
+                expression_names=names,
+                condition=self._exists(),
+                return_values="ALL_NEW",
+            )
+        except ConditionFailed as exc:
+            raise ItemNotFound(self.table_name, key) from exc
+        if stored is None:
+            raise ItemNotFound(self.table_name, key)
+        return self.from_item(stored)
+
+    def _exists(self) -> ConditionBase:
+        """The condition that this repository's item already exists.
+
+        Returns:
+            `attribute_exists` on the partition key, rendered with generated placeholders.
+        """
+        return Attr(self.spec.partition_key.name).exists()
+
+    def _absent(self) -> ConditionBase:
+        """The condition that this repository's item does not exist yet.
+
+        Returns:
+            `attribute_not_exists` on the partition key, rendered with generated placeholders.
+        """
+        return Attr(self.spec.partition_key.name).not_exists()
 
     def _build_update_expression(self, changes: dict[str, Any]) -> tuple[str, dict[str, str], dict[str, Any]]:
         """Build the UPDATE expression and its name and value maps from `changes`.
@@ -369,15 +351,11 @@ class DynamoRepository(Generic[TModel]):
 
     def delete(self, partition_value: Any, sort_value: Any = None, *, must_exist: bool = False) -> None:
         """Delete the item at this key, raising ItemNotFound when `must_exist` and it does not."""
-        kwargs: dict[str, Any] = {"Key": self.key(partition_value, sort_value)}
-        if must_exist:
-            kwargs["ConditionExpression"] = Attr(self.spec.partition_key.name).exists()
+        key = self.key(partition_value, sort_value)
         try:
-            self.table.delete_item(**kwargs)
-        except ClientError as exc:
-            if _error_code(exc) == CONDITIONAL_CHECK_FAILED:
-                raise ItemNotFound(self.table_name, self.key(partition_value, sort_value)) from exc
-            raise
+            self.shared.delete(key, condition=self._exists() if must_exist else None)
+        except ConditionFailed as exc:
+            raise ItemNotFound(self.table_name, key) from exc
 
     def query(
         self,
@@ -524,84 +502,47 @@ class DynamoRepository(Generic[TModel]):
         return self.key(key)
 
     def batch_put(self, models: list[TModel]) -> None:
-        """Write many items, chunked to the batch limit."""
-        self._batch_write([{"PutRequest": {"Item": self.to_item(model)}} for model in models])
+        """Write many items through the package's batch writer, which chunks and retries."""
+        self.shared.put_many([self.to_item(model) for model in models])
 
     def batch_delete(self, keys: list[Any]) -> None:
-        """Delete many items by key, chunked to the batch limit."""
-        self._batch_write([{"DeleteRequest": {"Key": self._coerce_key(key)}} for key in keys])
-
-    def _batch_write(self, requests: list[dict[str, Any]]) -> None:
-        """Run batch writes in chunks, retrying unprocessed items with backoff."""
-        for chunk in _chunks(requests, BATCH_WRITE_LIMIT):
-            pending: dict[str, Any] = {self.table_name: chunk}
-            for attempt in range(UNPROCESSED_RETRY_ATTEMPTS + 1):
-                response = get_client().batch_write_item(RequestItems=cast(Any, pending))
-                unprocessed = response.get("UnprocessedItems", {})
-                if not unprocessed.get(self.table_name):
-                    break
-                if attempt == UNPROCESSED_RETRY_ATTEMPTS:
-                    raise RuntimeError(f"{self.table_name}: batch_write left items unprocessed after retries")
-                time.sleep(UNPROCESSED_RETRY_BASE_DELAY_SEC * (2**attempt))
-                pending = dict(unprocessed)
+        """Delete many items by key through the package's batch writer, which chunks and retries."""
+        self.shared.delete_many([self._coerce_key(key) for key in keys])
 
     def put_action(self, model: TModel, *, condition: str | None = None) -> dict[str, Any]:
         """A transaction Put for `model`, under an optional condition expression."""
-        action: dict[str, Any] = {"TableName": self.table_name, "Item": self.to_item(model)}
-        if condition is not None:
-            action["ConditionExpression"] = condition
-        return {"Put": action}
+        return self.shared.put_action(self.to_item(model), condition=condition)
 
     def create_action(self, model: TModel) -> dict[str, Any]:
         """A transaction Put for `model` that fails if the key already exists."""
-        return {
-            "Put": {
-                "TableName": self.table_name,
-                "Item": self.to_item(model),
-                "ConditionExpression": "attribute_not_exists(#pk)",
-                "ExpressionAttributeNames": {"#pk": self.spec.partition_key.name},
-            }
-        }
+        return self.shared.put_action(self.to_item(model), condition=self._absent())
 
     def delete_action(
         self, partition_value: Any, sort_value: Any = None, *, must_exist: bool = False
     ) -> dict[str, Any]:
         """A transaction Delete for this key, optionally requiring that it exists."""
-        action: dict[str, Any] = {"TableName": self.table_name, "Key": self.key(partition_value, sort_value)}
-        if must_exist:
-            action["ConditionExpression"] = "attribute_exists(#pk)"
-            action["ExpressionAttributeNames"] = {"#pk": self.spec.partition_key.name}
-        return {"Delete": action}
+        condition = self._exists() if must_exist else None
+        return self.shared.delete_action(self.key(partition_value, sort_value), condition=condition)
 
     def condition_check_action(
         self, partition_value: Any, sort_value: Any = None, *, exists: bool = True
     ) -> dict[str, Any]:
         """A transaction ConditionCheck asserting this key does or does not exist."""
-        return {
-            "ConditionCheck": {
-                "TableName": self.table_name,
-                "Key": self.key(partition_value, sort_value),
-                "ConditionExpression": "attribute_exists(#pk)" if exists else "attribute_not_exists(#pk)",
-                "ExpressionAttributeNames": {"#pk": self.spec.partition_key.name},
-            }
-        }
+        condition = self._exists() if exists else self._absent()
+        return self.shared.condition_check(self.key(partition_value, sort_value), condition=condition)
 
     def update_action(self, partition_value: Any, sort_value: Any = None, /, **changes: Any) -> dict[str, Any]:
         """A transaction Update applying `changes` to an item that must already exist."""
         if "updated_at" in self.model_cls.model_fields and "updated_at" not in changes:
             changes["updated_at"] = utc_now()
         expression, names, values = self._build_update_expression(changes)
-        names["#pk"] = self.spec.partition_key.name
-        action: dict[str, Any] = {
-            "TableName": self.table_name,
-            "Key": self.key(partition_value, sort_value),
-            "UpdateExpression": expression,
-            "ConditionExpression": "attribute_exists(#pk)",
-            "ExpressionAttributeNames": names,
-        }
-        if values:
-            action["ExpressionAttributeValues"] = values
-        return {"Update": action}
+        return self.shared.update_action(
+            self.key(partition_value, sort_value),
+            update_expression=expression,
+            expression_values=values,
+            expression_names=names,
+            condition=self._exists(),
+        )
 
     def unique_lookup_item(self, attribute: str, value: str, owner_id: str | None = None) -> dict[str, Any]:
         """The reservation row for a unique attribute value, optionally owned.
@@ -621,42 +562,39 @@ class DynamoRepository(Generic[TModel]):
 
     def ensure_unique_action(self, attribute: str, value: str, owner_id: str | None = None) -> dict[str, Any]:
         """A transaction Put that claims a unique value, failing if already claimed."""
-        return {
-            "Put": {
-                "TableName": self.table_name,
-                "Item": self.unique_lookup_item(attribute, value, owner_id),
-                "ConditionExpression": "attribute_not_exists(#pk)",
-                "ExpressionAttributeNames": {"#pk": self.spec.partition_key.name},
-            }
-        }
+        return self.shared.put_action(self.unique_lookup_item(attribute, value, owner_id), condition=self._absent())
 
     def release_unique_action(self, attribute: str, value: str) -> dict[str, Any]:
         """A transaction Delete that gives up a claimed unique value."""
-        return {
-            "Delete": {
-                "TableName": self.table_name,
-                "Key": {self.spec.partition_key.name: unique_lookup_key(attribute, value)},
-            }
-        }
+        return self.shared.delete_action(self._unique_key(attribute, value))
+
+    def _unique_key(self, attribute: str, value: str) -> dict[str, Any]:
+        """The key of the reservation row for a unique attribute value.
+
+        Args:
+            attribute: The unique attribute's name.
+            value: The value reserved.
+
+        Returns:
+            The reservation row's key.
+        """
+        return {self.spec.partition_key.name: unique_lookup_key(attribute, value)}
 
     def ensure_unique(self, attribute: str, value: str, owner_id: str | None = None) -> None:
         """Claim a unique value, raising ConditionFailed when another row holds it."""
         item = self.unique_lookup_item(attribute, value, owner_id)
         try:
-            self.table.put_item(Item=item, ConditionExpression=Attr(self.spec.partition_key.name).not_exists())
-        except ClientError as exc:
-            if _error_code(exc) == CONDITIONAL_CHECK_FAILED:
-                raise ConditionFailed(self.table_name, f"unique {attribute}", item) from exc
-            raise
+            self.shared.put(item, condition=self._absent())
+        except ConditionFailed as exc:
+            raise ConditionFailed(self.table_name, f"unique {attribute}", item) from exc
 
     def release_unique(self, attribute: str, value: str) -> None:
         """Give up a claimed unique value so another row may take it."""
-        self.table.delete_item(Key={self.spec.partition_key.name: unique_lookup_key(attribute, value)})
+        self.shared.delete(self._unique_key(attribute, value))
 
     def is_unique_taken(self, attribute: str, value: str) -> bool:
         """True when a reservation row already holds this attribute value."""
-        response = self.table.get_item(Key={self.spec.partition_key.name: unique_lookup_key(attribute, value)})
-        return response.get("Item") is not None
+        return self.shared.get(self._unique_key(attribute, value)) is not None
 
 
 def transact_write(actions: list[dict[str, Any]]) -> None:

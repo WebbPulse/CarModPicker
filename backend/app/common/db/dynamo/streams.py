@@ -1,4 +1,4 @@
-"""Decode DynamoDB Streams record images into plain Python values.
+"""Decode DynamoDB Streams records into plain Python values.
 
 Every stream consumer reads its record through `stream_images`, so each attribute
 type arrives the way a boto3 resource read of the same item would return it.

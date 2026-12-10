@@ -31,6 +31,7 @@ from app.domains.users.consumers.user_delete import (
     user_id_from_message,
     user_id_from_record,
 )
+from tests.common.consumers.delivered import as_delivered
 
 QUEUE_URL = "https://sqs.us-west-2.amazonaws.com/123456789012/carmodpicker-test-user-delete"
 
@@ -1141,3 +1142,61 @@ class TestEntrypoint:
             assert table not in DOMAINS["users"].repositories
 
         assert "oauth_accounts" in DOMAINS["users"].repositories
+
+
+class TestDeliveredShape:
+    """Records shaped exactly as the event source mappings send them."""
+
+    def test_a_stream_partial_failure_reports_sequence_numbers(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Failures name `dynamodb.SequenceNumber`, never `eventID`, and the good user is still enqueued."""
+        monkeypatch.setenv("USER_DELETE_QUEUE_URL", QUEUE_URL)
+        bad, good = str(uuid4()), str(uuid4())
+        client = FakeSqs()
+        client.fail_for.add(bad)
+        records = [
+            as_delivered(stream_record(user_id=good, sequence_number="100"), "evt-a"),
+            as_delivered(stream_record(user_id=bad, sequence_number="200"), "evt-b"),
+            as_delivered(stream_record(user_id=bad, sequence_number="300"), "evt-c"),
+        ]
+
+        result = handle_stream({"Records": records}, client)
+
+        assert result == {"batchItemFailures": [{"itemIdentifier": "200"}, {"itemIdentifier": "300"}]}
+        assert client.sent_user_ids == [good]
+
+    def test_a_queue_partial_failure_reports_message_ids(self) -> None:
+        """A failed message is reported under its `messageId` and the good one still drains."""
+        bad, good = str(uuid4()), str(uuid4())
+        repos = FakeRepos(
+            parts=FakeParts({bad: ["p1"], good: ["p2"]}),
+            part_price_alerts=FakeDeleteForUser({bad: 1, good: 1}),
+            build_lists=FakeBuildLists({bad: ["l1"], good: ["l2"]}),
+            build_list_parts=FakeBuildListParts({"u1": UUID(bad), "u2": UUID(good)}),
+            votes=FakeDeleteForUser({bad: 1, good: 1}),
+            reports=FakeDeleteForUser({bad: 1, good: 1}),
+            oauth_accounts=FakeIdentityRows({bad: 1, good: 1}),
+            webauthn_credentials=FakeIdentityRows({bad: 1, good: 1}),
+        )
+        repos.votes.fail_for.add(bad)
+        records = [
+            queue_record(user_id=bad, message_id="m-bad"),
+            queue_record(user_id=good, message_id="m-good"),
+        ]
+
+        result = handle_queue({"Records": records}, repos)
+
+        assert result == {"batchItemFailures": [{"itemIdentifier": "m-bad"}]}
+        assert repos.is_empty_for(good)
+
+    def test_bool_and_map_attributes_arrive_through_the_stream(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The `BOOL` tombstone flag arrives next to an `M` attribute and the user is enqueued."""
+        monkeypatch.setenv("USER_DELETE_QUEUE_URL", QUEUE_URL)
+        user_id = str(uuid4())
+        record = stream_record(user_id=user_id, sequence_number="9")
+        record["dynamodb"]["NewImage"]["meta"] = {"M": {"origin": {"S": "web"}, "flags": {"L": [{"BOOL": True}]}}}
+        client = FakeSqs()
+
+        result = handle_stream({"Records": [as_delivered(record, "evt-1")]}, client)
+
+        assert result == {"batchItemFailures": []}
+        assert client.sent_user_ids == [user_id]

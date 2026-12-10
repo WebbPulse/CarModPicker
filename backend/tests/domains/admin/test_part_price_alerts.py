@@ -6,15 +6,16 @@ Covers subscribe, list, patch, soft delete and the authentication and validation
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Dict, Tuple
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 from fastapi.testclient import TestClient
-from webbpulse.security import create_token, decode_token
+from webbpulse.email_unsubscribe import mint_unsubscribe_token, read_unsubscribe_token
+from webbpulse.security import create_token
 
-from app.common.api.dependencies.auth import ALGORITHM, PRICE_ALERT_UNSUBSCRIBE_AUDIENCE, create_access_token
+from app.common.api.dependencies.auth import ALGORITHM, create_access_token
 from app.common.core.config import settings
 from app.common.db.dynamo.catalog import Part as DBPart
 from app.common.db.dynamo.part_price_alerts import PartPriceAlertRepository
@@ -357,8 +358,11 @@ def test_delete_unknown_alert_returns_404(client: TestClient, db_session: Any) -
 
 
 def _build_unsubscribe_token(alert_id: str, *, purpose: str = "price_alert_unsubscribe") -> str:
-    """Mint the same JWT shape the email path uses, parameterizing the purpose
-    so we can test bad-purpose rejection without mocking the email sender."""
+    """Mint the legacy (CAR-56) token links mailed before PLAT-208 carry.
+
+    Parameterized on the purpose so bad-purpose rejection is testable without
+    mocking the email sender. The route honours these until their expiry.
+    """
     return create_access_token(
         data={"sub": str(alert_id), "purpose": purpose},
         expires_delta=timedelta(days=30),
@@ -472,36 +476,185 @@ def test_unsubscribe_refuses_a_token_without_the_unsubscribe_audience(
     assert row.active is True
 
 
-def test_the_emailed_unsubscribe_url_carries_the_audience_and_unsubscribes(client: TestClient, db_session: Any) -> None:
-    """The link the alert email embeds is audience-bound and deactivates the alert."""
-    _, token, part = _create_user_part_pair(client, db_session, "unsub_email_url")
-    headers = get_auth_headers(token)
-
+def _create_alert(client: TestClient, db_session: Any, suffix: str) -> str:
+    """Create one alert for a fresh user and return its id."""
+    _, token, part = _create_user_part_pair(client, db_session, suffix)
     create_resp = client.post(
         f"{ALERTS_PATH}/",
         json={"part_id": str(part.id), "threshold_cents": 1000},
-        headers=headers,
+        headers=get_auth_headers(token),
     )
-    alert_id = create_resp.json()["id"]
+    assert create_resp.status_code == 201
+    alert_id: str = create_resp.json()["id"]
+    return alert_id
 
-    url = urlparse(unsubscribe_url(alert_id))
+
+def _is_active(alert_id: str) -> bool:
+    """Whether the alert row is still active."""
+    row = PartPriceAlertRepository().get(uuid.UUID(alert_id))
+    assert row is not None
+    return row.active
+
+
+def test_the_emailed_unsubscribe_url_carries_the_shared_token_and_unsubscribes(
+    client: TestClient, db_session: Any
+) -> None:
+    """The link the alert email embeds is a shared unsubscribe token and deactivates the alert."""
+    alert_id = _create_alert(client, db_session, "unsub_email_url")
+    alert = PartPriceAlertRepository().get(uuid.UUID(alert_id))
+    assert alert is not None
+
+    url = urlparse(unsubscribe_url(alert))
     unsubscribe_token = parse_qs(url.query)["token"][0]
-    claims = decode_token(
-        unsubscribe_token,
-        settings.SECRET_KEY,
-        algorithms=[ALGORITHM],
-        audience=PRICE_ALERT_UNSUBSCRIBE_AUDIENCE,
-    )
-    assert claims["aud"] == PRICE_ALERT_UNSUBSCRIBE_AUDIENCE
-    assert claims["sub"] == alert_id
+    grant = read_unsubscribe_token(unsubscribe_token, secret=settings.SECRET_KEY)
+    assert grant.subject == str(alert.user_id)
+    assert grant.list_id == f"price-alert:{alert_id}"
 
     response = client.get(url.path, params={"token": unsubscribe_token}, follow_redirects=False)
     assert response.status_code == 302
     assert "status=success" in response.headers.get("location", "")
+    assert _is_active(alert_id) is False
 
+
+def test_one_click_post_unsubscribes_with_the_emailed_token(client: TestClient, db_session: Any) -> None:
+    """A mail client's RFC 8058 POST to the header URL deactivates the alert and answers 204."""
+    alert_id = _create_alert(client, db_session, "unsub_one_click")
+    alert = PartPriceAlertRepository().get(uuid.UUID(alert_id))
+    assert alert is not None
+    url = urlparse(unsubscribe_url(alert))
+
+    response = client.post(
+        url.path,
+        params=parse_qs(url.query),
+        content="List-Unsubscribe=One-Click",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+
+    assert response.status_code == 204
+    assert _is_active(alert_id) is False
+
+
+def test_one_click_post_honours_a_legacy_link(client: TestClient, db_session: Any) -> None:
+    """A link mailed before PLAT-208 still unsubscribes by one-click during its 30 days."""
+    alert_id = _create_alert(client, db_session, "unsub_one_click_legacy")
+
+    response = client.post(f"{ALERTS_PATH}/unsubscribe", params={"token": _build_unsubscribe_token(alert_id)})
+
+    assert response.status_code == 204
+    assert _is_active(alert_id) is False
+
+
+def _token_for_alert_minted_for(alert_id: str, subject: str) -> str:
+    """Mint a validly signed shared unsubscribe token for one alert with the given subject."""
+    return mint_unsubscribe_token(subject, f"price-alert:{alert_id}", secret=settings.SECRET_KEY, ttl=timedelta(days=1))
+
+
+def _owner_of(alert_id: str) -> str:
+    """The user id of the alert's owner."""
     row = PartPriceAlertRepository().get(uuid.UUID(alert_id))
     assert row is not None
-    assert row.active is False
+    return str(row.user_id)
+
+
+def test_unsubscribe_refuses_a_token_minted_for_another_user(client: TestClient, db_session: Any) -> None:
+    """A signed token whose subject does not own the alert redirects to the error page and keeps the alert."""
+    victim_alert = _create_alert(client, db_session, "unsub_owner_victim")
+    other_alert = _create_alert(client, db_session, "unsub_owner_other")
+    token = _token_for_alert_minted_for(victim_alert, _owner_of(other_alert))
+
+    response = client.get(f"{ALERTS_PATH}/unsubscribe", params={"token": token}, follow_redirects=False)
+
+    assert response.status_code == 302
+    assert "status=error" in response.headers.get("location", "")
+    assert _is_active(victim_alert) is True
+
+
+def test_one_click_post_refuses_a_token_minted_for_another_user(client: TestClient, db_session: Any) -> None:
+    """A one-click POST whose token subject does not own the alert answers 400 and keeps the alert."""
+    victim_alert = _create_alert(client, db_session, "unsub_owner_victim_post")
+    other_alert = _create_alert(client, db_session, "unsub_owner_other_post")
+    token = _token_for_alert_minted_for(victim_alert, _owner_of(other_alert))
+
+    response = client.post(f"{ALERTS_PATH}/unsubscribe", params={"token": token})
+
+    assert response.status_code == 400
+    assert _is_active(victim_alert) is True
+
+
+def test_a_mismatched_owner_answers_like_a_missing_alert(client: TestClient, db_session: Any) -> None:
+    """Refusing another user's alert is indistinguishable from naming no alert at all."""
+    victim_alert = _create_alert(client, db_session, "unsub_owner_oracle")
+    subject = str(uuid.uuid4())
+
+    owned_elsewhere = client.post(
+        f"{ALERTS_PATH}/unsubscribe", params={"token": _token_for_alert_minted_for(victim_alert, subject)}
+    )
+    missing = client.post(
+        f"{ALERTS_PATH}/unsubscribe", params={"token": _token_for_alert_minted_for(str(uuid.uuid4()), subject)}
+    )
+
+    assert (owned_elsewhere.status_code, owned_elsewhere.content) == (missing.status_code, missing.content)
+    assert _is_active(victim_alert) is True
+
+
+def test_unsubscribe_accepts_a_token_minted_for_the_owner(client: TestClient, db_session: Any) -> None:
+    """A signed token whose subject owns the alert redirects to success and unsubscribes it."""
+    alert_id = _create_alert(client, db_session, "unsub_owner_match_get")
+    token = _token_for_alert_minted_for(alert_id, _owner_of(alert_id))
+
+    response = client.get(f"{ALERTS_PATH}/unsubscribe", params={"token": token}, follow_redirects=False)
+
+    assert response.status_code == 302
+    assert "status=success" in response.headers.get("location", "")
+    assert _is_active(alert_id) is False
+
+
+def test_one_click_post_accepts_a_token_minted_for_the_owner(client: TestClient, db_session: Any) -> None:
+    """A one-click POST whose token subject owns the alert answers 204 and unsubscribes it."""
+    alert_id = _create_alert(client, db_session, "unsub_owner_match_post")
+    token = _token_for_alert_minted_for(alert_id, _owner_of(alert_id))
+
+    response = client.post(f"{ALERTS_PATH}/unsubscribe", params={"token": token})
+
+    assert response.status_code == 204
+    assert _is_active(alert_id) is False
+
+
+def test_one_click_post_refuses_a_bad_token(client: TestClient, db_session: Any) -> None:
+    """An invalid token answers 400 and touches nothing."""
+    response = client.post(f"{ALERTS_PATH}/unsubscribe", params={"token": "not-a-jwt"})
+
+    assert response.status_code == 400
+
+
+def test_unsubscribe_refuses_a_shared_token_for_another_list(client: TestClient, db_session: Any) -> None:
+    """A valid shared unsubscribe token for a list that is not a price alert does not unsubscribe."""
+    alert_id = _create_alert(client, db_session, "unsub_other_list")
+    other_list = mint_unsubscribe_token(
+        "someone", f"newsletter:{alert_id}", secret=settings.SECRET_KEY, ttl=timedelta(days=1)
+    )
+
+    response = client.get(f"{ALERTS_PATH}/unsubscribe", params={"token": other_list}, follow_redirects=False)
+
+    assert "status=error" in response.headers.get("location", "")
+    assert _is_active(alert_id) is True
+
+
+def test_unsubscribe_refuses_an_expired_shared_token(client: TestClient, db_session: Any) -> None:
+    """An expired shared token is refused rather than retried as a legacy one."""
+    alert_id = _create_alert(client, db_session, "unsub_shared_expired")
+    expired = mint_unsubscribe_token(
+        "someone",
+        f"price-alert:{alert_id}",
+        secret=settings.SECRET_KEY,
+        ttl=timedelta(days=1),
+        now=datetime.now(UTC) - timedelta(days=2),
+    )
+
+    response = client.get(f"{ALERTS_PATH}/unsubscribe", params={"token": expired}, follow_redirects=False)
+
+    assert "status=error" in response.headers.get("location", "")
+    assert _is_active(alert_id) is True
 
 
 def test_unsubscribe_with_expired_token_redirects_to_error(client: TestClient, db_session: Any) -> None:

@@ -77,13 +77,15 @@ def verify_password(plain_password: str, hashed_password_str: Optional[str]) -> 
 
 
 def create_access_token(data: dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
-    """Sign a price alert unsubscribe token with `SECRET_KEY`.
+    """Sign a legacy price alert unsubscribe token with `SECRET_KEY`.
 
-    Not a session token since row 13. The only caller is the one-click
-    unsubscribe link that `app/domains/admin/services/price_drop_alert_email.py`
-    signs into price drop alert emails, so every token carries `aud` set to
-    `PRICE_ALERT_UNSUBSCRIBE_AUDIENCE` and verifies nowhere that asks for
-    another audience.
+    Not a session token since row 13, and minted by no application path since
+    PLAT-208, when price alert emails moved to the shared
+    `webbpulse.email_unsubscribe` token. It remains the one way to produce the
+    tokens already mailed out, which `decode_access_token` still honours until
+    their 30 day expiry passes; it goes with that fallback. Every token carries
+    `aud` set to `PRICE_ALERT_UNSUBSCRIBE_AUDIENCE` and verifies nowhere that
+    asks for another audience.
 
     Args:
         data: The claims to sign, such as `sub` and `purpose`.
@@ -105,10 +107,12 @@ def create_access_token(data: dict[str, Any], expires_delta: Optional[timedelta]
 
 
 def decode_access_token(token: str) -> dict[str, Any]:
-    """Verify a price alert unsubscribe token and return its claims.
+    """Verify a legacy price alert unsubscribe token and return its claims.
 
-    The only caller since row 13 is the price alert unsubscribe route; no
-    resolver in this module decodes anything. A token is accepted only when
+    The only caller is the legacy fallback in
+    `app/domains/admin/services/price_alert_unsubscribe.py`, which honours
+    links mailed before PLAT-208 until their 30 day expiry passes; no resolver
+    in this module decodes anything. A token is accepted only when
     its `aud` is `PRICE_ALERT_UNSUBSCRIBE_AUDIENCE` and it carries `aud`,
     `exp` and `sub`, so a token signed with the same key for any other
     purpose, or one minted before the audience existed, is refused.

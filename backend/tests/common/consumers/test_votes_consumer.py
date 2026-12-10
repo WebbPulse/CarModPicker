@@ -19,6 +19,7 @@ from app.domains.catalog.consumers.votes import (
     process_records,
     recompute_net_votes,
 )
+from tests.common.consumers.delivered import as_delivered
 
 
 def stream_record(
@@ -525,3 +526,48 @@ class TestEntrypoint:
 
         assert "CORSMiddleware" not in mounted
         assert not any("RateLimit" in name for name in mounted)
+
+
+class TestDeliveredShape:
+    """Records shaped exactly as the event source mapping sends them."""
+
+    def test_a_partial_failure_reports_sequence_numbers_and_keeps_the_good_part(self) -> None:
+        """Failures name `dynamodb.SequenceNumber`, never `eventID`, and the good part still recomputes."""
+        part_ok, part_bad = str(uuid4()), str(uuid4())
+
+        class ExplodingVotes(FakeVotes):
+            """A votes repository that raises for one part id."""
+
+            def counts(self, entity_type: str, entity_id: UUID) -> Tuple[int, int]:
+                """Raise for the failing part and delegate for the rest."""
+                if str(entity_id) == part_bad:
+                    raise RuntimeError("ProvisionedThroughputExceededException")
+                return super().counts(entity_type, entity_id)
+
+        parts = FakeParts({part_ok: FakePart(), part_bad: FakePart()})
+        votes = ExplodingVotes({part_ok: (3, 1)})
+        records = [
+            as_delivered(stream_record(entity_id=part_ok, sequence_number="100"), "evt-a"),
+            as_delivered(stream_record(entity_id=part_bad, sequence_number="200"), "evt-b"),
+            as_delivered(stream_record(entity_id=part_bad, sequence_number="300"), "evt-c"),
+        ]
+
+        result = handle({"Records": records}, FakeRepos(parts, votes))
+
+        assert result == {"batchItemFailures": [{"itemIdentifier": "200"}, {"itemIdentifier": "300"}]}
+        assert parts.updates == [(part_ok, 2)]
+
+    def test_bool_and_map_attributes_arrive_with_the_vote(self) -> None:
+        """A vote image carrying `BOOL` and `M` attributes decodes and still recomputes its part."""
+        part_id = str(uuid4())
+        record = stream_record(entity_id=part_id, sequence_number="7")
+        image = record["dynamodb"]["NewImage"]
+        image["deleted"] = {"BOOL": False}
+        image["meta"] = {"M": {"source": {"S": "web"}, "weight": {"N": "1"}}}
+        parts = FakeParts({part_id: FakePart()})
+
+        result = handle({"Records": [as_delivered(record, "evt-1")]}, FakeRepos(parts, FakeVotes({part_id: (1, 0)})))
+
+        assert part_id_from_record(record) == UUID(part_id)
+        assert result == {"batchItemFailures": []}
+        assert parts.updates == [(part_id, 1)]

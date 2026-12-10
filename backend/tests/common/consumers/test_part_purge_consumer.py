@@ -24,6 +24,7 @@ from app.domains.catalog.consumers.part_purge import (
     process_stream_records,
     purge_related_rows,
 )
+from tests.common.consumers.delivered import as_delivered
 
 QUEUE_URL = "https://sqs.us-west-2.amazonaws.com/123456789012/carmodpicker-test-part-purge"
 
@@ -781,3 +782,57 @@ class TestEntrypoint:
         assert "reports" not in DOMAINS["build-lists"].repositories
         assert "part_price_alerts" not in DOMAINS["build-lists"].repositories
         assert "part_price_alerts" in DOMAINS["admin"].repositories
+
+
+class TestDeliveredShape:
+    """Records shaped exactly as the event source mappings send them."""
+
+    def test_a_stream_partial_failure_reports_sequence_numbers(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Failures name `dynamodb.SequenceNumber`, never `eventID`, and the good part is still enqueued."""
+        monkeypatch.setenv("PART_PURGE_QUEUE_URL", QUEUE_URL)
+        bad, good = str(uuid4()), str(uuid4())
+        client = FakeSqs()
+        client.fail_for.add(bad)
+        records = [
+            as_delivered(stream_record(part_id=good, sequence_number="100"), "evt-a"),
+            as_delivered(stream_record(part_id=bad, sequence_number="200"), "evt-b"),
+            as_delivered(stream_record(part_id=bad, sequence_number="300"), "evt-c"),
+        ]
+
+        result = handle_stream({"Records": records}, client)
+
+        assert result == {"batchItemFailures": [{"itemIdentifier": "200"}, {"itemIdentifier": "300"}]}
+        assert client.sent_part_ids == [good]
+
+    def test_a_queue_partial_failure_reports_message_ids(self) -> None:
+        """A failed message is reported under its `messageId` and the good one still drains."""
+        bad, good = str(uuid4()), str(uuid4())
+        repos = FakeRepos(
+            votes=FakeDeleteForEntities({bad: 1, good: 1}),
+            reports=FakeDeleteForEntities({bad: 1, good: 1}),
+            build_list_parts=FakeBuildListParts({bad: ["x"], good: ["y"]}),
+            part_price_alerts=FakeAlerts({bad: 1, good: 1}),
+        )
+        repos.votes.fail_for.add(bad)
+        records = [
+            queue_record(part_id=bad, message_id="m-bad"),
+            queue_record(part_id=good, message_id="m-good"),
+        ]
+
+        result = handle_queue({"Records": records}, repos)
+
+        assert result == {"batchItemFailures": [{"itemIdentifier": "m-bad"}]}
+        assert repos.is_empty_for(good)
+
+    def test_bool_and_map_attributes_arrive_through_the_stream(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The `BOOL` tombstone flag arrives next to an `M` attribute and the part is enqueued."""
+        monkeypatch.setenv("PART_PURGE_QUEUE_URL", QUEUE_URL)
+        part_id = str(uuid4())
+        record = stream_record(part_id=part_id, sequence_number="9")
+        record["dynamodb"]["NewImage"]["meta"] = {"M": {"origin": {"S": "web"}, "flags": {"L": [{"BOOL": True}]}}}
+        client = FakeSqs()
+
+        result = handle_stream({"Records": [as_delivered(record, "evt-1")]}, client)
+
+        assert result == {"batchItemFailures": []}
+        assert client.sent_part_ids == [part_id]
