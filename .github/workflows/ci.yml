@@ -326,6 +326,15 @@ jobs:
       contents: read
     uses: WebbPulse/.github/.github/workflows/workflow-lint.yml@v3
 
+  terraform-lint:
+    name: Terraform lint
+    permissions:
+      contents: read
+    uses: WebbPulse/.github/.github/workflows/terraform-lint.yml@668bf4aa8351450b62b1b0b4f64efd6365db5958 # v3.42.0
+    with:
+      working-directories: terraform
+      tooling-ref: 668bf4aa8351450b62b1b0b4f64efd6365db5958
+
   all-checks-passed:
     name: all-checks-passed
     runs-on: ubuntu-latest
@@ -339,6 +348,7 @@ jobs:
       - chrome-extension
       - scripts
       - workflow-lint
+      - terraform-lint
     if: always()
     steps:
       - name: Fail unless every upstream job succeeded or was skipped
