@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Car } from 'lucide-react';
 
 interface ImageWithPlaceholderProps {
@@ -35,10 +35,12 @@ const ImageWithPlaceholder: React.FC<ImageWithPlaceholderProps> = ({
   onLoad,
 }) => {
   const [loadError, setLoadError] = useState(false);
+  const [checkedSrcUrl, setCheckedSrcUrl] = useState(srcUrl);
 
-  useEffect(() => {
+  if (checkedSrcUrl !== srcUrl) {
+    setCheckedSrcUrl(srcUrl);
     setLoadError(false);
-  }, [srcUrl]);
+  }
 
   if (!srcUrl || loadError) {
     return (

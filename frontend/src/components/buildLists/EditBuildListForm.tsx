@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LARGE_FETCH_LIMIT } from '../../constants';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { buildListsApi } from '../../api/build_lists';
@@ -58,8 +58,6 @@ const EditBuildListForm: React.FC<EditBuildListFormProps> = ({
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [selectedGeneration, setSelectedGeneration] =
     useState<CarGenerationRead | null>(null);
-  const [availableMakes, setAvailableMakes] = useState<string[]>([]);
-  const [availableCars, setAvailableCars] = useState<CarGenerationRead[]>([]);
   const [formMessage, setFormMessage] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -100,64 +98,44 @@ const EditBuildListForm: React.FC<EditBuildListFormProps> = ({
     []
   );
 
-  const { data: currentCarData, executeRequest: fetchCurrentCar } =
-    useApiRequest(fetchCurrentCarFn);
+  const { executeRequest: fetchCurrentCar } = useApiRequest(fetchCurrentCarFn);
 
   useEffect(() => {
     void fetchMakes();
   }, [fetchMakes]);
 
-  useEffect(() => {
-    if (makeStats) {
-      const makes = Object.keys(makeStats).sort();
-      setAvailableMakes(makes);
-    }
-  }, [makeStats]);
+  const availableMakes = useMemo(
+    () => (makeStats ? Object.keys(makeStats).sort() : []),
+    [makeStats]
+  );
 
   useEffect(() => {
-    if (selectedMake) {
-      void fetchCarsByMake(selectedMake);
-      setSelectedModel('');
-      setSelectedGeneration(null);
-    } else {
-      setAvailableCars([]);
-      setSelectedModel('');
-      setSelectedGeneration(null);
-    }
+    if (selectedMake) void fetchCarsByMake(selectedMake);
   }, [selectedMake, fetchCarsByMake]);
 
-  useEffect(() => {
-    setAvailableCars(normalizeCarReadList(carsByMake?.items));
-  }, [carsByMake]);
+  const availableCars = useMemo(
+    () => (selectedMake ? normalizeCarReadList(carsByMake?.items) : []),
+    [selectedMake, carsByMake]
+  );
 
   useEffect(() => {
-    if (selectedModel) {
-      setSelectedGeneration(null);
-    }
-  }, [selectedModel]);
-
-  useEffect(() => {
-    if (buildList.car_id) {
-      void fetchCurrentCar(buildList.car_id);
-    } else {
-      setSelectedMake('');
-      setSelectedModel('');
-      setSelectedGeneration(null);
-    }
+    if (!buildList.car_id) return;
+    let cancelled = false;
+    void fetchCurrentCar(buildList.car_id).then((data) => {
+      const car = normalizeCarRead(data);
+      if (cancelled || !car) return;
+      setSelectedMake(car.car_make_name);
+      setSelectedModel(car.car_model_name);
+      setSelectedGeneration(car);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [buildList.car_id, fetchCurrentCar]);
 
-  useEffect(() => {
-    if (currentCarData) {
-      const car = normalizeCarRead(currentCarData);
-      if (car) {
-        setSelectedMake(car.car_make_name);
-        setSelectedModel(car.car_model_name);
-        setSelectedGeneration(car);
-      }
-    }
-  }, [currentCarData]);
-
-  useEffect(() => {
+  const [formBuildList, setFormBuildList] = useState(buildList);
+  if (formBuildList !== buildList) {
+    setFormBuildList(buildList);
     setName(buildList.name);
     setDescription(buildList.description || '');
     setBasePriceDollars(
@@ -169,7 +147,33 @@ const EditBuildListForm: React.FC<EditBuildListFormProps> = ({
     setImageChanged(false);
     setApiError(null);
     setFormMessage(null);
-  }, [buildList, setApiError]);
+    if (!buildList.car_id) {
+      setSelectedMake('');
+      setSelectedModel('');
+      setSelectedGeneration(null);
+    }
+  }
+
+  /**
+   * Picks a make and clears the model and generation chosen under the old one.
+   *
+   * @param make - The make to select.
+   */
+  const selectMake = (make: string) => {
+    setSelectedMake(make);
+    setSelectedModel('');
+    setSelectedGeneration(null);
+  };
+
+  /**
+   * Picks a model and clears the generation chosen under the old one.
+   *
+   * @param model - The model to select.
+   */
+  const selectModel = (model: string) => {
+    setSelectedModel(model);
+    setSelectedGeneration(null);
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -307,7 +311,7 @@ const EditBuildListForm: React.FC<EditBuildListFormProps> = ({
                     {availableMakes.map((make) => (
                       <Card
                         key={make}
-                        onClick={() => setSelectedMake(make)}
+                        onClick={() => selectMake(make)}
                         className="text-center p-5 min-h-[100px] flex items-center justify-center cursor-pointer hover:border-info hover:scale-105 border-2 border-transparent transition-colors"
                       >
                         <h4 className="text-base font-semibold text-gray-200 break-words px-3 w-full">
@@ -336,7 +340,7 @@ const EditBuildListForm: React.FC<EditBuildListFormProps> = ({
                     {uniqueModels.map((model) => (
                       <Card
                         key={model}
-                        onClick={() => setSelectedModel(model)}
+                        onClick={() => selectModel(model)}
                         className="text-center p-5 min-h-[100px] flex items-center justify-center cursor-pointer hover:border-info hover:scale-105 border-2 border-transparent transition-colors"
                       >
                         <h4 className="text-base font-semibold text-gray-200 break-words px-3 w-full">

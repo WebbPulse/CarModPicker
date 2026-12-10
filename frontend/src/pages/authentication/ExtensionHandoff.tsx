@@ -16,44 +16,13 @@ import { Alert, AlertDescription } from '../../components/ui/alert';
 import Spinner from '../../components/ui/spinner';
 import { useAuth } from '../../hooks/useAuth';
 import { getIdentityClient, identityUrl } from '../../api/identityClient';
+import {
+  allowedExtensionIds,
+  validateRedirectUri,
+} from '../../utils/extensionRedirect';
 
 /** Backend route that exchanges a validated handoff for a code. */
 export const EXTENSION_HANDOFF_PATH = '/api/auth/extension/handoff';
-
-/**
- * Extension ids this frontend will hand a code to, from
- * `VITE_ALLOWED_EXTENSION_IDS`. Empty means no extension is trusted.
- */
-export const allowedExtensionIds = (
-  env: Record<string, unknown> = import.meta.env
-): string[] => {
-  const raw = env['VITE_ALLOWED_EXTENSION_IDS'];
-  if (typeof raw !== 'string') return [];
-  return raw
-    .split(',')
-    .map((id) => id.trim())
-    .filter((id) => id !== '');
-};
-
-/**
- * The validated redirect target, or null when it is not one this page will use.
- * Checks the `chrome-extension:` scheme and allowlist membership of the id.
- */
-export const validateRedirectUri = (
-  value: string | null,
-  allowed: readonly string[]
-): string | null => {
-  if (value === null || value === '') return null;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'chrome-extension:') return null;
-  if (url.hostname === '' || !allowed.includes(url.hostname)) return null;
-  return url.toString();
-};
 
 type State =
   | { kind: 'working' }

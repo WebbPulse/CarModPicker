@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LARGE_FETCH_LIMIT } from '../../constants';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { carGenerationsApi } from '../../api/car_generations';
@@ -46,8 +46,6 @@ const CreateBuildListForm: React.FC<CreateBuildListFormProps> = ({
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [selectedGeneration, setSelectedGeneration] =
     useState<CarGenerationRead | null>(null);
-  const [availableMakes, setAvailableMakes] = useState<string[]>([]);
-  const [availableCars, setAvailableCars] = useState<CarGenerationRead[]>([]);
   const [formMessage, setFormMessage] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -88,33 +86,41 @@ const CreateBuildListForm: React.FC<CreateBuildListFormProps> = ({
   }, [fetchMakes]);
 
   useEffect(() => {
-    if (makeStats) {
-      const makes = Object.keys(makeStats).sort();
-      setAvailableMakes(makes);
-    }
-  }, [makeStats]);
-
-  useEffect(() => {
     if (selectedMake) {
       void fetchCarsByMake(selectedMake);
-      setSelectedModel('');
-      setSelectedGeneration(null);
-    } else {
-      setAvailableCars([]);
-      setSelectedModel('');
-      setSelectedGeneration(null);
     }
   }, [selectedMake, fetchCarsByMake]);
 
-  useEffect(() => {
-    setAvailableCars(normalizeCarReadList(carsByMake?.items));
-  }, [carsByMake]);
+  const availableMakes = useMemo(
+    () => (makeStats ? Object.keys(makeStats).sort() : []),
+    [makeStats]
+  );
 
-  useEffect(() => {
-    if (selectedModel) {
-      setSelectedGeneration(null);
-    }
-  }, [selectedModel]);
+  const availableCars = useMemo(
+    () => (selectedMake ? normalizeCarReadList(carsByMake?.items) : []),
+    [selectedMake, carsByMake]
+  );
+
+  /**
+   * Selects a make and clears the model and generation chosen under the previous one.
+   *
+   * @param make - The selected make name, or an empty string to clear it.
+   */
+  const selectMake = (make: string) => {
+    setSelectedMake(make);
+    setSelectedModel('');
+    setSelectedGeneration(null);
+  };
+
+  /**
+   * Selects a model and clears the generation chosen under the previous one.
+   *
+   * @param model - The selected model name, or an empty string to clear it.
+   */
+  const selectModel = (model: string) => {
+    setSelectedModel(model);
+    setSelectedGeneration(null);
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -206,7 +212,7 @@ const CreateBuildListForm: React.FC<CreateBuildListFormProps> = ({
               </label>
               <Select
                 value={selectedMake || ''}
-                onValueChange={(v) => setSelectedMake(v)}
+                onValueChange={selectMake}
                 disabled={isLoadingMakes}
               >
                 <SelectTrigger>
@@ -229,7 +235,7 @@ const CreateBuildListForm: React.FC<CreateBuildListFormProps> = ({
               </label>
               <Select
                 value={selectedModel || ''}
-                onValueChange={(v) => setSelectedModel(v)}
+                onValueChange={selectModel}
                 disabled={!selectedMake || isLoadingCars}
               >
                 <SelectTrigger>

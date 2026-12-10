@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import ImageWithPlaceholder from '../images/ImageWithPlaceholder';
 import { buildExternalImageUrl } from '../../utils/externalImageUrls';
 
@@ -30,11 +30,18 @@ function ImageGallery({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [heroAspect, setHeroAspect] = useState<number>(DEFAULT_HERO_ASPECT);
 
-  const allUrls = imageUrls && imageUrls.length > 0 ? imageUrls : [];
-
-  useEffect(() => {
+  /**
+   * Shows the image at an index and resets the hero aspect until it loads.
+   *
+   * @param index - Position of the image in the gallery.
+   */
+  const selectImage = (index: number) => {
+    if (index === selectedIndex) return;
+    setSelectedIndex(index);
     setHeroAspect(DEFAULT_HERO_ASPECT);
-  }, [selectedIndex]);
+  };
+
+  const allUrls = imageUrls && imageUrls.length > 0 ? imageUrls : [];
 
   if (allUrls.length === 0) {
     return (
@@ -77,7 +84,7 @@ function ImageGallery({
               <button
                 type="button"
                 key={url}
-                onClick={() => setSelectedIndex(idx)}
+                onClick={() => selectImage(idx)}
                 className={`shrink-0 w-24 h-24 rounded-lg overflow-hidden border-2 bg-gray-800/50 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-gray-900 ${
                   idx === displayIndex
                     ? 'border-primary ring-2 ring-primary/50'

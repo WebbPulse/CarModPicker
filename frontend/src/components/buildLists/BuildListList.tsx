@@ -62,20 +62,25 @@ const BuildListList: React.FC<BuildListListProps> = ({
   const buildLists = buildListsResponse?.data || [];
   const totalBuildLists = buildListsResponse?.pagination?.total_items ?? 0;
 
-  useEffect(() => {
-    if (buildListsResponse) {
-      setTotalItems(totalBuildLists + 1);
-    }
-  }, [buildListsResponse, totalBuildLists]);
+  const listResetKey = JSON.stringify([refreshKey, search]);
+  const [appliedListResetKey, setAppliedListResetKey] = useState(listResetKey);
+  const [countedResponse, setCountedResponse] =
+    useState<typeof buildListsResponse>(null);
+
+  if (appliedListResetKey !== listResetKey) {
+    setAppliedListResetKey(listResetKey);
+    setCurrentPage(1);
+    setTotalItems(null);
+  }
+
+  if (buildListsResponse && countedResponse !== buildListsResponse) {
+    setCountedResponse(buildListsResponse);
+    setTotalItems(totalBuildLists + 1);
+  }
 
   useEffect(() => {
     void fetchCarBuildLists();
   }, [fetchCarBuildLists, refreshKey]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-    setTotalItems(null);
-  }, [refreshKey, search]);
 
   const canAddBuildList = onAddBuildListClick !== undefined;
 

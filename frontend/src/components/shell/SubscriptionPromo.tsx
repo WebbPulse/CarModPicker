@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FaCrown, FaTimes } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 
@@ -20,13 +20,12 @@ function SubscriptionPromo() {
   const isPremiumNow = useIsPremium();
   const { consent } = useCookieConsent();
 
-  useEffect(() => {
-    if (consent === null) return;
-    if (isLoading) return;
-    if (!isAuthenticated || isPremiumNow) return;
-    if (isDismissedToday(DISMISS_KEY)) return;
+  const isEligible =
+    consent !== null && !isLoading && isAuthenticated && !isPremiumNow;
+
+  if (isEligible && !visible && !isDismissedToday(DISMISS_KEY)) {
     setVisible(true);
-  }, [consent, isAuthenticated, isLoading, isPremiumNow]);
+  }
 
   if (!visible) return null;
 

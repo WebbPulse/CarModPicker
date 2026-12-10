@@ -57,7 +57,7 @@ function ChromeExtensionPromo() {
         DETECTION_INTERVAL_MS
       );
     };
-    tick(0);
+    window.setTimeout(() => tick(0), 0);
 
     return () => {
       cancelled = true;

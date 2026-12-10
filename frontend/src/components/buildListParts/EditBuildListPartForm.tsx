@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type {
   BuildListPartReadWithPart,
   BuildListPartUpdate,
@@ -38,19 +38,23 @@ const EditBuildListPartForm: React.FC<EditBuildListPartFormProps> = ({
   );
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const formResetKey = JSON.stringify([
+    isOpen,
+    buildListPart.notes,
+    buildListPart.quantity,
+    buildListPart.build_list_phase_id,
+  ]);
+  const [appliedResetKey, setAppliedResetKey] = useState(formResetKey);
+
+  if (appliedResetKey !== formResetKey) {
+    setAppliedResetKey(formResetKey);
     if (isOpen) {
       setNotes(buildListPart.notes || '');
       setQuantity(buildListPart.quantity ?? 1);
       setPhaseId(buildListPart.build_list_phase_id ?? null);
       setError(null);
     }
-  }, [
-    isOpen,
-    buildListPart.notes,
-    buildListPart.quantity,
-    buildListPart.build_list_phase_id,
-  ]);
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
