@@ -4,12 +4,13 @@ Covers CRUD, conditions, index queries, cursors, batches, uniqueness and transac
 """
 
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
 import pytest
 from boto3.dynamodb.conditions import Attr
-from webbpulse.dynamodb import ConditionFailed, ItemNotFound, TransactionCanceled
+from webbpulse.dynamodb import ConditionFailed, ItemNotFound, TransactionCanceled, encode_start_key
 
 from app.common.core.config import settings
 from app.common.db.dynamo.models import DynamoModel, TimestampedDynamoModel
@@ -196,6 +197,16 @@ def test_cursor_round_trip_and_rejection() -> None:
     assert decode_cursor(None) is None
     with pytest.raises(ValueError):
         decode_cursor("not-base64-json")
+
+
+def test_cursor_keeps_key_types_and_refuses_a_scoped_token() -> None:
+    """A fractional number and a binary key survive the round trip, and a scoped token is refused."""
+    key = {"id": b"\x00\x01", "score": Decimal("1.10")}
+    decoded = decode_cursor(encode_cursor(key))
+    assert decoded == key
+    assert decoded is not None and str(decoded["score"]) == "1.10"
+    with pytest.raises(ValueError):
+        decode_cursor(encode_start_key({"id": "abc"}, scope="another-listing"))
 
 
 def test_base_table_query_on_composite_key(dynamo_tables: Any) -> None:
