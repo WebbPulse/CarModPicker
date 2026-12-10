@@ -13,38 +13,18 @@ services:
       timeout: 5s
       retries: 5
 
-  minio:
-    image: minio/minio:latest
-    container_name: carmodpicker_minio
+  s3:
+    image: adobe/s3mock:5.2.3@sha256:ab01a6946750f451ca215a47e91030695b260e4003b8a5a6201d25029b8fca92
+    container_name: carmodpicker_s3
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "9000:9090"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    command: server /data --console-address ":9001"
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: carmodpicker-local-images,carmodpicker-local-crawl
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /home/cnb/s3
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
     volumes:
-      - minio_data:/data
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  createbuckets:
-    image: minio/mc:latest
-    container_name: carmodpicker_minio_init
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 minioadmin minioadmin &&
-      mc mb --ignore-existing local/carmodpicker-local-images &&
-      mc mb --ignore-existing local/carmodpicker-local-crawl &&
-      echo 'Buckets ready.' &&
-      exit 0"
+      - s3_data:/home/cnb
 
 volumes:
   dynamodb_data:
-  minio_data:
+  s3_data:

@@ -1,6 +1,0 @@
-[[allow]]
-rule = "image-digest"
-path = "backend/docker-compose.yml"
-contains = "minio/"
-ticket = "CAR-84"
-expires = 2027-03-31
