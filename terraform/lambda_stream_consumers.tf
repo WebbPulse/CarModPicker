@@ -109,22 +109,11 @@ locals {
     maximum_concurrency                = 2
   }
 
-  lambda_stream_consumer_write_arns = {
-    for name, consumer in local.lambda_stream_consumers : name => flatten([
-      for table in consumer.tables : [
-        module.dynamodb.table_arns[table],
-        "${module.dynamodb.table_arns[table]}/index/*",
-      ]
-    ])
-  }
-
-  lambda_stream_consumer_read_arns = {
-    for name, consumer in local.lambda_stream_consumers : name => flatten([
-      for table in consumer.read_tables : [
-        module.dynamodb.table_arns[table],
-        "${module.dynamodb.table_arns[table]}/index/*",
-      ]
-    ])
+  lambda_stream_consumer_dynamodb_access = {
+    for name, consumer in local.lambda_stream_consumers : name => {
+      read_write = [for table in consumer.tables : module.dynamodb.table_arns[table]]
+      read_only  = [for table in consumer.read_tables : module.dynamodb.table_arns[table]]
+    }
   }
 
   lambda_stream_consumer_environment = {
@@ -159,7 +148,7 @@ module "lambda_stream_consumer" {
   for_each = local.lambda_stream_consumers
 
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/lambda-function"
-  version = "2.54.0"
+  version = "2.57.0"
 
   function_name = "${local.prefix}-${each.key}"
   role_name     = "${local.prefix}-lambda-${each.key}"
@@ -175,7 +164,7 @@ module "lambda_stream_consumer" {
   timeout       = each.value.timeout
 
   code = {
-    image_uri = "${module.registry.repository_urls[each.value.image_repository]}:${var.bootstrap_image_tag}"
+    image_uri = "${module.registry.repository_urls[each.value.image_repository]}@${var.bootstrap_image_digests[each.value.image_repository]}"
   }
 
   environment_variables = local.lambda_stream_consumer_environment[each.key]
@@ -192,6 +181,8 @@ module "lambda_stream_consumer" {
   enable_log_write = true
   enable_xray      = true
   app_secret_arns  = each.value.secrets ? [module.app_secrets.arns["app"]] : []
+
+  dynamodb_access = local.lambda_stream_consumer_dynamodb_access[each.key]
 
   dynamodb_stream_event_sources = var.lambda_api_event_sources_enabled ? {} : {
     (each.value.stream_table) = merge(local.stream_consumer_stream_settings, {
@@ -235,22 +226,6 @@ resource "aws_iam_role_policy" "lambda_stream_consumer" {
           Resource = [module.work_queue[each.value.work_queue].queue_arn]
         },
       ] : [],
-      length(local.lambda_stream_consumer_write_arns[each.key]) > 0 ? [
-        {
-          Sid      = "ReadWriteOwnTables"
-          Effect   = "Allow"
-          Action   = local.dynamodb_domain_write_actions
-          Resource = local.lambda_stream_consumer_write_arns[each.key]
-        },
-      ] : [],
-      length(local.lambda_stream_consumer_read_arns[each.key]) > 0 ? [
-        {
-          Sid      = "ReadSharedTables"
-          Effect   = "Allow"
-          Action   = local.dynamodb_domain_read_actions
-          Resource = local.lambda_stream_consumer_read_arns[each.key]
-        },
-      ] : [],
       each.value.ses ? [
         {
           Sid    = "SendTransactionalMail"
@@ -264,6 +239,8 @@ resource "aws_iam_role_policy" "lambda_stream_consumer" {
       ] : [],
     )
   })
+
+  depends_on = [module.lambda_stream_consumer]
 }
 
 moved {

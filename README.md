@@ -21,7 +21,7 @@ terraform/        AWS infrastructure, applied by HCP Terraform
 
 ## Quickstart
 
-**Prerequisites:** Python 3.13, Node 22+, Docker (DynamoDB Local and MinIO), and an AWS login that can mint a CodeArtifact token. Both the backend and the frontend depend on private `@webbpulse` packages, so see the CodeArtifact login steps in [CLAUDE.md](CLAUDE.md) before installing.
+**Prerequisites:** Python 3.13, Node 22+, Docker (DynamoDB Local and S3Mock), and an AWS login that can mint a CodeArtifact token. Both the backend and the frontend depend on private `@webbpulse` packages, so see the CodeArtifact login steps in [CLAUDE.md](CLAUDE.md) before installing.
 
 ### Shared package versions
 
@@ -44,7 +44,7 @@ UV_INDEX_CODEARTIFACT_PASSWORD="$(aws codeartifact get-authorization-token \
   --domain webbpulse --domain-owner 432410731887 --region us-west-2 \
   --query authorizationToken --output text)" \
   uv sync --frozen                         # create .venv from uv.lock
-docker-compose up -d                       # DynamoDB Local (:8001) + MinIO (:9000)
+docker-compose up -d                       # DynamoDB Local (:8001) + S3Mock (:9000)
 uv run python scripts/create_dynamo_tables.py  # needs DYNAMODB_ENDPOINT_URL in .env
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```

@@ -30,7 +30,7 @@ class RepositorySpec:
     def build(self) -> "DynamoRepository[Any]":
         """Import the defining module and construct the repository."""
         module = importlib.import_module(f"app.common.db.dynamo.{self.module}")
-        return getattr(module, self.class_name)()  # type: ignore[no-any-return]
+        return getattr(module, self.class_name)()
 
 
 def _spec(name: str, module: str, class_name: str, table: str) -> Tuple[str, RepositorySpec]:

@@ -50,13 +50,13 @@ class CarGenerationRead(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def display_label(self) -> str:
         """The generation's display name, falling back to its raw name."""
         return self.display_name or self.generation_name
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def car_model_display_label(self) -> str:
         """The model's display name, falling back to its raw name."""

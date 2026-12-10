@@ -163,7 +163,7 @@ locals {
     for name, domain in local.lambda_domains : name => domain.s3 || domain.s3_upload || domain.s3_delete
   }
 
-  domain_functions_enabled = var.bootstrap_image_tag != ""
+  domain_functions_enabled = length(var.bootstrap_image_digests) > 0
 
   lambda_domains = local.domain_functions_enabled ? local.lambda_domains_declared : {}
 
@@ -182,35 +182,21 @@ locals {
     "dynamodb:UpdateItem",
   ]
 
-  dynamodb_domain_read_actions = [
-    "dynamodb:BatchGetItem",
-    "dynamodb:DescribeTable",
-    "dynamodb:GetItem",
-    "dynamodb:Query",
-    "dynamodb:Scan",
-  ]
-
-  lambda_domain_write_arns = {
-    for name, domain in local.lambda_domains : name => flatten([
-      for table in domain.tables : [
-        module.dynamodb.table_arns[table],
-        "${module.dynamodb.table_arns[table]}/index/*",
-      ]
-    ])
-  }
-
-  lambda_domain_read_arns = {
-    for name, domain in local.lambda_domains : name => flatten([
-      for table in domain.read_tables : [
-        module.dynamodb.table_arns[table],
-        "${module.dynamodb.table_arns[table]}/index/*",
-      ]
-    ])
+  lambda_domain_dynamodb_access = {
+    for name, domain in local.lambda_domains : name => {
+      read_write = [for table in domain.tables : module.dynamodb.table_arns[table]]
+      read_only  = [for table in domain.read_tables : module.dynamodb.table_arns[table]]
+    }
   }
 
   lambda_domain_identity_lookup_tables = {
     users = ["totp-factors"]
   }
+
+  lambda_domains_with_only_dynamodb_access = [
+    for name, domain in local.lambda_domains_declared : name
+    if !(domain.s3 || domain.s3_upload || domain.s3_delete || domain.ses) && length(lookup(local.lambda_domain_identity_lookup_tables, name, [])) == 0
+  ]
 
   dynamodb_identity_lookup_actions = [
     "dynamodb:BatchGetItem",
@@ -283,14 +269,19 @@ locals {
   }
 }
 
-variable "bootstrap_image_tag" {
-  description = "Image tag used as the seed for every per-domain function, as pushed to ECR by the container image build in deploy-backend.yml. Lambda pulls and optimises the image when it creates the function, so a tag that does not resolve fails the create: the tag named here must already exist in the repository of every domain in local.lambda_domains_declared before the apply. It is only ever a seed, because image_uri is on the lambda-function module's ignore_changes list, so the deploy step's UpdateFunctionCode is not undone by the next plan and this value never needs changing again. The empty string is the bootstrap value for a fresh account that has no images yet: it resolves local.lambda_domains and local.routed_lambda_domains to empty, so the apply builds the repositories and everything else and creates no domain function and cuts no route. See the bootstrap_image_tag entry in terraform/README.md."
-  type        = string
-  default     = ""
+variable "bootstrap_image_digests" {
+  description = "Image digest, sha256: followed by 64 hex characters, used as the seed for each domain's functions, keyed by the domain name in local.lambda_domain_names. Every domain function and every stream or work-queue consumer that runs that domain's image is created from <repository url>@<digest>. Lambda pulls the image at CreateFunction, so each digest must still exist in its repository before an apply that creates a function; the registry keeps only the last three tagged images per repository, so refresh the map from the running functions' ResolvedImageUri first. It is only ever a seed, because image_uri is on the lambda-function module's ignore_changes list, so the deploy step's UpdateFunctionCode is not undone by the next plan and existing functions never change when this map does. The empty map is the bootstrap value for a fresh account that has no images yet: it resolves local.lambda_domains and local.routed_lambda_domains to empty, so the apply builds the repositories and everything else and creates no domain function and cuts no route. Otherwise the map names every domain. See the bootstrap_image_digests entry in terraform/README.md."
+  type        = map(string)
+  default     = {}
 
   validation {
-    condition     = var.bootstrap_image_tag == "" || can(regex("^sha-[0-9a-f]{40}$", var.bootstrap_image_tag))
-    error_message = "bootstrap_image_tag must be sha- followed by a full 40 character commit sha, which is the tag the container image build pushes, or the empty string to bootstrap an account whose ECR repositories hold no images yet."
+    condition     = alltrue([for digest in values(var.bootstrap_image_digests) : can(regex("^sha256:[0-9a-f]{64}$", digest))])
+    error_message = "Every bootstrap_image_digests value must be sha256: followed by 64 lowercase hex characters, the digest ECR reports for the image."
+  }
+
+  validation {
+    condition     = length(var.bootstrap_image_digests) == 0 || (length(setsubtract(local.lambda_domain_names, keys(var.bootstrap_image_digests))) == 0 && length(setsubtract(keys(var.bootstrap_image_digests), local.lambda_domain_names)) == 0)
+    error_message = "bootstrap_image_digests must be empty, to bootstrap an account whose ECR repositories hold no images yet, or name exactly the domains in local.lambda_domain_names."
   }
 }
 
@@ -298,7 +289,7 @@ module "lambda_domain" {
   for_each = local.lambda_domains
 
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/lambda-function"
-  version = "2.54.0"
+  version = "2.57.0"
 
   function_name = "${local.prefix}-${each.key}"
   role_name     = "${local.prefix}-lambda-${each.key}"
@@ -311,7 +302,7 @@ module "lambda_domain" {
   timeout = 29
 
   code = {
-    image_uri = "${module.registry.repository_urls[each.key]}:${var.bootstrap_image_tag}"
+    image_uri = "${module.registry.repository_urls[each.key]}@${var.bootstrap_image_digests[each.key]}"
   }
 
   environment_variables = local.lambda_domain_environment[each.key]
@@ -329,11 +320,14 @@ module "lambda_domain" {
   enable_xray      = true
   app_secret_arns  = each.value.secrets ? [module.app_secrets.arns["app"]] : []
 
+  dynamodb_access             = local.lambda_domain_dynamodb_access[each.key]
+  dynamodb_access_policy_name = contains(local.lambda_domains_with_only_dynamodb_access, each.key) ? "${each.key}-runtime" : "dynamodb-access"
+
   tags = { Name = "${local.prefix}-${each.key}" }
 }
 
 resource "aws_iam_role_policy" "lambda_domain" {
-  for_each = local.lambda_domains
+  for_each = { for name, domain in local.lambda_domains : name => domain if !contains(local.lambda_domains_with_only_dynamodb_access, name) }
 
   name = "${each.key}-runtime"
   role = module.lambda_domain[each.key].role_id
@@ -341,22 +335,6 @@ resource "aws_iam_role_policy" "lambda_domain" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = concat(
-      length(local.lambda_domain_write_arns[each.key]) > 0 ? [
-        {
-          Sid      = "ReadWriteOwnTables"
-          Effect   = "Allow"
-          Action   = local.dynamodb_domain_write_actions
-          Resource = local.lambda_domain_write_arns[each.key]
-        },
-      ] : [],
-      length(local.lambda_domain_read_arns[each.key]) > 0 ? [
-        {
-          Sid      = "ReadSharedTables"
-          Effect   = "Allow"
-          Action   = local.dynamodb_domain_read_actions
-          Resource = local.lambda_domain_read_arns[each.key]
-        },
-      ] : [],
       length(local.lambda_domain_identity_lookup_arns[each.key]) > 0 ? [
         {
           Sid      = "LookUpIdentityTables"
@@ -410,4 +388,16 @@ resource "aws_iam_role_policy" "lambda_domain" {
       ] : [],
     )
   })
+
+  depends_on = [module.lambda_domain]
+}
+
+moved {
+  from = aws_iam_role_policy.lambda_domain["moderation"]
+  to   = module.lambda_domain["moderation"].aws_iam_role_policy.dynamodb_access[0]
+}
+
+moved {
+  from = aws_iam_role_policy.lambda_domain["admin"]
+  to   = module.lambda_domain["admin"].aws_iam_role_policy.dynamodb_access[0]
 }

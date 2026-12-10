@@ -11,13 +11,13 @@ Backend is nine Lambda container images from one tree (Python 3.13); frontend is
 | Typecheck | `pyright` | `npm run type-check` | `npm run type-check` |
 | Docstrings | Google style | TSDoc | TSDoc |
 
-- Python is checked at pyright `standard`, the intended level; don't raise it, write precisely typed code per the global typing standard. TS target is `strict` + `noUncheckedIndexedAccess`. Actual: `backend/pyrightconfig.json` is `standard` with most reports at `warning` and `tests/` excluded; frontend inherits `strict` + `noUncheckedIndexedAccess` from `@webbpulse/tsconfig`; the extension sets both itself. Bring touched code to the target.
+- Python is checked at pyright `standard`, the intended level; don't raise it, write precisely typed code per the global typing standard. TS target is `strict` + `noUncheckedIndexedAccess`. Actual: `backend/pyrightconfig.json` is `standard` with its default reports plus `reportUnnecessaryTypeIgnoreComment`, and `tests/` excluded; frontend inherits `strict` + `noUncheckedIndexedAccess` from `@webbpulse/tsconfig`; the extension sets both itself. Bring touched code to the target.
 - Terraform: every variable has `type` and `description`, every output a `description`; `terraform fmt -check -recursive terraform/`.
 - pytest always runs with `-n auto`; moto's in-memory DynamoDB means no services are needed. Rate limiting is off in tests; set `ENABLE_RATE_LIMITING=true` to exercise it. `backend/tests/domains/<name>/` mirrors each domain, `tests/common/` covers `app/common`, `tests/entrypoints/` the deployed functions.
 
 ## Local setup
 
-Backend: `docker-compose up -d` (DynamoDB Local :8001, MinIO :9000), `python scripts/create_dynamo_tables.py`, `uvicorn app.main:app --reload --port 8000`.
+Backend: `docker-compose up -d` (DynamoDB Local :8001, S3Mock :9000 with both local buckets), `python scripts/create_dynamo_tables.py`, `uvicorn app.main:app --reload --port 8000`.
 
 Images need a CodeArtifact token and an ECR login to the artifacts account. Fetch the token inside the build command, never with a standalone `export`:
 

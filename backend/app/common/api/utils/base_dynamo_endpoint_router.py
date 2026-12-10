@@ -66,7 +66,7 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
                 response_model=Dict[str, int],
                 responses={200: {"description": f"{entity_name.title()} count retrieved successfully"}},
             )
-            async def count_entities() -> Dict[str, int]:  # pyright: ignore[reportUnusedFunction]
+            async def count_entities() -> Dict[str, int]:
                 """Return the total number of entities."""
                 return {"count": self.service.count()}
 
@@ -81,7 +81,7 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
                     409: {"description": f"{entity_name.title()} already exists"},
                 },
             )
-            async def create_entity(  # pyright: ignore[reportUnusedFunction]
+            async def create_entity(
                 data: create_schema,  # type: ignore[valid-type]
                 current_user: DBUser = Depends(get_current_user),
             ) -> Any:
@@ -97,7 +97,7 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
                     response_model=read_schema,
                     responses={404: {"description": f"{entity_name.title()} not found"}},
                 )
-                async def read_entity_public(entity_id: UUID) -> Any:  # pyright: ignore[reportUnusedFunction]
+                async def read_entity_public(entity_id: UUID) -> Any:
                     """Return one entity without requiring authentication."""
                     return self._serialize(self.service.get_by_id(entity_id, allow_public=True))
 
@@ -111,7 +111,7 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
                         404: {"description": f"{entity_name.title()} not found"},
                     },
                 )
-                async def read_entity(  # pyright: ignore[reportUnusedFunction]
+                async def read_entity(
                     entity_id: UUID,
                     current_user: DBUser = Depends(get_current_user),
                 ) -> Any:
@@ -122,10 +122,10 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
 
             @self.router.get(
                 "",
-                response_model=CursorPage[read_schema],  # type: ignore[valid-type]
+                response_model=CursorPage[read_schema],
                 responses={200: {"description": f"{entity_name.title()} page retrieved successfully"}},
             )
-            async def list_entities(  # pyright: ignore[reportUnusedFunction]
+            async def list_entities(
                 params: CursorParams = Depends(get_cursor_params),
             ) -> Any:
                 """Return one page of entities."""
@@ -146,7 +146,7 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
                     404: {"description": f"{entity_name.title()} not found"},
                 },
             )
-            async def update_entity(  # pyright: ignore[reportUnusedFunction]
+            async def update_entity(
                 entity_id: UUID,
                 data: update_schema,  # type: ignore[valid-type]
                 current_user: DBUser = Depends(get_current_user),
@@ -164,7 +164,7 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
                     404: {"description": f"{entity_name.title()} not found"},
                 },
             )
-            async def delete_entity(  # pyright: ignore[reportUnusedFunction]
+            async def delete_entity(
                 entity_id: UUID,
                 current_user: DBUser = Depends(get_current_user),
             ) -> Any:
