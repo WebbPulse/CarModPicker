@@ -135,6 +135,33 @@ def test_create_rejects_duplicate_id(widgets: DynamoRepository[Widget]) -> None:
     assert widgets.put(Widget(id=widget.id, name="b", owner_id="o")).name == "b"
 
 
+def test_failed_conditions_carry_the_item_key(widgets: DynamoRepository[Widget]) -> None:
+    """A lost create, a missing update and a missing must-exist delete each name the key they hit."""
+    widget = widgets.create(Widget(name="a", owner_id="o"))
+    with pytest.raises(ConditionFailed) as conflict:
+        widgets.create(Widget(id=widget.id, name="b", owner_id="o"))
+    assert conflict.value.key == {"id": widget.id}
+    with pytest.raises(ItemNotFound) as missing_update:
+        widgets.update("nope", note="x")
+    assert missing_update.value.key == {"id": "nope"}
+    with pytest.raises(ItemNotFound) as missing_delete:
+        widgets.delete("nope", must_exist=True)
+    assert missing_delete.value.key == {"id": "nope"}
+
+
+def test_update_action_on_a_missing_item_cancels(widgets: DynamoRepository[Widget]) -> None:
+    """A transaction Update needs its item to exist, and SET and REMOVE land together when it does."""
+    with pytest.raises(TransactionCanceled) as excinfo:
+        transact_write([widgets.update_action("nope", name="x")])
+    assert excinfo.value.conditional_check_failed
+
+    widget = widgets.create(Widget(name="a", owner_id="o", note="hi"))
+    transact_write([widgets.update_action(widget.id, name="Renamed", note=None)])
+    stored = widgets.get_or_raise(widget.id)
+    assert (stored.name, stored.note) == ("Renamed", None)
+    assert widgets.query("name_lower-index", "renamed").items == [stored]
+
+
 def test_put_with_condition(widgets: DynamoRepository[Widget]) -> None:
     """A put carrying a condition fails when the condition does not hold."""
     widget = widgets.create(Widget(name="a", owner_id="o", score=1))
