@@ -13,13 +13,12 @@ import os
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 from uuid import UUID
 
-from app.common.db.dynamo.streams import stream_images
+from webbpulse.events import batch_item_failures, event_records, record_id
+
+from app.common.db.dynamo.streams import stream_images, stream_sequence_number
 from app.common.db.dynamo.tombstones import DELETED_ATTRIBUTE
 
 logger = logging.getLogger(__name__)
-
-SEQUENCE_NUMBER = "sequenceNumber"
-MESSAGE_ID = "messageId"
 
 QUEUE_URL_VARIABLE = "USER_DELETE_QUEUE_URL"
 
@@ -76,15 +75,11 @@ def group_records_by_user(records: Iterable[Mapping[str, Any]]) -> Dict[UUID, Li
         user_id = user_id_from_record(record)
         if user_id is None:
             continue
-        sequence_number = record.get(SEQUENCE_NUMBER)
-        if sequence_number is None:
-            dynamodb = record.get("dynamodb")
-            if isinstance(dynamodb, Mapping):
-                sequence_number = dynamodb.get("SequenceNumber")
+        sequence_number = stream_sequence_number(record)
         if sequence_number is None:
             grouped.setdefault(user_id, [])
             continue
-        grouped.setdefault(user_id, []).append(str(sequence_number))
+        grouped.setdefault(user_id, []).append(sequence_number)
     return grouped
 
 
@@ -275,7 +270,7 @@ def process_queue_records(repos: Any, records: Iterable[Mapping[str, Any]], bill
     """
     failures: List[str] = []
     for record in records:
-        message_id = record.get(MESSAGE_ID)
+        message_id = record_id(record)
         body = record.get("body")
         if not isinstance(body, str):
             logger.warning(
@@ -293,8 +288,8 @@ def process_queue_records(repos: Any, records: Iterable[Mapping[str, Any]], bill
                 "User delete queue: the cascade failed for a user; reporting the message for retry.",
                 extra={"user_id": str(user_id), "message_id": message_id},
             )
-            if message_id is not None:
-                failures.append(str(message_id))
+            if message_id:
+                failures.append(message_id)
         else:
             logger.info(
                 "User delete queue: cascade complete.",
@@ -323,14 +318,14 @@ def handle_stream(event: Mapping[str, Any], client: Any) -> Dict[str, List[Dict[
     Separate from the entrypoint so a test can drive it with a fake client and
     no AWS at all, which is the same split row 28's consumer makes.
     """
-    records = event.get("Records") or []
+    records = event_records(event)
     failures = process_stream_records(client, queue_url(), records)
     if failures:
         logger.warning(
             "User delete stream: reporting partial batch failure.",
             extra={"failed": len(failures), "records": len(records)},
         )
-    return {"batchItemFailures": [{"itemIdentifier": sequence} for sequence in failures]}
+    return batch_item_failures(failures)
 
 
 def handle_queue(event: Mapping[str, Any], repos: Any, billing: Any = None) -> Dict[str, List[Dict[str, str]]]:
@@ -339,14 +334,14 @@ def handle_queue(event: Mapping[str, Any], repos: Any, billing: Any = None) -> D
     Returns the `batchItemFailures` shape keyed by `messageId`; an empty list is
     returned explicitly, since an unparseable result retries the whole batch.
     """
-    records = event.get("Records") or []
+    records = event_records(event)
     failures = process_queue_records(repos, records, billing)
     if failures:
         logger.warning(
             "User delete queue: reporting partial batch failure.",
             extra={"failed": len(failures), "records": len(records)},
         )
-    return {"batchItemFailures": [{"itemIdentifier": message_id} for message_id in failures]}
+    return batch_item_failures(failures)
 
 
 def is_queue_event(event: Mapping[str, Any]) -> bool:
@@ -355,8 +350,4 @@ def is_queue_event(event: Mapping[str, Any]) -> bool:
     One function serves both mappings and tells them apart by `eventSource`. An
     empty batch reads as a stream event, which either half handles identically.
     """
-    records = event.get("Records") or []
-    for record in records:
-        if isinstance(record, Mapping) and record.get("eventSource") == "aws:sqs":
-            return True
-    return False
+    return any(record.get("eventSource") == "aws:sqs" for record in event_records(event))

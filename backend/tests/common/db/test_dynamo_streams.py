@@ -1,4 +1,4 @@
-"""Covers `stream_images`, the one decoder every DynamoDB stream consumer reads through."""
+"""Covers `stream_images` and `stream_sequence_number`, which every DynamoDB stream consumer reads through."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any, Dict
 import pytest
 from boto3.dynamodb.types import Binary
 
-from app.common.db.dynamo.streams import stream_images
+from app.common.db.dynamo.streams import stream_images, stream_sequence_number
 
 
 def record_with(new_image: Dict[str, Any] | None, old_image: Dict[str, Any] | None = None) -> Dict[str, Any]:
@@ -99,3 +99,21 @@ def test_a_remove_has_an_empty_new_image() -> None:
 def test_a_record_without_a_dynamodb_section_decodes_to_two_empty_images() -> None:
     """A record that is not a stream record at all is two empty images."""
     assert stream_images({"eventID": "1"}) == ({}, {})
+
+
+def test_the_sequence_number_is_the_nested_one_lambda_sends() -> None:
+    """A delivered record carries its sequence only under `dynamodb`, never as `eventID`."""
+    record = {"eventID": "evt-1", "dynamodb": {"SequenceNumber": "4421584500000000017450439091"}}
+    assert stream_sequence_number(record) == "4421584500000000017450439091"
+
+
+def test_a_top_level_sequence_number_wins() -> None:
+    """A top-level `sequenceNumber` is read before the nested one."""
+    record = {"sequenceNumber": "7", "dynamodb": {"SequenceNumber": "8"}}
+    assert stream_sequence_number(record) == "7"
+
+
+@pytest.mark.parametrize("record", [{}, {"eventID": "evt-1"}, {"dynamodb": {}}, {"dynamodb": "not-a-map"}])
+def test_a_record_without_a_sequence_number_has_none(record: Dict[str, Any]) -> None:
+    """With no sequence number there is nothing to report a failure under."""
+    assert stream_sequence_number(record) is None
