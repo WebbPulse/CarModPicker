@@ -35,8 +35,6 @@ describe('AdminDashboard page', () => {
       'User Management',
       'Report Review',
       'Bug Reports',
-      'Crawler & Jobs',
-      'Parts Curation',
       'System & Database',
       'System Statistics',
     ];

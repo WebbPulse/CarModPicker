@@ -124,7 +124,7 @@ describe('App route coverage (FE-03 drift guard, D-10, D-24)', () => {
   });
 
   it('ALL_ROUTES enumerates at least the current Route count (drift guard)', () => {
-    expect(ALL_ROUTES.length).toBeGreaterThanOrEqual(38);
+    expect(ALL_ROUTES.length).toBeGreaterThanOrEqual(37);
   });
 
   describe.each(ALL_ROUTES)(

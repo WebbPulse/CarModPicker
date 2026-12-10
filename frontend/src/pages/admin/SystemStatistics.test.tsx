@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   render,
@@ -44,16 +45,6 @@ function seedStatsApi(stats = makeSystemStats()) {
     if (url === '/admin/stats/table-counts') {
       return Promise.resolve({ data: stats });
     }
-    if (url === '/admin/stats/crawl-bucket') {
-      return Promise.resolve({
-        data: {
-          crawl_bucket_configured: true,
-          crawl_bucket_total: 0,
-          crawl_bucket_by_prefix: {},
-          crawl_bucket_size_gb: 0,
-        },
-      });
-    }
     if (url === '/images/admin/count-by-entity-type') {
       return Promise.resolve({
         data: {
@@ -92,10 +83,9 @@ describe('SystemStatistics page', () => {
       'Users & vehicles',
       'Builds & logs',
       'Parts & catalog',
-      'Crawling & listings',
+      'Listings',
       'Media & storage',
       'Community',
-      'System',
     ];
     for (const title of panelTitles) {
       expect(
@@ -113,7 +103,7 @@ describe('SystemStatistics page', () => {
       makeSystemStats({
         build_logs: 99,
         part_cars: 321,
-        background_jobs: 456,
+        oauth_accounts: 456,
       })
     );
 
@@ -134,6 +124,27 @@ describe('SystemStatistics page', () => {
     expect(
       screen.getByRole('button', { name: /refresh$/i })
     ).toBeInTheDocument();
+  });
+
+  it('loads S3 counts from the user-images bucket only', async () => {
+    seedStatsApi();
+    const user = userEvent.setup();
+
+    render(<SystemStatistics />, testScenarios.adminAuthenticated);
+
+    await user.click(
+      await screen.findByRole('button', { name: /load s3 counts/i })
+    );
+
+    await waitFor(() => {
+      expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
+        '/images/admin/count-by-entity-type'
+      );
+    });
+    expect(vi.mocked(apiClient.get)).not.toHaveBeenCalledWith(
+      '/admin/stats/crawl-bucket'
+    );
+    expect(screen.queryByText(/crawl/i)).not.toBeInTheDocument();
   });
 
   it('denies access to an authenticated non-admin user', () => {

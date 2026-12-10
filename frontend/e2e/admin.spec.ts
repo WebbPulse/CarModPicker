@@ -1,10 +1,6 @@
 import { test, expect, type Route, type Request } from './fixtures';
 
 const FIXED_NOW_ISO = '2026-04-25T12:00:00.000Z';
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-const SEVEN_DAYS_AGO_ISO = new Date(
-  Date.parse(FIXED_NOW_ISO) - 7 * ONE_DAY_MS
-).toISOString();
 
 const USER_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
@@ -22,78 +18,6 @@ const MOCK_ADMIN_USER = {
   subscription_tier: 'free',
   subscription_status: 'inactive',
   totp_enabled: false,
-};
-
-/**
- * ExtractionHealthResponse fixture. The empty browser tier and the 1.0 failure
- * rate are deliberate, so the empty-summary and full-ratio paths both render.
- */
-const MOCK_EXTRACTION_HEALTH = {
-  compliance: {
-    compliant: 108,
-    total: 108,
-    per_tier: {
-      http: '83/83',
-      tls: '15/15',
-      browser: '10/10',
-    },
-  },
-  coverage: {
-    per_tier: {
-      http: {
-        parts_with_specs: 4200,
-        parts_total: 9000,
-        per_field: {
-          weight_grams: 0.42,
-          material: 0.18,
-          dimensions_mm: 0.31,
-        },
-      },
-      tls: {
-        parts_with_specs: 1100,
-        parts_total: 2400,
-        per_field: {
-          weight_grams: 0.55,
-          material: 0.22,
-        },
-      },
-      browser: {
-        parts_with_specs: 0,
-        parts_total: 0,
-        per_field: {
-          weight_grams: 0,
-          material: 0,
-        },
-      },
-    },
-  },
-  failure_rate_7d: [
-    {
-      adapter: 'amazon_browser',
-      failed: 12,
-      parsed: 12,
-      rate: 1.0,
-      tier: 'browser',
-    },
-    {
-      adapter: 'rockauto_http',
-      failed: 5,
-      parsed: 95,
-      rate: 0.05,
-      tier: 'http',
-    },
-    {
-      adapter: 'tirerack_tls',
-      failed: 0,
-      parsed: 80,
-      rate: 0.0,
-      tier: 'tls',
-    },
-  ],
-  window: {
-    days: 7,
-    since: SEVEN_DAYS_AGO_ISO,
-  },
 };
 
 /**
@@ -135,14 +59,6 @@ async function mockApi(page: import('@playwright/test').Page): Promise<void> {
           premium_disabled: true,
           updated_at: FIXED_NOW_ISO,
         });
-      }
-
-      if (
-        (path === '/admin/extraction-health' ||
-          path === '/admin/extraction-health/') &&
-        method === 'GET'
-      ) {
-        return jsonResponse(route, MOCK_EXTRACTION_HEALTH);
       }
 
       if (path.startsWith('/admin/') && method === 'GET') {
@@ -212,75 +128,10 @@ test('admin dashboard visual regression', async ({ page }) => {
   await waitForPageReady(page);
 
   await expect(
-    page.getByRole('heading', { name: 'Extraction Health' })
+    page.getByRole('heading', { name: 'System Statistics' })
   ).toBeVisible();
 
   await expect(page).toHaveScreenshot('admin-dashboard-1.png', {
     fullPage: true,
   });
-});
-
-test('admin extraction-health visual regression', async ({ page }) => {
-  await setupPage(page);
-
-  await page.goto('/admin/extraction-health');
-  await waitForPageReady(page);
-
-  await expect(page.getByTestId('compliance-pill-http')).toBeVisible();
-  await expect(page.getByTestId('compliance-pill-tls')).toBeVisible();
-  await expect(page.getByTestId('compliance-pill-browser')).toBeVisible();
-  await expect(page.getByTestId('failure-rate-table')).toBeVisible();
-
-  await expect(page).toHaveScreenshot('admin-extraction-health-1.png', {
-    fullPage: true,
-  });
-});
-
-test('extraction-health: keyboard Tab lands visible focus on a control', async ({
-  page,
-}, testInfo) => {
-  test.skip(
-    testInfo.project.name !== 'desktop',
-    'Keyboard focus is asserted once on desktop'
-  );
-
-  await setupPage(page);
-
-  await page.goto('/admin/extraction-health');
-  await waitForPageReady(page);
-
-  await expect(
-    page.getByRole('button', { name: /Refresh extraction health/i })
-  ).toBeVisible();
-
-  await page.evaluate(() => {
-    document.body.focus();
-    if (document.activeElement !== document.body) {
-      document.body.setAttribute('tabindex', '-1');
-      document.body.focus();
-    }
-  });
-
-  await page.keyboard.press('Tab');
-
-  const focused = page.locator(':focus');
-  await expect(focused).toBeVisible();
-
-  const focusRingPresent = await focused.evaluate((el) => {
-    const cls = el.className;
-    if (typeof cls === 'string' && cls.includes('ring')) {
-      return true;
-    }
-    if (!el.matches(':focus-visible')) {
-      return false;
-    }
-    const styles = window.getComputedStyle(el);
-    const outline = styles.outlineStyle;
-    const boxShadow = styles.boxShadow;
-    return (
-      (outline !== 'none' && outline !== '') ||
-      (boxShadow !== 'none' && boxShadow !== '')
-    );
-  });
-  expect(focusRingPresent).toBe(true);
 });
