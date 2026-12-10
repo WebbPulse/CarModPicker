@@ -56,10 +56,9 @@ environment:
 
 Build the image first:
 
-  CODEARTIFACT_AUTH_TOKEN="$(aws codeartifact get-authorization-token \
-    --domain webbpulse --domain-owner 432410731887 \
-    --region us-west-2 --query authorizationToken --output text)" \
-    scripts/build_image.sh media
+  scripts/build_image.sh media
+
+build_image.sh fetches its own CodeArtifact token; nothing needs to be set.
 
 Then, in another shell:
 

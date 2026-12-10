@@ -21,7 +21,7 @@ terraform/        AWS infrastructure, applied by HCP Terraform
 
 ## Quickstart
 
-**Prerequisites:** Python 3.13, Node 22+, Docker (DynamoDB Local and S3Mock), and an AWS login that can mint a CodeArtifact token. Both the backend and the frontend depend on private `@webbpulse` packages, so see the CodeArtifact login steps in [CLAUDE.md](CLAUDE.md) before installing.
+**Prerequisites:** Python 3.13, Node 22+, Docker (DynamoDB Local and S3Mock), and an AWS login to the `WebbPulse-Artifacts/AgentToolkit` profile. Both the backend and the frontend depend on private `@webbpulse` packages, so see the CodeArtifact login steps in [CLAUDE.md](CLAUDE.md) before installing.
 
 ### Shared package versions
 
@@ -34,16 +34,11 @@ resolve through the committed `backend/uv.lock`. Third-party packages come from
 public PyPI; `webbpulse` comes only from the CodeArtifact index.
 
 Install uv once ([docs](https://docs.astral.sh/uv/getting-started/installation/)),
-then install from the lockfile, fetching the index token inside the same command
-so it is never exported into the shell:
+then install from the lockfile. uv authenticates to CodeArtifact through the `keyrings.codeartifact` keyring backend, so no token ever appears on a command line. Once per machine: `uv tool install keyring --with keyrings.codeartifact`, and in `~/.config/python_keyring/keyringrc.cfg` set `default-keyring=keyrings.codeartifact.CodeArtifactBackend` under `[backend]` and `profile_name=WebbPulse-Artifacts/AgentToolkit` under `[codeartifact]`. The index URL in `pyproject.toml` already carries the `aws` username, so every uv command only needs `UV_KEYRING_PROVIDER=subprocess`.
 
 ```bash
 cd backend
-UV_INDEX_CODEARTIFACT_USERNAME=aws \
-UV_INDEX_CODEARTIFACT_PASSWORD="$(aws codeartifact get-authorization-token \
-  --domain webbpulse --domain-owner 432410731887 --region us-west-2 \
-  --query authorizationToken --output text)" \
-  uv sync --frozen                         # create .venv from uv.lock
+UV_KEYRING_PROVIDER=subprocess uv sync --frozen   # create .venv from uv.lock
 docker-compose up -d                       # DynamoDB Local (:8001) + S3Mock (:9000)
 uv run python scripts/create_dynamo_tables.py  # needs DYNAMODB_ENDPOINT_URL in .env
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
@@ -54,9 +49,9 @@ uv run pytest -n auto     # always -n auto; moto in-memory DynamoDB, no services
 uv run ruff format . && uv run ruff check . && uv run pyright && uv run bandit -r app
 ```
 
-The token is short lived, so run the command again when `uv sync` reports a 401. To
-pick up a newer `webbpulse` release, run `uv lock --upgrade-package webbpulse` with the
-same two variables prefixed to it, and commit
+The keyring backend fetches a fresh token whenever uv asks. To
+pick up a newer `webbpulse` release, run
+`UV_KEYRING_PROVIDER=subprocess uv lock --upgrade-package webbpulse`, and commit
 `uv.lock` in a pull request; CI and deploys install the lockfile as committed.
 
 ### Frontend

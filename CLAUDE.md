@@ -19,23 +19,23 @@ Backend is nine Lambda container images from one tree (Python 3.13); frontend is
 
 Backend: `docker-compose up -d` (DynamoDB Local :8001, S3Mock :9000 with both local buckets), `python scripts/create_dynamo_tables.py`, `uvicorn app.main:app --reload --port 8000`.
 
-Images need a CodeArtifact token and an ECR login to the artifacts account. Fetch the token inside the build command, never with a standalone `export`:
+Never fetch a CodeArtifact token on the command line, never `export` one, and never hold one in a shell variable. uv authenticates to CodeArtifact through the `keyrings.codeartifact` keyring backend, so no token ever appears on a command line. Once per machine: `uv tool install keyring --with keyrings.codeartifact`, and in `~/.config/python_keyring/keyringrc.cfg` set `default-keyring=keyrings.codeartifact.CodeArtifactBackend` under `[backend]` and `profile_name=WebbPulse-Artifacts/AgentToolkit` under `[codeartifact]`. The index URL in `pyproject.toml` already carries the `aws` username, so every uv command only needs `UV_KEYRING_PROVIDER=subprocess`.
+
+Images need an ECR login to the artifacts account. `scripts/build_image.sh` fetches its own CodeArtifact token (keyring backend first, then the `WebbPulse-Artifacts/AgentToolkit` profile) and hands it to BuildKit as a secret:
 
 ```bash
 aws ecr get-login-password --region us-west-2 | docker login --username AWS --password-stdin \
   432410731887.dkr.ecr.us-west-2.amazonaws.com
-CODEARTIFACT_AUTH_TOKEN="$(aws codeartifact get-authorization-token --domain webbpulse \
-  --domain-owner 432410731887 --region us-west-2 --query authorizationToken --output text)" \
-  scripts/build_image.sh media
+scripts/build_image.sh media
 scripts/run_image.sh media   # :8080 against DynamoDB Local
 ```
 
-Frontend `npm ci` 401s without a token for the private `@webbpulse/*` packages. From the **repository root** (inside `frontend/` the CLI overwrites the tracked `frontend/.npmrc`):
+Frontend `npm ci` 401s without a login for the private `@webbpulse/*` packages. From the **repository root** (inside `frontend/` the CLI overwrites the tracked `frontend/.npmrc`), log npm in; the login writes only the `@webbpulse` scope to `~/.npmrc` and prints nothing:
 
 ```bash
-AWS_PROFILE=WebbPulse-Artifacts/AdministratorAccess AWS_REGION=us-west-2 \
-  aws codeartifact login --tool npm --domain webbpulse \
-  --domain-owner 432410731887 --repository npm --namespace @webbpulse
+aws codeartifact login --tool npm --domain webbpulse --domain-owner 432410731887 \
+  --repository npm --namespace webbpulse --region us-west-2 \
+  --profile WebbPulse-Artifacts/AgentToolkit >/dev/null 2>&1
 ```
 
 A read-only SSO profile cannot mint it: managed `ReadOnlyAccess` omits `sts:GetServiceBearerToken`. `npm run dev` serves :4000 and proxies `/api` to :8000; `dev:staging` / `dev:production` target the deployed APIs.
