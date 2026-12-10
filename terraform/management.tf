@@ -3,7 +3,7 @@ module "app_baseline" {
   version = "1.8.0"
 
   name                = local.prefix
-  notification_emails = ["tyler@webbpulse.com", "tylert2610@gmail.com"]
+  notification_emails = ["tyler@webbpulse.com"]
 
   resource_group_description = "All CarModPicker managed resources"
   resource_group_tag_filters = {
