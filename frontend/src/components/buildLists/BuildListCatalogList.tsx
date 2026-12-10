@@ -155,7 +155,7 @@ function BuildListCatalogList({
         car_ids: carIds,
       });
     } else {
-      void fetchBuildLists(params);
+      void fetchBuildLists(params ?? {});
     }
   });
 

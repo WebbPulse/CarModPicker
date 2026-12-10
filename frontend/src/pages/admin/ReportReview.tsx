@@ -86,7 +86,7 @@ function ReportReview() {
 
   const { data: countData, executeRequest: fetchPendingCount } = useApiRequest<
     PaginatedResponse<ReportWithDetails>,
-    never
+    void
   >(getPendingReportsCountRequestFn);
 
   useEffect(() => {
