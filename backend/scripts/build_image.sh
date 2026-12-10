@@ -38,6 +38,7 @@ CODEARTIFACT_DOMAIN="${CODEARTIFACT_DOMAIN:-webbpulse}"
 CODEARTIFACT_DOMAIN_OWNER="${CODEARTIFACT_DOMAIN_OWNER:-432410731887}"
 CODEARTIFACT_REPOSITORY="${CODEARTIFACT_REPOSITORY:-python}"
 AWS_REGION="${AWS_REGION:-us-west-2}"
+CODEARTIFACT_PROFILE="${CODEARTIFACT_PROFILE:-WebbPulse-Artifacts/AgentToolkit}"
 
 usage() {
     cat >&2 <<'USAGE'
@@ -49,12 +50,11 @@ usage: build_image.sh <domain> [tag]
           ECR repositories' immutable tag prefix expects.
 
 environment:
-  CODEARTIFACT_AUTH_TOKEN   required. Fetch it in the same command, never with
-                            a standalone export:
-      CODEARTIFACT_AUTH_TOKEN="$(aws codeartifact get-authorization-token \
-        --domain webbpulse --domain-owner 432410731887 \
-        --region us-west-2 --query authorizationToken --output text)" \
-        scripts/build_image.sh media
+  CODEARTIFACT_PROFILE      default WebbPulse-Artifacts/AgentToolkit. The
+                            script fetches the CodeArtifact token itself: from
+                            the keyrings.codeartifact keyring backend when
+                            `keyring` is installed, otherwise with this AWS
+                            profile. The token never reaches the command line.
   PLATFORM                  default linux/arm64, matching the architectures the
                             plan's section 3.3 gives the domain functions
   ENVIRONMENT               default staging, used to build the default repo name
@@ -78,11 +78,30 @@ case "${DOMAIN}" in
     *) echo "error: '${DOMAIN}' is not a domain." >&2; usage ;;
 esac
 
-if [[ -z "${CODEARTIFACT_AUTH_TOKEN:-}" ]]; then
-    echo "error: CODEARTIFACT_AUTH_TOKEN is not set." >&2
-    echo "The dependency install resolves through CodeArtifact, which needs a token." >&2
-    usage
+CODEARTIFACT_INDEX_URL="https://${CODEARTIFACT_DOMAIN}-${CODEARTIFACT_DOMAIN_OWNER}.d.codeartifact.${AWS_REGION}.amazonaws.com/pypi/${CODEARTIFACT_REPOSITORY}/simple/"
+CODEARTIFACT_AUTH_TOKEN=""
+
+if command -v keyring >/dev/null 2>&1; then
+    CODEARTIFACT_AUTH_TOKEN="$(keyring get "${CODEARTIFACT_INDEX_URL}" aws 2>/dev/null)" || CODEARTIFACT_AUTH_TOKEN=""
 fi
+
+if [[ -z "${CODEARTIFACT_AUTH_TOKEN}" ]]; then
+    CODEARTIFACT_AUTH_TOKEN="$(aws codeartifact get-authorization-token \
+        --profile "${CODEARTIFACT_PROFILE}" \
+        --region "${AWS_REGION}" \
+        --domain "${CODEARTIFACT_DOMAIN}" \
+        --domain-owner "${CODEARTIFACT_DOMAIN_OWNER}" \
+        --query authorizationToken \
+        --output text)" || CODEARTIFACT_AUTH_TOKEN=""
+fi
+
+if [[ -z "${CODEARTIFACT_AUTH_TOKEN}" ]]; then
+    echo "error: could not obtain a CodeArtifact token." >&2
+    echo "Sign in to the ${CODEARTIFACT_PROFILE} profile (aws sso login) and try again." >&2
+    exit 1
+fi
+
+export CODEARTIFACT_AUTH_TOKEN
 
 IMAGE="${IMAGE_REPO}:${TAG}"
 
