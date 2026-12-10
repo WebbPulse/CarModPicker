@@ -9,8 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: chrome-extension-release
@@ -67,6 +66,8 @@ jobs:
     if: needs.gate.outputs.allowed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
       release: ${{ steps.check.outputs.release }}
     steps:
@@ -74,6 +75,12 @@ jobs:
         with:
           fetch-depth: 0
           ref: main
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
 
       - name: Decide whether the extension source changed since the last release
         id: check
@@ -88,12 +95,9 @@ jobs:
             exit 0
           fi
 
-          git fetch --tags --force --quiet
           LAST_TAG=$(git tag -l 'chrome-extension-v*' \
-            | sed 's/^chrome-extension-v//' \
-            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
-            | sort -V \
-            | tail -n 1 || true)
+            | node chrome-extension/scripts/release-version.ts latest \
+            | sed -n 's/^last=//p')
 
           if [[ -z "$LAST_TAG" ]]; then
             echo "No release tag yet, releasing."
@@ -116,6 +120,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,75 +134,30 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Derive next version from the newest release tag
-        id: version
-        run: |
-          set -euo pipefail
-
-          git fetch --tags --force --quiet
-
-          LAST_TAG=$(git tag -l 'chrome-extension-v*' \
-            | sed 's/^chrome-extension-v//' \
-            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
-            | sort -V \
-            | tail -n 1 || true)
-
-          if [[ -n "$LAST_TAG" ]]; then
-            BASE="$LAST_TAG"
-            echo "Newest release tag: chrome-extension-v$LAST_TAG"
-          else
-            BASE=$(node -p "require('./chrome-extension/manifest.json').version")
-            if [[ ! "$BASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::manifest.json version is not a valid semver: $BASE"
-              exit 1
-            fi
-            echo "No chrome-extension-v* tag found; falling back to manifest version $BASE"
-          fi
-
-          IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE"
-          NEW="$MAJOR.$MINOR.$((PATCH + 1))"
-
-          {
-            echo "last=$LAST_TAG"
-            echo "base=$BASE"
-            echo "new=$NEW"
-            echo "tag=chrome-extension-v$NEW"
-          } >> "$GITHUB_OUTPUT"
-
-          echo "Next version: $NEW"
-
-      - name: Verify the new version is strictly greater than the last tag
-        env:
-          LAST_TAG: ${{ steps.version.outputs.last }}
-          NEW_VERSION: ${{ steps.version.outputs.new }}
-          NEW_TAG: ${{ steps.version.outputs.tag }}
-        run: |
-          set -euo pipefail
-
-          if git rev-parse -q --verify "refs/tags/$NEW_TAG" >/dev/null; then
-            echo "::error::Tag $NEW_TAG already exists. Refusing to republish an existing version."
-            exit 1
-          fi
-
-          if [[ -z "$LAST_TAG" ]]; then
-            echo "No previous tag to compare against; $NEW_VERSION is the first tagged release."
-            exit 0
-          fi
-
-          if [[ "$NEW_VERSION" == "$LAST_TAG" ]] \
-            || [[ "$(printf '%s\n%s\n' "$LAST_TAG" "$NEW_VERSION" | sort -V | tail -n 1)" != "$NEW_VERSION" ]]; then
-            echo "::error::Computed version $NEW_VERSION is not strictly greater than the last released version $LAST_TAG."
-            exit 1
-          fi
-
-          echo "$NEW_VERSION is strictly greater than $LAST_TAG."
-
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: chrome-extension/package-lock.json
+
+      - name: Derive next version from the newest release tag
+        id: version
+        run: |
+          set -euo pipefail
+          git tag -l 'chrome-extension-v*' \
+            | node chrome-extension/scripts/release-version.ts next chrome-extension/manifest.json \
+            | tee -a "$GITHUB_OUTPUT"
+
+      - name: Refuse to republish an existing version
+        env:
+          NEW_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if git rev-parse -q --verify "refs/tags/$NEW_TAG" >/dev/null; then
+            echo "::error::Tag $NEW_TAG already exists. Refusing to republish an existing version."
+            exit 1
+          fi
 
       - name: Install dependencies
         working-directory: chrome-extension
@@ -205,15 +167,7 @@ jobs:
         working-directory: chrome-extension
         env:
           NEW_VERSION: ${{ steps.version.outputs.new }}
-        run: |
-          set -euo pipefail
-          node -e "
-            const fs = require('fs');
-            const m = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
-            m.version = process.env.NEW_VERSION;
-            fs.writeFileSync('manifest.json', JSON.stringify(m, null, 2) + '\n');
-          "
-          echo "Build tree manifest.json set to $NEW_VERSION (not committed to main)."
+        run: node scripts/release-version.ts stamp manifest.json "$NEW_VERSION"
 
       - name: Build extension
         working-directory: chrome-extension
@@ -253,15 +207,33 @@ jobs:
           CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
           CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
           CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
+          NEW_VERSION: ${{ steps.version.outputs.new }}
         run: |
-          if [[ -n "$CWS_CLIENT_ID" && -n "$CWS_CLIENT_SECRET" && -n "$CWS_REFRESH_TOKEN" && -n "$CWS_EXTENSION_ID" ]]; then
+          set -euo pipefail
+          MISSING=()
+          [[ -n "$CWS_CLIENT_ID" ]] || MISSING+=("variable CWS_CLIENT_ID")
+          [[ -n "$CWS_CLIENT_SECRET" ]] || MISSING+=("secret CWS_CLIENT_SECRET")
+          [[ -n "$CWS_REFRESH_TOKEN" ]] || MISSING+=("secret CWS_REFRESH_TOKEN")
+          [[ -n "$CWS_EXTENSION_ID" ]] || MISSING+=("variable CWS_EXTENSION_ID")
+
+          if [[ ${#MISSING[@]} -eq 0 ]]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "Chrome Web Store credentials not set. Skipping auto-publish."
+            exit 0
           fi
 
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+          LIST=$(printf '%s, ' "${MISSING[@]}")
+          LIST=${LIST%, }
+          echo "::warning::Chrome Web Store credentials missing from the production environment ($LIST). v$NEW_VERSION was built but not published, tagged or released."
+          {
+            echo "### Chrome extension v$NEW_VERSION not published"
+            echo
+            echo "The \`production\` environment is missing: $LIST."
+            echo "The package was built, but nothing was published, tagged or released."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publish to Chrome Web Store
+        id: publish
         if: steps.cws_check.outputs.configured == 'true'
         env:
           CWS_CLIENT_ID: ${{ vars.CWS_CLIENT_ID }}
@@ -292,6 +264,9 @@ jobs:
 
           UPLOAD_STATE=$(echo "$UPLOAD_RESPONSE" | python3 -c "import sys,json;print(json.load(sys.stdin).get('uploadState',''))")
           if [[ "$UPLOAD_STATE" != "SUCCESS" ]]; then
+            if [[ "$UPLOAD_RESPONSE" == *ITEM_NOT_UPDATABLE* ]]; then
+              echo "::error::The Web Store item is still in review or awaiting publish, so it cannot take a new package. Re-run once the previous submission clears review."
+            fi
             echo "::error::Upload failed with state: $UPLOAD_STATE"
             exit 1
           fi
@@ -308,6 +283,7 @@ jobs:
 
       - name: Push release tag
         id: tag
+        if: steps.publish.outcome == 'success'
         env:
           NEW_VERSION: ${{ steps.version.outputs.new }}
           NEW_TAG: ${{ steps.version.outputs.tag }}
@@ -326,6 +302,7 @@ jobs:
           echo "Pushed $NEW_TAG."
 
       - name: Create GitHub Release
+        if: steps.publish.outcome == 'success'
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: ${{ steps.zip.outputs.zip_path }}
@@ -337,6 +314,7 @@ jobs:
 
       - name: Prepare manifest bump branch for staging
         id: bookkeeping
+        if: steps.publish.outcome == 'success'
         env:
           NEW_VERSION: ${{ steps.version.outputs.new }}
         run: |
@@ -355,17 +333,12 @@ jobs:
             exit 0
           fi
 
-          node -e "
-            const fs = require('fs');
-            const p = 'chrome-extension/manifest.json';
-            const m = JSON.parse(fs.readFileSync(p, 'utf8'));
-            m.version = process.env.NEW_VERSION;
-            fs.writeFileSync(p, JSON.stringify(m, null, 2) + '\n');
-          "
+          node chrome-extension/scripts/release-version.ts stamp chrome-extension/manifest.json "$NEW_VERSION"
 
           git add chrome-extension/manifest.json
           git commit -m "chore(chrome-extension): record published v$NEW_VERSION"
-          git push --force origin "$BRANCH"
+          git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" --quiet 2>/dev/null || true
+          git push --force-with-lease origin "$BRANCH"
 
           {
             echo "needed=true"
@@ -409,7 +382,7 @@ jobs:
           The release itself is already live and tagged \`chrome-extension-v$NEW_VERSION\`. \
           This PR only realigns the committed \`chrome-extension/manifest.json\` with the \
           published version, so it is safe to merge at any time and safe to close if a \
-          later release supersedes it." 2>/tmp/gh-pr-create.err); then
+          later release supersedes it." 2>"$RUNNER_TEMP/gh-pr-create.err"); then
             PR_URL=$(printf '%s' "$PR_URL" | tail -n 1)
             echo "Opened bookkeeping PR: $PR_URL"
             {
@@ -421,7 +394,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::Could not open the bookkeeping PR automatically. Branch $BRANCH is pushed; open the PR by hand."
-            cat /tmp/gh-pr-create.err || true
+            cat "$RUNNER_TEMP/gh-pr-create.err" || true
             {
               echo "### Chrome extension v$NEW_VERSION"
               echo
