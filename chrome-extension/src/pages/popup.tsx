@@ -3,8 +3,12 @@ import LoginScreen from '../components/popup/LoginScreen';
 import MainScreen from '../components/popup/MainScreen';
 import PartDialog from '../components/popup/PartDialog';
 import type { ScrapedProductData, User } from '../types';
+import { sendMessage } from '../utils/messaging';
 
-/** Extension popup: signs the user in, then pulls in the current page. */
+/**
+ * Extension popup: signs the user in, then pulls in the current page.
+ * @returns The popup page.
+ */
 function Popup() {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -18,7 +22,21 @@ function Popup() {
   } | null>(null);
 
   useEffect(() => {
-    checkAuthStatus();
+    /**
+     * Load the signed in user, leaving the user null when there is none.
+     * @returns Resolves once the loading state has cleared.
+     */
+    const checkAuthStatus = async (): Promise<void> => {
+      try {
+        const response = await sendMessage<User>({ action: 'getCurrentUser' });
+        setUser(response.success && response.data ? response.data : null);
+      } catch {
+        setUser(null);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    void checkAuthStatus();
   }, []);
 
   useEffect(() => {
@@ -29,25 +47,6 @@ function Popup() {
       body.style.width = '400px';
     }
   }, [showPartDialog]);
-
-  /** Load the signed in user, leaving the user null when there is none. */
-  const checkAuthStatus = async () => {
-    try {
-      const response = (await sendMessage({
-        action: 'getCurrentUser',
-      })) as { success: boolean; data?: User };
-
-      if (response.success && response.data) {
-        setUser(response.data);
-      } else {
-        setUser(null);
-      }
-    } catch {
-      setUser(null);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleLogin = (userData: User) => {
     setUser(userData);
@@ -160,30 +159,6 @@ function Popup() {
     showStatus('Part created successfully!', 'success');
   };
 
-  type SendMessageParams = {
-    action: string;
-    partData?: unknown;
-    imageUrl?: string;
-    limit?: number;
-    searchTerm?: string;
-  };
-
-  /**
-   * Send one message to the service worker and resolve with its reply.
-   * @param message
-   */
-  const sendMessage = (message: SendMessageParams): Promise<unknown> => {
-    return new Promise((resolve, reject) => {
-      chrome.runtime.sendMessage(message, (response: unknown) => {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-        } else {
-          resolve(response);
-        }
-      });
-    });
-  };
-
   if (isLoading) {
     return (
       <div className="w-full min-h-[200px] flex items-center justify-center">
@@ -209,8 +184,8 @@ function Popup() {
       ) : (
         <MainScreen
           user={user}
-          onLogout={handleLogout}
-          onScrape={handleScrape}
+          onLogout={() => void handleLogout()}
+          onScrape={() => void handleScrape()}
           statusMessage={statusMessage}
         />
       )}

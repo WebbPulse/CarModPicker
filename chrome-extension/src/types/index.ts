@@ -132,17 +132,29 @@ export interface PartListingCreate {
   price_cents?: number | null;
 }
 
+/** A request from an extension page to the background service worker. */
 export interface ExtensionMessage {
   action: string;
-  username?: string;
-  password?: string;
   partData?: PartCreate;
   imageUrl?: string;
+  partId?: string;
+  fileKeys?: string[];
+  sourceUrls?: string[];
   limit?: number;
   searchTerm?: string;
   part_manufacturerName?: string;
   productUrl?: string;
-  partId?: string;
+  part_manufacturerId?: string;
+  partNumber?: string;
   domain?: string;
   listingData?: PartListingCreate;
+  url?: string;
+  html?: string;
+  code?: string;
+  state?: string;
 }
+
+/** Sends one message to the background worker and resolves with its reply. */
+export type SendMessage = <T>(
+  message: ExtensionMessage
+) => Promise<ApiResponse<T>>;
