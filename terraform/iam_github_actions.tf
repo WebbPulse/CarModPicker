@@ -1,23 +1,7 @@
 locals {
   artifacts_account_id = "432410731887"
 
-  codeartifact_domain = "webbpulse"
-
-  codeartifact_domain_arn = "arn:aws:codeartifact:${var.aws_region}:${local.artifacts_account_id}:domain/${local.codeartifact_domain}"
-
-  codeartifact_repository_arns = [
-    for repository in ["npm", "npm-store", "pypi-store", "python", "shared"] :
-    "arn:aws:codeartifact:${var.aws_region}:${local.artifacts_account_id}:repository/${local.codeartifact_domain}/${repository}"
-  ]
-
-  codeartifact_package_arns = [
-    for repository in ["npm", "npm-store", "pypi-store", "python", "shared"] :
-    "arn:aws:codeartifact:${var.aws_region}:${local.artifacts_account_id}:package/${local.codeartifact_domain}/${repository}/*"
-  ]
-
   shared_base_image_repository_arn = "arn:aws:ecr:us-west-2:${local.artifacts_account_id}:repository/webbpulse/python-lambda-base"
-
-  lambda_artifact_bucket_arn = "arn:aws:s3:::webbpulse-lambda-artifacts-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
 
   lambda_domain_function_arns = [
     for domain in sort(local.lambda_domain_names) :
@@ -34,40 +18,6 @@ locals {
   lambda_stream_consumer_function_arns = [
     for name in sort(keys(local.lambda_stream_consumers_declared)) :
     "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${local.prefix}-${name}"
-  ]
-
-  codeartifact_read_policy_statements = [
-    {
-      sid       = "CodeArtifactToken"
-      actions   = ["codeartifact:GetAuthorizationToken"]
-      resources = [local.codeartifact_domain_arn]
-    },
-    {
-      sid = "CodeArtifactRead"
-      actions = [
-        "codeartifact:DescribePackageVersion",
-        "codeartifact:DescribeRepository",
-        "codeartifact:GetPackageVersionAsset",
-        "codeartifact:GetPackageVersionReadme",
-        "codeartifact:GetRepositoryEndpoint",
-        "codeartifact:ListPackageVersionAssets",
-        "codeartifact:ListPackageVersionDependencies",
-        "codeartifact:ListPackageVersions",
-        "codeartifact:ListPackages",
-        "codeartifact:ReadFromRepository",
-      ]
-      resources = concat(local.codeartifact_repository_arns, local.codeartifact_package_arns)
-    },
-    {
-      sid       = "CodeArtifactBearerToken"
-      actions   = ["sts:GetServiceBearerToken"]
-      resources = ["*"]
-      condition = {
-        StringEquals = {
-          "sts:AWSServiceName" = ["codeartifact.amazonaws.com"]
-        }
-      }
-    },
   ]
 }
 
@@ -109,7 +59,7 @@ locals {
 
 module "github_actions_role" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/github-actions-role"
-  version = "2.54.0"
+  version = "2.57.0"
 
   role_name = "${local.prefix}-github-actions-deploy"
   subjects  = local.github_deploy_subjects
@@ -136,6 +86,10 @@ module "github_actions_role" {
     distribution_arns = [module.frontend.distribution_arn]
   }
 
+  codeartifact_read = {}
+
+  lambda_artifact_upload = {}
+
   policy_statements = concat(
     [
       {
@@ -152,25 +106,6 @@ module "github_actions_role" {
       },
     ],
     [
-      {
-        sid       = "LambdaArtifactObjects"
-        actions   = ["s3:GetObject", "s3:PutObject"]
-        resources = ["${local.lambda_artifact_bucket_arn}/lambda/*"]
-      },
-      {
-        sid       = "LambdaArtifactList"
-        actions   = ["s3:ListBucket"]
-        resources = [local.lambda_artifact_bucket_arn]
-      },
-    ],
-    [
-      for api in module.lambda_api : {
-        sid       = "LambdaApiReadArtifacts"
-        actions   = ["s3:GetObject", "s3:GetObjectVersion"]
-        resources = ["${local.lambda_artifact_bucket_arn}/lambda/${local.lambda_api_artifact_name}/*"]
-      }
-    ],
-    [
       for api in module.lambda_api : {
         sid       = "LambdaApiSmokeInvoke"
         actions   = ["lambda:InvokeFunction"]
@@ -179,13 +114,12 @@ module "github_actions_role" {
     ],
     flatten(module.staging_access_gate[*].ci_reader_policy_statements),
     local.e2e_signing_policy_statements,
-    local.codeartifact_read_policy_statements,
   )
 }
 
 module "github_actions_ci_role" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/github-actions-role"
-  version = "2.54.0"
+  version = "2.57.0"
 
   role_name        = "${local.prefix}-github-actions-ci"
   role_description = "Read only CodeArtifact access for pull request CI in WebbPulse/CarModPicker. Deploy permissions live on the separate github-actions-deploy role."
@@ -195,7 +129,5 @@ module "github_actions_ci_role" {
 
   subjects = local.github_ci_subjects
 
-  inline_policy_name = "codeartifact-read"
-
-  policy_statements = local.codeartifact_read_policy_statements
+  codeartifact_read = {}
 }

@@ -182,35 +182,21 @@ locals {
     "dynamodb:UpdateItem",
   ]
 
-  dynamodb_domain_read_actions = [
-    "dynamodb:BatchGetItem",
-    "dynamodb:DescribeTable",
-    "dynamodb:GetItem",
-    "dynamodb:Query",
-    "dynamodb:Scan",
-  ]
-
-  lambda_domain_write_arns = {
-    for name, domain in local.lambda_domains : name => flatten([
-      for table in domain.tables : [
-        module.dynamodb.table_arns[table],
-        "${module.dynamodb.table_arns[table]}/index/*",
-      ]
-    ])
-  }
-
-  lambda_domain_read_arns = {
-    for name, domain in local.lambda_domains : name => flatten([
-      for table in domain.read_tables : [
-        module.dynamodb.table_arns[table],
-        "${module.dynamodb.table_arns[table]}/index/*",
-      ]
-    ])
+  lambda_domain_dynamodb_access = {
+    for name, domain in local.lambda_domains : name => {
+      read_write = [for table in domain.tables : module.dynamodb.table_arns[table]]
+      read_only  = [for table in domain.read_tables : module.dynamodb.table_arns[table]]
+    }
   }
 
   lambda_domain_identity_lookup_tables = {
     users = ["totp-factors"]
   }
+
+  lambda_domains_with_only_dynamodb_access = [
+    for name, domain in local.lambda_domains_declared : name
+    if !(domain.s3 || domain.s3_upload || domain.s3_delete || domain.ses) && length(lookup(local.lambda_domain_identity_lookup_tables, name, [])) == 0
+  ]
 
   dynamodb_identity_lookup_actions = [
     "dynamodb:BatchGetItem",
@@ -303,7 +289,7 @@ module "lambda_domain" {
   for_each = local.lambda_domains
 
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/lambda-function"
-  version = "2.54.0"
+  version = "2.57.0"
 
   function_name = "${local.prefix}-${each.key}"
   role_name     = "${local.prefix}-lambda-${each.key}"
@@ -334,11 +320,14 @@ module "lambda_domain" {
   enable_xray      = true
   app_secret_arns  = each.value.secrets ? [module.app_secrets.arns["app"]] : []
 
+  dynamodb_access             = local.lambda_domain_dynamodb_access[each.key]
+  dynamodb_access_policy_name = contains(local.lambda_domains_with_only_dynamodb_access, each.key) ? "${each.key}-runtime" : "dynamodb-access"
+
   tags = { Name = "${local.prefix}-${each.key}" }
 }
 
 resource "aws_iam_role_policy" "lambda_domain" {
-  for_each = local.lambda_domains
+  for_each = { for name, domain in local.lambda_domains : name => domain if !contains(local.lambda_domains_with_only_dynamodb_access, name) }
 
   name = "${each.key}-runtime"
   role = module.lambda_domain[each.key].role_id
@@ -346,22 +335,6 @@ resource "aws_iam_role_policy" "lambda_domain" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = concat(
-      length(local.lambda_domain_write_arns[each.key]) > 0 ? [
-        {
-          Sid      = "ReadWriteOwnTables"
-          Effect   = "Allow"
-          Action   = local.dynamodb_domain_write_actions
-          Resource = local.lambda_domain_write_arns[each.key]
-        },
-      ] : [],
-      length(local.lambda_domain_read_arns[each.key]) > 0 ? [
-        {
-          Sid      = "ReadSharedTables"
-          Effect   = "Allow"
-          Action   = local.dynamodb_domain_read_actions
-          Resource = local.lambda_domain_read_arns[each.key]
-        },
-      ] : [],
       length(local.lambda_domain_identity_lookup_arns[each.key]) > 0 ? [
         {
           Sid      = "LookUpIdentityTables"
@@ -415,4 +388,16 @@ resource "aws_iam_role_policy" "lambda_domain" {
       ] : [],
     )
   })
+
+  depends_on = [module.lambda_domain]
+}
+
+moved {
+  from = aws_iam_role_policy.lambda_domain["moderation"]
+  to   = module.lambda_domain["moderation"].aws_iam_role_policy.dynamodb_access[0]
+}
+
+moved {
+  from = aws_iam_role_policy.lambda_domain["admin"]
+  to   = module.lambda_domain["admin"].aws_iam_role_policy.dynamodb_access[0]
 }
