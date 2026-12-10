@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -19,6 +17,7 @@ vi.mock('../../hooks/useAuth', () => ({
 }));
 
 import UserManagement from './UserManagement';
+import { objectContaining } from '../../test/matchers';
 
 const makePaginatedUserList = (
   items: UserRead[] = makeUserList()
@@ -58,8 +57,8 @@ describe('UserManagement page', () => {
     await waitFor(() => {
       expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
         '/users/admin/users',
-        expect.objectContaining({
-          params: expect.objectContaining({ limit: 10 }),
+        objectContaining({
+          params: objectContaining({ limit: 10 }),
         })
       );
     });
@@ -90,8 +89,8 @@ describe('UserManagement page', () => {
     await waitFor(() =>
       expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
         '/users/admin/users',
-        expect.objectContaining({
-          params: expect.objectContaining({ search: 'bob' }),
+        objectContaining({
+          params: objectContaining({ search: 'bob' }),
         })
       )
     );
@@ -125,7 +124,7 @@ describe('UserManagement page', () => {
     await waitFor(() =>
       expect(vi.mocked(apiClient.put)).toHaveBeenCalledWith(
         `/users/admin/users/${makeAdminUserView().id}`,
-        expect.objectContaining({
+        objectContaining({
           username: 'adminuser',
           email: 'admin@example.com',
         })

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /**
  * Tests for partsApi.
  */
@@ -8,6 +7,7 @@ import { apiClient } from './client';
 import { partsApi } from './parts';
 import { mockCar, mockCategory, mockPart } from '../test/mocks/api';
 import type { PartCreate, PartUpdate } from '../types/Api';
+import { objectContaining } from '../test/matchers';
 
 describe('partsApi', () => {
   beforeEach(() => {
@@ -38,7 +38,7 @@ describe('partsApi', () => {
     });
 
     expect(apiClient.get).toHaveBeenCalledWith('/parts', {
-      params: expect.objectContaining({
+      params: objectContaining({
         cursor: 'cursor-1',
         limit: 50,
         search: 'intake',
@@ -74,7 +74,7 @@ describe('partsApi', () => {
     });
 
     expect(apiClient.get).toHaveBeenCalledWith('/parts/with-votes', {
-      params: expect.objectContaining({
+      params: objectContaining({
         category_ids: [mockCategory.id],
         car_ids: [mockCar.id],
         part_manufacturer_ids: ['pm-1'],
@@ -118,7 +118,7 @@ describe('partsApi', () => {
     });
 
     expect(apiClient.get).toHaveBeenCalledWith('/parts/filter-options', {
-      params: expect.objectContaining({
+      params: objectContaining({
         category_ids: [mockCategory.id],
         part_manufacturer_ids: ['pm-1'],
         car_ids: [mockCar.id],
@@ -140,7 +140,7 @@ describe('partsApi', () => {
     expect(apiClient.get).toHaveBeenCalledWith(
       `/parts/category/${mockCategory.id}`,
       {
-        params: expect.objectContaining({
+        params: objectContaining({
           filter_id: mockCategory.id,
           cursor: 'cursor-5',
           limit: 20,
@@ -157,7 +157,7 @@ describe('partsApi', () => {
     expect(apiClient.get).toHaveBeenCalledWith(
       `/parts/category/${mockCategory.id}`,
       {
-        params: expect.objectContaining({ filter_id: mockCategory.id }),
+        params: objectContaining({ filter_id: mockCategory.id }),
       }
     );
   });
@@ -219,7 +219,7 @@ describe('partsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/parts/${mockPart.id}/price-history`,
-      { params: expect.objectContaining({ window: '90d' }) }
+      { params: objectContaining({ window: '90d' }) }
     );
     expect(result.data).toEqual(summary);
     expect(Array.isArray(result.data)).toBe(false);
@@ -250,7 +250,7 @@ describe('partsApi', () => {
     expect(apiClient.get).toHaveBeenCalledWith(
       `/parts/${mockPart.id}/price-history`,
       {
-        params: expect.objectContaining({
+        params: objectContaining({
           window: '30d',
           retailer_id: 'r-2',
         }),
@@ -361,7 +361,7 @@ describe('partsApi', () => {
     );
 
     expect(apiClient.get).toHaveBeenCalledWith('/parts/check-url', {
-      params: expect.objectContaining({
+      params: objectContaining({
         product_url: 'https://retailer.example/abc',
       }),
     });

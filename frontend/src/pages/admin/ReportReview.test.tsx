@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +11,7 @@ import {
   waitFor,
 } from '../../test/utils/test-utils';
 import ReportReview from './ReportReview';
+import { objectContaining } from '../../test/matchers';
 
 describe('ReportReview page', () => {
   beforeEach(() => {
@@ -38,8 +37,8 @@ describe('ReportReview page', () => {
     await waitFor(() =>
       expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
         '/reports/admin/list-with-details',
-        expect.objectContaining({
-          params: expect.objectContaining({ status: 'pending' }),
+        objectContaining({
+          params: objectContaining({ status: 'pending' }),
         })
       )
     );
@@ -73,7 +72,7 @@ describe('ReportReview page', () => {
     await waitFor(() =>
       expect(vi.mocked(apiClient.put)).toHaveBeenCalledWith(
         expect.stringMatching(/^\/reports\/[^/]+$/),
-        expect.objectContaining({ status: 'resolved' })
+        objectContaining({ status: 'resolved' })
       )
     );
   });
@@ -99,7 +98,7 @@ describe('ReportReview page', () => {
     await waitFor(() =>
       expect(vi.mocked(apiClient.put)).toHaveBeenCalledWith(
         expect.stringMatching(/^\/reports\/[^/]+$/),
-        expect.objectContaining({ status: 'dismissed' })
+        objectContaining({ status: 'dismissed' })
       )
     );
   });

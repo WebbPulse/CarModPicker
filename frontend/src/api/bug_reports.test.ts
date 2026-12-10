@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /**
  * Tests for bugReportsApi.
  */
@@ -13,6 +12,7 @@ import type {
   BugReportWithDetails,
   PaginatedResponse,
 } from '../types/Api';
+import { objectContaining } from '../test/matchers';
 
 const makeBugReport = (
   overrides: Partial<BugReportRead> = {}
@@ -98,7 +98,7 @@ describe('bugReportsApi', () => {
     });
 
     expect(apiClient.get).toHaveBeenCalledWith('/bug-reports/admin/list', {
-      params: expect.objectContaining({
+      params: objectContaining({
         status: 'pending',
         priority: 'high',
         skip: 0,
@@ -131,7 +131,7 @@ describe('bugReportsApi', () => {
     expect(apiClient.get).toHaveBeenCalledWith(
       '/bug-reports/admin/list-with-details',
       {
-        params: expect.objectContaining({
+        params: objectContaining({
           status: 'resolved',
           skip: 0,
           limit: 20,

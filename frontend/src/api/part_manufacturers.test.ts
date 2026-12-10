@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /**
  * Tests for partManufacturersApi.
  */
@@ -12,6 +11,7 @@ import type {
   PartManufacturerResponse,
   PartManufacturerUpdate,
 } from '../types/Api';
+import { objectContaining } from '../test/matchers';
 
 const mockPartManufacturer: PartManufacturerResponse = {
   id: 'pm-1111-7111-8111-111111111111',
@@ -35,7 +35,7 @@ describe('partManufacturersApi', () => {
     await partManufacturersApi.getPartManufacturers();
 
     expect(apiClient.get).toHaveBeenCalledWith('/part-manufacturers/', {
-      params: expect.objectContaining({ active_only: true }),
+      params: objectContaining({ active_only: true }),
     });
   });
 
@@ -47,7 +47,7 @@ describe('partManufacturersApi', () => {
     await partManufacturersApi.getPartManufacturers(false);
 
     expect(apiClient.get).toHaveBeenCalledWith('/part-manufacturers/', {
-      params: expect.objectContaining({ active_only: false }),
+      params: objectContaining({ active_only: false }),
     });
   });
 
@@ -62,7 +62,7 @@ describe('partManufacturersApi', () => {
     });
 
     expect(apiClient.get).toHaveBeenCalledWith('/part-manufacturers/search', {
-      params: expect.objectContaining({
+      params: objectContaining({
         q: 'brembo',
         cursor: 'cursor-0',
         limit: 10,
@@ -78,7 +78,7 @@ describe('partManufacturersApi', () => {
     await partManufacturersApi.searchPartManufacturers('bilstein');
 
     expect(apiClient.get).toHaveBeenCalledWith('/part-manufacturers/search', {
-      params: expect.objectContaining({ q: 'bilstein' }),
+      params: objectContaining({ q: 'bilstein' }),
     });
   });
 
@@ -163,7 +163,7 @@ describe('partManufacturersApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/part-manufacturers/${mockPartManufacturer.id}/parts`,
-      { params: expect.objectContaining({ cursor: 'cursor-5', limit: 15 }) }
+      { params: objectContaining({ cursor: 'cursor-5', limit: 15 }) }
     );
   });
 
