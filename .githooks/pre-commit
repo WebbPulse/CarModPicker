@@ -8,9 +8,11 @@ staged_files_matching() {
 }
 
 re_stage() {
-  for f in "$@"; do
-    [ -f "$REPO_ROOT/$f" ] && git add "$REPO_ROOT/$f"
-  done
+  while IFS= read -r f; do
+    if [ -n "$f" ] && [ -f "$REPO_ROOT/$f" ]; then
+      git add "$REPO_ROOT/$f"
+    fi
+  done <<< "$1"
 }
 
 PY_FILES=$(staged_files_matching '^backend/.*\.pyi?$')
@@ -22,7 +24,7 @@ if [ -n "$PY_FILES" ]; then
     (cd "$REPO_ROOT" && echo "$FILTERED" | xargs black --config backend/pyproject.toml)
     echo "▶ isort (backend)"
     (cd "$REPO_ROOT/backend" && echo "$FILTERED" | sed 's|^backend/||' | xargs isort --settings-path .)
-    re_stage $FILTERED
+    re_stage "$FILTERED"
   fi
 fi
 
@@ -36,7 +38,7 @@ if [ -n "$TS_FILES" ]; then
   if [ -n "$TS_LINT" ]; then
     (cd "$REPO_ROOT/frontend" && echo "$TS_LINT" | sed 's|^frontend/||' | xargs npx eslint --fix --max-warnings=0 2>/dev/null || true)
   fi
-  re_stage $TS_FILES
+  re_stage "$TS_FILES"
 
   if [ -n "$TS_LINT" ]; then
     echo "▶ tsc --noEmit (frontend)"
