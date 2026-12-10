@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /**
  * Tests for buildListsApi.
  */
@@ -7,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from './client';
 import { buildListsApi } from './build_lists';
 import { mockBuildList, mockCar, mockUser } from '../test/mocks/api';
+import { objectContaining } from '../test/matchers';
 
 describe('buildListsApi', () => {
   beforeEach(() => {
@@ -84,7 +84,7 @@ describe('buildListsApi', () => {
     await buildListsApi.listBuildLists({ cursor: 'cursor-10', limit: 25 });
 
     expect(apiClient.get).toHaveBeenCalledWith('/build-lists', {
-      params: expect.objectContaining({
+      params: objectContaining({
         cursor: 'cursor-10',
         limit: 25,
       }),
@@ -113,7 +113,7 @@ describe('buildListsApi', () => {
     });
 
     expect(apiClient.get).toHaveBeenCalledWith('/build-lists/with-votes', {
-      params: expect.objectContaining({
+      params: objectContaining({
         car_id: mockCar.id,
         sort: 'votes',
         min_cost_cents: 100,

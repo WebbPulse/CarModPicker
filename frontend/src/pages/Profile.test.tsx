@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -23,6 +21,7 @@ vi.mock('../hooks/useAuth', () => ({
 vi.mock('../api/billing', () => billingMocks);
 
 import Profile from './Profile';
+import { objectContaining } from '../test/matchers';
 
 describe('Profile page', () => {
   beforeEach(() => {
@@ -83,8 +82,8 @@ describe('Profile page', () => {
       expect(vi.mocked(apiClient.post)).toHaveBeenCalledWith(
         expect.stringContaining('/images/upload'),
         expect.any(FormData),
-        expect.objectContaining({
-          headers: expect.objectContaining({
+        objectContaining({
+          headers: objectContaining({
             'Content-Type': 'multipart/form-data',
           }),
         })

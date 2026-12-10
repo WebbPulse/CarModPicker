@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -20,6 +18,7 @@ vi.mock('../hooks/useAuth', () => ({
 }));
 
 import Search from './Search';
+import { objectContaining } from '../test/matchers';
 
 const searchResults: SearchResults = {
   query: 'honda',
@@ -108,8 +107,8 @@ describe('Search page', () => {
     expect(screen.getByText('Parts (1+)')).toBeInTheDocument();
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
       '/search',
-      expect.objectContaining({
-        params: expect.objectContaining({ q: 'honda' }),
+      objectContaining({
+        params: objectContaining({ q: 'honda' }),
       })
     );
   });
@@ -137,8 +136,8 @@ describe('Search page', () => {
     expect(screen.getAllByText(mockBuildList.name)).toHaveLength(1);
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
       '/search',
-      expect.objectContaining({
-        params: expect.objectContaining({
+      objectContaining({
+        params: objectContaining({
           q: 'honda',
           parts_cursor: 'parts-cursor-1',
         }),

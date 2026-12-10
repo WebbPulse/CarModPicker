@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /**
  * Tests for reportsApi and the per entity report helpers.
  */
@@ -14,6 +13,7 @@ import type {
   ReportUpdate,
   ReportWithDetails,
 } from '../types/Api';
+import { objectContaining } from '../test/matchers';
 
 const makeReportRead = (overrides: Partial<ReportRead> = {}): ReportRead => ({
   id: '77777777-7777-7777-8777-777777777777',
@@ -118,7 +118,7 @@ describe('reportsApi (polymorphic)', () => {
     });
 
     expect(apiClient.get).toHaveBeenCalledWith('/reports/admin/list', {
-      params: expect.objectContaining({
+      params: objectContaining({
         entity_type: 'part',
         status: 'pending',
         skip: 0,
@@ -133,7 +133,7 @@ describe('reportsApi (polymorphic)', () => {
     await reportsApi.getReports({ entity_type: 'build_list' });
 
     expect(apiClient.get).toHaveBeenCalledWith('/reports/admin/list', {
-      params: expect.objectContaining({ entity_type: 'build_list' }),
+      params: objectContaining({ entity_type: 'build_list' }),
     });
   });
 
@@ -151,7 +151,7 @@ describe('reportsApi (polymorphic)', () => {
     expect(apiClient.get).toHaveBeenCalledWith(
       '/reports/admin/list-with-details',
       {
-        params: expect.objectContaining({
+        params: objectContaining({
           entity_type: 'part',
           skip: 0,
           limit: 20,
@@ -171,7 +171,7 @@ describe('reportsApi (polymorphic)', () => {
     expect(apiClient.get).toHaveBeenCalledWith(
       '/reports/admin/list-with-details',
       {
-        params: expect.objectContaining({ entity_type: 'build_list' }),
+        params: objectContaining({ entity_type: 'build_list' }),
       }
     );
   });
@@ -182,7 +182,7 @@ describe('reportsApi (polymorphic)', () => {
     await reportsApi.getMyReports({ status: 'pending', skip: 0, limit: 10 });
 
     expect(apiClient.get).toHaveBeenCalledWith('/reports/my-reports', {
-      params: expect.objectContaining({
+      params: objectContaining({
         status: 'pending',
         skip: 0,
         limit: 10,
@@ -278,7 +278,7 @@ describe('partReportsApi (legacy entity-scoped wrapper)', () => {
     await partReportsApi.getReports({ status: 'reviewed', limit: 5 });
 
     expect(apiClient.get).toHaveBeenCalledWith('/reports/admin/list', {
-      params: expect.objectContaining({
+      params: objectContaining({
         status: 'reviewed',
         limit: 5,
         entity_type: 'part',
