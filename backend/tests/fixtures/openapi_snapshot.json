@@ -10736,7 +10736,7 @@
     },
     "/api/part-price-alerts/unsubscribe": {
       "get": {
-        "description": "One-click unsubscribe via signed JWT (no auth dependency \u2014 token IS the auth).\n\nDecodes the token, requires ``purpose == 'price_alert_unsubscribe'``, looks\nup the alert by id, sets ``active=False``, and redirects the browser to the",
+        "description": "Unsubscribe from the email footer link; the signed token is the only auth.\n\nDeactivates the alert the token names and redirects the browser to the alerts page\nwith a success or error flag.\n\nArgs:\n    token: The signed unsubscribe token from the link.\n\nReturns:\n    A 302 to `/account/alerts` carrying the outcome.",
         "operationId": "unsubscribe_via_token_api_part_price_alerts_unsubscribe_get",
         "parameters": [
           {
@@ -10773,6 +10773,43 @@
           }
         },
         "summary": "Unsubscribe Via Token",
+        "tags": [
+          "part-price-alerts"
+        ]
+      },
+      "post": {
+        "description": "RFC 8058 one-click unsubscribe, POSTed by a mail client from `List-Unsubscribe`.\n\nThe client sends `List-Unsubscribe=One-Click` as its body, which carries nothing the\ntoken does not, so only the token is read.\n\nArgs:\n    token: The signed unsubscribe token from the header's URL.\n\nReturns:\n    204 when the alert was deactivated, 400 otherwise.",
+        "operationId": "unsubscribe_one_click_api_part_price_alerts_unsubscribe_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The alert is unsubscribed"
+          },
+          "400": {
+            "description": "The link is invalid or expired, or names no alert"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          }
+        },
+        "summary": "Unsubscribe One Click",
         "tags": [
           "part-price-alerts"
         ]
