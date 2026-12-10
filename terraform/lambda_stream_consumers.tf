@@ -175,7 +175,7 @@ module "lambda_stream_consumer" {
   timeout       = each.value.timeout
 
   code = {
-    image_uri = "${module.registry.repository_urls[each.value.image_repository]}:${var.bootstrap_image_tag}"
+    image_uri = "${module.registry.repository_urls[each.value.image_repository]}@${var.bootstrap_image_digests[each.value.image_repository]}"
   }
 
   environment_variables = local.lambda_stream_consumer_environment[each.key]
