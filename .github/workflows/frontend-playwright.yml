@@ -71,6 +71,9 @@ jobs:
           set -euo pipefail
           npm ci
 
+      - name: Type check the Playwright suite
+        run: npx --no-install tsc -p e2e/tsconfig.json
+
       - name: Install the Playwright browser
         run: npx --no-install playwright install --with-deps chromium
 
