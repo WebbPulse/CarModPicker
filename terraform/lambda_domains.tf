@@ -294,7 +294,7 @@ variable "bootstrap_image_digests" {
   }
 
   validation {
-    condition     = length(var.bootstrap_image_digests) == 0 || setsubtract(local.lambda_domain_names, keys(var.bootstrap_image_digests)) == toset([]) && setsubtract(keys(var.bootstrap_image_digests), local.lambda_domain_names) == toset([])
+    condition     = length(var.bootstrap_image_digests) == 0 || (length(setsubtract(local.lambda_domain_names, keys(var.bootstrap_image_digests))) == 0 && length(setsubtract(keys(var.bootstrap_image_digests), local.lambda_domain_names)) == 0)
     error_message = "bootstrap_image_digests must be empty, to bootstrap an account whose ECR repositories hold no images yet, or name exactly the domains in local.lambda_domain_names."
   }
 }
