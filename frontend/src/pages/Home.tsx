@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { BsTools } from 'react-icons/bs';
 import { FaFire, FaUsers } from 'react-icons/fa';
 import { GiCarWheel, GiRaceCar } from 'react-icons/gi';
@@ -27,9 +27,6 @@ export default function HomePage() {
     canonicalPath: '/',
   });
   const { user, isAuthenticated } = useAuth();
-  const [featuredBuildLists, setFeaturedBuildLists] = useState<
-    BuildListReadWithVotes[]
-  >([]);
 
   const fetchFeaturedBuildListsFn = useCallback(
     () =>
@@ -85,14 +82,13 @@ export default function HomePage() {
     fetchPartManufacturersCount,
   ]);
 
-  useEffect(() => {
-    if (featuredBuildListsData?.data) {
-      const sorted = [...featuredBuildListsData.data].sort(
+  const featuredBuildLists = useMemo<BuildListReadWithVotes[]>(
+    () =>
+      [...(featuredBuildListsData?.data ?? [])].sort(
         (a, b) => b.total_votes - a.total_votes
-      );
-      setFeaturedBuildLists(sorted);
-    }
-  }, [featuredBuildListsData]);
+      ),
+    [featuredBuildListsData]
+  );
 
   return (
     <div className="min-h-screen">

@@ -103,12 +103,17 @@ function UserManagement() {
     };
   }, [searchTerm]);
 
-  useEffect(() => {
+  const [pagedSearchTerm, setPagedSearchTerm] = useState(debouncedSearchTerm);
+
+  if (pagedSearchTerm !== debouncedSearchTerm) {
+    setPagedSearchTerm(debouncedSearchTerm);
     setCurrentPage(1);
     setPageCursors({});
-  }, [debouncedSearchTerm]);
+  }
 
   const pageCursor = currentPage > 1 ? pageCursors[currentPage] : undefined;
+
+  if (currentPage > 1 && pageCursor === undefined) setCurrentPage(1);
 
   const usersParams = useMemo(() => {
     const params: UsersPageParams = { limit: ADMIN_ITEMS_PER_PAGE };
@@ -116,10 +121,6 @@ function UserManagement() {
     if (debouncedSearchTerm) params.search = debouncedSearchTerm;
     return params;
   }, [pageCursor, debouncedSearchTerm]);
-
-  useEffect(() => {
-    if (currentPage > 1 && pageCursor === undefined) setCurrentPage(1);
-  }, [currentPage, pageCursor]);
 
   useEffect(() => {
     if (currentPage > 1 && pageCursor === undefined) return;

@@ -105,4 +105,37 @@ describe('BuildListsCatalog page', () => {
       expect(deeplinked).toBe(true);
     });
   });
+
+  it('applies search, page and sort from the URL without resetting the page', async () => {
+    render(
+      <MemoryRouter
+        initialEntries={['/build-lists?search=turbo&page=2&sort=price_asc']}
+      >
+        <BuildListsCatalog />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      const lastParams = vi
+        .mocked(apiClient.get)
+        .mock.calls.filter(([url]) =>
+          String(url).includes('/build-lists/with-votes')
+        )
+        .at(-1)?.[1]?.params;
+      expect(lastParams).toMatchObject({
+        search: 'turbo',
+        sort: 'price_asc',
+        skip: 12,
+      });
+    });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    const lastParams = vi
+      .mocked(apiClient.get)
+      .mock.calls.filter(([url]) =>
+        String(url).includes('/build-lists/with-votes')
+      )
+      .at(-1)?.[1]?.params;
+    expect(lastParams).toMatchObject({ search: 'turbo', skip: 12 });
+  });
 });

@@ -5,11 +5,7 @@ import useApiRequest from '../../hooks/UseApiRequest';
 import { useAuth } from '../../hooks/useAuth';
 import { buildListsApi } from '../../api/build_lists';
 import { buildLogsApi } from '../../api/build_logs';
-import type {
-  BuildListRead,
-  BuildLogPostRead,
-  BuildLogReadPaginated,
-} from '../../types/Api';
+import type { BuildLogPostRead, BuildLogReadPaginated } from '../../types/Api';
 
 import ImageUpload from '../../components/forms/ImageUpload';
 import PageHeader from '../../components/layout/PageHeader';
@@ -49,7 +45,6 @@ function ViewBuildLog() {
   const { buildListId } = useParams<{ buildListId: string }>();
   const { user: currentUser } = useAuth();
 
-  const [buildList, setBuildList] = useState<BuildListRead | null>(null);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [postToDelete, setPostToDelete] = useState<BuildLogPostRead | null>(
     null
@@ -87,14 +82,9 @@ function ViewBuildLog() {
       void fetchBuildLog(buildListId);
       void fetchBuildList(buildListId);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buildListId, currentPage]);
+  }, [buildListId, fetchBuildLog, fetchBuildList]);
 
-  useEffect(() => {
-    if (buildListData) {
-      setBuildList(buildListData);
-    }
-  }, [buildListData]);
+  const buildList = buildListData;
 
   const handleCreatePost = async () => {
     if (!buildListId || !newPostContent.trim()) return;
