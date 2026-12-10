@@ -12,9 +12,9 @@ from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 from uuid import UUID
 
-from webbpulse.events import batch_item_failures, event_records
+from webbpulse.events import batch_item_failures, event_records, record_id
 
-from app.common.db.dynamo.streams import stream_images, stream_sequence_number
+from app.common.db.dynamo.streams import stream_images
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +168,7 @@ def group_records_by_listing(
         if listing_id is None:
             continue
 
-        sequence_number = stream_sequence_number(record)
+        sequence_number = record_id(record)
 
         existing = grouped.get(listing_id)
         if existing is None:
@@ -176,7 +176,7 @@ def group_records_by_listing(
         elif drop.price_cents < existing[0].price_cents:
             grouped[listing_id] = (drop, existing[1])
 
-        if sequence_number is not None:
+        if sequence_number:
             grouped[listing_id][1].append(sequence_number)
     return grouped
 

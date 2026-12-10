@@ -10,10 +10,10 @@ import logging
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 from uuid import UUID
 
-from webbpulse.events import batch_item_failures, event_records
+from webbpulse.events import batch_item_failures, event_records, record_id
 
 from app.common.db.dynamo.repository import ItemNotFound
-from app.common.db.dynamo.streams import stream_images, stream_sequence_number
+from app.common.db.dynamo.streams import stream_images
 from app.common.db.dynamo.tombstones import is_tombstoned
 
 logger = logging.getLogger(__name__)
@@ -55,8 +55,8 @@ def group_records_by_part(records: Iterable[Mapping[str, Any]]) -> Dict[UUID, Li
         part_id = part_id_from_record(record)
         if part_id is None:
             continue
-        sequence_number = stream_sequence_number(record)
-        if sequence_number is None:
+        sequence_number = record_id(record)
+        if not sequence_number:
             grouped.setdefault(part_id, [])
             continue
         grouped.setdefault(part_id, []).append(sequence_number)
