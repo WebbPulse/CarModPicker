@@ -12,7 +12,6 @@ import type {
   BuildListRead,
   CarGenerationRead,
   UserRead,
-  VoteSummary,
 } from '../../types/Api';
 
 import { Link } from 'react-router-dom';
@@ -68,13 +67,8 @@ function ViewBuildList() {
   const [isEditBuildListFormOpen, setIsEditBuildListFormOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] =
     useState<boolean>(false);
-  const [associatedCar, setAssociatedCar] = useState<CarGenerationRead | null>(
-    null
-  );
-  const [buildListOwner, setBuildListOwner] = useState<UserRead | null>(null);
   const [partsRefreshTrigger, setPartsRefreshTrigger] = useState<number>(0);
   const [isCreatePartFormOpen, setIsCreatePartFormOpen] = useState(false);
-  const [voteSummary, setVoteSummary] = useState<VoteSummary | null>(null);
   const [buildListParts, setBuildListParts] = useState<
     BuildListPartReadWithPart[]
   >([]);
@@ -146,6 +140,10 @@ function ViewBuildList() {
     setError: setCopyBuildListError,
   } = useApiRequest(copyBuildListRequestFn);
 
+  const associatedCar = carData;
+  const buildListOwner = userData;
+  const voteSummary = voteSummaryData;
+
   useEffect(() => {
     if (buildListId) {
       void fetchBuildList(buildListId);
@@ -159,12 +157,6 @@ function ViewBuildList() {
   }, [buildList?.car_id, fetchCar]);
 
   useEffect(() => {
-    if (carData) {
-      setAssociatedCar(carData);
-    }
-  }, [carData]);
-
-  useEffect(() => {
     if (buildList?.user_id) {
       void fetchUser(buildList.user_id);
     }
@@ -176,12 +168,6 @@ function ViewBuildList() {
     }
   }, [buildListId, fetchVoteSummary]);
 
-  useEffect(() => {
-    if (voteSummaryData) {
-      setVoteSummary(voteSummaryData);
-    }
-  }, [voteSummaryData]);
-
   const handleVoteUpdate = (
     _entityId: string,
 
@@ -191,12 +177,6 @@ function ViewBuildList() {
       void fetchVoteSummary(buildListId);
     }
   };
-
-  useEffect(() => {
-    if (userData) {
-      setBuildListOwner(userData);
-    }
-  }, [userData]);
 
   const handleBuildListUpdated = () => {
     if (buildListId) {

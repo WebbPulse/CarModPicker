@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router-dom';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { useContainerWidth } from '../../hooks/useContainerWidth';
@@ -443,32 +450,57 @@ function PartList({
     [localCarsById, carsById]
   );
 
-  useEffect(() => {
+  const [displayedRequestKey, setDisplayedRequestKey] =
+    useState(fetchRequestKey);
+  const [displayedResponse, setDisplayedResponse] =
+    useState<typeof paginatedResponse>(null);
+
+  if (displayedRequestKey !== fetchRequestKey) {
+    setDisplayedRequestKey(fetchRequestKey);
+    const cached = providedData ? null : getCachedData(cacheKey);
+    if (cached) {
+      setDisplayData(cached.data);
+      setDisplayPagination(cached.pagination);
+    }
+  }
+
+  if (paginatedResponse?.items && displayedResponse !== paginatedResponse) {
+    setDisplayedResponse(paginatedResponse);
+    setDisplayData(paginatedResponse.items);
+    setDisplayPagination({
+      has_next: paginatedResponse.has_next,
+      next_cursor: paginatedResponse.next_cursor,
+    });
+  }
+
+  const loadParts = useEffectEvent(() => {
     if (!providedData) {
-      const cached = getCachedData(cacheKey);
-      if (cached) {
-        setDisplayData(cached.data);
-        setDisplayPagination(cached.pagination);
-      }
       void fetchParts(effectiveParams);
     }
-  }, [fetchRequestKey]); // eslint-disable-line react-hooks/exhaustive-deps -- intentionally only refetch when request key changes; effectiveParams/cacheKey used inside
+  });
 
   useEffect(() => {
-    if (paginatedResponse?.items) {
-      const pagination: CursorPageInfo = {
-        has_next: paginatedResponse.has_next,
-        next_cursor: paginatedResponse.next_cursor,
-      };
-      setDisplayData(paginatedResponse.items);
-      setDisplayPagination(pagination);
+    loadParts();
+  }, [fetchRequestKey]);
+
+  const cacheResponse = useEffectEvent(
+    (response: NonNullable<typeof paginatedResponse>) => {
       partsCache.set(cacheKey, {
-        data: paginatedResponse.items,
-        pagination,
+        data: response.items,
+        pagination: {
+          has_next: response.has_next,
+          next_cursor: response.next_cursor,
+        },
         timestamp: Date.now(),
       });
     }
-  }, [paginatedResponse, cacheKey]);
+  );
+
+  useEffect(() => {
+    if (paginatedResponse?.items) {
+      cacheResponse(paginatedResponse);
+    }
+  }, [paginatedResponse]);
 
   const prevPaginationRef = useRef<CursorPageInfo | null>(null);
 

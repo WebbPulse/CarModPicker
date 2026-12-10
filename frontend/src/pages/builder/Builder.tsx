@@ -64,11 +64,13 @@ function Builder() {
   const buildLists = buildListsResponse?.data || [];
   const totalBuildLists = buildListsResponse?.pagination?.total_items ?? 0;
 
-  useEffect(() => {
-    if (buildListsResponse) {
-      setTotalItems(totalBuildLists + 1);
-    }
-  }, [buildListsResponse, totalBuildLists]);
+  const [countedResponse, setCountedResponse] =
+    useState<typeof buildListsResponse>(null);
+
+  if (buildListsResponse && countedResponse !== buildListsResponse) {
+    setCountedResponse(buildListsResponse);
+    setTotalItems(totalBuildLists + 1);
+  }
 
   useEffect(() => {
     if (user) {

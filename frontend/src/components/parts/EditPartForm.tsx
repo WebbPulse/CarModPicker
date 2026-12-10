@@ -7,9 +7,6 @@ import { partManufacturersApi } from '../../api/part_manufacturers';
 import { partsApi } from '../../api/parts';
 import type {
   PartManufacturerCreate,
-  PartManufacturerResponse,
-  CarGenerationRead,
-  CategoryResponse,
   PartRead,
   PartUpdate,
 } from '../../types/Api';
@@ -44,31 +41,56 @@ const fetchCarsRequestFn = () =>
 const fetchPartManufacturersRequestFn = () =>
   partManufacturersApi.getPartManufacturers(true);
 
+/**
+ * Builds the editable form fields from a part.
+ *
+ * @param part - The part being edited.
+ * @returns The initial form values.
+ */
+function formDataFromPart(part: EditPartFormProps['part']) {
+  return {
+    name: part.name ?? '',
+    part_number: part.part_number ?? '',
+    part_manufacturer_id: part.part_manufacturer_id ?? null,
+    description: part.description ?? '',
+    category_id: part.category_id ?? '',
+    car_ids: [...(part.car_ids ?? [])],
+    is_universal: part.is_universal ?? false,
+  };
+}
+
 /** Edits an existing part's details, fitment, and images. */
 function EditPartForm({ part, onPartUpdated, onCancel }: EditPartFormProps) {
-  const [formData, setFormData] = useState({
-    name: '',
-    part_number: '',
-    part_manufacturer_id: null as string | null,
-    description: '',
-    category_id: '',
-    car_ids: [] as string[],
-    is_universal: false,
-  });
+  const [formData, setFormData] = useState(() => formDataFromPart(part));
   const [imageFileKey, setImageFileKey] = useState<string | null>(null);
   const [imageChanged, setImageChanged] = useState(false);
+  const [formPart, setFormPart] = useState(part);
+  if (formPart !== part) {
+    setFormPart(part);
+    setFormData(formDataFromPart(part));
+    setImageFileKey(null);
+    setImageChanged(false);
+  }
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [categories, setCategories] = useState<CategoryResponse[]>([]);
-  const [isLoadingCategories, setIsLoadingCategories] = useState(true);
-  const [cars, setCars] = useState<CarGenerationRead[]>([]);
-  const [isLoadingCars, setIsLoadingCars] = useState(true);
-  const [part_manufacturers, setPartManufacturers] = useState<
-    PartManufacturerResponse[]
-  >([]);
-  const [isLoadingPartManufacturers, setIsLoadingPartManufacturers] =
-    useState(true);
   const [pendingPartManufacturerName, setPendingPartManufacturerName] =
     useState<string | null>(null);
+  const { data: carsData, executeRequest: fetchCars } =
+    useApiRequest(fetchCarsRequestFn);
+  const { data: categoriesData, executeRequest: fetchCategories } =
+    useApiRequest(fetchCategoriesRequestFn);
+  const {
+    data: part_manufacturersData,
+    executeRequest: fetchPartManufacturers,
+  } = useApiRequest(fetchPartManufacturersRequestFn);
+  const cars = useMemo(() => carsData ?? [], [carsData]);
+  const isLoadingCars = carsData === null;
+  const categories = useMemo(() => categoriesData ?? [], [categoriesData]);
+  const isLoadingCategories = categoriesData === null;
+  const part_manufacturers = useMemo(
+    () => part_manufacturersData ?? [],
+    [part_manufacturersData]
+  );
+  const isLoadingPartManufacturers = part_manufacturersData === null;
 
   const {
     isLoading,
@@ -76,62 +98,11 @@ function EditPartForm({ part, onPartUpdated, onCancel }: EditPartFormProps) {
     executeRequest: updatePart,
   } = useApiRequest(updatePartRequestFn);
 
-  const { data: categoriesData, executeRequest: fetchCategories } =
-    useApiRequest(fetchCategoriesRequestFn);
-
-  const { data: carsData, executeRequest: fetchCars } =
-    useApiRequest(fetchCarsRequestFn);
-  const {
-    data: part_manufacturersData,
-    executeRequest: fetchPartManufacturers,
-  } = useApiRequest(fetchPartManufacturersRequestFn);
-
   useEffect(() => {
     void fetchCategories();
     void fetchCars();
     void fetchPartManufacturers();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (categoriesData && Array.isArray(categoriesData)) {
-      setCategories(categoriesData);
-      setIsLoadingCategories(false);
-    }
-  }, [categoriesData]);
-
-  useEffect(() => {
-    if (carsData && Array.isArray(carsData)) {
-      setCars(carsData);
-      setIsLoadingCars(false);
-    }
-  }, [carsData]);
-
-  useEffect(() => {
-    if (part_manufacturersData && Array.isArray(part_manufacturersData)) {
-      setPartManufacturers(part_manufacturersData);
-      setIsLoadingPartManufacturers(false);
-    }
-  }, [part_manufacturersData]);
-
-  useEffect(() => {
-    try {
-      const carIds = part.car_ids ?? [];
-      setFormData({
-        name: part.name ?? '',
-        part_number: part.part_number ?? '',
-        part_manufacturer_id: part.part_manufacturer_id ?? null,
-        description: part.description ?? '',
-        category_id: part.category_id ?? '',
-        car_ids: [...carIds],
-        is_universal: part.is_universal ?? false,
-      });
-      setImageFileKey(null);
-      setImageChanged(false);
-    } catch {
-      setValidationError('Failed to load part data. Please refresh the page.');
-    }
-  }, [part]);
+  }, [fetchCars, fetchCategories, fetchPartManufacturers]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;

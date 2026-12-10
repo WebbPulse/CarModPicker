@@ -167,7 +167,12 @@ function Search() {
     return () => clearTimeout(timer);
   }, [searchTerm, setSearchParams]);
 
-  useEffect(() => {
+  const [syncedQuery, setSyncedQuery] = useState<string | null>(null);
+  const [appliedResults, setAppliedResults] =
+    useState<typeof searchResults>(null);
+
+  if (syncedQuery !== queryFromUrl) {
+    setSyncedQuery(queryFromUrl);
     setCurrentQuery(queryFromUrl);
     setResults(emptySearchState());
     setLoadMoreError(null);
@@ -175,15 +180,23 @@ function Search() {
       setSearchTerm((prev) =>
         prev.trim() === queryFromUrl ? prev : queryFromUrl
       );
+    }
+  }
+
+  if (
+    searchResults &&
+    searchResults !== appliedResults &&
+    searchResults.query === currentQuery
+  ) {
+    setAppliedResults(searchResults);
+    setResults(searchStateFromResults(searchResults));
+  }
+
+  useEffect(() => {
+    if (queryFromUrl) {
       void performSearch({ q: queryFromUrl, limit: SEARCH_RESULTS_LIMIT });
     }
   }, [queryFromUrl, performSearch]);
-
-  useEffect(() => {
-    if (searchResults && searchResults.query === currentQuery) {
-      setResults(searchStateFromResults(searchResults));
-    }
-  }, [searchResults, currentQuery]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {

@@ -52,16 +52,22 @@ def no_child_scans(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def queried_indexes(monkeypatch: pytest.MonkeyPatch) -> Iterator[List[str | None]]:
-    """Record the index of every build lists Query the request issues."""
+    """Record the index of every build lists Query, one page or a full walk, the request issues."""
     seen: List[str | None] = []
-    original = BuildListRepository.query
 
-    def spy(self: BuildListRepository, index: str | None, key_value: Any, **kwargs: Any) -> Any:
-        """Note the index, then run the real Query."""
-        seen.append(index)
-        return original(self, index, key_value, **kwargs)
+    def spying(name: str) -> Any:
+        """Wrap one of the repository's Query methods so each call notes its index first."""
+        original = getattr(BuildListRepository, name)
 
-    monkeypatch.setattr(BuildListRepository, "query", spy)
+        def spy(self: BuildListRepository, index: str | None, key_value: Any, **kwargs: Any) -> Any:
+            """Note the index, then run the real Query."""
+            seen.append(index)
+            return original(self, index, key_value, **kwargs)
+
+        return spy
+
+    for name in ("query", "query_all"):
+        monkeypatch.setattr(BuildListRepository, name, spying(name))
     yield seen
 
 

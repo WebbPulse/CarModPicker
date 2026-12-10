@@ -58,7 +58,6 @@ function ReportReview() {
   const [selectedReport, setSelectedReport] =
     useState<ReportWithDetails | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
-  const [pendingCount, setPendingCount] = useState<number>(0);
 
   const {
     data: reportsData,
@@ -92,9 +91,15 @@ function ReportReview() {
     }
   }, [user, navigate]);
 
-  useEffect(() => {
+  /**
+   * Shows the first page of reports for a status filter.
+   *
+   * @param status - The status to filter by, or 'all'.
+   */
+  const selectStatus = (status: string) => {
+    setSelectedStatus(status);
     setCurrentPage(1);
-  }, [selectedStatus]);
+  };
 
   useEffect(() => {
     void fetchReports({
@@ -105,19 +110,8 @@ function ReportReview() {
     void fetchPendingCount();
   }, [fetchReports, fetchPendingCount, selectedStatus, currentPage]);
 
-  useEffect(() => {
-    if (
-      countData &&
-      typeof countData === 'object' &&
-      'pagination' in countData &&
-      countData.pagination &&
-      typeof countData.pagination === 'object' &&
-      'total_items' in countData.pagination &&
-      typeof countData.pagination.total_items === 'number'
-    ) {
-      setPendingCount(countData.pagination.total_items);
-    }
-  }, [countData]);
+  const totalPending = countData?.pagination?.total_items;
+  const pendingCount = typeof totalPending === 'number' ? totalPending : 0;
 
   if (!user) {
     return (
@@ -211,19 +205,19 @@ function ReportReview() {
         <div className="flex flex-wrap gap-2">
           <Button
             variant={selectedStatus === 'pending' ? 'default' : 'secondary'}
-            onClick={() => setSelectedStatus('pending')}
+            onClick={() => selectStatus('pending')}
           >
             Pending ({pendingCount})
           </Button>
           <Button
             variant={selectedStatus === 'resolved' ? 'default' : 'secondary'}
-            onClick={() => setSelectedStatus('resolved')}
+            onClick={() => selectStatus('resolved')}
           >
             Resolved
           </Button>
           <Button
             variant={selectedStatus === 'dismissed' ? 'default' : 'secondary'}
-            onClick={() => setSelectedStatus('dismissed')}
+            onClick={() => selectStatus('dismissed')}
           >
             Dismissed
           </Button>

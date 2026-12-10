@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { bugReportsApi } from '../api/bug_reports';
 import type { BugReportCreate } from '../types/Api';
@@ -106,29 +106,19 @@ const detectDeviceInfo = (): string => {
  */
 function BugReport() {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState<BugReportCreate>({
+  const [formData, setFormData] = useState<BugReportCreate>(() => ({
     title: '',
     description: '',
     steps_to_reproduce: '',
     expected_behavior: '',
     actual_behavior: '',
-    browser_info: '',
-    device_info: '',
+    browser_info: detectBrowserInfo(),
+    device_info: detectDeviceInfo(),
     screenshot_url: '',
-  });
+  }));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-
-  useEffect(() => {
-    const browserInfo = detectBrowserInfo();
-    const deviceInfo = detectDeviceInfo();
-    setFormData((prev) => ({
-      ...prev,
-      browser_info: browserInfo,
-      device_info: deviceInfo,
-    }));
-  }, []);
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>

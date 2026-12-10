@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthCard from '../components/auth/AuthCard';
 import AuthRedirectLink from '../components/auth/AuthRedirectLink';
@@ -22,6 +22,22 @@ import type { UserRead, UserUpdate } from '../types/Api';
 import { isPremium } from '../utils/subscription';
 
 /**
+ * Builds the editable social link fields from a user.
+ *
+ * @param user - The signed in user, or null before one loads.
+ * @returns Each social link, empty where the user has none.
+ */
+function socialLinksFromUser(user: UserRead | null) {
+  return {
+    instagram_url: user?.instagram_url ?? '',
+    facebook_url: user?.facebook_url ?? '',
+    reddit_url: user?.reddit_url ?? '',
+    youtube_url: user?.youtube_url ?? '',
+    tiktok_url: user?.tiktok_url ?? '',
+  };
+}
+
+/**
  * The signed in user's own profile, with inline editing for their details,
  * avatar, and social links, plus access to security settings and, for
  * subscribers, the billing portal.
@@ -38,33 +54,17 @@ function Profile() {
     type: 'success' | 'error' | 'info';
     message: string;
   } | null>(null);
-  const [socialLinks, setSocialLinks] = useState<{
-    instagram_url: string;
-    facebook_url: string;
-    reddit_url: string;
-    youtube_url: string;
-    tiktok_url: string;
-  }>({
-    instagram_url: '',
-    facebook_url: '',
-    reddit_url: '',
-    youtube_url: '',
-    tiktok_url: '',
-  });
+  const [socialLinks, setSocialLinks] = useState(() =>
+    socialLinksFromUser(user)
+  );
+  const [formUser, setFormUser] = useState(user);
 
-  useEffect(() => {
-    if (user) {
-      setImageFileKey(null);
-      setImageChanged(false);
-      setSocialLinks({
-        instagram_url: user.instagram_url ?? '',
-        facebook_url: user.facebook_url ?? '',
-        reddit_url: user.reddit_url ?? '',
-        youtube_url: user.youtube_url ?? '',
-        tiktok_url: user.tiktok_url ?? '',
-      });
-    }
-  }, [user]);
+  if (user && formUser !== user) {
+    setFormUser(user);
+    setImageFileKey(null);
+    setImageChanged(false);
+    setSocialLinks(socialLinksFromUser(user));
+  }
 
   const updateUserRequestFn = (payload: { userId: string; data: UserUpdate }) =>
     apiClient.put<UserRead>(`/users/${payload.userId}`, payload.data);

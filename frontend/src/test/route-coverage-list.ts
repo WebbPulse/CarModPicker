@@ -57,9 +57,6 @@ export const ALL_ROUTES: ReadonlyArray<CoverageRoute> = [
   { path: '/admin/reports', group: 'admin' },
   { path: '/admin/bug-reports', group: 'admin' },
   { path: '/admin/users', group: 'admin' },
-  { path: '/admin/crawler', group: 'admin' },
   { path: '/admin/system', group: 'admin' },
   { path: '/admin/statistics', group: 'admin' },
-  { path: '/admin/parts-curation', group: 'admin' },
-  { path: '/admin/extraction-health', group: 'admin' },
 ] as const;

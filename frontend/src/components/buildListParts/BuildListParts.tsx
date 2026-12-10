@@ -130,11 +130,13 @@ const BuildListParts: React.FC<BuildListPartsProps> = ({
     BuildListPartReadWithPart[] | null
   >(null);
 
-  useEffect(() => {
-    if (buildListParts) {
-      setLocalBuildListParts(buildListParts);
-    }
-  }, [buildListParts]);
+  const [syncedBuildListParts, setSyncedBuildListParts] =
+    useState<typeof buildListParts>(null);
+
+  if (buildListParts && buildListParts !== syncedBuildListParts) {
+    setSyncedBuildListParts(buildListParts);
+    setLocalBuildListParts(buildListParts);
+  }
 
   useEffect(() => {
     if (localBuildListParts && onPartsChange) {

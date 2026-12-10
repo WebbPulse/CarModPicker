@@ -61,23 +61,8 @@ function AdminDashboard() {
       path: '/admin/bug-reports',
     },
     {
-      title: 'Crawler & Jobs',
-      description:
-        'Run crawlers, manage archives, schedule, and background jobs',
-      icon: '🕷️',
-      path: '/admin/crawler',
-    },
-    {
-      title: 'Parts Curation',
-      description:
-        'Inspect canonical link groups, promote/unlink duplicates, and rescan the catalog',
-      icon: '🔗',
-      path: '/admin/parts-curation',
-    },
-    {
       title: 'System & Database',
-      description:
-        'Migrations, data initialization, and destructive operations',
+      description: 'Data initialization and destructive operations',
       icon: '⚙️',
       path: '/admin/system',
     },
@@ -86,13 +71,6 @@ function AdminDashboard() {
       description: 'Entity counts, storage usage, and catalog breakdowns',
       icon: '📊',
       path: '/admin/statistics',
-    },
-    {
-      title: 'Extraction Health',
-      description:
-        'Adapter compliance, per-tier coverage, and 7d failure rates',
-      icon: '🩺',
-      path: '/admin/extraction-health',
     },
   ];
 

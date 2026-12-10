@@ -66,7 +66,6 @@ function BugReportReview() {
     useState<BugReportWithDetails | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
   const [priority, setPriority] = useState<string>('medium');
-  const [pendingCount, setPendingCount] = useState<number>(0);
 
   const {
     data: bugReportsData,
@@ -101,9 +100,25 @@ function BugReportReview() {
     }
   }, [user, navigate]);
 
-  useEffect(() => {
+  /**
+   * Shows the first page of reports for a status filter.
+   *
+   * @param status - The status to filter by, or 'all'.
+   */
+  const selectStatus = (status: string) => {
+    setSelectedStatus(status);
     setCurrentPage(1);
-  }, [selectedStatus, selectedPriority]);
+  };
+
+  /**
+   * Shows the first page of reports for a priority filter.
+   *
+   * @param priority - The priority to filter by, or 'all'.
+   */
+  const selectPriority = (priority: string) => {
+    setSelectedPriority(priority);
+    setCurrentPage(1);
+  };
 
   useEffect(() => {
     void fetchBugReports({
@@ -121,19 +136,8 @@ function BugReportReview() {
     currentPage,
   ]);
 
-  useEffect(() => {
-    if (
-      countData &&
-      typeof countData === 'object' &&
-      'pagination' in countData &&
-      countData.pagination &&
-      typeof countData.pagination === 'object' &&
-      'total_items' in countData.pagination &&
-      typeof countData.pagination.total_items === 'number'
-    ) {
-      setPendingCount(countData.pagination.total_items);
-    }
-  }, [countData]);
+  const totalPending = countData?.pagination?.total_items;
+  const pendingCount = typeof totalPending === 'number' ? totalPending : 0;
 
   if (!user) {
     return (
@@ -249,7 +253,7 @@ function BugReportReview() {
           <div className="flex flex-wrap gap-2">
             <Button
               variant={selectedStatus === 'pending' ? 'default' : 'secondary'}
-              onClick={() => setSelectedStatus('pending')}
+              onClick={() => selectStatus('pending')}
             >
               Pending ({pendingCount})
             </Button>
@@ -257,25 +261,25 @@ function BugReportReview() {
               variant={
                 selectedStatus === 'in_progress' ? 'default' : 'secondary'
               }
-              onClick={() => setSelectedStatus('in_progress')}
+              onClick={() => selectStatus('in_progress')}
             >
               In Progress
             </Button>
             <Button
               variant={selectedStatus === 'resolved' ? 'default' : 'secondary'}
-              onClick={() => setSelectedStatus('resolved')}
+              onClick={() => selectStatus('resolved')}
             >
               Resolved
             </Button>
             <Button
               variant={selectedStatus === 'dismissed' ? 'default' : 'secondary'}
-              onClick={() => setSelectedStatus('dismissed')}
+              onClick={() => selectStatus('dismissed')}
             >
               Dismissed
             </Button>
             <Button
               variant={selectedStatus === 'all' ? 'default' : 'secondary'}
-              onClick={() => setSelectedStatus('all')}
+              onClick={() => selectStatus('all')}
             >
               All
             </Button>
@@ -288,7 +292,7 @@ function BugReportReview() {
               <Button
                 key={p}
                 variant={selectedPriority === p ? 'default' : 'secondary'}
-                onClick={() => setSelectedPriority(p)}
+                onClick={() => selectPriority(p)}
               >
                 {p.charAt(0).toUpperCase() + p.slice(1)}
               </Button>

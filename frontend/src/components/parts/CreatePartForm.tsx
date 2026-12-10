@@ -1,19 +1,14 @@
 import { ApiError } from '@webbpulse/api-client';
 import { Link } from 'react-router-dom';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import useApiRequest from '../../hooks/UseApiRequest';
+import { useProductUrlDuplicateCheck } from '../../hooks/useProductUrlDuplicateCheck';
 import { carGenerationsApi } from '../../api/car_generations';
 import { categoriesApi } from '../../api/categories';
 import { apiClient } from '../../api/client';
 import { partManufacturersApi } from '../../api/part_manufacturers';
 import { partsApi } from '../../api/parts';
-import type {
-  PartManufacturerCreate,
-  PartManufacturerResponse,
-  CarGenerationRead,
-  CategoryResponse,
-  PartCreate,
-} from '../../types/Api';
+import type { PartManufacturerCreate, PartCreate } from '../../types/Api';
 
 import CarModelMultiSelect from '../cars/CarModelMultiSelect';
 import ImageUpload from '../forms/ImageUpload';
@@ -37,6 +32,9 @@ interface CreatePartFormProps {
 
 const createPartRequestFn = (partData: PartCreate) =>
   apiClient.post<PartCreate>('/parts/', partData);
+const fetchCategoriesRequestFn = () => categoriesApi.getCategories();
+const fetchPartManufacturersRequestFn = () =>
+  partManufacturersApi.getPartManufacturers(true);
 const fetchCarsRequestFn = () =>
   carGenerationsApi
     .listCars({ limit: LARGE_FETCH_LIMIT })
@@ -58,20 +56,35 @@ function CreatePartForm({ onPartCreated }: CreatePartFormProps) {
   });
   const [imageFileKey, setImageFileKey] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [duplicatePartId, setDuplicatePartId] = useState<string | null>(null);
-  const [isCheckingUrl, setIsCheckingUrl] = useState(false);
-  const [cars, setCars] = useState<CarGenerationRead[]>([]);
-  const [isLoadingCars, setIsLoadingCars] = useState(true);
-  const [categories, setCategories] = useState<CategoryResponse[]>([]);
-  const [isLoadingCategories, setIsLoadingCategories] = useState(true);
-  const [part_manufacturers, setPartManufacturers] = useState<
-    PartManufacturerResponse[]
-  >([]);
-  const [isLoadingPartManufacturers, setIsLoadingPartManufacturers] =
-    useState(true);
+  const [conflict, setConflict] = useState<{
+    url: string;
+    partId: string;
+  } | null>(null);
+  const urlCheck = useProductUrlDuplicateCheck(formData.product_url, true);
+  const duplicatePartId =
+    conflict?.url === formData.product_url.trim()
+      ? conflict.partId
+      : urlCheck.duplicatePartId;
+  const { isCheckingUrl } = urlCheck;
   const [pendingPartManufacturerName, setPendingPartManufacturerName] =
     useState<string | null>(null);
-  const urlCheckTimeoutRef = useRef<number | null>(null);
+  const { data: carsData, executeRequest: fetchCars } =
+    useApiRequest(fetchCarsRequestFn);
+  const { data: categoriesData, executeRequest: fetchCategories } =
+    useApiRequest(fetchCategoriesRequestFn);
+  const {
+    data: part_manufacturersData,
+    executeRequest: fetchPartManufacturers,
+  } = useApiRequest(fetchPartManufacturersRequestFn);
+  const cars = useMemo(() => carsData ?? [], [carsData]);
+  const isLoadingCars = carsData === null;
+  const categories = useMemo(() => categoriesData ?? [], [categoriesData]);
+  const isLoadingCategories = categoriesData === null;
+  const part_manufacturers = useMemo(
+    () => part_manufacturersData ?? [],
+    [part_manufacturersData]
+  );
+  const isLoadingPartManufacturers = part_manufacturersData === null;
 
   const categoryOptions: SearchableSelectOption[] = useMemo(() => {
     return categories
@@ -181,92 +194,11 @@ function CreatePartForm({ onPartCreated }: CreatePartFormProps) {
   const { isLoading, error } = useApiRequest(createPartRequestFn);
   const [isCreating, setIsCreating] = useState(false);
 
-  const { data: carsData, executeRequest: fetchCars } =
-    useApiRequest(fetchCarsRequestFn);
-  const fetchCategoriesRequestFn = () => categoriesApi.getCategories();
-  const { data: categoriesData, executeRequest: fetchCategories } =
-    useApiRequest(fetchCategoriesRequestFn);
-  const fetchPartManufacturersRequestFn = () =>
-    partManufacturersApi.getPartManufacturers(true);
-  const {
-    data: part_manufacturersData,
-    executeRequest: fetchPartManufacturers,
-  } = useApiRequest(fetchPartManufacturersRequestFn);
-
   useEffect(() => {
     void fetchCars();
     void fetchCategories();
     void fetchPartManufacturers();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (carsData && Array.isArray(carsData)) {
-      setCars(carsData);
-      setIsLoadingCars(false);
-    }
-  }, [carsData]);
-
-  useEffect(() => {
-    if (categoriesData && Array.isArray(categoriesData)) {
-      setCategories(categoriesData);
-      setIsLoadingCategories(false);
-    }
-  }, [categoriesData]);
-
-  useEffect(() => {
-    if (part_manufacturersData && Array.isArray(part_manufacturersData)) {
-      setPartManufacturers(part_manufacturersData);
-      setIsLoadingPartManufacturers(false);
-    }
-  }, [part_manufacturersData]);
-
-  useEffect(() => {
-    if (urlCheckTimeoutRef.current) {
-      clearTimeout(urlCheckTimeoutRef.current);
-    }
-
-    const url = formData.product_url.trim();
-
-    if (!url) {
-      setDuplicatePartId(null);
-      setIsCheckingUrl(false);
-      return;
-    }
-
-    const urlPattern = /^https?:\/\/.+/;
-    if (!urlPattern.test(url)) {
-      setDuplicatePartId(null);
-      setIsCheckingUrl(false);
-      return;
-    }
-
-    setIsCheckingUrl(true);
-    setDuplicatePartId(null);
-
-    urlCheckTimeoutRef.current = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const response = await partsApi.checkProductUrl(url);
-          if (response.data.existing_part_id) {
-            setDuplicatePartId(response.data.existing_part_id);
-          } else {
-            setDuplicatePartId(null);
-          }
-        } catch {
-          setDuplicatePartId(null);
-        } finally {
-          setIsCheckingUrl(false);
-        }
-      })();
-    }, 500);
-
-    return () => {
-      if (urlCheckTimeoutRef.current) {
-        clearTimeout(urlCheckTimeoutRef.current);
-      }
-    };
-  }, [formData.product_url]);
+  }, [fetchCars, fetchCategories, fetchPartManufacturers]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -342,7 +274,7 @@ function CreatePartForm({ onPartCreated }: CreatePartFormProps) {
     };
 
     setIsCreating(true);
-    setDuplicatePartId(null);
+    setConflict(null);
     setValidationError(null);
 
     try {
@@ -361,14 +293,20 @@ function CreatePartForm({ onPartCreated }: CreatePartFormProps) {
         ) {
           const existingPartId = getApiErrorDetails(err)?.['existing_part_id'];
           if (typeof existingPartId === 'string') {
-            setDuplicatePartId(existingPartId);
+            setConflict({
+              url: formData.product_url.trim(),
+              partId: existingPartId,
+            });
             setValidationError(null);
             return;
           }
           const message = getApiErrorMessage(err, '');
           const match = message.match(/Part ID: ([\w-]+)/);
           if (match && match[1]) {
-            setDuplicatePartId(match[1]);
+            setConflict({
+              url: formData.product_url.trim(),
+              partId: match[1],
+            });
             setValidationError(null);
             return;
           }
