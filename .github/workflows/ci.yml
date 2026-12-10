@@ -335,6 +335,14 @@ jobs:
       working-directories: terraform
       tooling-ref: 668bf4aa8351450b62b1b0b4f64efd6365db5958
 
+  dependency-pins:
+    name: Dependency pins
+    permissions:
+      contents: read
+    uses: WebbPulse/.github/.github/workflows/dependency-pins.yml@a08e34a9fb315c0f084743e5b2cb6bf1432fbc86 # v3.43.0
+    with:
+      tooling-ref: a08e34a9fb315c0f084743e5b2cb6bf1432fbc86
+
   all-checks-passed:
     name: all-checks-passed
     runs-on: ubuntu-latest
@@ -349,6 +357,7 @@ jobs:
       - scripts
       - workflow-lint
       - terraform-lint
+      - dependency-pins
     if: always()
     steps:
       - name: Fail unless every upstream job succeeded or was skipped
