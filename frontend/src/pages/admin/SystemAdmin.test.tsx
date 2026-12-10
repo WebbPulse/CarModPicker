@@ -41,12 +41,10 @@ describe('SystemAdmin page', () => {
       logout: vi.fn(),
       reloadUser: vi.fn(),
     });
-    vi.mocked(apiClient.get).mockResolvedValue({
-      data: { current_revision: 'abc123' },
-    });
+    vi.mocked(apiClient.get).mockResolvedValue({ data: {} });
   });
 
-  it('renders the page header and all major section headings for admin', async () => {
+  it('renders the page header and all major section headings for admin', () => {
     render(
       <BrowserRouter>
         <SystemAdmin />
@@ -61,17 +59,25 @@ describe('SystemAdmin page', () => {
       screen.getByRole('heading', { name: /global app settings/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: /database migrations/i })
-    ).toBeInTheDocument();
-    expect(
       screen.getByRole('heading', { name: /data initialization/i })
     ).toBeInTheDocument();
+  });
 
-    await waitFor(() =>
-      expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-        '/admin/db-ops/migrations/current'
-      )
+  it('offers no migration or crawler controls, whose backend routes are gone', () => {
+    render(
+      <BrowserRouter>
+        <SystemAdmin />
+      </BrowserRouter>
     );
+
+    expect(
+      screen.queryByRole('heading', { name: /database migrations/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /run migrations/i })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/crawler/i)).not.toBeInTheDocument();
+    expect(vi.mocked(apiClient.get)).not.toHaveBeenCalled();
   });
 
   it('toggles the premium-system kill switch via appSettingsApi.update', async () => {
@@ -101,40 +107,6 @@ describe('SystemAdmin page', () => {
       )
     );
     expect(mockSetAppSettings).toHaveBeenCalled();
-  });
-
-  it('runs database migrations when the "Run Migrations" button is clicked', async () => {
-    const user = userEvent.setup();
-    vi.mocked(apiClient.post).mockResolvedValueOnce({
-      data: {
-        success: true,
-        output: 'alembic: ok',
-        error: null,
-        current_revision: 'def456',
-      },
-    });
-
-    render(
-      <BrowserRouter>
-        <SystemAdmin />
-      </BrowserRouter>
-    );
-
-    const runMigrations = await screen.findByRole('button', {
-      name: /run migrations/i,
-    });
-    await user.click(runMigrations);
-
-    await waitFor(() =>
-      expect(vi.mocked(apiClient.post)).toHaveBeenCalledWith(
-        '/admin/db-ops/migrations/run'
-      )
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByText(/migrations completed successfully/i)
-      ).toBeInTheDocument()
-    );
   });
 
   it('initializes car generations from the Data Initialization section', async () => {
@@ -179,7 +151,7 @@ describe('SystemAdmin page', () => {
           },
         });
       }
-      return Promise.resolve({ data: { current_revision: 'abc123' } });
+      return Promise.resolve({ data: {} });
     });
 
     render(

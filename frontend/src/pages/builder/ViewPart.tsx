@@ -424,7 +424,7 @@ function ViewPart() {
             This record is hidden from public browsing. The canonical drives the
             surface page. Canonical:{' '}
             <Link
-              to={`/admin/parts-curation?part=${part.canonical_part_id}`}
+              to={`/parts/${part.canonical_part_id}`}
               className="underline hover:text-white font-mono"
             >
               {part.canonical_part_id}
