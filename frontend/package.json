@@ -15,7 +15,7 @@
     "build": "tsc -b && vite build",
     "postbuild": "node scripts/prerender.mjs",
     "prerender": "node scripts/prerender.mjs",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "format": "prettier --write \"src/**/*.{ts,tsx,json,css}\" \"*.{ts,tsx,json}\" \".prettierrc.json\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,json,css}\" \"*.{ts,tsx,json}\" \".prettierrc.json\"",
     "preview": "vite preview",
