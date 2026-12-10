@@ -43,6 +43,7 @@ def build_router(settings: "Settings") -> "APIRouter":
     this router publishes needs no amendment here.
     """
     from webbpulse.identity import build_dynamo_router
+    from webbpulse.identity.email import build_email_sender
 
     prefix = settings.dynamodb_table_prefix
     endpoint_url = settings.DYNAMODB_ENDPOINT_URL or None
@@ -158,18 +159,3 @@ def build_oauth_client_secrets(settings: "Settings") -> dict[str, str]:
 
 
 IDENTITY_ROUTER_VERSION = "1.0.0"
-
-
-def build_email_sender(identity_settings: Any) -> Any:
-    """The `EmailSender` for the email routes, or `None` when SES is absent.
-
-    `None` is a supported state: the package then declares no email route rather
-    than four that answer 503. The client is built here, never at import.
-    """
-    if not identity_settings.email_from:
-        return None
-
-    import boto3
-    from webbpulse.identity.email import SesV2EmailSender
-
-    return SesV2EmailSender.from_settings(identity_settings, boto3.client("sesv2"))

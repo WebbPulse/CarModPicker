@@ -13,10 +13,10 @@ from urllib.parse import quote
 from uuid import UUID
 
 from webbpulse.email_layout import Button, EmailLink, Heading, Paragraph, Strong
-from webbpulse.identity.email import EmailMessage
+from webbpulse.identity.email import EmailMessage, deliver
 
 from app.common.core.config import settings
-from app.common.email import deliver, render
+from app.common.email import email_sender, render
 
 SUBJECT_PREFIX: Final = "[CarModPicker] Price drop on"
 
@@ -142,4 +142,4 @@ def send_price_drop_alert_email(
         True when the provider accepted the message.
     """
     message = render_price_drop_alert(to=to_email, part=part, retailer=retailer, price_cents=price_cents, alert=alert)
-    return deliver(message, event="price_drop_alert")
+    return deliver(email_sender(), message, event="price_drop_alert")

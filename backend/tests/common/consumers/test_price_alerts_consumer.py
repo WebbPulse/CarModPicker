@@ -509,16 +509,17 @@ class TestAgainstTheRealSendPath:
     def enable_ses(monkeypatch: pytest.MonkeyPatch) -> FakeSesClient:
         """Install the product's capped sender over a fake SES client."""
         from webbpulse.email_cap import EmailSendCap
+        from webbpulse.identity.email import build_email_sender
 
         from app.common.core.config import settings
-        from app.common.email import EMAIL_CAP_POLICY, build_email_sender, reset_email_sender
+        from app.common.email import EMAIL_CAP_POLICY, reset_email_sender, sender_settings
 
         client = FakeSesClient()
         monkeypatch.setattr(settings, "EMAIL_ENABLED", True, raising=False)
         monkeypatch.setattr(settings, "EMAIL_FROM", "alerts@example.com", raising=False)
         monkeypatch.setattr(settings, "SECRET_KEY_SETTING", "test-signing-key-not-a-real-one")
         cap = EmailSendCap(EMAIL_CAP_POLICY, prefix=settings.dynamodb_table_prefix, region_name="us-east-1")
-        reset_email_sender(build_email_sender(client, cap))
+        reset_email_sender(build_email_sender(sender_settings(), client=client, cap=cap))
         return client
 
     def test_a_drop_reaches_ses_with_the_expected_request(self, monkeypatch: pytest.MonkeyPatch) -> None:
