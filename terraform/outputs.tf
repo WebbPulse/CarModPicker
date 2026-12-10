@@ -224,3 +224,8 @@ output "lambda_api_worker_routes" {
     error_message = "A source feeding more than one consumer must name the alias on every one of its routes."
   }
 }
+
+output "e2e_identity_route_keys" {
+  description = "JSON array of the METHOD /path route keys the staging access gate requires an identity access token on (null when the gate is off). Value for E2E_IDENTITY_ROUTE_KEYS on the staging GitHub Environment, which Platform publishes; an empty array means the gate enforces no route."
+  value       = length(module.staging_access_gate) == 0 ? null : jsonencode(module.staging_access_gate[0].identity_jwt_route_keys)
+}
