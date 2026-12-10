@@ -31,7 +31,7 @@ module "work_queue" {
   for_each = local.work_queues
 
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/sqs-queue"
-  version = "2.54.0"
+  version = "2.57.0"
 
   name = "${local.prefix}-${each.key}"
 
