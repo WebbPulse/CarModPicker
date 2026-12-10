@@ -1,11 +1,12 @@
-import React, { useCallback, useEffect, useState } from "react";
+import type React from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type {
   ApiResponse,
   PartRead,
   Retailer,
   ScrapedProductData,
-} from "../../types";
-import { getCanonicalImageUrl } from "../../utils/imageUrlUtils";
+} from '../../types';
+import { getCanonicalImageUrl } from '../../utils/imageUrlUtils';
 
 interface RecordPriceDialogProps {
   existingPart: PartRead;
@@ -39,7 +40,7 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
   sendMessage,
 }) => {
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const MAX_IMAGES_PER_GLOBAL_PART = 12;
   const [newImageUrls, setNewImageUrls] = useState<string[]>([]);
   const [selectedUrls, setSelectedUrls] = useState<string[]>([]);
@@ -55,10 +56,10 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
     const existingCanonicals = new Set(
       existing
         .filter(
-          (u): u is string => typeof u === "string" && u.startsWith("http"),
+          (u): u is string => typeof u === 'string' && u.startsWith('http')
         )
         .map(getCanonicalImageUrl)
-        .filter(Boolean),
+        .filter(Boolean)
     );
     const newUrls = scraped.filter((url) => {
       if (existing.includes(url)) return false;
@@ -73,7 +74,7 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
 
   const toggleImage = useCallback((url: string) => {
     setSelectedUrls((prev) =>
-      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url],
+      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
     );
   }, []);
 
@@ -81,16 +82,16 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
   const scrapedPriceFormatted =
     scrapedPriceCents != null
       ? `$${(scrapedPriceCents / 100).toFixed(2)}`
-      : "-";
+      : '-';
 
   /** Add the selected images, record the price, and open the part page. */
   const handleRecordPrice = async () => {
     if (!retailer || scrapedPriceCents == null || scrapedPriceCents < 0) {
-      setError("Unable to record price: retailer or price not available");
+      setError('Unable to record price: retailer or price not available');
       return;
     }
 
-    setError("");
+    setError('');
     setIsLoading(true);
 
     try {
@@ -100,12 +101,12 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
       if (selectedUrls.length > 0 && slotsLeft > 0) {
         const refsToAppend = selectedUrls.slice(0, slotsLeft);
         const appendRes = (await sendMessage({
-          action: "appendImagesToPart",
+          action: 'appendImagesToPart',
           partId: existingPart.id,
           fileKeys: refsToAppend,
         })) as ApiResponse<unknown>;
         if (!appendRes.success) {
-          console.warn("Append images failed:", appendRes.error);
+          console.warn('Append images failed:', appendRes.error);
         }
       }
 
@@ -123,29 +124,29 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
         listingData.product_url = scrapedData.product_url.trim();
       }
       const response = (await sendMessage({
-        action: "addPartListing",
+        action: 'addPartListing',
         listingData,
       })) as ApiResponse<unknown>;
 
       if (response.success) {
         chrome.storage.sync.get(
-          ["openPartAfterCreation", "openInNewTab", "apiUrl"],
+          ['openPartAfterCreation', 'openInNewTab', 'apiUrl'],
           (settings) => {
-            const shouldOpen = settings["openPartAfterCreation"] !== false;
-            const openInNewTab = settings["openInNewTab"] !== false;
+            const shouldOpen = settings['openPartAfterCreation'] !== false;
+            const openInNewTab = settings['openInNewTab'] !== false;
 
             if (shouldOpen) {
               const apiUrl =
-                (settings["apiUrl"] as string) ||
-                "https://api.carmodpicker.com/api";
-              let frontendUrl = "https://www.carmodpicker.com";
+                (settings['apiUrl'] as string) ||
+                'https://api.carmodpicker.com/api';
+              let frontendUrl = 'https://www.carmodpicker.com';
               if (
-                apiUrl.includes("localhost") ||
-                apiUrl.includes("127.0.0.1")
+                apiUrl.includes('localhost') ||
+                apiUrl.includes('127.0.0.1')
               ) {
-                frontendUrl = "http://localhost:4000";
-              } else if (apiUrl.includes("staging")) {
-                frontendUrl = "https://staging.carmodpicker.com";
+                frontendUrl = 'http://localhost:4000';
+              } else if (apiUrl.includes('staging')) {
+                frontendUrl = 'https://staging.carmodpicker.com';
               }
               const partUrl = `${frontendUrl}/parts/${existingPart.id}`;
               if (openInNewTab) {
@@ -157,18 +158,18 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
                     if (tabs[0]?.id) {
                       chrome.tabs.update(tabs[0].id, { url: partUrl });
                     }
-                  },
+                  }
                 );
               }
             }
-          },
+          }
         );
         onPriceRecorded();
       } else {
-        setError(response.error || "Failed to record price");
+        setError(response.error || 'Failed to record price');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to record price");
+      setError(err instanceof Error ? err.message : 'Failed to record price');
     } finally {
       setIsLoading(false);
     }
@@ -267,7 +268,7 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
                   <div
                     key={url}
                     className={`relative group ${
-                      selectedUrls.includes(url) ? "" : "opacity-40"
+                      selectedUrls.includes(url) ? '' : 'opacity-40'
                     }`}
                   >
                     <img
@@ -275,7 +276,7 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
                       alt=""
                       className="w-16 h-16 object-cover rounded border border-white/20"
                       onError={(e) => {
-                        e.currentTarget.style.display = "none";
+                        e.currentTarget.style.display = 'none';
                       }}
                     />
                     <button
@@ -283,13 +284,13 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
                       onClick={() => toggleImage(url)}
                       className={`absolute -top-1 -right-1 w-5 h-5 rounded-full bg-neutral-800 border border-white/30 flex items-center justify-center text-white text-sm hover:bg-red-600 transition-colors ${
                         selectedUrls.includes(url)
-                          ? "opacity-100"
-                          : "opacity-50 line-through"
+                          ? 'opacity-100'
+                          : 'opacity-50 line-through'
                       }`}
                       title={
                         selectedUrls.includes(url)
-                          ? "Exclude from adding"
-                          : "Include"
+                          ? 'Exclude from adding'
+                          : 'Include'
                       }
                     >
                       ×
@@ -315,7 +316,7 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
               className="flex-1 py-3 px-6 rounded-xl font-semibold bg-linear-to-r from-[#667eea] to-[#764ba2] text-white transition-all duration-300 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
               disabled={isLoading || !canRecordPrice}
             >
-              {isLoading ? "Recording..." : "Record Price"}
+              {isLoading ? 'Recording...' : 'Record Price'}
             </button>
           </div>
         </div>

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 
 const API_URLS = {
-  production: "https://api.carmodpicker.com/api",
-  staging: "https://api.staging.carmodpicker.com/api",
-  localhost: "http://localhost:8000/api",
+  production: 'https://api.carmodpicker.com/api',
+  staging: 'https://api.staging.carmodpicker.com/api',
+  localhost: 'http://localhost:8000/api',
 } as const;
 
 type ApiEnvironment = keyof typeof API_URLS;
@@ -13,64 +13,67 @@ type ApiEnvironment = keyof typeof API_URLS;
  * because the extension ships one artifact to the store. Defaults to identity
  * since row 13, and the checkbox stays as the lever for older installs.
  */
-type AuthMode = "legacy" | "identity";
+type AuthMode = 'legacy' | 'identity';
 
-const DEFAULT_AUTH_MODE: AuthMode = "identity";
+const DEFAULT_AUTH_MODE: AuthMode = 'identity';
 
 /** Settings page for the API environment, sign in mode and ingestion key. */
 function Options() {
-  const [environment, setEnvironment] = useState<ApiEnvironment>("production");
+  const [environment, setEnvironment] = useState<ApiEnvironment>('production');
   const [openPartAfterCreation, setOpenPartAfterCreation] = useState(true);
   const [openInNewTab, setOpenInNewTab] = useState(true);
-  const [apiKey, setApiKey] = useState("");
+  const [apiKey, setApiKey] = useState('');
   const [authMode, setAuthMode] = useState<AuthMode>(DEFAULT_AUTH_MODE);
   const [status, setStatus] = useState<{
     message: string;
-    type: "success" | "error";
+    type: 'success' | 'error';
   } | null>(null);
 
   useEffect(() => {
     chrome.storage.sync.get(
-      ["apiUrl", "openPartAfterCreation", "openInNewTab", "authMode"],
+      ['apiUrl', 'openPartAfterCreation', 'openInNewTab', 'authMode'],
       (result) => {
-        const apiUrl = result["apiUrl"];
-        if (apiUrl && typeof apiUrl === "string") {
+        const apiUrl = result['apiUrl'];
+        if (apiUrl && typeof apiUrl === 'string') {
           const env = getEnvironmentFromUrl(apiUrl);
           setEnvironment(env);
         }
-        if (result["openPartAfterCreation"] !== undefined) {
-          setOpenPartAfterCreation(result["openPartAfterCreation"] as boolean);
+        if (result['openPartAfterCreation'] !== undefined) {
+          setOpenPartAfterCreation(result['openPartAfterCreation'] as boolean);
         }
-        if (result["openInNewTab"] !== undefined) {
-          setOpenInNewTab(result["openInNewTab"] as boolean);
+        if (result['openInNewTab'] !== undefined) {
+          setOpenInNewTab(result['openInNewTab'] as boolean);
         }
-        setAuthMode(result["authMode"] === "legacy" ? "legacy" : "identity");
-      },
+        setAuthMode(result['authMode'] === 'legacy' ? 'legacy' : 'identity');
+      }
     );
 
-    chrome.storage.local.get(["apiKey"], (result) => {
-      const stored = result["apiKey"];
-      if (typeof stored === "string") {
+    chrome.storage.local.get(['apiKey'], (result) => {
+      const stored = result['apiKey'];
+      if (typeof stored === 'string') {
         setApiKey(stored);
       }
     });
   }, []);
 
-  /** Map a stored API URL back to the environment it belongs to. */
+  /**
+   * Map a stored API URL back to the environment it belongs to.
+   * @param apiUrl
+   */
   const getEnvironmentFromUrl = (apiUrl: string): ApiEnvironment => {
-    if (apiUrl.includes("localhost") || apiUrl.includes("127.0.0.1")) {
-      return "localhost";
+    if (apiUrl.includes('localhost') || apiUrl.includes('127.0.0.1')) {
+      return 'localhost';
     }
-    if (apiUrl.includes("staging")) {
-      return "staging";
+    if (apiUrl.includes('staging')) {
+      return 'staging';
     }
-    return "production";
+    return 'production';
   };
 
   /** Persist the settings, keeping the API key on this device only. */
   const handleSave = async () => {
     if (!environment || !API_URLS[environment]) {
-      setStatus({ message: "Invalid environment selected", type: "error" });
+      setStatus({ message: 'Invalid environment selected', type: 'error' });
       return;
     }
 
@@ -86,10 +89,10 @@ function Options() {
     if (trimmedApiKey) {
       await chrome.storage.local.set({ apiKey: trimmedApiKey });
     } else {
-      await chrome.storage.local.remove(["apiKey"]);
+      await chrome.storage.local.remove(['apiKey']);
     }
     setApiKey(trimmedApiKey);
-    setStatus({ message: "Settings saved successfully!", type: "success" });
+    setStatus({ message: 'Settings saved successfully!', type: 'success' });
 
     setTimeout(() => {
       setStatus(null);
@@ -154,9 +157,9 @@ function Options() {
                 <label className="flex items-center gap-3 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={authMode === "identity"}
+                    checked={authMode === 'identity'}
                     onChange={(e) =>
-                      setAuthMode(e.target.checked ? "identity" : "legacy")
+                      setAuthMode(e.target.checked ? 'identity' : 'legacy')
                     }
                     className="w-5 h-5 rounded border-white/20 bg-white/10 text-primary-500 focus:ring-2 focus:ring-primary-500/50 focus:ring-offset-2 focus:ring-offset-neutral-900 cursor-pointer"
                   />
@@ -193,9 +196,9 @@ function Options() {
               className="w-full px-5 py-4 rounded-2xl bg-linear-to-br from-white/10 to-white/5 border border-white/20 text-white text-sm transition-all duration-300 backdrop-blur-[15px] focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/15 focus:bg-linear-to-br focus:from-white/15 focus:to-white/8 focus:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed appearance-none cursor-pointer"
               style={{
                 backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='white' d='M6 9L1 4h10z'/%3E%3C/svg%3E")`,
-                backgroundRepeat: "no-repeat",
-                backgroundPosition: "right 1rem center",
-                paddingRight: "2.5rem",
+                backgroundRepeat: 'no-repeat',
+                backgroundPosition: 'right 1rem center',
+                paddingRight: '2.5rem',
               }}
             >
               <option value="production" className="bg-neutral-900 text-white">
@@ -246,9 +249,9 @@ function Options() {
           {status && (
             <div
               className={`p-3 rounded-xl text-sm ${
-                status.type === "success"
-                  ? "bg-green-500/20 border border-green-500/50 text-green-200"
-                  : "bg-red-500/20 border border-red-500/50 text-red-200"
+                status.type === 'success'
+                  ? 'bg-green-500/20 border border-green-500/50 text-green-200'
+                  : 'bg-red-500/20 border border-red-500/50 text-red-200'
               }`}
             >
               {status.message}

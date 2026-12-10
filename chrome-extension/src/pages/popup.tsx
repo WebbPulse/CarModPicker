@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import LoginScreen from "../components/popup/LoginScreen";
-import MainScreen from "../components/popup/MainScreen";
-import PartDialog from "../components/popup/PartDialog";
-import type { ScrapedProductData, User } from "../types";
+import { useEffect, useState } from 'react';
+import LoginScreen from '../components/popup/LoginScreen';
+import MainScreen from '../components/popup/MainScreen';
+import PartDialog from '../components/popup/PartDialog';
+import type { ScrapedProductData, User } from '../types';
 
 /** Extension popup: signs the user in, then pulls in the current page. */
 function Popup() {
@@ -14,7 +14,7 @@ function Popup() {
   );
   const [statusMessage, setStatusMessage] = useState<{
     message: string;
-    type: "info" | "success" | "error";
+    type: 'info' | 'success' | 'error';
   } | null>(null);
 
   useEffect(() => {
@@ -24,9 +24,9 @@ function Popup() {
   useEffect(() => {
     const body = document.body;
     if (showPartDialog) {
-      body.style.width = "800px";
+      body.style.width = '800px';
     } else {
-      body.style.width = "400px";
+      body.style.width = '400px';
     }
   }, [showPartDialog]);
 
@@ -34,7 +34,7 @@ function Popup() {
   const checkAuthStatus = async () => {
     try {
       const response = (await sendMessage({
-        action: "getCurrentUser",
+        action: 'getCurrentUser',
       })) as { success: boolean; data?: User };
 
       if (response.success && response.data) {
@@ -54,7 +54,7 @@ function Popup() {
   };
 
   const handleLogout = async () => {
-    await sendMessage({ action: "logout" });
+    await sendMessage({ action: 'logout' });
     setUser(null);
   };
 
@@ -66,11 +66,11 @@ function Popup() {
         currentWindow: true,
       });
       if (!tab?.id || !tab.url) {
-        showStatus("No active tab found", "error");
+        showStatus('No active tab found', 'error');
         return;
       }
 
-      showStatus("Analyzing page...", "info");
+      showStatus('Analyzing page...', 'info');
 
       let pageHtml: string;
       try {
@@ -79,10 +79,10 @@ function Popup() {
           func: () => document.documentElement.outerHTML,
         });
         const firstResult = results?.[0]?.result;
-        if (typeof firstResult !== "string" || !firstResult) {
+        if (typeof firstResult !== 'string' || !firstResult) {
           showStatus(
-            "Failed to capture page HTML. Try refreshing the page.",
-            "error"
+            'Failed to capture page HTML. Try refreshing the page.',
+            'error'
           );
           return;
         }
@@ -92,22 +92,22 @@ function Popup() {
           injectError instanceof Error
             ? injectError.message
             : String(injectError);
-        if (msg.includes("Cannot access") || msg.includes("restricted")) {
+        if (msg.includes('Cannot access') || msg.includes('restricted')) {
           showStatus(
             "Can't pull from this page. Try a product page on a regular website.",
-            "error"
+            'error'
           );
         } else {
           showStatus(
             `Failed to capture page: ${msg}. Try refreshing the page.`,
-            "error"
+            'error'
           );
         }
         return;
       }
 
       chrome.runtime.sendMessage(
-        { action: "scrapeAndParse", url: tab.url, html: pageHtml },
+        { action: 'scrapeAndParse', url: tab.url, html: pageHtml },
         (
           serverResponse:
             | {
@@ -121,8 +121,8 @@ function Popup() {
           if (!serverResponse?.success || !serverResponse.data) {
             showStatus(
               serverResponse?.error ||
-                "Server failed to parse page. Check your connection and try again.",
-              "error"
+                'Server failed to parse page. Check your connection and try again.',
+              'error'
             );
             return;
           }
@@ -133,17 +133,21 @@ function Popup() {
       );
     } catch (error) {
       showStatus(
-        "Error pulling from page: " +
-          (error instanceof Error ? error.message : "Unknown error"),
-        "error"
+        'Error pulling from page: ' +
+          (error instanceof Error ? error.message : 'Unknown error'),
+        'error'
       );
     }
   };
 
-  /** Show a status banner, clearing a success one after a few seconds. */
-  const showStatus = (message: string, type: "info" | "success" | "error") => {
+  /**
+   * Show a status banner, clearing a success one after a few seconds.
+   * @param message
+   * @param type
+   */
+  const showStatus = (message: string, type: 'info' | 'success' | 'error') => {
     setStatusMessage({ message, type });
-    if (type === "success") {
+    if (type === 'success') {
       setTimeout(() => {
         setStatusMessage(null);
       }, 3000);
@@ -153,7 +157,7 @@ function Popup() {
   const handlePartCreated = () => {
     setShowPartDialog(false);
     setScrapedData(null);
-    showStatus("Part created successfully!", "success");
+    showStatus('Part created successfully!', 'success');
   };
 
   type SendMessageParams = {
@@ -164,7 +168,10 @@ function Popup() {
     searchTerm?: string;
   };
 
-  /** Send one message to the service worker and resolve with its reply. */
+  /**
+   * Send one message to the service worker and resolve with its reply.
+   * @param message
+   */
   const sendMessage = (message: SendMessageParams): Promise<unknown> => {
     return new Promise((resolve, reject) => {
       chrome.runtime.sendMessage(message, (response: unknown) => {
@@ -186,8 +193,8 @@ function Popup() {
   }
 
   const containerClasses = showPartDialog
-    ? "w-full min-h-[600px] max-h-[600px] overflow-y-auto"
-    : "w-full overflow-y-auto";
+    ? 'w-full min-h-[600px] max-h-[600px] overflow-y-auto'
+    : 'w-full overflow-y-auto';
 
   return (
     <div className={containerClasses}>

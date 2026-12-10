@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import type { ApiResponse, User } from "../../types";
+import type React from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ApiResponse, User } from '../../types';
 
 interface LoginScreenProps {
   onLogin: (user: User) => void;
@@ -30,8 +31,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, sendMessage }) => {
     pollRef.current = window.setInterval(async () => {
       try {
         const [userResp, pendingResp] = (await Promise.all([
-          sendMessage({ action: "getCurrentUser" }),
-          sendMessage({ action: "getPendingWebAuth" }),
+          sendMessage({ action: 'getCurrentUser' }),
+          sendMessage({ action: 'getPendingWebAuth' }),
         ])) as [UserResponse, PendingResponse];
 
         if (userResp.success && userResp.data) {
@@ -53,7 +54,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, sendMessage }) => {
     (async () => {
       try {
         const resp = (await sendMessage({
-          action: "getPendingWebAuth",
+          action: 'getPendingWebAuth',
         })) as PendingResponse;
         if (resp.success && resp.data?.pending) {
           setIsWaiting(true);
@@ -69,25 +70,25 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, sendMessage }) => {
     setIsWaiting(true);
     try {
       const resp = (await sendMessage({
-        action: "initiateWebAuth",
+        action: 'initiateWebAuth',
       })) as InitiateResponse;
 
       if (!resp.success) {
         setIsWaiting(false);
-        setError(resp.error || "Failed to start sign-in.");
+        setError(resp.error || 'Failed to start sign-in.');
         return;
       }
       pollForLogin();
     } catch (e) {
       setIsWaiting(false);
-      setError(e instanceof Error ? e.message : "Failed to start sign-in.");
+      setError(e instanceof Error ? e.message : 'Failed to start sign-in.');
     }
   };
 
   const handleCancel = async () => {
     stopPolling();
     try {
-      await sendMessage({ action: "cancelWebAuth" });
+      await sendMessage({ action: 'cancelWebAuth' });
     } catch {}
     setIsWaiting(false);
   };
