@@ -83,10 +83,10 @@ class StorageService:
                 "config": BotoConfig(max_pool_connections=100, signature_version="s3v4"),
             }
 
-            s3_client = boto3.client("s3", **client_kwargs)  # type: ignore[redundant-cast]
+            s3_client = boto3.client("s3", **client_kwargs)
 
             try:
-                s3_client.head_bucket(Bucket=self.bucket_name)  # type: ignore[attr-defined]
+                s3_client.head_bucket(Bucket=self.bucket_name)
                 logger.info(f"S3 bucket '{self.bucket_name}' is accessible")
             except ClientError as e:
                 error_code = e.response.get("Error", {}).get("Code", "")
@@ -163,7 +163,7 @@ class StorageService:
                 )
 
             if image.mode != "RGB":
-                image = image.convert("RGB")  # type: ignore[assignment]
+                image = image.convert("RGB")
                 output = BytesIO()
                 image.save(output, format="JPEG", quality=95, optimize=True)
                 file_content = output.getvalue()
@@ -189,7 +189,7 @@ class StorageService:
             image = Image.open(BytesIO(file_content))
 
             if image.mode != "RGB":
-                image = image.convert("RGB")  # type: ignore[assignment]
+                image = image.convert("RGB")
 
             width, height = image.size
 

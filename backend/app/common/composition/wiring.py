@@ -197,7 +197,7 @@ def add_root_routes(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
     from app.common.db.dynamo.client import check_db_ready
 
     @app.get("/", include_in_schema=False)
-    def read_root() -> Dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+    def read_root() -> Dict[str, str]:
         """Name, version and the two probe paths, for a bare hit on the root."""
         return {
             "name": "CarModPicker API",
@@ -208,7 +208,7 @@ def add_root_routes(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
         }
 
     @app.get("/health", include_in_schema=False)
-    def health_check() -> Dict[str, Any]:  # pyright: ignore[reportUnusedFunction]
+    def health_check() -> Dict[str, Any]:
         """Health check endpoint for monitoring (liveness: app is running)."""
         return {"status": "healthy", "service": "CarModPicker API", "version": "1.0.0"}
 
@@ -223,7 +223,7 @@ def add_root_routes(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
             "/ready until 200, then call other endpoints."
         ),
     )
-    def readiness_check() -> "Dict[str, Any] | JSONResponse":  # pyright: ignore[reportUnusedFunction]
+    def readiness_check() -> "Dict[str, Any] | JSONResponse":
         """Return 200 when DynamoDB is reachable and 503 otherwise.
 
         Lets a load balancer or the frontend hold traffic back until the backend
@@ -242,7 +242,7 @@ def add_root_routes(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
         )
 
     @app.get("/sitemap.xml", include_in_schema=False)
-    def sitemap_index() -> Response:  # pyright: ignore[reportUnusedFunction]
+    def sitemap_index() -> Response:
         """The sitemap index listing every child sitemap."""
         return Response(
             content=sitemap_service.generate_sitemap_index(),
@@ -251,7 +251,7 @@ def add_root_routes(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
         )
 
     @app.get("/sitemap-{name}.xml", include_in_schema=False)
-    def sitemap_child(  # pyright: ignore[reportUnusedFunction]
+    def sitemap_child(
         name: str,
         page: int = Query(1, ge=1),
     ) -> Response:
