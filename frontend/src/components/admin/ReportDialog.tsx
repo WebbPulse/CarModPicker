@@ -1,6 +1,8 @@
 import type React from 'react';
 import { useState } from 'react';
 import { partReportsApi } from '../../api/reports';
+import type { ReportCreate } from '../../types/Api';
+import { findOption } from '../../utils/options';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 
@@ -12,8 +14,11 @@ interface ReportDialogProps {
   onReportSubmitted?: () => void;
 }
 
-const REPORT_REASONS = [
-  { display: 'Inappropriate content', value: 'inappropriate' },
+const REPORT_REASONS: readonly {
+  display: string;
+  value: ReportCreate['reason'];
+}[] = [
+  { display: 'Inappropriate content', value: 'inappropriate_content' },
   { display: 'Spam or misleading information', value: 'spam' },
   { display: 'Incorrect details', value: 'inaccurate' },
   { display: 'Duplicate part', value: 'duplicate' },
@@ -32,17 +37,17 @@ const ReportDialog: React.FC<ReportDialogProps> = ({
   partName,
   onReportSubmitted,
 }) => {
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState<ReportCreate['reason'] | ''>('');
   const [description, setDescription] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async () => {
-    if (!reason.trim()) return;
+    if (reason === '') return;
 
     try {
       setIsSubmitting(true);
       await partReportsApi.reportPart(partId, {
-        reason: reason.trim(),
+        reason,
         description: description.trim() || null,
       });
 
@@ -95,7 +100,14 @@ const ReportDialog: React.FC<ReportDialogProps> = ({
             </label>
             <select
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) =>
+                setReason(
+                  findOption(
+                    REPORT_REASONS.map((r) => r.value),
+                    e.target.value
+                  ) ?? ''
+                )
+              }
               className="w-full px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               disabled={isSubmitting}
             >
@@ -132,7 +144,7 @@ const ReportDialog: React.FC<ReportDialogProps> = ({
             </Button>
             <Button
               onClick={() => void handleSubmit()}
-              disabled={!reason.trim() || isSubmitting}
+              disabled={reason === '' || isSubmitting}
             >
               {isSubmitting ? 'Submitting...' : 'Submit Report'}
             </Button>
