@@ -17,7 +17,7 @@ Backend is nine Lambda container images from one tree (Python 3.13); frontend is
 
 ## Local setup
 
-Backend: `docker-compose up -d` (DynamoDB Local :8001, MinIO :9000), `python scripts/create_dynamo_tables.py`, `uvicorn app.main:app --reload --port 8000`.
+Backend: `docker-compose up -d` (DynamoDB Local :8001, S3Mock :9000 with both local buckets), `python scripts/create_dynamo_tables.py`, `uvicorn app.main:app --reload --port 8000`.
 
 Images need a CodeArtifact token and an ECR login to the artifacts account. Fetch the token inside the build command, never with a standalone `export`:
 
