@@ -39,7 +39,11 @@ const updateBuildListRequestFn = (payload: {
     payload.data
   );
 
-/** Edits a build list's details and its vehicle assignment. */
+/**
+ * Edits a build list's details and its vehicle assignment.
+ *
+ * @returns The build list edit form.
+ */
 const EditBuildListForm: React.FC<EditBuildListFormProps> = ({
   buildList,
   onBuildListUpdated,

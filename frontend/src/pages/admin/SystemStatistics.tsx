@@ -43,7 +43,11 @@ function formatStatCount(value: number | null): string {
   return value?.toLocaleString() ?? '-';
 }
 
-/** Panel with a two column metric grid, so values align within the card. */
+/**
+ * Panel with a two column metric grid, so values align within the card.
+ *
+ * @returns The titled panel with its metric grid.
+ */
 function StatPanel({
   title,
   children,
@@ -67,7 +71,11 @@ function StatPanel({
   );
 }
 
-/** One metric row. Renders a fragment of two cells for StatPanel's grid. */
+/**
+ * One metric row. Renders a fragment of two cells for StatPanel's grid.
+ *
+ * @returns The label and value cells.
+ */
 function StatRow({ label, value }: { label: string; value: number | null }) {
   return (
     <>
@@ -84,7 +92,11 @@ function StatRow({ label, value }: { label: string; value: number | null }) {
   );
 }
 
-/** Metric row plus optional detail block spanning both grid columns. */
+/**
+ * Metric row plus optional detail block spanning both grid columns.
+ *
+ * @returns The metric cells and, when given, the detail block.
+ */
 function StatRowWithDetail({
   label,
   value,
@@ -147,7 +159,11 @@ interface EntityCounts {
   webauthnCredentials: number | null;
 }
 
-/** Admin dashboard of system wide counts and storage metrics. */
+/**
+ * Admin dashboard of system wide counts and storage metrics.
+ *
+ * @returns The system statistics page.
+ */
 function SystemStatistics() {
   const { user } = useAuth();
   const navigate = useNavigate();

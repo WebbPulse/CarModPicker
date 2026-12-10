@@ -7,7 +7,11 @@ interface AuthRedirectLinkProps {
   to: string;
 }
 
-/** The footer line on an auth page pointing at the other auth route. */
+/**
+ * The footer line on an auth page pointing at the other auth route.
+ *
+ * @returns The redirect line with its link.
+ */
 const AuthRedirectLink: React.FC<AuthRedirectLinkProps> = ({
   text,
   linkText,

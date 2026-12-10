@@ -15,6 +15,8 @@ interface AdColumnSpacerProps {
 /**
  * Invisible spacer matching the ad column's footprint, so layout stays put
  * when ads are hidden. Dimensions must track AdBanner.
+ *
+ * @returns The spacer element.
  */
 export default function AdColumnSpacer({ side }: AdColumnSpacerProps) {
   return (

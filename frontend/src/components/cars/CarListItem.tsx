@@ -13,7 +13,11 @@ interface CarListItemProps {
   car: CarGenerationRead;
 }
 
-/** A car as a compact row linking to its detail page. */
+/**
+ * A car as a compact row linking to its detail page.
+ *
+ * @returns The car row.
+ */
 const CarListItem: React.FC<CarListItemProps> = ({ car }) => {
   return (
     <Link

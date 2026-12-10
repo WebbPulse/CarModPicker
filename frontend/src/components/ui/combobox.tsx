@@ -34,7 +34,11 @@ export interface ComboboxProps {
   ref?: React.Ref<HTMLButtonElement>;
 }
 
-/** A single-select dropdown with type-to-filter over its options. */
+/**
+ * A single-select dropdown with type-to-filter over its options.
+ *
+ * @returns The combobox trigger and its filterable popup.
+ */
 export function Combobox({
   options,
   value,

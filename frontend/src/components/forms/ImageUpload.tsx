@@ -36,6 +36,8 @@ const DEFAULT_ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 
 /**
  * Uploads and previews a single image, or hands the file to the caller instead.
+ *
+ * @returns The upload control with its preview.
  */
 const ImageUpload: React.FC<ImageUploadProps> = ({
   currentImageUrl,

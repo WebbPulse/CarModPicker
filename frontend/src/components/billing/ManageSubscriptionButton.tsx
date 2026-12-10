@@ -15,6 +15,8 @@ interface ManageSubscriptionButtonProps {
 /**
  * Opens the Stripe Customer Portal for the signed in subscriber, with a
  * loading state and an inline error when the portal session fails.
+ *
+ * @returns The manage subscription button and any error.
  */
 function ManageSubscriptionButton({
   className,

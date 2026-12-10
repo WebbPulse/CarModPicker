@@ -18,7 +18,11 @@ import { useAuth } from '../../hooks/useAuth';
 import { requestVerificationEmail } from '../../api/identityAuth';
 import VerifyEmailToken from './VerifyEmailToken';
 
-/** Routes `/verify-email` to the token confirmation or the request form. */
+/**
+ * Routes `/verify-email` to the token confirmation or the request form.
+ *
+ * @returns The token confirmation page or the verification request form.
+ */
 function VerifyEmail() {
   const [searchParams] = useSearchParams();
   const [isSubmitted, setIsSubmitted] = useState(false);

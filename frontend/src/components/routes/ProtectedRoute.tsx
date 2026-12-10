@@ -8,6 +8,8 @@ import Spinner from '../ui/spinner';
  * `isLoading` is true only until the session first settles, so a token call made
  * from inside the route keeps the page mounted, and `isAuthenticated` stays true
  * for the duration of such a call, so neither branch fires mid-request.
+ *
+ * @returns The child routes, a spinner while loading, or a redirect to login.
  */
 const ProtectedRoute: React.FC = () => {
   const { isAuthenticated, isLoading } = useAuth();

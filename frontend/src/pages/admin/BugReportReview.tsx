@@ -53,7 +53,11 @@ const getPendingBugReportsCountRequestFn = (): Promise<
     limit: 1,
   });
 
-/** Admin queue for triaging submitted bug reports. */
+/**
+ * Admin queue for triaging submitted bug reports.
+ *
+ * @returns The bug report review page.
+ */
 function BugReportReview() {
   const { user } = useAuth();
   const navigate = useNavigate();

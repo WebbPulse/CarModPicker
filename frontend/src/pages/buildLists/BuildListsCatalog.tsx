@@ -81,7 +81,11 @@ function readCatalogFiltersFromUrl(params: URLSearchParams): CatalogUrlFilters {
   };
 }
 
-/** Public catalog of build lists, filterable by car make, model, and generation. */
+/**
+ * Public catalog of build lists, filterable by car make, model, and generation.
+ *
+ * @returns The build list catalog page.
+ */
 const BuildListsCatalog: React.FC = () => {
   useDocumentMeta({
     title: 'Build Lists',

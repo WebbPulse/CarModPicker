@@ -56,7 +56,11 @@ const fetchCarsRequestFn = () =>
 const fetchPhasesRequestFn = (buildListId: string) =>
   buildListsApi.getPhases(buildListId);
 
-/** The parts section of a build list, with view mode, add, edit, and delete. */
+/**
+ * The parts section of a build list, with view mode, add, edit, and delete.
+ *
+ * @returns The build list parts section.
+ */
 const BuildListParts: React.FC<BuildListPartsProps> = ({
   buildListId,
   buildListCarId,

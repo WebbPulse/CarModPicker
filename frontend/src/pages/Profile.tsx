@@ -41,6 +41,8 @@ function socialLinksFromUser(user: UserRead | null) {
  * The signed in user's own profile, with inline editing for their details,
  * avatar, and social links, plus access to security settings and, for
  * subscribers, the billing portal.
+ *
+ * @returns The profile page.
  */
 function Profile() {
   const navigate = useNavigate();

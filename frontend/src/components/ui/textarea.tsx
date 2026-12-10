@@ -8,7 +8,11 @@ export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextArea
   ref?: React.Ref<HTMLTextAreaElement>;
 }
 
-/** A multi-line text input matching the Input styling. */
+/**
+ * A multi-line text input matching the Input styling.
+ *
+ * @returns The textarea element.
+ */
 export function Textarea({ className, error, ref, ...props }: TextareaProps) {
   return (
     <textarea

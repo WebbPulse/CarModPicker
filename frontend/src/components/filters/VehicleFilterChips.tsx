@@ -23,7 +23,15 @@ export const filterChipClass =
 const removeButtonClass =
   'p-0.5 rounded-full hover:bg-gray-600/80 hover:text-white transition-colors shrink-0';
 
-/** The chip text for the current vehicle selection, narrowest part first. */
+/**
+ * The chip text for the current vehicle selection, narrowest part first.
+ *
+ * @param selectedGeneration - The selected generation, if any.
+ * @param selectedMake - The selected make, or an empty string.
+ * @param selectedModel - The selected model, or an empty string.
+ * @param showUniversalParts - Whether universal parts are selected instead.
+ * @returns The chip label.
+ */
 function vehicleChipLabel(
   selectedGeneration: CarGenerationRead | null,
   selectedMake: string,
@@ -41,7 +49,11 @@ function vehicleChipLabel(
   return 'Vehicle';
 }
 
-/** The active vehicle filter as a removable chip. */
+/**
+ * The active vehicle filter as a removable chip.
+ *
+ * @returns The filter chips, or null when no filter is active.
+ */
 const VehicleFilterChips: React.FC<VehicleFilterChipsProps> = ({
   selectedGeneration,
   selectedMake = '',

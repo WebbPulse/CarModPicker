@@ -187,7 +187,12 @@ export function readFiltersFromUrl(
   };
 }
 
-/** Holds parts list filter state and derives the api query params from it. */
+/**
+ * Holds parts list filter state and derives the api query params from it.
+ *
+ * @param options - The user scope and whether to sync filters to the URL.
+ * @returns The filter state, its setters, and the derived query params.
+ */
 export function usePartsFilters(
   options: UsePartsFiltersOptions = {}
 ): UsePartsFiltersReturn {

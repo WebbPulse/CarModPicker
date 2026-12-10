@@ -8,7 +8,11 @@ interface AddItemTileProps {
   className?: string;
 }
 
-/** A dashed placeholder tile that invites the user to add a new item. */
+/**
+ * A dashed placeholder tile that invites the user to add a new item.
+ *
+ * @returns The add item tile.
+ */
 const AddItemTile: React.FC<AddItemTileProps> = ({
   title,
   description,

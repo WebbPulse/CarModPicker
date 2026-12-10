@@ -5,7 +5,11 @@ interface SectionHeaderProps {
   className?: string;
 }
 
-/** A section's heading within a page. */
+/**
+ * A section's heading within a page.
+ *
+ * @returns The section heading.
+ */
 const SectionHeader: React.FC<SectionHeaderProps> = ({
   title,
   className = '',

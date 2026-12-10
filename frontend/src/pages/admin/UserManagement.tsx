@@ -41,7 +41,11 @@ const updateUserRequestFn = (payload: {
 const deleteUserRequestFn = (userId: string) =>
   usersApi.adminDeleteUser(userId);
 
-/** Admin page for viewing user accounts and managing their roles and status. */
+/**
+ * Admin page for viewing user accounts and managing their roles and status.
+ *
+ * @returns The user management page.
+ */
 function UserManagement() {
   const { user: currentUser } = useAuth();
   const navigate = useNavigate();

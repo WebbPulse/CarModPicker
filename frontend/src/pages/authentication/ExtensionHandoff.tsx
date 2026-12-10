@@ -33,6 +33,8 @@ type State =
 /**
  * Signs the user in, validates the extension redirect target, and hands back a
  * single use code in the URL fragment.
+ *
+ * @returns The extension handoff page.
  */
 function ExtensionHandoff() {
   const [searchParams] = useSearchParams();

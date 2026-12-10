@@ -23,7 +23,11 @@ declare global {
   }
 }
 
-/** One AdSense unit in the stack, pushed to adsbygoogle once consent allows. */
+/**
+ * One AdSense unit in the stack, pushed to adsbygoogle once consent allows.
+ *
+ * @returns The ad unit.
+ */
 function SingleAd({
   canServeAds,
   slotId,
@@ -81,6 +85,8 @@ function SingleAd({
  * Global sidebar ad banner. Stacks as many ads as fit in the available column height.
  * The aside uses self-stretch so its height is driven by the sibling content div,
  * making it safe to ResizeObserver the aside itself without feedback loops.
+ *
+ * @returns The ad column.
  */
 export default function AdBanner({ side, slotId }: AdBannerProps) {
   const asideRef = useRef<HTMLElement>(null);

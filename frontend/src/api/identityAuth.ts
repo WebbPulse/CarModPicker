@@ -32,12 +32,18 @@ export type LoginResult =
 /**
  * True when the code field should also accept a recovery code. A function, not
  * an inlined `true`, so a deployment that answers differently changes one place.
+ *
+ * @returns Always true for this deployment.
  */
 export const acceptsRecoveryCodes = (): boolean => true;
 
 /**
  * Runs the first leg of a sign in. Returns no user, so the caller follows a
  * success with `reloadUser()`.
+ *
+ * @param username - The username or email address typed into the form.
+ * @param password - The account password.
+ * @returns Whether the sign in succeeded, needs an MFA code, or failed.
  */
 export const signIn = async (
   username: string,
@@ -68,6 +74,10 @@ export const signIn = async (
 /**
  * Runs the second leg with a TOTP code or a recovery code. The server tells the
  * two apart, so the form needs one field rather than a choice.
+ *
+ * @param challenge - The MFA challenge returned by the first leg.
+ * @param code - The TOTP code or recovery code the user typed.
+ * @returns The outcome of the second leg.
  */
 export const completeMfa = async (
   challenge: LoginChallenge,
@@ -104,6 +114,8 @@ export const signOut = async (): Promise<void> => {
 /**
  * Spends the refresh cookie for an access token at startup. Resolves false
  * rather than throwing, since arriving signed out is normal.
+ *
+ * @returns True when a session was restored, false when the user is signed out.
  */
 export const restoreSession = async (): Promise<boolean> => {
   const identity = getIdentityClient();
@@ -119,6 +131,9 @@ export const restoreSession = async (): Promise<boolean> => {
 /**
  * Turns a thrown identity error into a sentence for a form. The two named codes
  * are the ones whose server wording is deliberately vague.
+ *
+ * @param error - The value thrown by the identity client.
+ * @returns A user-facing sentence describing the failure.
  */
 export const describeIdentityFailure = (error: unknown): string => {
   switch (getAuthErrorCode(error)) {
@@ -134,6 +149,9 @@ export const describeIdentityFailure = (error: unknown): string => {
 /**
  * Requests a verification email. Answers identically whether or not the address
  * has an account, so the caller gets no way to tell.
+ *
+ * @param email - The address to send the verification email to.
+ * @returns Whether the request was accepted, and the message to show.
  */
 export const requestVerificationEmail = async (
   email: string
@@ -151,6 +169,9 @@ export const requestVerificationEmail = async (
 /**
  * Requests a password reset email. The mail points at `RESET_PASSWORD_PATH`,
  * and the answer is identical whether or not the address has an account.
+ *
+ * @param email - The address to send the reset email to.
+ * @returns Whether the request was accepted, and the message to show.
  */
 export const requestPasswordReset = async (
   email: string
@@ -179,6 +200,11 @@ export type RegisterResult =
  * credential and, through this product's `create_user` hook, the users-domain
  * profile row in the same call. `attributes` carries the product fields the
  * hook reads; `username` is the only one CarModPicker sets.
+ *
+ * @param username - The username to register.
+ * @param email - The account's email address.
+ * @param password - The password for the new credential.
+ * @returns Whether the registration succeeded, with a message on failure.
  */
 export const register = async (
   username: string,
@@ -200,6 +226,9 @@ export const register = async (
 /**
  * Turns a thrown registration error into a sentence for a form. A taken address
  * is answered identically to a fresh one by design, so it never reaches here.
+ *
+ * @param error - The value thrown by the registration call.
+ * @returns A user-facing sentence describing the failure.
  */
 export const describeRegistrationFailure = (error: unknown): string => {
   switch (getAuthErrorCode(error)) {
@@ -225,6 +254,10 @@ export type PasswordChangeResult =
  * owns the credential. Posted over `apiClient` rather than `AuthClient`, which
  * exposes no method for this route; the shared client already carries the
  * access token and refreshes it, so the subject comes from the verified claims.
+ *
+ * @param currentPassword - The password the account holds today.
+ * @param newPassword - The password to replace it with.
+ * @returns Whether the change succeeded, with a message on failure.
  */
 export const changePassword = async (
   currentPassword: string,

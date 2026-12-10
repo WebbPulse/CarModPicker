@@ -9,6 +9,8 @@ import { useCallback, useRef, useState, type RefCallback } from 'react';
  * Returns a callback ref and the observed element's content width, 0 until
  * first measurement. A callback ref rather than `useRef`, so the observer
  * attaches whenever the element mounts, including after a loading state.
+ *
+ * @returns The callback ref to attach and the element's current content width.
  */
 export function useContainerWidth<T extends HTMLElement>(): [
   RefCallback<T>,

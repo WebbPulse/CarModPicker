@@ -43,7 +43,12 @@ const fetchBuildListsRequestFn = (params?: {
   sort?: 'votes' | 'votes_asc' | 'price_asc' | 'price_desc';
 }) => buildListsApi.getBuildListsWithVotes(params);
 
-/** Narrows an API response to the paginated envelope. */
+/**
+ * Narrows an API response to the paginated envelope.
+ *
+ * @param response - The API response body to check.
+ * @returns True when the response is a paginated envelope.
+ */
 function isPaginatedResponse<T>(
   response: unknown
 ): response is PaginatedResponse<T> {
@@ -58,6 +63,8 @@ function isPaginatedResponse<T>(
 
 /**
  * The public catalog of build lists, filterable by vehicle and sortable, in list or card layout.
+ *
+ * @returns The catalog with its filters, sort and pagination.
  */
 function BuildListCatalogList({
   params,

@@ -40,6 +40,8 @@ const fetchBuildListRequestFn = (buildListId: string) =>
 /**
  * Build log for one build list, showing its posts and letting the owner add to
  * them.
+ *
+ * @returns The build log page.
  */
 function ViewBuildLog() {
   const { buildListId } = useParams<{ buildListId: string }>();

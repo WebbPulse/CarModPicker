@@ -35,7 +35,11 @@ type ChangeState =
   | { kind: 'confirmed' }
   | { kind: 'refused'; message: string };
 
-/** Spends a mailed email change token once on mount and reports the outcome. */
+/**
+ * Spends a mailed email change token once on mount and reports the outcome.
+ *
+ * @returns The confirmation status card.
+ */
 const VerifyEmailChangeBody: React.FC<{ client: AuthClient<unknown> }> = ({
   client,
 }) => {
@@ -100,7 +104,11 @@ const VerifyEmailChangeBody: React.FC<{ client: AuthClient<unknown> }> = ({
   );
 };
 
-/** The email change landing page, or the unavailable notice in bearer mode. */
+/**
+ * The email change landing page, or the unavailable notice in bearer mode.
+ *
+ * @returns The email change landing page or the unavailable notice.
+ */
 function VerifyEmailChange() {
   const client = getIdentityClient();
   if (client === null) {

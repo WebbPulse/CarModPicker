@@ -8,6 +8,9 @@ import { loadAppConfig, type AppConfig } from '@webbpulse/config';
  * Loads and validates the configuration for an environment bag. Exported apart
  * from the singleton so tests can pass a synthetic bag. `backendTargets` is
  * honoured only under `DEV`, so a stray `VITE_BACKEND` cannot repoint a build.
+ *
+ * @param env - The Vite environment bag to read.
+ * @returns The validated application config.
  */
 export const loadCarModPickerConfig = (env: ImportMetaEnv): AppConfig =>
   loadAppConfig(env, {

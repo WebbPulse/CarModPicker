@@ -59,7 +59,11 @@ function formDataFromPart(part: EditPartFormProps['part']) {
   };
 }
 
-/** Edits an existing part's details, fitment, and images. */
+/**
+ * Edits an existing part's details, fitment, and images.
+ *
+ * @returns The part edit form.
+ */
 function EditPartForm({ part, onPartUpdated, onCancel }: EditPartFormProps) {
   const [formData, setFormData] = useState(() => formDataFromPart(part));
   const [imageFileKey, setImageFileKey] = useState<string | null>(null);

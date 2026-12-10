@@ -23,7 +23,12 @@ const DEVICE_LABELS: Record<string, string> = {
   bot: 'Automated client',
 };
 
-/** A session's client or browser and operating system, or its device class. */
+/**
+ * A session's client or browser and operating system, or its device class.
+ *
+ * @param session - The session to describe.
+ * @returns A short description of the session's device.
+ */
 const describeSession = (session: AccountSession): string => {
   const base =
     session.client ||
@@ -33,21 +38,36 @@ const describeSession = (session: AccountSession): string => {
   return session.platform ? `${base} on ${session.platform}` : base;
 };
 
-/** The notice after the other sessions were ended, by how many ended. */
+/**
+ * The notice after the other sessions were ended, by how many ended.
+ *
+ * @param count - The number of sessions that were ended.
+ * @returns The notice to show.
+ */
 const revokedOthersMessage = (count: number): string => {
   if (count === 0) return 'No other sessions were signed in.';
   if (count === 1) return 'Signed out 1 other session.';
   return `Signed out ${count} other sessions.`;
 };
 
-/** A date and time for display, falling back to the raw value. */
+/**
+ * A date and time for display, falling back to the raw value.
+ *
+ * @param value - The ISO 8601 timestamp.
+ * @returns The local date and time, or `value` unchanged when it cannot be
+ *   parsed.
+ */
 const formatDateTime = (value: string): string => {
   if (!value) return 'Unknown';
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString();
 };
 
-/** The icon for a coarse device class. */
+/**
+ * The icon for a coarse device class.
+ *
+ * @returns The device class icon.
+ */
 const DeviceIcon: React.FC<{ device: string }> = ({ device }) => {
   const className = 'shrink-0 text-primary';
   if (device === 'mobile') return <FaMobileAlt className={className} />;
@@ -55,7 +75,11 @@ const DeviceIcon: React.FC<{ device: string }> = ({ device }) => {
   return <FaQuestionCircle className={className} />;
 };
 
-/** The panel body, mounted only once the identity client could be built. */
+/**
+ * The panel body, mounted only once the identity client could be built.
+ *
+ * @returns The session list with its sign-out actions.
+ */
 const SessionsBody: React.FC<{ client: IdentityClient }> = ({ client }) => {
   const panel = useSessionsPanel({
     client,
@@ -170,7 +194,11 @@ const SessionsBody: React.FC<{ client: IdentityClient }> = ({ client }) => {
   );
 };
 
-/** The active sessions panel, or the unavailable notice in bearer mode. */
+/**
+ * The active sessions panel, or the unavailable notice in bearer mode.
+ *
+ * @returns The sessions panel or the unavailable notice.
+ */
 function IdentitySessions() {
   const client = getIdentityClient();
   if (client === null) {

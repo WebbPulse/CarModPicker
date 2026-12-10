@@ -7,7 +7,11 @@ interface CategoryFilterProps {
   onCategoryChange: (categoryId: number | null) => void;
 }
 
-/** Filters parts to one category. */
+/**
+ * Filters parts to one category.
+ *
+ * @returns The category select.
+ */
 const CategoryFilter: React.FC<CategoryFilterProps> = ({
   categories,
   selectedCategory,

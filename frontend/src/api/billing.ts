@@ -12,23 +12,43 @@ export interface BillingRedirect {
 
 /** Starts Stripe Checkout and opens the Customer Portal. */
 export const billingApi = {
-  /** Creates a Checkout session for the premium plan. */
+  /**
+   * Creates a Checkout session for the premium plan.
+   *
+   * @returns The Checkout session's redirect URL.
+   */
   createCheckoutSession: () =>
     apiClient.post<BillingRedirect>('/billing/checkout-session'),
-  /** Creates a Customer Portal session for the signed in subscriber. */
+  /**
+   * Creates a Customer Portal session for the signed in subscriber.
+   *
+   * @returns The Customer Portal session's redirect URL.
+   */
   createPortalSession: () =>
     apiClient.post<BillingRedirect>('/billing/portal-session'),
 };
 
-/** Creates a Checkout session and returns its Stripe URL. */
+/**
+ * Creates a Checkout session and returns its Stripe URL.
+ *
+ * @returns The Stripe Checkout URL to send the browser to.
+ */
 export const createCheckoutSession = async (): Promise<string> =>
   (await billingApi.createCheckoutSession()).data.url;
 
-/** Creates a Customer Portal session and returns its Stripe URL. */
+/**
+ * Creates a Customer Portal session and returns its Stripe URL.
+ *
+ * @returns The Stripe Customer Portal URL to send the browser to.
+ */
 export const createPortalSession = async (): Promise<string> =>
   (await billingApi.createPortalSession()).data.url;
 
-/** Sends the browser to a Stripe-hosted billing page. */
+/**
+ * Sends the browser to a Stripe-hosted billing page.
+ *
+ * @param url - The Stripe-hosted page to navigate to.
+ */
 export const redirectToBilling = (url: string): void => {
   window.location.assign(url);
 };

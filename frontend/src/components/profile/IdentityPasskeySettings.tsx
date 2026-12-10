@@ -21,7 +21,12 @@ import {
   type IdentityClient,
 } from '../../api/identityClient';
 
-/** A date for display, falling back to the raw value rather than throwing. */
+/**
+ * A date for display, falling back to the raw value rather than throwing.
+ *
+ * @param value - The ISO 8601 timestamp, if any.
+ * @returns The local date, or `value` unchanged when it cannot be parsed.
+ */
 const formatDate = (value: string | undefined): string => {
   if (!value) return 'Unknown';
   try {
@@ -34,7 +39,11 @@ const formatDate = (value: string | undefined): string => {
 /** The sentence shown when the identity client is not the running mechanism. */
 const UNAVAILABLE = 'Passkeys are not available in this deployment.';
 
-/** The heading and one sentence, for the two states with no list to show. */
+/**
+ * The heading and one sentence, for the two states with no list to show.
+ *
+ * @returns The passkeys heading with the message.
+ */
 const PasskeyNotice: React.FC<{ message: string }> = ({ message }) => (
   <div className="space-y-4">
     <div>
@@ -44,7 +53,11 @@ const PasskeyNotice: React.FC<{ message: string }> = ({ message }) => (
   </div>
 );
 
-/** The panel body, mounted only once the deployment said passkeys are on. */
+/**
+ * The panel body, mounted only once the deployment said passkeys are on.
+ *
+ * @returns The passkey list with its add, rename and delete actions.
+ */
 const PasskeyPanelBody: React.FC<{ client: IdentityClient }> = ({ client }) => {
   const panel = usePasskeyPanel({
     client,
@@ -236,6 +249,8 @@ const PasskeyPanelBody: React.FC<{ client: IdentityClient }> = ({ client }) => {
 /**
  * The passkeys panel, gated on the deployment's enrolment availability so a
  * deployment with passkeys off renders the notice rather than an empty list.
+ *
+ * @returns The passkeys panel or a notice.
  */
 function IdentityPasskeySettings() {
   const [availability, setAvailability] = useState<Availability | null>(null);

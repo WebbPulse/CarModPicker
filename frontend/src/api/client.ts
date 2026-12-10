@@ -18,6 +18,9 @@ import { appConfig } from '../config/app';
  * The token lives in `AuthClient`'s closure rather than in `localStorage`.
  * Reading it through here keeps the one caller that needs the raw string,
  * `ExtensionAuth`, to a single call.
+ *
+ * @returns The in-memory access token, or null when signed out or when no
+ *   identity client exists.
  */
 export const getStoredToken = (): string | null =>
   getIdentityClient()?.getAccessToken() ?? null;
@@ -25,6 +28,8 @@ export const getStoredToken = (): string | null =>
 /**
  * Store the token. A no-op, kept callable so call sites need no branch; the
  * access token stays in memory and only `AuthClient` may set one.
+ *
+ * @param _token - The token a caller would store; ignored.
  */
 export const setStoredToken = (_token: string): void => {};
 
@@ -67,6 +72,9 @@ export interface ApiRequestConfig {
 /**
  * Maps axios-style `params` onto the shared client's `query`, accepting a
  * `URLSearchParams` and repeating keys for array values as the backend needs.
+ *
+ * @param params - The axios-style params, as a record or `URLSearchParams`.
+ * @returns The equivalent query record, or undefined when no params were given.
  */
 const toQuery = (
   params: ApiRequestConfig['params']
@@ -93,6 +101,10 @@ const toQuery = (
  * Translates an axios-style config into shared client `RequestOptions`. Drops
  * `multipart/form-data` so the browser sets its own boundary, and encodes a
  * form-urlencoded body into `URLSearchParams`.
+ *
+ * @param config - The axios-style request config, if any.
+ * @param body - The request body to encode for the declared content type.
+ * @returns The shared client's request options and the possibly re-encoded body.
  */
 const toRequestOptions = (
   config: ApiRequestConfig | undefined,
@@ -186,7 +198,12 @@ export const apiClient = {
   },
 };
 
-/** True when the error came back from the API carrying an HTTP status. */
+/**
+ * True when the error came back from the API carrying an HTTP status.
+ *
+ * @param error - The thrown value to inspect.
+ * @returns True when `error` is an `ApiError`.
+ */
 export const isApiErrorWithStatus = (error: unknown): error is ApiError =>
   error instanceof ApiError;
 

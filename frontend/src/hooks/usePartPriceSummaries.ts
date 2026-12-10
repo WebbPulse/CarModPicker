@@ -24,7 +24,13 @@ function errorMessage(err: unknown): string {
 
 const EMPTY_SUMMARIES: Record<string, PriceHistorySummary> = Object.freeze({});
 
-/** Batch loads price summaries for the given parts over a time window. */
+/**
+ * Batch loads price summaries for the given parts over a time window.
+ *
+ * @param partIds - The ids of the parts to load summaries for.
+ * @param window - The price history window to summarize.
+ * @returns The summaries keyed by part id, with loading and error state.
+ */
 export function usePartPriceSummaries(
   partIds: string[],
   window: PriceHistoryBatchRequest['window'] = '90d'

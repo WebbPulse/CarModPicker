@@ -103,7 +103,12 @@ interface BuildListPartTableProps {
   onDropOnPhase?: (targetPhaseId: string | null) => void;
 }
 
-/** A car's display name, falling back to "Vehicle" when it resolves empty. */
+/**
+ * A car's display name, falling back to "Vehicle" when it resolves empty.
+ *
+ * @param car - The car generation to name.
+ * @returns The car's display name, or "Vehicle".
+ */
 function formatCarName(car: CarGenerationRead): string {
   return carFullDisplayName(car).trim() || 'Vehicle';
 }
@@ -111,6 +116,10 @@ function formatCarName(car: CarGenerationRead): string {
 /**
  * The Fit column's label for a part, and a tooltip listing the vehicles
  * when it fits more than one.
+ *
+ * @param part - The build list part to describe.
+ * @param carsById - The user's cars keyed by id.
+ * @returns The cell label, and a tooltip when the part fits several vehicles.
  */
 function getFitCell(
   part: BuildListPartReadWithPart,
@@ -138,6 +147,10 @@ function getFitCell(
 
 /**
  * A part's manufacturer name, resolved by id when not denormalised onto the part.
+ *
+ * @param part - The build list part to describe.
+ * @param part_manufacturers - The known manufacturers to resolve ids against.
+ * @returns The manufacturer name, or "-" when unknown.
  */
 function getPartManufacturerName(
   part: BuildListPartReadWithPart,
@@ -154,7 +167,14 @@ function getPartManufacturerName(
   return '-';
 }
 
-/** A comparator for the current sort column and direction, tie-broken by name. */
+/**
+ * A comparator for the current sort column and direction, tie-broken by name.
+ *
+ * @param sort - The current sort column and direction.
+ * @param part_manufacturers - The known manufacturers, for sorting by name.
+ * @param carsById - The user's cars keyed by id, for sorting by fit.
+ * @returns The comparator to pass to `Array.prototype.sort`.
+ */
 function buildSortComparator(
   sort: SortState,
   part_manufacturers: PartManufacturerResponse[],
@@ -225,7 +245,11 @@ interface SortableHeaderProps {
   align?: 'left' | 'right';
 }
 
-/** A table header cell that sorts its column when clicked. */
+/**
+ * A table header cell that sorts its column when clicked.
+ *
+ * @returns The sortable header cell.
+ */
 const SortableHeader: React.FC<SortableHeaderProps> = ({
   sortKey,
   label,
@@ -267,6 +291,8 @@ const SortableHeader: React.FC<SortableHeaderProps> = ({
 
 /**
  * One group's table of build list parts, sortable and drag-aware in phase view.
+ *
+ * @returns The group's parts table.
  */
 const BuildListPartTable: React.FC<BuildListPartTableProps> = ({
   group,
@@ -720,7 +746,11 @@ const PURCHASED_ICON = '✅';
 const NOT_PURCHASED_ICON = '🛒';
 const UNASSIGNED_LABEL = 'Unassigned';
 
-/** A build list's parts grouped by category, phase, or purchase state. */
+/**
+ * A build list's parts grouped by category, phase, or purchase state.
+ *
+ * @returns The grouped parts tables with their view controls.
+ */
 const BuildListPartList: React.FC<BuildListPartListProps> = ({
   buildListParts,
   categories,

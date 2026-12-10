@@ -20,7 +20,11 @@ const REPORT_REASONS = [
   { display: 'Other', value: 'other' },
 ];
 
-/** Lets a user report a part, choosing a reason and adding optional detail. */
+/**
+ * Lets a user report a part, choosing a reason and adding optional detail.
+ *
+ * @returns The report dialog.
+ */
 const ReportDialog: React.FC<ReportDialogProps> = ({
   isOpen,
   onClose,

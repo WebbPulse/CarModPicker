@@ -32,6 +32,8 @@ const getChromeRuntime = (): ExtensionRuntime | null => {
  * Parse `VITE_ALLOWED_EXTENSION_IDS` into the set of extension ids this page
  * will hand a token to. Unknown ids are refused so a malicious site cannot
  * route visitors through `/extension-auth` with its own id.
+ *
+ * @returns The allowlisted extension ids.
  */
 const getAllowedExtensionIds = (): ReadonlyArray<string> => {
   const raw = import.meta.env['VITE_ALLOWED_EXTENSION_IDS'] as
@@ -58,6 +60,8 @@ type HandoffState =
 /**
  * Legacy token handoff page for the Chrome extension, which passes a token to
  * an allowlisted extension id.
+ *
+ * @returns The extension token handoff page.
  */
 function ExtensionAuth() {
   const [searchParams] = useSearchParams();

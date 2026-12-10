@@ -20,7 +20,11 @@ import {
 /** The sentence shown when the request never reached the server. */
 const UNREACHABLE = 'Could not reach the server. Check your connection.';
 
-/** The provisioning URI as a scannable QR code. */
+/**
+ * The provisioning URI as a scannable QR code.
+ *
+ * @returns The QR code image.
+ */
 const ProvisioningQr: React.FC<{ uri: string }> = ({ uri }) => {
   let code: { path: string; viewBox: string };
   try {
@@ -40,7 +44,11 @@ const ProvisioningQr: React.FC<{ uri: string }> = ({ uri }) => {
   );
 };
 
-/** The one-time recovery codes, behind a confirmation. */
+/**
+ * The one-time recovery codes, behind a confirmation.
+ *
+ * @returns The recovery codes and the confirmation control.
+ */
 const RecoveryCodes: React.FC<{ codes: string[]; onDone: () => void }> = ({
   codes,
   onDone,
@@ -79,7 +87,11 @@ const RecoveryCodes: React.FC<{ codes: string[]; onDone: () => void }> = ({
   );
 };
 
-/** The one-time code field, shared by the activate, disable and replace legs. */
+/**
+ * The one-time code field, shared by the activate, disable and replace legs.
+ *
+ * @returns The code input field.
+ */
 const CodeField: React.FC<{
   panel: TotpPanel;
   label: string;
@@ -115,7 +127,11 @@ interface Props {
   onChanged: () => void;
 }
 
-/** The TOTP panel body, mounted only once the identity client could be built. */
+/**
+ * The TOTP panel body, mounted only once the identity client could be built.
+ *
+ * @returns The TOTP setup, disable and replace controls.
+ */
 const TotpPanelBody: React.FC<Props & { client: IdentityClient }> = ({
   client,
   enabled,
@@ -260,7 +276,11 @@ const TotpPanelBody: React.FC<Props & { client: IdentityClient }> = ({
   );
 };
 
-/** The TOTP panel, or the unavailable notice in bearer mode. */
+/**
+ * The TOTP panel, or the unavailable notice in bearer mode.
+ *
+ * @returns The TOTP panel or the unavailable notice.
+ */
 const IdentityTotpSettings: React.FC<Props> = ({ enabled, onChanged }) => {
   const client = getIdentityClient();
   if (client === null) {

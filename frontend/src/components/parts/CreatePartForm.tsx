@@ -42,6 +42,8 @@ const fetchCarsRequestFn = () =>
 
 /**
  * Creates a part, including its vehicle fitment, category, manufacturer, and images.
+ *
+ * @returns The part creation form.
  */
 function CreatePartForm({ onPartCreated }: CreatePartFormProps) {
   const [formData, setFormData] = useState({

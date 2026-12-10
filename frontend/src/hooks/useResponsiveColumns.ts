@@ -8,6 +8,12 @@ import { useMemo, useRef } from 'react';
  * Returns the columns that fit `containerWidth`, dropping the highest priority
  * numbers first and never those at priority 1 or below. The array reference is
  * preserved while the set is unchanged, so downstream memos survive a resize.
+ *
+ * @param keys - Every column key, in display order.
+ * @param priority - Each column's drop priority; higher numbers drop first.
+ * @param minWidth - Each column's minimum width in pixels.
+ * @param containerWidth - The width available to the table.
+ * @returns The column keys that fit, in display order.
  */
 export function useResponsiveColumns<K extends string>(
   keys: K[],

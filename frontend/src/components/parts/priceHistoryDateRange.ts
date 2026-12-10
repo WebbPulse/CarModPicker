@@ -6,7 +6,11 @@ export type DateRangeOption =
   'this_year' | 'this_month' | 'this_week' | 'all_time';
 
 /** Lower bound (in epoch ms) for filtering observations to the selected
- *  range. Returns null for `all_time` (no lower bound). */
+ * range. Returns null for `all_time` (no lower bound).
+ *
+ * @param range - The selected date range.
+ * @returns The lower bound in epoch milliseconds, or null for all time.
+ */
 export function getDateRangeStartMs(range: DateRangeOption): number | null {
   const today = new Date();
   switch (range) {

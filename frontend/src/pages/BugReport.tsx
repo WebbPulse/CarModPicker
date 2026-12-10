@@ -103,6 +103,8 @@ const detectDeviceInfo = (): string => {
 /**
  * Form for filing a bug report, prefilled with detected browser and device
  * details so the reporter does not have to supply them.
+ *
+ * @returns The bug report page.
  */
 function BugReport() {
   const navigate = useNavigate();

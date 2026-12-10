@@ -29,6 +29,13 @@ function isShopifyCdnHost(hostname: string): boolean {
 /**
  * Wix: `https://static.wixstatic.com/media/<id>~mv2.ext/v1/fit/w_640,h_640/file.webp`
  * Output segment is always `file.<ext>` per Wix docs (not the original filename).
+ *
+ * @param url - The original Wix media URL.
+ * @param method - Whether Wix should fit or fill the target box.
+ * @param w - The target width in pixels.
+ * @param h - The target height in pixels.
+ * @param outExt - The output image format.
+ * @returns The transformed URL, or null when `url` is not a Wix media URL.
  */
 function wixTransformedUrl(
   url: string,
@@ -52,6 +59,10 @@ function wixTransformedUrl(
 
 /**
  * Shopify image URLs often accept `width` (and optionally `height`) query params.
+ *
+ * @param url - The original Shopify image URL.
+ * @param width - The target width in pixels.
+ * @returns The resized URL, or null when `url` cannot be parsed.
  */
 function shopifyResizedUrl(url: string, width: number): string | null {
   try {
@@ -67,6 +78,10 @@ function shopifyResizedUrl(url: string, width: number): string | null {
 
 /**
  * Returns a URL appropriate for `variant`, or the original URL if no rule applies.
+ *
+ * @param originalUrl - The retailer's image URL.
+ * @param variant - The size the caller will render.
+ * @returns The resized URL, the original URL, or null when none was given.
  */
 export function buildExternalImageUrl(
   originalUrl: string | null | undefined,

@@ -20,9 +20,18 @@ export interface AppSettingsUpdate {
 
 /** Reads global app settings and, for admins, updates them. */
 export const appSettingsApi = {
-  /** Public: fetch global app settings (consumed by frontend to honor toggles). */
+  /**
+   * Public: fetch global app settings (consumed by frontend to honor toggles).
+   *
+   * @returns The current global app settings.
+   */
   get: () => apiClient.get<AppSettings>('/app-settings/'),
-  /** Admin-only: update global app settings. */
+  /**
+   * Admin-only: update global app settings.
+   *
+   * @param body - The settings fields to change.
+   * @returns The app settings after the update.
+   */
   update: (body: AppSettingsUpdate) =>
     apiClient.put<AppSettings>('/app-settings/', body),
 };

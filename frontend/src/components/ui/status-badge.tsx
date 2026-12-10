@@ -37,7 +37,11 @@ export interface StatusBadgeProps
   ref?: React.Ref<HTMLSpanElement>;
 }
 
-/** A small pill showing a record's status, labelled from its variant. */
+/**
+ * A small pill showing a record's status, labelled from its variant.
+ *
+ * @returns The status badge.
+ */
 export function StatusBadge({
   className,
   variant,
@@ -93,7 +97,11 @@ export interface PriorityBadgeProps
   ref?: React.Ref<HTMLSpanElement>;
 }
 
-/** A small pill showing a priority level, labelled from its variant. */
+/**
+ * A small pill showing a priority level, labelled from its variant.
+ *
+ * @returns The priority badge.
+ */
 export function PriorityBadge({
   className,
   priority,

@@ -35,7 +35,11 @@ interface SearchableSelectProps {
   onInputChange?: (text: string) => void;
 }
 
-/** A single-select dropdown with type-to-filter and an optional clear button. */
+/**
+ * A single-select dropdown with type-to-filter and an optional clear button.
+ *
+ * @returns The select trigger and its filterable popup.
+ */
 function SearchableSelect({
   options,
   value,

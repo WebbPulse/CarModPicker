@@ -17,7 +17,11 @@ type SupportOption = {
   external: boolean;
 };
 
-/** Static support page pointing at help resources and contact routes. */
+/**
+ * Static support page pointing at help resources and contact routes.
+ *
+ * @returns The support page.
+ */
 function Support() {
   const premiumSystemDisabled = useIsPremiumSystemDisabled();
   useDocumentMeta({

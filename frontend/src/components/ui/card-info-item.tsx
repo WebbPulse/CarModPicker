@@ -6,7 +6,11 @@ interface CardInfoItemProps {
   className?: string;
 }
 
-/** A labelled value pair inside a Card. */
+/**
+ * A labelled value pair inside a Card.
+ *
+ * @returns The label and value pair.
+ */
 const CardInfoItem: React.FC<CardInfoItemProps> = ({
   label = '',
   children,

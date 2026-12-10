@@ -49,6 +49,8 @@ const fetchPhasesRequestFn = (buildListId: string) =>
 
 /**
  * Adds a part to a build list, either creating a new part or picking an existing one.
+ *
+ * @returns The add part form.
  */
 function CreateBuildListPartForm({
   buildListId,

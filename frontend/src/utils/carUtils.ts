@@ -6,6 +6,10 @@ import type { CarGenerationRead } from '../types/Api';
 
 /**
  * Format year range for display; handles null end_year (current/ongoing generation).
+ *
+ * @param startYear - The generation's first model year.
+ * @param endYear - The generation's last model year, or null while in production.
+ * @returns The range, such as "1993-1998" or "2019-present".
  */
 export function formatCarYearRange(
   startYear: number,
@@ -15,7 +19,13 @@ export function formatCarYearRange(
   return `${startYear}-${endYear}`;
 }
 
-/** Fills absent name and label fields so callers can render without null checks. */
+/**
+ * Fills absent name and label fields so callers can render without null checks.
+ *
+ * @param car - The car generation as the API returned it.
+ * @returns The car with every name and label field filled, or null when no car
+ *   was given.
+ */
 export function normalizeCarRead(
   car: CarGenerationRead | null | undefined
 ): CarGenerationRead | null {
@@ -33,7 +43,12 @@ export function normalizeCarRead(
   };
 }
 
-/** Consumer-friendly generation label (e.g. "Mk4 Supra" vs raw "A80"). */
+/**
+ * Consumer-friendly generation label (e.g. "Mk4 Supra" vs raw "A80").
+ *
+ * @param car - The generation's label fields.
+ * @returns The friendliest generation label that is set.
+ */
 export function carGenerationDisplayName(
   car: Pick<
     CarGenerationRead,
@@ -43,7 +58,12 @@ export function carGenerationDisplayName(
   return car.display_label || car.display_name || car.generation_name;
 }
 
-/** Consumer-friendly model label. */
+/**
+ * Consumer-friendly model label.
+ *
+ * @param car - The generation's model label fields.
+ * @returns The friendliest model label that is set.
+ */
 export function carModelDisplayName(
   car: Pick<
     CarGenerationRead,
@@ -57,7 +77,12 @@ export function carModelDisplayName(
   );
 }
 
-/** "<make> <model> <generation>" using friendly labels where set. */
+/**
+ * "<make> <model> <generation>" using friendly labels where set.
+ *
+ * @param car - The car generation to name.
+ * @returns The full display name.
+ */
 export function carFullDisplayName(car: CarGenerationRead): string {
   const make = car.car_make_name ?? '';
   const model = carModelDisplayName(car);
@@ -75,7 +100,12 @@ function generationContainsModel(generation: string, model: string): boolean {
   return new RegExp(`(?:^|\\W)${escaped}(?:$|\\W)`, 'i').test(generation);
 }
 
-/** Normalizes every car in a list, dropping entries that are null. */
+/**
+ * Normalizes every car in a list, dropping entries that are null.
+ *
+ * @param cars - The car generations as the API returned them.
+ * @returns The normalized cars, without null entries.
+ */
 export function normalizeCarReadList(
   cars: CarGenerationRead[] | null | undefined
 ): CarGenerationRead[] {

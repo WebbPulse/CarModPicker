@@ -17,6 +17,8 @@ import { imageApi } from '../../api/images';
 /**
  * Admin page for system and database operations: seed data and
  * destructive maintenance actions.
+ *
+ * @returns The system administration page.
  */
 function SystemAdmin() {
   const { user } = useAuth();

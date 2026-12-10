@@ -9,6 +9,8 @@ import Spinner from '../ui/spinner';
  * `isLoading` is true only until the session first settles, so a sign in already
  * in flight keeps the page mounted and holds its state, which is what carries an
  * MFA challenge from the first leg to the second.
+ *
+ * @returns The child routes, a spinner while loading, or a redirect away.
  */
 const GuestRoute: React.FC = () => {
   const { isAuthenticated, isLoading, isBusy } = useAuth();

@@ -10,12 +10,22 @@ const TREND_ARROW: Record<PriceHistorySummary['trend'], string> = {
   flat: '·',
 };
 
-/** Cents as a whole-dollar amount. */
+/**
+ * Cents as a whole-dollar amount.
+ *
+ * @param cents - The amount in cents.
+ * @returns The amount formatted as whole US dollars.
+ */
 function formatDollars(cents: number): string {
   return `$${Math.round(cents / 100).toLocaleString()}`;
 }
 
-/** An ISO timestamp as a local date, falling back to the raw value. */
+/**
+ * An ISO timestamp as a local date, falling back to the raw value.
+ *
+ * @param iso - The ISO 8601 timestamp.
+ * @returns The local date string, or `iso` when it cannot be parsed.
+ */
 function formatLocalDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
@@ -26,7 +36,11 @@ function formatLocalDate(iso: string): string {
   });
 }
 
-/** A one-line summary of how a part's price has moved over the window. */
+/**
+ * A one-line summary of how a part's price has moved over the window.
+ *
+ * @returns The price movement line, or null when there is nothing to compare.
+ */
 export default function PriceDeltaLine({ summary }: PriceDeltaLineProps) {
   if (!summary) return null;
   if (summary.observation_count === 0) return null;

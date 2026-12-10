@@ -17,7 +17,11 @@ export interface OAuthProviderButtonsProps {
   disabled?: boolean;
 }
 
-/** The provider's mark, where this build has one. */
+/**
+ * The provider's mark, where this build has one.
+ *
+ * @returns The provider's icon.
+ */
 const ProviderIcon: React.FC<{ provider: string }> = ({ provider }) => {
   if (provider === GOOGLE_PROVIDER) return <FaGoogle />;
   if (provider === GITHUB_PROVIDER) return <FaGithub />;

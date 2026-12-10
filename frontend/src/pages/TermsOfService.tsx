@@ -34,7 +34,11 @@ function renderShell(article: ReactNode): ReactNode {
   );
 }
 
-/** Static terms of service page. */
+/**
+ * Static terms of service page.
+ *
+ * @returns The terms of service page.
+ */
 function TermsOfService() {
   useDocumentMeta({
     title: 'Terms of Service',

@@ -4,7 +4,12 @@
 
 import { getApiErrorCode } from './apiError';
 
-/** The message to show for a failed Checkout session request. */
+/**
+ * The message to show for a failed Checkout session request.
+ *
+ * @param err - The value the Checkout request threw.
+ * @returns A user-facing message for the failure.
+ */
 export const getCheckoutErrorMessage = (err: unknown): string => {
   switch (getApiErrorCode(err)) {
     case 'ALREADY_PREMIUM':
@@ -17,7 +22,12 @@ export const getCheckoutErrorMessage = (err: unknown): string => {
   }
 };
 
-/** The message to show for a failed Customer Portal session request. */
+/**
+ * The message to show for a failed Customer Portal session request.
+ *
+ * @param err - The value the Customer Portal request threw.
+ * @returns A user-facing message for the failure.
+ */
 export const getPortalErrorMessage = (err: unknown): string => {
   switch (getApiErrorCode(err)) {
     case 'NO_BILLING_ACCOUNT':

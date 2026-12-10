@@ -14,7 +14,11 @@ export interface PaginationProps {
   className?: string;
 }
 
-/** Page controls for a paginated list. */
+/**
+ * Page controls for a paginated list.
+ *
+ * @returns The page controls.
+ */
 const Pagination: React.FC<PaginationProps> = ({
   currentPage,
   totalPages,

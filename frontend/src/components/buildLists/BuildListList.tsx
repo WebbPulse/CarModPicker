@@ -23,7 +23,11 @@ interface BuildListListProps {
   search?: string | undefined;
 }
 
-/** Renders a collection of build lists, with an empty state. */
+/**
+ * Renders a collection of build lists, with an empty state.
+ *
+ * @returns The build lists, or the empty state.
+ */
 const BuildListList: React.FC<BuildListListProps> = ({
   carId,
   refreshKey,

@@ -41,6 +41,8 @@ function Login() {
   /**
    * Finishes a sign in that already succeeded on the server, fetching the user
    * the token does not carry. Nullable so the passkey and OAuth paths share it.
+   *
+   * @param user - The user the sign in returned, or null to fetch it.
    */
   const finishLogin = async (user: UserRead | null) => {
     if (user !== null) {
@@ -73,7 +75,11 @@ function Login() {
     );
   });
 
-  /** Finishes a passwordless sign in, or shows why it did not finish. */
+  /**
+   * Finishes a passwordless sign in, or shows why it did not finish.
+   *
+   * @param result - The outcome of the passkey ceremony.
+   */
   const handlePasskeyResult = async (result: PasskeySignInResult) => {
     if (result.status === 'authenticated') {
       await finishLogin(null);

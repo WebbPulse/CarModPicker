@@ -29,6 +29,8 @@ const ACTIVATION_MAX_ATTEMPTS = 12;
  * The state shown after Stripe returns a completed payment: activating while
  * the webhook lands, confirmed once the user is premium, or a delayed note
  * when activation takes longer than the polling window.
+ *
+ * @returns The post-payment status card.
  */
 function CheckoutSuccessState({
   userIsPremium,
@@ -124,6 +126,8 @@ function CheckoutSuccessState({
 /**
  * Subscription checkout page. Shows the order summary, starts Stripe Checkout,
  * and handles the success and cancelled returns from Stripe.
+ *
+ * @returns The checkout page.
  */
 function Checkout() {
   const { user, reloadUser } = useAuth();

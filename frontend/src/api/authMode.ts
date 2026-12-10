@@ -19,6 +19,8 @@ export const AUTH_MODE: AuthMode = 'identity';
  * Which sign in affordances this bundle can serve at all. Whether a given
  * deployment has one switched on is a runtime question for the availability
  * modules, which is why components hide on that answer rather than on this one.
+ *
+ * @returns One flag per sign in method this bundle can offer.
  */
 export const identityAvailability = (): {
   password: boolean;

@@ -96,7 +96,11 @@ interface SortableThProps {
   onSort: (column: SortColumn) => void;
 }
 
-/** A table header cell that sorts its column when clicked. */
+/**
+ * A table header cell that sorts its column when clicked.
+ *
+ * @returns The sortable header cell.
+ */
 function SortableTh({
   column,
   children,
@@ -135,7 +139,11 @@ function SortableTh({
   );
 }
 
-/** A stable cache key for a params object, independent of key order. */
+/**
+ * A stable cache key for a params object, independent of key order.
+ *
+ * @returns The cache key.
+ */
 function getCacheKey(params?: {
   cursor?: string;
   limit?: number;
@@ -155,7 +163,12 @@ function getCacheKey(params?: {
   return JSON.stringify(params || {});
 }
 
-/** Map API sort param to (sortColumn, sortDirection) for table header display */
+/**
+ * Map API sort param to (sortColumn, sortDirection) for table header display
+ *
+ * @param sortParam - The API sort param, such as `votes_desc`.
+ * @returns The column and direction the table header should show.
+ */
 function sortParamToColumnAndDirection(sortParam: string): {
   sortColumn: SortColumn;
   sortDirection: 'asc' | 'desc';
@@ -188,7 +201,13 @@ function sortParamToColumnAndDirection(sortParam: string): {
   return map[sortParam] ?? { sortColumn: 'rating', sortDirection: 'desc' };
 }
 
-/** Map (sortColumn, sortDirection) to API sort param when user clicks column */
+/**
+ * Map (sortColumn, sortDirection) to API sort param when user clicks column
+ *
+ * @param column - The column the user clicked.
+ * @param direction - The direction to sort that column.
+ * @returns The API sort param.
+ */
 function columnAndDirectionToSortParam(
   column: SortColumn,
   direction: 'asc' | 'desc'
@@ -213,7 +232,12 @@ function columnAndDirectionToSortParam(
   return map[key] ?? 'votes_desc';
 }
 
-/** Returns a cached page of parts, or null when absent or past its TTL. */
+/**
+ * Returns a cached page of parts, or null when absent or past its TTL.
+ *
+ * @param cacheKey - The key for the params that produced the page.
+ * @returns The cached page, or null when absent or expired.
+ */
 function getCachedData(cacheKey: string): CachedData | null {
   const cached = partsCache.get(cacheKey);
   if (!cached) return null;
@@ -293,6 +317,8 @@ const fetchPartsRequestFn = (params?: {
 /**
  * Lists parts as cards or a dense sortable table, with client-side caching
  * and either controlled or uncontrolled sorting.
+ *
+ * @returns The parts list, its sort controls and pagination.
  */
 function PartList({
   params,

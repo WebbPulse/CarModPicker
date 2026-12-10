@@ -18,7 +18,11 @@ import { partsApi } from '../api/parts';
 import { retailersApi } from '../api/retailers';
 import type { BuildListReadWithVotes } from '../types/Api';
 
-/** Landing page. Shows featured build lists over headline catalog counts. */
+/**
+ * Landing page. Shows featured build lists over headline catalog counts.
+ *
+ * @returns The landing page.
+ */
 export default function HomePage() {
   useDocumentMeta({
     title: 'CarModPicker | Plan, track, and share your car build',

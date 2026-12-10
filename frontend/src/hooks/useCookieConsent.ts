@@ -30,6 +30,8 @@ function read(): CookieConsent {
 /**
  * Push a Google Consent Mode v2 update. gtag() is bootstrapped in index.html
  * with every signal denied; this flips them based on the banner choice.
+ *
+ * @param granted - Whether the user accepted analytics and ad cookies.
  */
 function updateGtagConsent(granted: boolean) {
   if (typeof window === 'undefined' || typeof window.gtag !== 'function') {
@@ -44,7 +46,12 @@ function updateGtagConsent(granted: boolean) {
   });
 }
 
-/** Tracks the consent choice, syncing it across tabs and into Google Consent Mode. */
+/**
+ * Tracks the consent choice, syncing it across tabs and into Google Consent Mode.
+ *
+ * @returns The current consent choice and callbacks to accept, reject or reset
+ *   it.
+ */
 export function useCookieConsent() {
   const [consent, setConsent] = useState<CookieConsent>(read);
 

@@ -20,6 +20,9 @@ export type PasskeySignInResult =
  * Narrows the client's outcome union to the shape the login page renders. An
  * `mfa-required` outcome is ordinary for an account with TOTP on, and its
  * ticket goes to the usual `completeMfa`.
+ *
+ * @param outcome - The settled outcome from the passkey ceremony.
+ * @returns The result the login page renders.
  */
 export const toPasskeySignInResult = (
   outcome: PasskeySignInOutcome
@@ -41,6 +44,9 @@ export const toPasskeySignInResult = (
 /**
  * A ceremony that threw rather than settled, which the client reserves for a
  * network failure or a server error it could not turn into an outcome.
+ *
+ * @param error - The value the ceremony threw.
+ * @returns A failed result carrying a user-facing message.
  */
 export const passkeySignInFailure = (error: unknown): PasskeySignInResult => ({
   status: 'failed',

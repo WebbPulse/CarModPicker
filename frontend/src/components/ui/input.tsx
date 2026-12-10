@@ -12,7 +12,11 @@ export interface InputProps
   ref?: React.Ref<HTMLInputElement>;
 }
 
-/** A single-line text input styled to the app's form conventions. */
+/**
+ * A single-line text input styled to the app's form conventions.
+ *
+ * @returns The input element.
+ */
 export function Input({ className, type, ref, ...props }: InputProps) {
   return (
     <input

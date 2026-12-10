@@ -67,6 +67,8 @@ const PLATFORMS: Array<{
 /**
  * Renders a user's non-empty social profile links with platform logos,
  * opening each in a new tab with rel="noopener noreferrer".
+ *
+ * @returns The social links, or null when the user has none.
  */
 const SocialLinks: React.FC<SocialLinksProps> = ({
   links,
