@@ -26,6 +26,12 @@ import { retailersApi } from '../../api/retailers';
 import { usersApi } from '../../api/users';
 import { votesApi } from '../../api/votes';
 
+/**
+ * The HTTP status a failed API call carried, if any.
+ *
+ * @param error - The value the call threw.
+ * @returns The status code, or undefined for a non-API error.
+ */
 function getHttpStatus(error: unknown): number | undefined {
   return isApiErrorWithStatus(error) ? error.status : undefined;
 }
@@ -39,6 +45,12 @@ const BUCKET_ENTITY_TYPE_ORDER = [
   'build_log_post',
 ] as const;
 
+/**
+ * A count for display, with thousands separators.
+ *
+ * @param value - The count, or null when it failed to load.
+ * @returns The formatted count, or "-" when absent.
+ */
 function formatStatCount(value: number | null): string {
   return value?.toLocaleString() ?? '-';
 }

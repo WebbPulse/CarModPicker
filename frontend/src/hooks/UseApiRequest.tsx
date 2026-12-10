@@ -18,6 +18,13 @@ interface UseApiRequestReturn<TData, TPayload> {
 const parseApiError = (err: unknown): string =>
   getApiErrorMessage(err, 'An unexpected error occurred.');
 
+/**
+ * Wraps one API call with data, error and loading state.
+ *
+ * @param requestFn - The API call to run, given the request payload.
+ * @returns The latest data, error and loading state, the function that runs
+ *   the request, and a setter for the error message.
+ */
 function useApiRequest<TData, TPayload = unknown>(
   requestFn: (payload: TPayload) => Promise<ApiClientResponse<TData>>
 ): UseApiRequestReturn<TData, TPayload> {

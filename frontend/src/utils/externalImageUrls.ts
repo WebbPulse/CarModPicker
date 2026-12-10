@@ -15,10 +15,22 @@ const THUMB_FILL = 256;
 /** Carousel strip tiles are ~160px; 2× retina */
 const CAROUSEL_TILE_FILL = 360;
 
+/**
+ * Whether a hostname is Wix's static media CDN.
+ *
+ * @param hostname - The URL's hostname.
+ * @returns True for `static.wixstatic.com`.
+ */
 function isWixStaticHost(hostname: string): boolean {
   return hostname.toLowerCase() === 'static.wixstatic.com';
 }
 
+/**
+ * Whether a hostname serves Shopify images.
+ *
+ * @param hostname - The URL's hostname.
+ * @returns True for Shopify's CDN or any `shopify.com` subdomain.
+ */
 function isShopifyCdnHost(hostname: string): boolean {
   return (
     /\.shopify\.com$/i.test(hostname) ||

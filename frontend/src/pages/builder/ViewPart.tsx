@@ -108,11 +108,23 @@ const fetchPriceSummaryRequestFn = ({
     window: dateRangeToApiWindow(range),
   });
 
+/**
+ * Cents as a dollar amount with two decimal places.
+ *
+ * @param cents - The amount in cents, or null when unknown.
+ * @returns The formatted amount, or "-" when unknown.
+ */
 function formatCents(cents: number | null): string {
   if (cents == null) return '-';
   return `$${(cents / 100).toFixed(2)}`;
 }
 
+/**
+ * The arrow glyph for a price trend.
+ *
+ * @param trend - The direction the price moved.
+ * @returns An up or down arrow, or a dot when flat.
+ */
 function trendArrow(trend: 'up' | 'down' | 'flat'): string {
   if (trend === 'up') return '↑';
   if (trend === 'down') return '↓';

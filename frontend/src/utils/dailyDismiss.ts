@@ -4,6 +4,11 @@
  * a dismissal lasts until local midnight.
  */
 
+/**
+ * Today's local date.
+ *
+ * @returns The date as YYYY-MM-DD.
+ */
 function todayDateString(): string {
   const now = new Date();
   const y = now.getFullYear();

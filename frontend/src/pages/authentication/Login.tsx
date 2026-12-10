@@ -21,6 +21,11 @@ import {
   type LoginChallenge,
 } from '../../api/identityAuth';
 
+/**
+ * The sign in page: password with an optional TOTP step, passkeys and OAuth.
+ *
+ * @returns The login page.
+ */
 function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');

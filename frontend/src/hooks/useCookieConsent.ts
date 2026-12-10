@@ -17,6 +17,11 @@ declare global {
   }
 }
 
+/**
+ * Reads the stored consent choice, treating unreadable storage as no choice.
+ *
+ * @returns The stored choice, or null when none was made.
+ */
 function read(): CookieConsent {
   try {
     const value = localStorage.getItem(STORAGE_KEY);

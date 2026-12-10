@@ -28,6 +28,11 @@ const ProviderIcon: React.FC<{ provider: string }> = ({ provider }) => {
   return <FaSignInAlt />;
 };
 
+/**
+ * One sign in button per OAuth provider the identity service offers.
+ *
+ * @returns The provider buttons, or null when no provider is offered.
+ */
 function OAuthProviderButtons({
   returnTo,
   disabled,

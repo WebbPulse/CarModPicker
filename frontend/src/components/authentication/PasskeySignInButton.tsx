@@ -32,6 +32,11 @@ export interface PasskeySignInButtonProps {
   conditional?: boolean;
 }
 
+/**
+ * Starts a passkey sign in, and optionally arms browser autofill for one.
+ *
+ * @returns The passkey button, or null when passkeys are not offered.
+ */
 function PasskeySignInButton({
   username,
   onResult,

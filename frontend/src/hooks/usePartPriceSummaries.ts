@@ -16,6 +16,12 @@ interface UsePartPriceSummariesResult {
   error: string | null;
 }
 
+/**
+ * The message to show for a failed summaries request.
+ *
+ * @param err - The value the request threw.
+ * @returns The error's message, or a generic fallback.
+ */
 function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   if (typeof err === 'string') return err;

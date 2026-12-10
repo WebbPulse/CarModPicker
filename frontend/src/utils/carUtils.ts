@@ -94,6 +94,13 @@ export function carFullDisplayName(car: CarGenerationRead): string {
   return parts.filter(Boolean).join(' ');
 }
 
+/**
+ * Whether a generation label already names the model, as a whole word.
+ *
+ * @param generation - The generation's display label.
+ * @param model - The model's display label.
+ * @returns True when `model` appears in `generation` as a whole word.
+ */
 function generationContainsModel(generation: string, model: string): boolean {
   if (!generation || !model) return false;
   const escaped = model.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
