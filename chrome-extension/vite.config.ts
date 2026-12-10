@@ -1,5 +1,5 @@
-import tailwindcss from "@tailwindcss/vite";
-import react from "@vitejs/plugin-react-swc";
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react-swc';
 import {
   copyFileSync,
   existsSync,
@@ -10,10 +10,10 @@ import {
   statSync,
   unlinkSync,
   writeFileSync,
-} from "fs";
-import { dirname, resolve } from "path";
-import { fileURLToPath } from "url";
-import { defineConfig } from "vite";
+} from 'fs';
+import { dirname, resolve } from 'path';
+import { fileURLToPath } from 'url';
+import { defineConfig } from 'vite';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -21,50 +21,50 @@ const __dirname = dirname(__filename);
 /** Inline the vendor chunk into popup.js and options.js, which cannot import. */
 const inlineVendorPlugin = () => {
   return {
-    name: "inline-vendor",
+    name: 'inline-vendor',
     closeBundle() {
-      const popupJsPath = resolve(__dirname, "dist", "popup.js");
-      const optionsJsPath = resolve(__dirname, "dist", "options.js");
+      const popupJsPath = resolve(__dirname, 'dist', 'popup.js');
+      const optionsJsPath = resolve(__dirname, 'dist', 'options.js');
 
-      const assetsDir = resolve(__dirname, "dist", "assets");
+      const assetsDir = resolve(__dirname, 'dist', 'assets');
       if (!existsSync(assetsDir)) {
         return;
       }
       const vendorFiles = readdirSync(assetsDir).filter(
-        (f) => f.startsWith("vendor-") && f.endsWith(".js")
+        (f) => f.startsWith('vendor-') && f.endsWith('.js')
       );
 
       if (vendorFiles.length > 0) {
-        const vendorPath = resolve(__dirname, "dist", "assets", vendorFiles[0]);
-        const vendorContent = readFileSync(vendorPath, "utf-8");
+        const vendorPath = resolve(__dirname, 'dist', 'assets', vendorFiles[0]);
+        const vendorContent = readFileSync(vendorPath, 'utf-8');
 
         if (existsSync(popupJsPath)) {
-          let popupContent = readFileSync(popupJsPath, "utf-8");
+          let popupContent = readFileSync(popupJsPath, 'utf-8');
           const importRegex =
             /(^|\n|;)\s*import\s+.*?\s+from\s+["']\.\/assets\/vendor-[^"']+["'];?/gm;
           if (importRegex.test(popupContent)) {
             popupContent = popupContent.replace(
               importRegex,
               (match, prefix) => {
-                return prefix + "\n" + vendorContent;
+                return prefix + '\n' + vendorContent;
               }
             );
-            writeFileSync(popupJsPath, popupContent, "utf-8");
+            writeFileSync(popupJsPath, popupContent, 'utf-8');
           }
         }
 
         if (existsSync(optionsJsPath)) {
-          let optionsContent = readFileSync(optionsJsPath, "utf-8");
+          let optionsContent = readFileSync(optionsJsPath, 'utf-8');
           const importRegex =
             /(^|\n|;)\s*import\s+.*?\s+from\s+["']\.\/assets\/vendor-[^"']+["'];?/gm;
           if (importRegex.test(optionsContent)) {
             optionsContent = optionsContent.replace(
               importRegex,
               (match, prefix) => {
-                return prefix + "\n" + vendorContent;
+                return prefix + '\n' + vendorContent;
               }
             );
-            writeFileSync(optionsJsPath, optionsContent, "utf-8");
+            writeFileSync(optionsJsPath, optionsContent, 'utf-8');
           }
         }
       }
@@ -78,13 +78,13 @@ const inlineVendorPlugin = () => {
  */
 const contentScriptRunOncePlugin = () => {
   return {
-    name: "content-script-run-once",
+    name: 'content-script-run-once',
     closeBundle() {
-      const contentPath = resolve(__dirname, "dist", "content.js");
+      const contentPath = resolve(__dirname, 'dist', 'content.js');
       if (!existsSync(contentPath)) return;
-      const code = readFileSync(contentPath, "utf-8");
+      const code = readFileSync(contentPath, 'utf-8');
       const wrapped = `(function(){if(typeof window!=="undefined"&&window.__carModPickerScraperLoaded)return;window.__carModPickerScraperLoaded=true;\n${code}\n})();`;
-      writeFileSync(contentPath, wrapped, "utf-8");
+      writeFileSync(contentPath, wrapped, 'utf-8');
     },
   };
 };
@@ -92,59 +92,59 @@ const contentScriptRunOncePlugin = () => {
 /** Drop `crossorigin` from the built HTML and rename each `.entry.html`. */
 const fixHtmlPlugin = () => {
   return {
-    name: "fix-html",
+    name: 'fix-html',
     closeBundle() {
-      const popupEntryPath = resolve(__dirname, "dist", "popup.entry.html");
-      const popupHtmlPath = resolve(__dirname, "dist", "popup.html");
+      const popupEntryPath = resolve(__dirname, 'dist', 'popup.entry.html');
+      const popupHtmlPath = resolve(__dirname, 'dist', 'popup.html');
       if (existsSync(popupEntryPath)) {
-        let html = readFileSync(popupEntryPath, "utf-8");
-        html = html.replace(/\s+crossorigin="[^"]*"/g, "");
-        html = html.replace(/\s+crossorigin/g, "");
-        writeFileSync(popupHtmlPath, html, "utf-8");
+        let html = readFileSync(popupEntryPath, 'utf-8');
+        html = html.replace(/\s+crossorigin="[^"]*"/g, '');
+        html = html.replace(/\s+crossorigin/g, '');
+        writeFileSync(popupHtmlPath, html, 'utf-8');
         unlinkSync(popupEntryPath);
       } else if (existsSync(popupHtmlPath)) {
-        let html = readFileSync(popupHtmlPath, "utf-8");
-        html = html.replace(/\s+crossorigin="[^"]*"/g, "");
-        html = html.replace(/\s+crossorigin/g, "");
-        writeFileSync(popupHtmlPath, html, "utf-8");
+        let html = readFileSync(popupHtmlPath, 'utf-8');
+        html = html.replace(/\s+crossorigin="[^"]*"/g, '');
+        html = html.replace(/\s+crossorigin/g, '');
+        writeFileSync(popupHtmlPath, html, 'utf-8');
       }
 
       const authCallbackEntryPath = resolve(
         __dirname,
-        "dist",
-        "auth-callback.entry.html"
+        'dist',
+        'auth-callback.entry.html'
       );
       const authCallbackHtmlPath = resolve(
         __dirname,
-        "dist",
-        "auth-callback.html"
+        'dist',
+        'auth-callback.html'
       );
       if (existsSync(authCallbackEntryPath)) {
-        let html = readFileSync(authCallbackEntryPath, "utf-8");
-        html = html.replace(/\s+crossorigin="[^"]*"/g, "");
-        html = html.replace(/\s+crossorigin/g, "");
-        writeFileSync(authCallbackHtmlPath, html, "utf-8");
+        let html = readFileSync(authCallbackEntryPath, 'utf-8');
+        html = html.replace(/\s+crossorigin="[^"]*"/g, '');
+        html = html.replace(/\s+crossorigin/g, '');
+        writeFileSync(authCallbackHtmlPath, html, 'utf-8');
         unlinkSync(authCallbackEntryPath);
       } else if (existsSync(authCallbackHtmlPath)) {
-        let html = readFileSync(authCallbackHtmlPath, "utf-8");
-        html = html.replace(/\s+crossorigin="[^"]*"/g, "");
-        html = html.replace(/\s+crossorigin/g, "");
-        writeFileSync(authCallbackHtmlPath, html, "utf-8");
+        let html = readFileSync(authCallbackHtmlPath, 'utf-8');
+        html = html.replace(/\s+crossorigin="[^"]*"/g, '');
+        html = html.replace(/\s+crossorigin/g, '');
+        writeFileSync(authCallbackHtmlPath, html, 'utf-8');
       }
 
-      const optionsEntryPath = resolve(__dirname, "dist", "options.entry.html");
-      const optionsHtmlPath = resolve(__dirname, "dist", "options.html");
+      const optionsEntryPath = resolve(__dirname, 'dist', 'options.entry.html');
+      const optionsHtmlPath = resolve(__dirname, 'dist', 'options.html');
       if (existsSync(optionsEntryPath)) {
-        let html = readFileSync(optionsEntryPath, "utf-8");
-        html = html.replace(/\s+crossorigin="[^"]*"/g, "");
-        html = html.replace(/\s+crossorigin/g, "");
-        writeFileSync(optionsHtmlPath, html, "utf-8");
+        let html = readFileSync(optionsEntryPath, 'utf-8');
+        html = html.replace(/\s+crossorigin="[^"]*"/g, '');
+        html = html.replace(/\s+crossorigin/g, '');
+        writeFileSync(optionsHtmlPath, html, 'utf-8');
         unlinkSync(optionsEntryPath);
       } else if (existsSync(optionsHtmlPath)) {
-        let html = readFileSync(optionsHtmlPath, "utf-8");
-        html = html.replace(/\s+crossorigin="[^"]*"/g, "");
-        html = html.replace(/\s+crossorigin/g, "");
-        writeFileSync(optionsHtmlPath, html, "utf-8");
+        let html = readFileSync(optionsHtmlPath, 'utf-8');
+        html = html.replace(/\s+crossorigin="[^"]*"/g, '');
+        html = html.replace(/\s+crossorigin/g, '');
+        writeFileSync(optionsHtmlPath, html, 'utf-8');
       }
     },
   };
@@ -153,26 +153,26 @@ const fixHtmlPlugin = () => {
 /** Copy the manifest and icons into dist, stripping the `dist/` path prefix. */
 const copyManifestPlugin = () => {
   return {
-    name: "copy-manifest",
+    name: 'copy-manifest',
     writeBundle() {
-      const manifestSrc = resolve(__dirname, "manifest.json");
-      const manifestDest = resolve(__dirname, "dist", "manifest.json");
+      const manifestSrc = resolve(__dirname, 'manifest.json');
+      const manifestDest = resolve(__dirname, 'dist', 'manifest.json');
       if (existsSync(manifestSrc)) {
-        const manifest = JSON.parse(readFileSync(manifestSrc, "utf-8"));
-        if (manifest.background?.service_worker?.startsWith("dist/")) {
+        const manifest = JSON.parse(readFileSync(manifestSrc, 'utf-8'));
+        if (manifest.background?.service_worker?.startsWith('dist/')) {
           manifest.background.service_worker =
-            manifest.background.service_worker.replace("dist/", "");
+            manifest.background.service_worker.replace('dist/', '');
         }
         if (manifest.content_scripts?.[0]?.js) {
           manifest.content_scripts[0].js = manifest.content_scripts[0].js.map(
-            (path: string) => path.replace("dist/", "")
+            (path: string) => path.replace('dist/', '')
           );
         }
-        writeFileSync(manifestDest, JSON.stringify(manifest, null, 2), "utf-8");
+        writeFileSync(manifestDest, JSON.stringify(manifest, null, 2), 'utf-8');
       }
 
-      const iconsSrc = resolve(__dirname, "icons");
-      const iconsDest = resolve(__dirname, "dist", "icons");
+      const iconsSrc = resolve(__dirname, 'icons');
+      const iconsDest = resolve(__dirname, 'dist', 'icons');
       if (existsSync(iconsSrc)) {
         mkdirSync(iconsDest, { recursive: true });
         const files = readdirSync(iconsSrc);
@@ -197,75 +197,75 @@ export default defineConfig({
     fixHtmlPlugin(),
     copyManifestPlugin(),
   ],
-  base: "./",
+  base: './',
   build: {
-    outDir: "dist",
+    outDir: 'dist',
     emptyOutDir: true,
     cssCodeSplit: false,
     rollupOptions: {
       input: {
-        popup: resolve(__dirname, "popup.entry.html"),
-        options: resolve(__dirname, "options.entry.html"),
-        "auth-callback": resolve(__dirname, "auth-callback.entry.html"),
-        background: resolve(__dirname, "src/background.ts"),
-        content: resolve(__dirname, "src/content.ts"),
+        popup: resolve(__dirname, 'popup.entry.html'),
+        options: resolve(__dirname, 'options.entry.html'),
+        'auth-callback': resolve(__dirname, 'auth-callback.entry.html'),
+        background: resolve(__dirname, 'src/background.ts'),
+        content: resolve(__dirname, 'src/content.ts'),
       },
       output: {
         entryFileNames: (chunkInfo) => {
-          if (chunkInfo.name === "background" || chunkInfo.name === "content") {
-            return "[name].js";
+          if (chunkInfo.name === 'background' || chunkInfo.name === 'content') {
+            return '[name].js';
           }
           if (
-            chunkInfo.name === "popup" ||
-            chunkInfo.name === "options" ||
-            chunkInfo.name === "auth-callback"
+            chunkInfo.name === 'popup' ||
+            chunkInfo.name === 'options' ||
+            chunkInfo.name === 'auth-callback'
           ) {
-            return "[name].js";
+            return '[name].js';
           }
-          return "assets/[name]-[hash].js";
+          return 'assets/[name]-[hash].js';
         },
-        chunkFileNames: "assets/[name]-[hash].js",
+        chunkFileNames: 'assets/[name]-[hash].js',
         assetFileNames: (assetInfo) => {
-          if (assetInfo.name?.endsWith(".css")) {
-            return "assets/[name]-[hash][extname]";
+          if (assetInfo.name?.endsWith('.css')) {
+            return 'assets/[name]-[hash][extname]';
           }
-          if (assetInfo.name?.endsWith(".html")) {
-            return "[name][extname]";
+          if (assetInfo.name?.endsWith('.html')) {
+            return '[name][extname]';
           }
-          return "assets/[name]-[hash][extname]";
+          return 'assets/[name]-[hash][extname]';
         },
-        format: "es",
+        format: 'es',
         manualChunks: (id, { getModuleInfo }) => {
           const moduleInfo = getModuleInfo(id);
           if (moduleInfo?.isEntry) {
             const entryName =
               moduleInfo.id
-                .split("/")
+                .split('/')
                 .pop()
-                ?.replace(".entry.html", "")
-                .replace(".html", "") || "";
+                ?.replace('.entry.html', '')
+                .replace('.html', '') || '';
             if (
-              entryName === "popup" ||
-              entryName === "options" ||
-              entryName === "auth-callback"
+              entryName === 'popup' ||
+              entryName === 'options' ||
+              entryName === 'auth-callback'
             ) {
               return undefined;
             }
           }
-          if (id.includes("node_modules")) {
-            return "vendor";
+          if (id.includes('node_modules')) {
+            return 'vendor';
           }
         },
       },
     },
-    minify: process.env.NODE_ENV === "production" ? "oxc" : false,
-    target: "es2015",
+    minify: process.env.NODE_ENV === 'production' ? 'oxc' : false,
+    target: 'es2015',
     modulePreload: false,
-    sourcemap: process.env.NODE_ENV === "production" ? false : true,
+    sourcemap: process.env.NODE_ENV === 'production' ? false : true,
   },
   resolve: {
     alias: {
-      "@": resolve(__dirname, "src"),
+      '@': resolve(__dirname, 'src'),
     },
   },
 });

@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import type { User } from '../../types';
 
 interface MainScreenProps {
@@ -9,7 +9,12 @@ interface MainScreenProps {
 }
 
 /** Signed in view: pulls in the current page and shows the result status. */
-const MainScreen: React.FC<MainScreenProps> = ({ user, onLogout, onScrape, statusMessage }) => {
+const MainScreen: React.FC<MainScreenProps> = ({
+  user,
+  onLogout,
+  onScrape,
+  statusMessage,
+}) => {
   const statusClasses = {
     success: 'bg-green-500/20 border border-green-500/50 text-green-200',
     error: 'bg-red-500/20 border border-red-500/50 text-red-200',

@@ -5,5 +5,5 @@
 
 const CARMODPICKER_HOST_PATTERN = /(^|\.)carmodpicker\.com$|^localhost$/i;
 if (CARMODPICKER_HOST_PATTERN.test(window.location.hostname)) {
-  document.documentElement.dataset["carmodpickerExtension"] = "installed";
+  document.documentElement.dataset['carmodpickerExtension'] = 'installed';
 }
