@@ -558,7 +558,7 @@ class TestAgainstTheRealSendPath:
         token = html.split("unsubscribe?token=")[1].split('"')[0].split("&")[0]
         from app.domains.admin.services.price_alert_unsubscribe import read_alert_unsubscribe_token
 
-        assert read_alert_unsubscribe_token(token) == alert.id
+        assert read_alert_unsubscribe_token(token).alert_id == alert.id
 
     def test_a_redelivery_sends_nothing_to_ses(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The idempotency claim, restated where the side effect is real."""

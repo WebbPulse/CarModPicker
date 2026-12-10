@@ -13,6 +13,7 @@ from webbpulse.security import ExpiredToken, InvalidToken
 from app.common.api.dependencies.auth import create_access_token, decode_access_token
 from app.common.core.config import settings
 from app.domains.admin.services.price_alert_unsubscribe import (
+    AlertUnsubscribeGrant,
     mint_alert_unsubscribe_token,
     read_alert_unsubscribe_token,
 )
@@ -31,18 +32,32 @@ def _legacy(alert_id: str, *, purpose: str = "price_alert_unsubscribe", days: in
     return create_access_token({"sub": alert_id, "purpose": purpose}, expires_delta=timedelta(days=days))
 
 
-def test_a_minted_token_reads_back_to_its_alert() -> None:
-    """The shared token round-trips to the alert it was minted for."""
+def test_a_minted_token_reads_back_to_its_alert_and_owner() -> None:
+    """The shared token round-trips to the alert it was minted for and that alert's watcher."""
     alert = Alert(uuid4(), uuid4())
 
-    assert read_alert_unsubscribe_token(mint_alert_unsubscribe_token(alert)) == alert.id
+    assert read_alert_unsubscribe_token(mint_alert_unsubscribe_token(alert)) == AlertUnsubscribeGrant(
+        alert_id=alert.id, owner_id=alert.user_id
+    )
 
 
 def test_a_legacy_token_is_still_honoured() -> None:
-    """A link mailed before PLAT-208 still names its alert until it expires."""
+    """A link mailed before PLAT-208 still names its alert until it expires, with no owner."""
     alert_id = uuid4()
 
-    assert read_alert_unsubscribe_token(_legacy(str(alert_id))) == alert_id
+    assert read_alert_unsubscribe_token(_legacy(str(alert_id))) == AlertUnsubscribeGrant(
+        alert_id=alert_id, owner_id=None
+    )
+
+
+def test_a_shared_token_with_a_malformed_subject_is_refused() -> None:
+    """A subject that is not a user id is invalid rather than a server error."""
+    token = mint_unsubscribe_token(
+        "someone", f"price-alert:{uuid4()}", secret=settings.SECRET_KEY, ttl=timedelta(days=1)
+    )
+
+    with pytest.raises(InvalidToken):
+        read_alert_unsubscribe_token(token)
 
 
 def test_a_legacy_token_with_another_purpose_is_refused() -> None:

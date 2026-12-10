@@ -544,6 +544,82 @@ def test_one_click_post_honours_a_legacy_link(client: TestClient, db_session: An
     assert _is_active(alert_id) is False
 
 
+def _token_for_alert_minted_for(alert_id: str, subject: str) -> str:
+    """Mint a validly signed shared unsubscribe token for one alert with the given subject."""
+    return mint_unsubscribe_token(subject, f"price-alert:{alert_id}", secret=settings.SECRET_KEY, ttl=timedelta(days=1))
+
+
+def _owner_of(alert_id: str) -> str:
+    """The user id of the alert's owner."""
+    row = PartPriceAlertRepository().get(uuid.UUID(alert_id))
+    assert row is not None
+    return str(row.user_id)
+
+
+def test_unsubscribe_refuses_a_token_minted_for_another_user(client: TestClient, db_session: Any) -> None:
+    """A signed token whose subject does not own the alert redirects to the error page and keeps the alert."""
+    victim_alert = _create_alert(client, db_session, "unsub_owner_victim")
+    other_alert = _create_alert(client, db_session, "unsub_owner_other")
+    token = _token_for_alert_minted_for(victim_alert, _owner_of(other_alert))
+
+    response = client.get(f"{ALERTS_PATH}/unsubscribe", params={"token": token}, follow_redirects=False)
+
+    assert response.status_code == 302
+    assert "status=error" in response.headers.get("location", "")
+    assert _is_active(victim_alert) is True
+
+
+def test_one_click_post_refuses_a_token_minted_for_another_user(client: TestClient, db_session: Any) -> None:
+    """A one-click POST whose token subject does not own the alert answers 400 and keeps the alert."""
+    victim_alert = _create_alert(client, db_session, "unsub_owner_victim_post")
+    other_alert = _create_alert(client, db_session, "unsub_owner_other_post")
+    token = _token_for_alert_minted_for(victim_alert, _owner_of(other_alert))
+
+    response = client.post(f"{ALERTS_PATH}/unsubscribe", params={"token": token})
+
+    assert response.status_code == 400
+    assert _is_active(victim_alert) is True
+
+
+def test_a_mismatched_owner_answers_like_a_missing_alert(client: TestClient, db_session: Any) -> None:
+    """Refusing another user's alert is indistinguishable from naming no alert at all."""
+    victim_alert = _create_alert(client, db_session, "unsub_owner_oracle")
+    subject = str(uuid.uuid4())
+
+    owned_elsewhere = client.post(
+        f"{ALERTS_PATH}/unsubscribe", params={"token": _token_for_alert_minted_for(victim_alert, subject)}
+    )
+    missing = client.post(
+        f"{ALERTS_PATH}/unsubscribe", params={"token": _token_for_alert_minted_for(str(uuid.uuid4()), subject)}
+    )
+
+    assert (owned_elsewhere.status_code, owned_elsewhere.content) == (missing.status_code, missing.content)
+    assert _is_active(victim_alert) is True
+
+
+def test_unsubscribe_accepts_a_token_minted_for_the_owner(client: TestClient, db_session: Any) -> None:
+    """A signed token whose subject owns the alert redirects to success and unsubscribes it."""
+    alert_id = _create_alert(client, db_session, "unsub_owner_match_get")
+    token = _token_for_alert_minted_for(alert_id, _owner_of(alert_id))
+
+    response = client.get(f"{ALERTS_PATH}/unsubscribe", params={"token": token}, follow_redirects=False)
+
+    assert response.status_code == 302
+    assert "status=success" in response.headers.get("location", "")
+    assert _is_active(alert_id) is False
+
+
+def test_one_click_post_accepts_a_token_minted_for_the_owner(client: TestClient, db_session: Any) -> None:
+    """A one-click POST whose token subject owns the alert answers 204 and unsubscribes it."""
+    alert_id = _create_alert(client, db_session, "unsub_owner_match_post")
+    token = _token_for_alert_minted_for(alert_id, _owner_of(alert_id))
+
+    response = client.post(f"{ALERTS_PATH}/unsubscribe", params={"token": token})
+
+    assert response.status_code == 204
+    assert _is_active(alert_id) is False
+
+
 def test_one_click_post_refuses_a_bad_token(client: TestClient, db_session: Any) -> None:
     """An invalid token answers 400 and touches nothing."""
     response = client.post(f"{ALERTS_PATH}/unsubscribe", params={"token": "not-a-jwt"})

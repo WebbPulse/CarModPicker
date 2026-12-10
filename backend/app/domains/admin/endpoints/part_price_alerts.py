@@ -16,6 +16,7 @@ from app.common.api.dependencies.repositories import get_repositories
 from app.common.api.utils.endpoint_decorators import standard_responses
 from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.core.config import settings
+from app.common.db.dynamo.part_price_alerts import PartPriceAlert
 from app.common.db.dynamo.users import User as DBUser
 from app.domains.admin.schemas.part_price_alert import (
     PartPriceAlertCreate,
@@ -23,7 +24,10 @@ from app.domains.admin.schemas.part_price_alert import (
     PartPriceAlertUpdate,
 )
 from app.domains.admin.services import part_price_alert_service
-from app.domains.admin.services.price_alert_unsubscribe import read_alert_unsubscribe_token
+from app.domains.admin.services.price_alert_unsubscribe import (
+    AlertUnsubscribeGrant,
+    read_alert_unsubscribe_token,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -98,23 +102,26 @@ def _unsubscribe(token: str) -> bool:
     """Deactivate the alert an unsubscribe token names, answering whether it did.
 
     Reads the shared `webbpulse:unsubscribe` token, falling back to the pre-library token
-    for links mailed before it, then deactivates the alert regardless of owner.
+    for links mailed before it. A shared token deactivates the alert only when its subject
+    owns it; an alert owned by someone else is refused exactly as a missing one is, so the
+    answer never reveals that the alert exists. A legacy token carries no owner and
+    deactivates the alert it names.
 
     Args:
         token: The token from the link.
 
     Returns:
-        True when the token verified and named an existing alert, now inactive.
+        True when the token verified and named an existing alert its subject owns, now inactive.
     """
     try:
-        alert_id = read_alert_unsubscribe_token(token)
+        grant = read_alert_unsubscribe_token(token)
     except TokenError as e:
         logger.warning("price_alert_unsubscribe_token_refused: %s", type(e).__name__)
         return False
 
-    alert = part_price_alert_service.deactivate_by_id(alert_id)
+    alert = _deactivate_granted(grant)
     if alert is None:
-        logger.warning("price_alert_unsubscribe_alert_missing: alert_id=%s", alert_id)
+        logger.warning("price_alert_unsubscribe_alert_missing_or_not_owned: alert_id=%s", grant.alert_id)
         return False
 
     logger.info(
@@ -123,6 +130,24 @@ def _unsubscribe(token: str) -> bool:
         alert.user_id,
     )
     return True
+
+
+def _deactivate_granted(grant: AlertUnsubscribeGrant) -> PartPriceAlert | None:
+    """Deactivate the alert a verified token grants, when its owner matches the token's.
+
+    Args:
+        grant: What the verified token allows.
+
+    Returns:
+        The now inactive alert, or None when it is missing or belongs to someone other than
+        the token's subject.
+    """
+    if grant.owner_id is None:
+        return part_price_alert_service.deactivate_by_id(grant.alert_id)
+    alert = part_price_alert_service.get_alert_for_owner(grant.alert_id, grant.owner_id)
+    if alert is None:
+        return None
+    return part_price_alert_service.update_alert(alert, active=False)
 
 
 @router.get(
