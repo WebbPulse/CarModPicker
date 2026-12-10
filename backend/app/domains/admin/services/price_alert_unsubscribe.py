@@ -15,6 +15,7 @@ can be deleted.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Final, Protocol
 from uuid import UUID
@@ -53,6 +54,20 @@ class UnsubscribableAlert(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class AlertUnsubscribeGrant:
+    """What one verified unsubscribe token lets its bearer do.
+
+    Attributes:
+        alert_id: The alert the token names.
+        owner_id: The watcher the shared token was minted for, whom the alert must belong to,
+            or None for a legacy token, which carries no watcher.
+    """
+
+    alert_id: UUID
+    owner_id: UUID | None
+
+
 def list_id_for(alert_id: UUID | str) -> str:
     """The unsubscribe list id for one alert.
 
@@ -82,8 +97,8 @@ def mint_alert_unsubscribe_token(alert: UnsubscribableAlert) -> str:
     )
 
 
-def read_alert_unsubscribe_token(token: str) -> UUID:
-    """Verify an unsubscribe token from either generation and return the alert it names.
+def read_alert_unsubscribe_token(token: str) -> AlertUnsubscribeGrant:
+    """Verify an unsubscribe token from either generation and return what it grants.
 
     A token the shared reader refuses as invalid, which is what a legacy token always is since
     it lacks the shared audience, is retried as a legacy token. An expired shared token is not
@@ -93,19 +108,23 @@ def read_alert_unsubscribe_token(token: str) -> UUID:
         token: The token from the link.
 
     Returns:
-        The id of the alert to deactivate.
+        The alert to deactivate and, for a shared token, the watcher who must own it.
 
     Raises:
         webbpulse.security.ExpiredToken: The token verified but has expired.
-        webbpulse.security.InvalidToken: Neither reader trusts the token, or it names no alert.
+        webbpulse.security.InvalidToken: Neither reader trusts the token, or it names no alert
+            or no watcher.
     """
     try:
         grant = read_unsubscribe_token(token, secret=settings.SECRET_KEY)
     except UnsubscribeTokenInvalid:
-        return read_legacy_alert_id(token)
+        return AlertUnsubscribeGrant(alert_id=read_legacy_alert_id(token), owner_id=None)
     if not grant.list_id.startswith(LIST_ID_PREFIX):
         raise InvalidToken("The unsubscribe link is not valid.")
-    return _alert_id(grant.list_id.removeprefix(LIST_ID_PREFIX))
+    return AlertUnsubscribeGrant(
+        alert_id=_parse_id(grant.list_id.removeprefix(LIST_ID_PREFIX)),
+        owner_id=_parse_id(grant.subject),
+    )
 
 
 def read_legacy_alert_id(token: str) -> UUID:
@@ -126,11 +145,11 @@ def read_legacy_alert_id(token: str) -> UUID:
     subject = claims.get("sub")
     if claims.get("purpose") != LEGACY_UNSUBSCRIBE_PURPOSE or not isinstance(subject, str):
         raise InvalidToken("The unsubscribe link is not valid.")
-    return _alert_id(subject)
+    return _parse_id(subject)
 
 
-def _alert_id(value: str) -> UUID:
-    """Parse an alert id carried in a token.
+def _parse_id(value: str) -> UUID:
+    """Parse an alert or user id carried in a token.
 
     Args:
         value: The claimed id.
