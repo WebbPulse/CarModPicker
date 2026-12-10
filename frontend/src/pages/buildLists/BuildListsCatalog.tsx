@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import BuildListCard from '../../components/buildLists/BuildListCard';
 import BuildListCatalogList from '../../components/buildLists/BuildListCatalogList';
@@ -33,6 +33,54 @@ import {
   normalizeCarReadList,
 } from '../../utils/carUtils';
 
+type CatalogSort = 'votes' | 'votes_asc' | 'price_asc' | 'price_desc';
+
+/** Catalog filters read from the page URL. */
+interface CatalogUrlFilters {
+  search: string | null;
+  costMin: string | null;
+  costMax: string | null;
+  page: number | null;
+  sort: CatalogSort | null;
+}
+
+/**
+ * Reads a non-negative price filter from a URL parameter.
+ *
+ * @param value - The raw parameter value.
+ * @returns The value when it parses as a non-negative number, otherwise null.
+ */
+function readPriceParam(value: string | null): string | null {
+  if (value == null || value === '') return null;
+  const n = Number.parseFloat(value);
+  return !Number.isNaN(n) && n >= 0 ? value : null;
+}
+
+/**
+ * Reads the build list catalog filters from URL search parameters.
+ *
+ * @param params - The URL search parameters.
+ * @returns The valid filters found; invalid or missing ones are null.
+ */
+function readCatalogFiltersFromUrl(params: URLSearchParams): CatalogUrlFilters {
+  const pageParam = params.get('page');
+  const page = pageParam ? Number.parseInt(pageParam, 10) : Number.NaN;
+  const sortParam = params.get('sort');
+  return {
+    search: params.get('search') || null,
+    costMin: readPriceParam(params.get('min_price')),
+    costMax: readPriceParam(params.get('max_price')),
+    page: !Number.isNaN(page) && page > 0 ? page : null,
+    sort:
+      sortParam === 'votes' ||
+      sortParam === 'votes_asc' ||
+      sortParam === 'price_asc' ||
+      sortParam === 'price_desc'
+        ? sortParam
+        : null,
+  };
+}
+
 /** Public catalog of build lists, filterable by car make, model, and generation. */
 const BuildListsCatalog: React.FC = () => {
   useDocumentMeta({
@@ -46,8 +94,6 @@ const BuildListsCatalog: React.FC = () => {
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [selectedGeneration, setSelectedGeneration] =
     useState<CarGenerationRead | null>(null);
-  const [availableMakes, setAvailableMakes] = useState<string[]>([]);
-  const [availableCars, setAvailableCars] = useState<CarGenerationRead[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [costMin, setCostMin] = useState('');
@@ -57,7 +103,9 @@ const BuildListsCatalog: React.FC = () => {
   >('votes');
   const [currentPage, setCurrentPage] = useState(1);
   const [isInitializedFromUrl, setIsInitializedFromUrl] = useState(false);
-  const isInitializingFromUrlRef = useRef(false);
+  const [initialSearchParams] = useState(
+    () => new URLSearchParams(searchParams)
+  );
   const itemsPerPage = BUILD_LISTS_CATALOG_ITEMS_PER_PAGE;
 
   useEffect(() => {
@@ -143,72 +191,39 @@ const BuildListsCatalog: React.FC = () => {
     (carId: string) => carGenerationsApi.getCar(carId),
     []
   );
-  const { data: carFromUrl, executeRequest: fetchCarById } =
-    useApiRequest(fetchCarByIdFn);
+  const { executeRequest: fetchCarById } = useApiRequest(fetchCarByIdFn);
 
   useEffect(() => {
-    void fetchMakes();
-  }, [fetchMakes]);
-
-  const initializeFromUrl = useCallback(() => {
-    if (isInitializedFromUrl || !makeStats) return;
-    const hasUrlParams = Array.from(searchParams.keys()).length > 0;
-    if (!hasUrlParams) {
-      setIsInitializedFromUrl(true);
-      return;
-    }
-    isInitializingFromUrlRef.current = true;
-    const searchParam = searchParams.get('search');
-    if (searchParam) setSearchTerm(searchParam);
-    const minPriceParam = searchParams.get('min_price');
-    if (minPriceParam != null && minPriceParam !== '') {
-      const n = Number.parseFloat(minPriceParam);
-      if (!Number.isNaN(n) && n >= 0) setCostMin(minPriceParam);
-    }
-    const maxPriceParam = searchParams.get('max_price');
-    if (maxPriceParam != null && maxPriceParam !== '') {
-      const n = Number.parseFloat(maxPriceParam);
-      if (!Number.isNaN(n) && n >= 0) setCostMax(maxPriceParam);
-    }
-    const pageParam = searchParams.get('page');
-    if (pageParam) {
-      const page = Number.parseInt(pageParam, 10);
-      if (!Number.isNaN(page) && page > 0) setCurrentPage(page);
-    }
-    const sortParam = searchParams.get('sort');
-    if (
-      sortParam === 'votes' ||
-      sortParam === 'votes_asc' ||
-      sortParam === 'price_asc' ||
-      sortParam === 'price_desc'
-    ) {
-      setSortBy(sortParam);
-    }
-    const carIdParam = searchParams.get('car_id');
-    if (carIdParam) {
-      void fetchCarById(carIdParam);
-      return;
-    }
-    setIsInitializedFromUrl(true);
-  }, [searchParams, makeStats, isInitializedFromUrl, fetchCarById]);
-
-  useEffect(() => {
-    initializeFromUrl();
-  }, [initializeFromUrl]);
-
-  useEffect(() => {
-    if (carFromUrl && isInitializingFromUrlRef.current) {
+    let cancelled = false;
+    const initialize = async () => {
+      const carIdParam = initialSearchParams.get('car_id');
+      const [, carFromUrl] = await Promise.all([
+        fetchMakes(),
+        carIdParam ? fetchCarById(carIdParam) : Promise.resolve(null),
+      ]);
+      if (cancelled) return;
+      const filters = readCatalogFiltersFromUrl(initialSearchParams);
+      if (filters.search) {
+        setSearchTerm(filters.search);
+        setDebouncedSearchTerm(filters.search);
+      }
+      if (filters.costMin) setCostMin(filters.costMin);
+      if (filters.costMax) setCostMax(filters.costMax);
+      if (filters.page) setCurrentPage(filters.page);
+      if (filters.sort) setSortBy(filters.sort);
       const car = normalizeCarRead(carFromUrl);
       if (car) {
         setSelectedMake(car.car_make_name);
         setSelectedModel(car.car_model_name);
         setSelectedGeneration(car);
-        void fetchCarsByMake(car.car_make_name);
       }
-      isInitializingFromUrlRef.current = false;
       setIsInitializedFromUrl(true);
-    }
-  }, [carFromUrl, fetchCarsByMake]);
+    };
+    void initialize();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchMakes, fetchCarById, initialSearchParams]);
 
   const syncFiltersToUrl = useCallback(() => {
     if (!isInitializedFromUrl) return;
@@ -260,55 +275,46 @@ const BuildListsCatalog: React.FC = () => {
   }, [isInitializedFromUrl, searchTerm, syncFiltersToUrl]);
 
   useEffect(() => {
-    if (!isInitializedFromUrl) return;
-    const id = setTimeout(() => {
-      isInitializingFromUrlRef.current = false;
-    }, 0);
-    return () => clearTimeout(id);
-  }, [isInitializedFromUrl]);
-
-  useEffect(() => {
-    if (makeStats) {
-      setAvailableMakes(Object.keys(makeStats).sort());
-    }
-  }, [makeStats]);
-
-  useEffect(() => {
     if (selectedMake) {
       void fetchCarsByMake(selectedMake);
-      if (
-        !selectedGeneration ||
-        (selectedGeneration.car_make_name ?? '') !== selectedMake
-      ) {
-        setSelectedModel('');
-        setSelectedGeneration(null);
-      }
-    } else {
-      setAvailableCars([]);
-      setSelectedModel('');
+    }
+  }, [selectedMake, fetchCarsByMake]);
+
+  const availableMakes = useMemo(
+    () => (makeStats ? Object.keys(makeStats).sort() : []),
+    [makeStats]
+  );
+
+  const availableCars = useMemo(
+    () => (selectedMake ? normalizeCarReadList(carsByMake?.items) : []),
+    [selectedMake, carsByMake]
+  );
+
+  /**
+   * Selects a make and clears the model and generation chosen under another make.
+   *
+   * @param make - The selected make name, or an empty string to clear it.
+   */
+  const selectMake = (make: string) => {
+    if (make === selectedMake) return;
+    setSelectedMake(make);
+    setSelectedModel('');
+    setSelectedGeneration(null);
+  };
+
+  /**
+   * Selects a model and clears a generation that belongs to another model.
+   *
+   * @param model - The selected model name, or an empty string to clear it.
+   */
+  const selectModel = (model: string) => {
+    setSelectedModel(model);
+    if (selectedGeneration && selectedGeneration.car_model_name !== model) {
       setSelectedGeneration(null);
     }
-  }, [selectedMake, selectedGeneration, fetchCarsByMake]);
+  };
 
-  useEffect(() => {
-    setAvailableCars(normalizeCarReadList(carsByMake?.items));
-  }, [carsByMake]);
-
-  useEffect(() => {
-    if (selectedModel) {
-      if (
-        !selectedGeneration ||
-        selectedGeneration.car_model_name !== selectedModel
-      ) {
-        setSelectedGeneration(null);
-      }
-    }
-  }, [selectedModel, selectedGeneration]);
-
-  useEffect(() => {
-    if (isInitializingFromUrlRef.current) return;
-    setCurrentPage(1);
-  }, [
+  const pageResetKey = JSON.stringify([
     debouncedSearchTerm,
     selectedMake,
     selectedModel,
@@ -316,6 +322,12 @@ const BuildListsCatalog: React.FC = () => {
     costMax,
     sortBy,
   ]);
+  const [pagedFiltersKey, setPagedFiltersKey] = useState<string | null>(null);
+
+  if (isInitializedFromUrl && pagedFiltersKey !== pageResetKey) {
+    setPagedFiltersKey(pageResetKey);
+    if (pagedFiltersKey !== null) setCurrentPage(1);
+  }
 
   const clearAllFilters = () => {
     setSearchTerm('');
@@ -446,8 +458,8 @@ const BuildListsCatalog: React.FC = () => {
                 selectedMake={selectedMake}
                 selectedModel={selectedModel}
                 selectedGeneration={selectedGeneration}
-                setSelectedMake={setSelectedMake}
-                setSelectedModel={setSelectedModel}
+                setSelectedMake={selectMake}
+                setSelectedModel={selectModel}
                 setSelectedGeneration={setSelectedGeneration}
                 availableMakes={availableMakes}
                 uniqueModels={uniqueModels}

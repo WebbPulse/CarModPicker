@@ -134,8 +134,10 @@ function ViewPart() {
   const [isAddToBuildListDialogOpen, setIsAddToBuildListDialogOpen] =
     useState(false);
   const [buildListCount, setBuildListCount] = useState<number | null>(null);
-  const [compatibleCars, setCompatibleCars] = useState<CarGenerationRead[]>([]);
-  const [isLoadingCompatibleCars, setIsLoadingCompatibleCars] = useState(false);
+  const [loadedCompatibleCars, setLoadedCompatibleCars] = useState<{
+    carIdsKey: string;
+    cars: CarGenerationRead[];
+  } | null>(null);
   const [voteOverride, setVoteOverride] = useState<{
     upvotes: number;
     downvotes: number;
@@ -243,37 +245,41 @@ function ViewPart() {
     fetchPartManufacturer,
   ]);
 
+  const compatibleCarIdsKey = (part?.car_ids ?? []).join(',');
+
   useEffect(() => {
-    const carIds = part?.car_ids ?? [];
-    if (carIds.length === 0) {
-      setCompatibleCars([]);
-      setIsLoadingCompatibleCars(false);
-      return;
-    }
+    if (!compatibleCarIdsKey) return;
     let cancelled = false;
-    setIsLoadingCompatibleCars(true);
+    const carIds = compatibleCarIdsKey.split(',');
     Promise.all(carIds.map((id) => carGenerationsApi.getCar(id)))
       .then((responses) => {
         if (!cancelled) {
-          setCompatibleCars(
-            normalizeCarReadList(responses.map((r) => r.data).filter(Boolean))
-          );
+          setLoadedCompatibleCars({
+            carIdsKey: compatibleCarIdsKey,
+            cars: normalizeCarReadList(
+              responses.map((r) => r.data).filter(Boolean)
+            ),
+          });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setCompatibleCars([]);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsLoadingCompatibleCars(false);
+          setLoadedCompatibleCars({ carIdsKey: compatibleCarIdsKey, cars: [] });
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [part?.car_ids]);
+  }, [compatibleCarIdsKey]);
+
+  const compatibleCars =
+    compatibleCarIdsKey &&
+    loadedCompatibleCars?.carIdsKey === compatibleCarIdsKey
+      ? loadedCompatibleCars.cars
+      : [];
+  const isLoadingCompatibleCars =
+    compatibleCarIdsKey !== '' &&
+    loadedCompatibleCars?.carIdsKey !== compatibleCarIdsKey;
 
   const partWithVotes = useMemo<PartReadWithVotes | null>(() => {
     if (!part || !voteSummary) return null;
