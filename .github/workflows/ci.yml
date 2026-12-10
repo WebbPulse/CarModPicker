@@ -330,10 +330,10 @@ jobs:
     name: Terraform lint
     permissions:
       contents: read
-    uses: WebbPulse/.github/.github/workflows/terraform-lint.yml@668bf4aa8351450b62b1b0b4f64efd6365db5958 # v3.42.0
+    uses: WebbPulse/.github/.github/workflows/terraform-lint.yml@7612902b899c20d5e0a629262fa8d603f1ab8de2 # v3.45.0
     with:
       working-directories: terraform
-      tooling-ref: 668bf4aa8351450b62b1b0b4f64efd6365db5958
+      tooling-ref: 7612902b899c20d5e0a629262fa8d603f1ab8de2
 
   dependency-pins:
     name: Dependency pins
