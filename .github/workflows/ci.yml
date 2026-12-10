@@ -330,18 +330,18 @@ jobs:
     name: Terraform lint
     permissions:
       contents: read
-    uses: WebbPulse/.github/.github/workflows/terraform-lint.yml@668bf4aa8351450b62b1b0b4f64efd6365db5958 # v3.42.0
+    uses: WebbPulse/.github/.github/workflows/terraform-lint.yml@f43ba9f19d6693154f810cb346980757f6b6d2b5 # v3.46.0
     with:
       working-directories: terraform
-      tooling-ref: 668bf4aa8351450b62b1b0b4f64efd6365db5958
+      tooling-ref: f43ba9f19d6693154f810cb346980757f6b6d2b5
 
   dependency-pins:
     name: Dependency pins
     permissions:
       contents: read
-    uses: WebbPulse/.github/.github/workflows/dependency-pins.yml@a08e34a9fb315c0f084743e5b2cb6bf1432fbc86 # v3.43.0
+    uses: WebbPulse/.github/.github/workflows/dependency-pins.yml@f43ba9f19d6693154f810cb346980757f6b6d2b5 # v3.46.0
     with:
-      tooling-ref: a08e34a9fb315c0f084743e5b2cb6bf1432fbc86
+      tooling-ref: f43ba9f19d6693154f810cb346980757f6b6d2b5
 
   all-checks-passed:
     name: all-checks-passed
