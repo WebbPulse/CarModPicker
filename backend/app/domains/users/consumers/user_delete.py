@@ -15,7 +15,7 @@ from uuid import UUID
 
 from webbpulse.events import batch_item_failures, event_records, record_id
 
-from app.common.db.dynamo.streams import stream_images, stream_sequence_number
+from app.common.db.dynamo.streams import stream_images
 from app.common.db.dynamo.tombstones import DELETED_ATTRIBUTE
 
 logger = logging.getLogger(__name__)
@@ -75,8 +75,8 @@ def group_records_by_user(records: Iterable[Mapping[str, Any]]) -> Dict[UUID, Li
         user_id = user_id_from_record(record)
         if user_id is None:
             continue
-        sequence_number = stream_sequence_number(record)
-        if sequence_number is None:
+        sequence_number = record_id(record)
+        if not sequence_number:
             grouped.setdefault(user_id, [])
             continue
         grouped.setdefault(user_id, []).append(sequence_number)
