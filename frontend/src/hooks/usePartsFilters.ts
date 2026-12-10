@@ -2,7 +2,7 @@
  * Loads the category and manufacturer options that back the parts filter UI.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LARGE_FETCH_LIMIT } from '../constants';
 import { carGenerationsApi } from '../api/car_generations';
@@ -100,12 +100,102 @@ export interface UsePartsFiltersReturn {
   isInitializedFromUrl: boolean;
 }
 
+/** Filter values read from the URL when the hook first mounts. */
+interface UrlFilters {
+  categoryIds: string[];
+  partManufacturerIds: string[];
+  carId: string | null;
+  universal: boolean;
+  make: string;
+  model: string;
+  search: string;
+  priceMin: string;
+  priceMax: string;
+  page: number;
+  sort: string | null;
+}
+
+/**
+ * Returns the first non-empty list of repeated values, falling back to a
+ * single legacy parameter.
+ *
+ * @param params - The URL search params.
+ * @param listKey - The repeated parameter name, such as `category_ids`.
+ * @param legacyKey - The single-value parameter name, such as `category_id`.
+ * @returns The ids found in the URL.
+ */
+function readIdList(
+  params: URLSearchParams,
+  listKey: string,
+  legacyKey: string
+): string[] {
+  const list = params.getAll(listKey);
+  if (list.length > 0) return list;
+  const legacy = params.get(legacyKey);
+  return legacy ? [legacy] : [];
+}
+
+/**
+ * Returns a price string from the URL when it parses as a non-negative number.
+ *
+ * @param value - The raw parameter value.
+ * @returns The value, or an empty string when it is missing or invalid.
+ */
+function readPrice(value: string | null): string {
+  if (value === null || value === '') return '';
+  const n = Number.parseFloat(value);
+  return !Number.isNaN(n) && n >= 0 ? value : '';
+}
+
+/**
+ * Reads the parts filters from the URL, keeping only ids and makes that the
+ * loaded options recognise.
+ *
+ * @param params - The URL search params.
+ * @param categoryIds - Ids of the loaded categories.
+ * @param partManufacturerIds - Ids of the loaded part manufacturers.
+ * @param makes - Names of the loaded car makes.
+ * @returns The filters to apply.
+ */
+export function readFiltersFromUrl(
+  params: URLSearchParams,
+  categoryIds: ReadonlySet<string>,
+  partManufacturerIds: ReadonlySet<string>,
+  makes: ReadonlySet<string>
+): UrlFilters {
+  const makeParam = params.get('make') ?? '';
+  const make = makes.has(makeParam) ? makeParam : '';
+  const pageParam = Number.parseInt(params.get('page') ?? '', 10);
+  return {
+    categoryIds: readIdList(params, 'category_ids', 'category_id').filter(
+      (id) => categoryIds.has(id)
+    ),
+    partManufacturerIds: readIdList(
+      params,
+      'part_manufacturer_ids',
+      'part_manufacturer_id'
+    ).filter((id) => partManufacturerIds.has(id)),
+    carId: params.get('car_id') || null,
+    universal: params.get('universal') === 'true',
+    make,
+    model: make ? (params.get('model') ?? '') : '',
+    search: params.get('search') ?? '',
+    priceMin: readPrice(params.get('min_price')),
+    priceMax: readPrice(params.get('max_price')),
+    page: !Number.isNaN(pageParam) && pageParam > 0 ? pageParam : 1,
+    sort: params.get('sort') || null,
+  };
+}
+
 /** Holds parts list filter state and derives the api query params from it. */
 export function usePartsFilters(
   options: UsePartsFiltersOptions = {}
 ): UsePartsFiltersReturn {
   const { user_id: userId, syncToUrl = false } = options;
   const [searchParams, setSearchParams] = useSearchParams();
+  const [initialSearchParams] = useState(
+    () => new URLSearchParams(searchParams)
+  );
 
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [selectedMake, setSelectedMake] = useState<string>('');
@@ -118,7 +208,7 @@ export function usePartsFilters(
   const [searchTerm, setSearchTerm] = useState('');
   const [priceMin, setPriceMin] = useState<string>('');
   const [priceMax, setPriceMax] = useState<string>('');
-  const [sortParam, setSortParamState] = useState<string>('votes_desc');
+  const [sortValue, setSortValue] = useState<string>('votes_desc');
   const [filterOptions, setFilterOptions] = useState<{
     category_ids: string[];
     part_manufacturer_ids: string[];
@@ -127,17 +217,13 @@ export function usePartsFilters(
   } | null>(null);
 
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
-  const [availableMakes, setAvailableMakes] = useState<string[]>([]);
-  const [availableCars, setAvailableCars] = useState<CarGenerationRead[]>([]);
   const [availablePartManufacturers, setAvailablePartManufacturers] = useState<
     PartManufacturerResponse[]
   >([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [paginationInfo, setPaginationInfoState] =
-    useState<CursorPageInfo | null>(null);
+  const [pageInfo, setPageInfo] = useState<CursorPageInfo | null>(null);
   const [pageCursors, setPageCursors] = useState<Record<number, string>>({});
   const [isInitializedFromUrl, setIsInitializedFromUrl] = useState(false);
-  const isInitializingFromUrlRef = useRef(false);
 
   const fetchMakeStatsFn = useCallback(
     () => carGenerationsApi.getCarMakeStats(),
@@ -164,62 +250,111 @@ export function usePartsFilters(
     (carId: string) => carGenerationsApi.getCar(carId),
     []
   );
-  const { data: carFromUrl, executeRequest: fetchCarById } =
-    useApiRequest(fetchCarByIdFn);
+  const { executeRequest: fetchCarById } = useApiRequest(fetchCarByIdFn);
 
-  const loadCategories = useCallback(async () => {
+  const loadCategories = useCallback(async (): Promise<CategoryResponse[]> => {
     try {
       const response = await categoriesApi.getCategories();
       setCategories(response.data);
-    } catch (error) {
-      void error;
+      return response.data;
+    } catch {
+      return [];
     }
   }, []);
 
-  const loadPartManufacturers = useCallback(async () => {
+  const loadPartManufacturers = useCallback(async (): Promise<
+    PartManufacturerResponse[]
+  > => {
     try {
       const response = await partManufacturersApi.getPartManufacturers(true);
       setAvailablePartManufacturers(response.data);
-    } catch (error) {
-      void error;
+      return response.data;
+    } catch {
+      return [];
     }
   }, []);
 
   useEffect(() => {
-    void fetchMakes();
-    void loadCategories();
-    void loadPartManufacturers();
-  }, [fetchMakes, loadCategories, loadPartManufacturers]);
+    let cancelled = false;
+    const load = async () => {
+      const [stats, loadedCategories, loadedManufacturers] = await Promise.all([
+        fetchMakes(),
+        loadCategories(),
+        loadPartManufacturers(),
+      ]);
+      if (cancelled || !syncToUrl) return;
+      const filters = readFiltersFromUrl(
+        initialSearchParams,
+        new Set(loadedCategories.map((c) => c.id)),
+        new Set(loadedManufacturers.map((m) => m.id)),
+        new Set(Object.keys(stats ?? {}))
+      );
+      const carFromUrl = filters.carId
+        ? normalizeCarRead(await fetchCarById(filters.carId))
+        : null;
+      if (cancelled) return;
+      setSelectedCategoryIds(filters.categoryIds);
+      setSelectedPartManufacturerIds(filters.partManufacturerIds);
+      if (carFromUrl) {
+        setSelectedMake(carFromUrl.car_make_name);
+        setSelectedModel(carFromUrl.car_model_name);
+        setSelectedGeneration(carFromUrl);
+      } else if (!filters.carId) {
+        setShowUniversalParts(filters.universal);
+        setSelectedMake(filters.make);
+        setSelectedModel(filters.model);
+      }
+      setSearchTerm(filters.search);
+      setPriceMin(filters.priceMin);
+      setPriceMax(filters.priceMax);
+      setCurrentPage(filters.page);
+      if (filters.sort) setSortValue(filters.sort);
+      setIsInitializedFromUrl(true);
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    fetchMakes,
+    loadCategories,
+    loadPartManufacturers,
+    fetchCarById,
+    syncToUrl,
+    initialSearchParams,
+  ]);
 
   useEffect(() => {
-    if (filterOptions?.make_names?.length) {
-      setAvailableMakes([...filterOptions.make_names].sort());
-    } else if (makeStats) {
-      setAvailableMakes(Object.keys(makeStats).sort());
-    }
-  }, [makeStats, filterOptions?.make_names]);
+    if (selectedMake) void fetchCarsByMake(selectedMake);
+  }, [selectedMake, fetchCarsByMake]);
 
-  useEffect(() => {
-    if (
-      filterOptions?.make_names?.length &&
-      selectedMake &&
-      !filterOptions.make_names.includes(selectedMake)
-    ) {
-      setSelectedMake('');
-      setSelectedModel('');
-      setSelectedGeneration(null);
-    }
-  }, [filterOptions?.make_names, selectedMake]);
+  const availableMakes = useMemo(
+    () =>
+      filterOptions?.make_names?.length
+        ? [...filterOptions.make_names].sort()
+        : makeStats
+          ? Object.keys(makeStats).sort()
+          : [],
+    [makeStats, filterOptions?.make_names]
+  );
 
-  useEffect(() => {
+  if (
+    filterOptions?.make_names?.length &&
+    selectedMake &&
+    !filterOptions.make_names.includes(selectedMake)
+  ) {
+    setSelectedMake('');
+    setSelectedModel('');
+    setSelectedGeneration(null);
+  }
+
+  const availableCars = useMemo(() => {
+    if (!selectedMake) return [];
     const list = normalizeCarReadList(carsByMake?.items);
-    if (filterOptions?.car_ids?.length) {
-      const allowed = new Set(filterOptions.car_ids);
-      setAvailableCars(list.filter((c) => c.id != null && allowed.has(c.id)));
-    } else {
-      setAvailableCars(list);
-    }
-  }, [carsByMake, filterOptions?.car_ids]);
+    if (!filterOptions?.car_ids?.length) return list;
+    const allowed = new Set(filterOptions.car_ids);
+    return list.filter((c) => c.id != null && allowed.has(c.id));
+  }, [selectedMake, carsByMake, filterOptions?.car_ids]);
 
   const generations = useMemo(
     () =>
@@ -257,18 +392,20 @@ export function usePartsFilters(
     ]
   );
 
-  const filterOptionsRequestKey = `${selectedCategoryIds.join(',')}-${selectedPartManufacturerIds.join(',')}-${showUniversalParts}-${effectiveCarIds.join(',')}-${searchTerm}-${userId ?? ''}`;
+  const categoryKey = selectedCategoryIds.join(',');
+  const partManufacturerKey = selectedPartManufacturerIds.join(',');
+  const carKey = effectiveCarIds.join(',');
 
   useEffect(() => {
     let cancelled = false;
     const filterOptionsParams: Parameters<typeof partsApi.getFilterOptions>[0] =
       {};
-    if (selectedCategoryIds.length > 0)
-      filterOptionsParams.category_ids = selectedCategoryIds;
-    if (selectedPartManufacturerIds.length > 0)
-      filterOptionsParams.part_manufacturer_ids = selectedPartManufacturerIds;
-    if (effectiveCarIds.length && !showUniversalParts)
-      filterOptionsParams.car_ids = effectiveCarIds;
+    if (categoryKey) filterOptionsParams.category_ids = categoryKey.split(',');
+    if (partManufacturerKey)
+      filterOptionsParams.part_manufacturer_ids =
+        partManufacturerKey.split(',');
+    if (carKey && !showUniversalParts)
+      filterOptionsParams.car_ids = carKey.split(',');
     if (showUniversalParts) filterOptionsParams.universal = true;
     if (searchTerm.trim()) filterOptionsParams.search = searchTerm;
     if (userId !== undefined) filterOptionsParams.user_id = userId;
@@ -283,155 +420,14 @@ export function usePartsFilters(
     return () => {
       cancelled = true;
     };
-  }, [filterOptionsRequestKey]); // eslint-disable-line react-hooks/exhaustive-deps -- intentionally only refetch when request key changes
-
-  const initializeFromUrl = useCallback(() => {
-    if (
-      !syncToUrl ||
-      isInitializedFromUrl ||
-      !makeStats ||
-      !categories.length ||
-      !availablePartManufacturers.length
-    ) {
-      return;
-    }
-    const hasUrlParams = Array.from(searchParams.keys()).length > 0;
-    if (!hasUrlParams) {
-      setIsInitializedFromUrl(true);
-      return;
-    }
-    const categoryIdParams = searchParams.getAll('category_ids');
-    const categoryIdsRaw =
-      categoryIdParams.length > 0
-        ? categoryIdParams
-        : searchParams.get('category_id')
-          ? [searchParams.get('category_id') as string]
-          : [];
-    if (categoryIdsRaw.length > 0) {
-      const valid = categoryIdsRaw.filter((id) =>
-        categories.some((c) => c.id === id)
-      );
-      if (valid.length > 0) setSelectedCategoryIds(valid);
-    }
-    const part_manufacturerIdParams = searchParams.getAll(
-      'part_manufacturer_ids'
-    );
-    const part_manufacturerIdsRaw =
-      part_manufacturerIdParams.length > 0
-        ? part_manufacturerIdParams
-        : searchParams.get('part_manufacturer_id')
-          ? [searchParams.get('part_manufacturer_id') as string]
-          : [];
-    if (part_manufacturerIdsRaw.length > 0) {
-      const valid = part_manufacturerIdsRaw.filter((id) =>
-        availablePartManufacturers.some((b) => b.id === id)
-      );
-      if (valid.length > 0) setSelectedPartManufacturerIds(valid);
-    }
-    const carIdParam = searchParams.get('car_id');
-    if (carIdParam) {
-      isInitializingFromUrlRef.current = true;
-      void fetchCarById(carIdParam);
-      return;
-    }
-    if (searchParams.get('universal') === 'true') setShowUniversalParts(true);
-    const makeParam = searchParams.get('make');
-    const modelParam = searchParams.get('model');
-    if (makeParam && availableMakes.includes(makeParam)) {
-      setSelectedMake(makeParam);
-      if (modelParam) {
-        isInitializingFromUrlRef.current = true;
-        void fetchCarsByMake(makeParam);
-      }
-    }
-    const searchParam = searchParams.get('search');
-    if (searchParam) setSearchTerm(searchParam);
-    const minPriceParam = searchParams.get('min_price');
-    if (minPriceParam !== null && minPriceParam !== '') {
-      const n = Number.parseFloat(minPriceParam);
-      if (!Number.isNaN(n) && n >= 0) setPriceMin(minPriceParam);
-    }
-    const maxPriceParam = searchParams.get('max_price');
-    if (maxPriceParam !== null && maxPriceParam !== '') {
-      const n = Number.parseFloat(maxPriceParam);
-      if (!Number.isNaN(n) && n >= 0) setPriceMax(maxPriceParam);
-    }
-    const pageParam = searchParams.get('page');
-    if (pageParam) {
-      const page = Number.parseInt(pageParam, 10);
-      if (!Number.isNaN(page) && page > 0) setCurrentPage(page);
-    }
-    const sortParamFromUrl = searchParams.get('sort');
-    if (sortParamFromUrl) setSortParamState(sortParamFromUrl);
-    setIsInitializedFromUrl(true);
   }, [
-    syncToUrl,
-    searchParams,
-    makeStats,
-    categories,
-    availablePartManufacturers,
-    availableMakes,
-    isInitializedFromUrl,
-    fetchCarById,
-    fetchCarsByMake,
+    categoryKey,
+    partManufacturerKey,
+    carKey,
+    showUniversalParts,
+    searchTerm,
+    userId,
   ]);
-
-  useEffect(() => {
-    if (syncToUrl) void initializeFromUrl();
-  }, [syncToUrl, initializeFromUrl]);
-
-  useEffect(() => {
-    if (carFromUrl && isInitializingFromUrlRef.current) {
-      const car = normalizeCarRead(carFromUrl);
-      if (car) {
-        setSelectedMake(car.car_make_name);
-        setSelectedModel(car.car_model_name);
-        setSelectedGeneration(car);
-        setShowUniversalParts(false);
-        void fetchCarsByMake(car.car_make_name);
-      }
-      isInitializingFromUrlRef.current = false;
-      setIsInitializedFromUrl(true);
-    }
-  }, [carFromUrl, fetchCarsByMake]);
-
-  useEffect(() => {
-    if (
-      syncToUrl &&
-      selectedMake &&
-      carsByMake?.items.length &&
-      searchParams.get('model') &&
-      !selectedGeneration
-    ) {
-      const carIdParam = searchParams.get('car_id');
-      if (carIdParam) {
-        const car = normalizeCarRead(
-          carsByMake.items.find((c) => c.id === carIdParam) ?? null
-        );
-        if (car) setSelectedGeneration(car);
-      } else {
-        setSelectedModel(searchParams.get('model') ?? '');
-      }
-      setIsInitializedFromUrl(true);
-    }
-  }, [syncToUrl, selectedMake, carsByMake, searchParams, selectedGeneration]);
-
-  useEffect(() => {
-    if (selectedMake && !isInitializingFromUrlRef.current) {
-      void fetchCarsByMake(selectedMake);
-      if (
-        !selectedGeneration ||
-        (selectedGeneration.car_make_name ?? '') !== selectedMake
-      ) {
-        setSelectedModel('');
-        setSelectedGeneration(null);
-      }
-    } else if (!showUniversalParts && !selectedMake) {
-      setAvailableCars([]);
-      setSelectedModel('');
-      setSelectedGeneration(null);
-    }
-  }, [selectedMake, selectedGeneration, fetchCarsByMake, showUniversalParts]);
 
   const syncFiltersToUrl = useCallback(() => {
     if (!syncToUrl || !isInitializedFromUrl) return;
@@ -461,8 +457,8 @@ export function usePartsFilters(
         newParams.set('max_price', priceMax.trim());
     }
     if (currentPage > 1) newParams.set('page', currentPage.toString());
-    if (sortParam && sortParam !== 'votes_desc')
-      newParams.set('sort', sortParam);
+    if (sortValue && sortValue !== 'votes_desc')
+      newParams.set('sort', sortValue);
     const next = newParams.toString();
     if (searchParams.toString() === next) return;
     setSearchParams(newParams, { replace: true });
@@ -479,7 +475,7 @@ export function usePartsFilters(
     priceMin,
     priceMax,
     currentPage,
-    sortParam,
+    sortValue,
     searchParams,
     setSearchParams,
   ]);
@@ -499,7 +495,7 @@ export function usePartsFilters(
     priceMin,
     priceMax,
     currentPage,
-    sortParam,
+    sortValue,
     syncFiltersToUrl,
   ]);
 
@@ -509,19 +505,22 @@ export function usePartsFilters(
     return () => clearTimeout(t);
   }, [syncToUrl, searchTerm, syncFiltersToUrl, isInitializedFromUrl]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-    setPageCursors({});
-  }, [
-    selectedCategoryIds,
-    effectiveCarIds,
+  const filtersKey = JSON.stringify([
+    categoryKey,
+    carKey,
     showUniversalParts,
-    selectedPartManufacturerIds,
+    partManufacturerKey,
     searchTerm,
     priceMin,
     priceMax,
-    sortParam,
+    sortValue,
   ]);
+  const [pagedFiltersKey, setPagedFiltersKey] = useState(filtersKey);
+  if (pagedFiltersKey !== filtersKey) {
+    setPagedFiltersKey(filtersKey);
+    setCurrentPage(1);
+    setPageCursors({});
+  }
 
   const uniqueModels = useMemo(
     () =>
@@ -611,14 +610,14 @@ export function usePartsFilters(
 
   const setSortParam = useCallback((s?: string) => {
     if (s !== undefined) {
-      setSortParamState(s);
+      setSortValue(s);
       setCurrentPage(1);
     }
   }, []);
 
   const setPaginationInfo = useCallback(
     (info: CursorPageInfo | null) => {
-      setPaginationInfoState(info);
+      setPageInfo(info);
       const nextCursor = info?.has_next ? info.next_cursor : null;
       if (nextCursor) {
         setPageCursors((prev) =>
@@ -633,9 +632,7 @@ export function usePartsFilters(
 
   const pageCursor = currentPage > 1 ? pageCursors[currentPage] : undefined;
 
-  useEffect(() => {
-    if (currentPage > 1 && pageCursor === undefined) setCurrentPage(1);
-  }, [currentPage, pageCursor]);
+  if (currentPage > 1 && pageCursor === undefined) setCurrentPage(1);
 
   const params = useMemo(() => {
     const minCents =
@@ -668,7 +665,7 @@ export function usePartsFilters(
         part_manufacturer_ids: selectedPartManufacturerIds,
       }),
       ...(searchTerm && { search: searchTerm }),
-      ...(sortParam && { sort: sortParam }),
+      ...(sortValue && { sort: sortValue }),
       ...(min_price_cents !== undefined && { min_price_cents }),
       ...(max_price_cents !== undefined && { max_price_cents }),
     };
@@ -680,7 +677,7 @@ export function usePartsFilters(
     showUniversalParts,
     selectedPartManufacturerIds,
     searchTerm,
-    sortParam,
+    sortValue,
     priceMin,
     priceMax,
   ]);
@@ -689,7 +686,7 @@ export function usePartsFilters(
     params,
     currentPage,
     setCurrentPage,
-    paginationInfo,
+    paginationInfo: pageInfo,
     setPaginationInfo,
     selectedCategoryIds,
     setSelectedCategoryIds,
@@ -709,7 +706,7 @@ export function usePartsFilters(
     priceMax,
     setPriceMin,
     setPriceMax,
-    sortParam,
+    sortParam: sortValue,
     setSortParam,
     categories,
     availableMakes,

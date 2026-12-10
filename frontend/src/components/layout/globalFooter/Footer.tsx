@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 
 import { useCookieConsent } from '../../../hooks/useCookieConsent';
 
+const COPYRIGHT_YEAR = new Date().getFullYear();
+
 /** The site footer: quick links, social links, and the copyright bar. */
 function Footer() {
   const { reset: resetCookieConsent } = useCookieConsent();
@@ -134,8 +136,7 @@ function Footer() {
           <div className="container mx-auto px-4 py-6">
             <div className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
               <p className="text-muted-foreground text-sm">
-                &copy; {new Date().getFullYear()} CarModPicker. All rights
-                reserved.
+                &copy; {COPYRIGHT_YEAR} CarModPicker. All rights reserved.
               </p>
               <div className="flex items-center space-x-6 text-sm">
                 <span className="text-muted-foreground">

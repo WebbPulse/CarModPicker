@@ -33,40 +33,36 @@ const BuildListItem: React.FC<BuildListItemProps> = ({
   const buildListWithVotes = hasVoteData ? buildList : null;
 
   const [voteSummary, setVoteSummary] = useState<VoteSummary | null>(null);
-  const [isLoadingVotes, setIsLoadingVotes] = useState(false);
 
   const [carInfo, setCarInfo] = useState<CarGenerationRead | null>(null);
-  const [isLoadingCar, setIsLoadingCar] = useState(false);
 
   useEffect(() => {
-    if (!hasVoteData && !isLoadingVotes && !voteSummary) {
-      setIsLoadingVotes(true);
-      buildListVotesApi
-        .getVoteSummary(buildList.id)
-        .then((response) => {
-          setVoteSummary(response.data);
-          setIsLoadingVotes(false);
-        })
-        .catch(() => {
-          setIsLoadingVotes(false);
-        });
-    }
-  }, [buildList.id, hasVoteData, isLoadingVotes, voteSummary]);
+    if (hasVoteData || voteSummary) return;
+    let cancelled = false;
+    buildListVotesApi
+      .getVoteSummary(buildList.id)
+      .then((response) => {
+        if (!cancelled) setVoteSummary(response.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [buildList.id, hasVoteData, voteSummary]);
 
   useEffect(() => {
-    if (buildList.car_id && !isLoadingCar && !carInfo) {
-      setIsLoadingCar(true);
-      carGenerationsApi
-        .getCar(buildList.car_id)
-        .then((response) => {
-          setCarInfo(normalizeCarRead(response.data) ?? null);
-          setIsLoadingCar(false);
-        })
-        .catch(() => {
-          setIsLoadingCar(false);
-        });
-    }
-  }, [buildList.car_id, isLoadingCar, carInfo]);
+    if (!buildList.car_id || carInfo) return;
+    let cancelled = false;
+    carGenerationsApi
+      .getCar(buildList.car_id)
+      .then((response) => {
+        if (!cancelled) setCarInfo(normalizeCarRead(response.data) ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [buildList.car_id, carInfo]);
 
   const upvotes = voteSummary?.upvotes ?? buildListWithVotes?.upvotes ?? 0;
   const downvotes =

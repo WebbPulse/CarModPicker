@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   FaClock,
   FaDesktop,
@@ -114,13 +114,16 @@ function SecuritySettingsDialog({
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [sessionSuccess, setSessionSuccess] = useState<string | null>(null);
 
-  useEffect(() => {
+  const [sessionFormSource, setSessionFormSource] = useState({ isOpen, user });
+
+  if (sessionFormSource.isOpen !== isOpen || sessionFormSource.user !== user) {
+    setSessionFormSource({ isOpen, user });
     if (isOpen && user) {
       setSessionExpireMinutes(user.session_expire_minutes ?? null);
       setSessionError(null);
       setSessionSuccess(null);
     }
-  }, [isOpen, user]);
+  }
 
   const handleClose = () => {
     setPasswordData({

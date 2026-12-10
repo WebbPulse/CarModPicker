@@ -22,13 +22,13 @@ function useApiRequest<TData, TPayload = unknown>(
   requestFn: (payload: TPayload) => Promise<ApiClientResponse<TData>>
 ): UseApiRequestReturn<TData, TPayload> {
   const [data, setData] = useState<TData | null>(null);
-  const [error, setErrorState] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
   const executeRequest = useCallback(
     async (payload?: TPayload): Promise<TData | null> => {
       setIsLoading(true);
-      setErrorState(null);
+      setErrorMessage(null);
       try {
         const actualPayload = (payload ?? {}) as TPayload;
         const response = await requestFn(actualPayload);
@@ -37,7 +37,7 @@ function useApiRequest<TData, TPayload = unknown>(
         return response.data;
       } catch (err) {
         const parsedError = parseApiError(err);
-        setErrorState(parsedError);
+        setErrorMessage(parsedError);
         setIsLoading(false);
         return null;
       }
@@ -46,10 +46,10 @@ function useApiRequest<TData, TPayload = unknown>(
   );
 
   const setError = useCallback((message: string | null) => {
-    setErrorState(message);
+    setErrorMessage(message);
   }, []);
 
-  return { data, error, isLoading, executeRequest, setError };
+  return { data, error: errorMessage, isLoading, executeRequest, setError };
 }
 
 export default useApiRequest;

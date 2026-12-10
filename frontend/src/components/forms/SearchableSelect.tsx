@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useEffectEvent,
+} from 'react';
 
 /** One entry in a SearchableSelect: its value and display label. */
 export interface SearchableSelectOption {
@@ -77,12 +83,10 @@ function SearchableSelect({
     !isLoading &&
     !displayValue;
 
-  useEffect(() => {
-    if (displayValue && isOpen) {
-      setIsOpen(false);
-      setHighlightedIndex(-1);
-    }
-  }, [displayValue, isOpen]);
+  if (displayValue && isOpen) {
+    setIsOpen(false);
+    setHighlightedIndex(-1);
+  }
 
   const totalOptions = filteredOptions.length + (shouldShowCreateNew ? 1 : 0);
 
@@ -102,18 +106,30 @@ function SearchableSelect({
     [onChange, options]
   );
 
-  useEffect(() => {
+  const searchTextSyncKey = JSON.stringify([
+    displayValue ?? null,
+    value,
+    selectedOption?.label ?? null,
+    isOpen,
+  ]);
+  const [syncedSearchTextKey, setSyncedSearchTextKey] = useState<string | null>(
+    null
+  );
+
+  if (syncedSearchTextKey !== searchTextSyncKey) {
+    setSyncedSearchTextKey(searchTextSyncKey);
     if (displayValue) {
       setSearchText(displayValue);
     } else if (value === null || value === '') {
       setSearchText('');
-    } else if (selectedOption && searchText !== selectedOption.label) {
-      if (!isOpen) {
-        setSearchText(selectedOption.label);
-      }
+    } else if (
+      selectedOption &&
+      searchText !== selectedOption.label &&
+      !isOpen
+    ) {
+      setSearchText(selectedOption.label);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, selectedOption, isOpen, displayValue]);
+  }
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -138,45 +154,6 @@ function SearchableSelect({
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [selectedOption, displayValue]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setHighlightedIndex((prev) =>
-          prev < totalOptions - 1 ? prev + 1 : prev
-        );
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : -1));
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        if (highlightedIndex >= 0) {
-          if (
-            shouldShowCreateNew &&
-            highlightedIndex === filteredOptions.length
-          ) {
-            void handleCreateNew();
-          } else if (filteredOptions[highlightedIndex]) {
-            handleSelect(filteredOptions[highlightedIndex].value);
-          }
-        } else if (shouldShowCreateNew && searchText.trim()) {
-          void handleCreateNew();
-        }
-      } else if (e.key === 'Escape') {
-        setIsOpen(false);
-        setHighlightedIndex(-1);
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, filteredOptions, highlightedIndex, handleSelect]);
 
   useEffect(() => {
     if (
@@ -230,6 +207,44 @@ function SearchableSelect({
       await onCreateNew(searchText.trim());
     }
   };
+
+  const handleDocumentKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightedIndex((prev) =>
+        prev < totalOptions - 1 ? prev + 1 : prev
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : -1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (highlightedIndex >= 0) {
+        if (
+          shouldShowCreateNew &&
+          highlightedIndex === filteredOptions.length
+        ) {
+          void handleCreateNew();
+        } else if (filteredOptions[highlightedIndex]) {
+          handleSelect(filteredOptions[highlightedIndex].value);
+        }
+      } else if (shouldShowCreateNew && searchText.trim()) {
+        void handleCreateNew();
+      }
+    } else if (e.key === 'Escape') {
+      setIsOpen(false);
+      setHighlightedIndex(-1);
+    }
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    document.addEventListener('keydown', handleDocumentKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleDocumentKeyDown);
+    };
+  }, [isOpen]);
 
   return (
     <div className="relative" ref={containerRef}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { buildListsApi } from '../../api/build_lists';
 import type {
@@ -91,13 +91,18 @@ function BuildListCatalogList({
     }
   >(fetchBuildListsRequestFn);
 
-  useEffect(() => {
+  const [syncedResponse, setSyncedResponse] = useState<
+    typeof buildListsResponse | undefined
+  >(undefined);
+
+  if (syncedResponse !== buildListsResponse) {
+    setSyncedResponse(buildListsResponse);
     if (isPaginatedResponse<BuildListReadWithVotes>(buildListsResponse)) {
       setBuildListsWithVotes(buildListsResponse.data);
     } else if (buildListsResponse === null) {
       setBuildListsWithVotes([]);
     }
-  }, [buildListsResponse]);
+  }
 
   const handleVoteUpdate = useCallback(
     (buildListId: string, newVote: 'upvote' | 'downvote' | null) => {
@@ -136,7 +141,7 @@ function BuildListCatalogList({
 
   const fetchRequestKey = `${refreshKey}-${carIds?.join(',') ?? ''}-${params?.skip ?? 0}-${params?.limit ?? 0}-${params?.sort ?? ''}-${params?.search ?? ''}-${params?.min_cost_cents ?? ''}-${params?.max_cost_cents ?? ''}`;
 
-  useEffect(() => {
+  const loadBuildLists = useEffectEvent(() => {
     if (carIds && carIds.length > 0) {
       void fetchBuildLists({
         ...params,
@@ -145,7 +150,11 @@ function BuildListCatalogList({
     } else {
       void fetchBuildLists(params);
     }
-  }, [fetchRequestKey]); // eslint-disable-line react-hooks/exhaustive-deps -- intentionally only refetch when request key changes; fetchBuildLists/params/carIds are used inside
+  });
+
+  useEffect(() => {
+    loadBuildLists();
+  }, [fetchRequestKey]);
 
   let filteredBuildLists: (BuildListRead | BuildListReadWithVotes)[];
   if (carIds && carIds.length > 0) {

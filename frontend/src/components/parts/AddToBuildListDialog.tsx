@@ -42,13 +42,41 @@ function AddToBuildListDialog({
   const [buildLists, setBuildLists] = useState<BuildListRead[]>([]);
   const [isLoadingBuildLists, setIsLoadingBuildLists] = useState(false);
   const [buildListsError, setBuildListsError] = useState<string | null>(null);
-  const [phases, setPhases] = useState<BuildListPhaseRead[]>([]);
+  const [loadedPhases, setLoadedPhases] = useState<{
+    buildListId: string;
+    phases: BuildListPhaseRead[];
+  } | null>(null);
   const [selectedPhaseId, setSelectedPhaseId] = useState<string | null>(null);
+  const [wasOpen, setWasOpen] = useState(isOpen);
+
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setSelectedBuildListIds(new Set());
+      setQuantity(1);
+      setError(null);
+      setSelectedPhaseId(null);
+    }
+  }
 
   const singleSelectedBuildListId =
     selectedBuildListIds.size === 1
-      ? Array.from(selectedBuildListIds)[0]
+      ? (Array.from(selectedBuildListIds)[0] ?? null)
       : null;
+  const [phasesBuildListId, setPhasesBuildListId] = useState(
+    singleSelectedBuildListId
+  );
+
+  if (phasesBuildListId !== singleSelectedBuildListId) {
+    setPhasesBuildListId(singleSelectedBuildListId);
+    setSelectedPhaseId(null);
+  }
+
+  const phases =
+    loadedPhases != null &&
+    loadedPhases.buildListId === singleSelectedBuildListId
+      ? loadedPhases.phases
+      : [];
 
   const toggleBuildListSelection = (id: string) => {
     setSelectedBuildListIds((prev) => {
@@ -96,19 +124,7 @@ function AddToBuildListDialog({
   }, [isOpen, user]);
 
   useEffect(() => {
-    if (isOpen) {
-      setSelectedBuildListIds(new Set());
-      setQuantity(1);
-      setError(null);
-      setPhases([]);
-      setSelectedPhaseId(null);
-    }
-  }, [isOpen]);
-
-  useEffect(() => {
-    setSelectedPhaseId(null);
     if (singleSelectedBuildListId == null) {
-      setPhases([]);
       return;
     }
     let cancelled = false;
@@ -117,9 +133,14 @@ function AddToBuildListDialog({
         const response = await buildListsApi.getPhases(
           singleSelectedBuildListId
         );
-        if (!cancelled) setPhases(response.data);
+        if (!cancelled) {
+          setLoadedPhases({
+            buildListId: singleSelectedBuildListId,
+            phases: response.data,
+          });
+        }
       } catch {
-        if (!cancelled) setPhases([]);
+        if (!cancelled) setLoadedPhases(null);
       }
     };
     void fetchPhases();

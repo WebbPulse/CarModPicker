@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { carGenerationsApi } from '../../api/car_generations';
 import type { CarGenerationRead } from '../../types/Api';
@@ -36,10 +36,6 @@ const CarList: React.FC<CarListProps> = ({
   showAddCarTile = false,
   limit = 100,
 }) => {
-  const [internalCars, setInternalCars] = useState<CarGenerationRead[] | null>(
-    null
-  );
-
   const fetchCarsRequestFn = useCallback(
     async (payload?: unknown) => {
       void payload;
@@ -77,13 +73,10 @@ const CarList: React.FC<CarListProps> = ({
     void fetchCars();
   }, [fetchCars, refreshKey]);
 
-  useEffect(() => {
-    if (fetchedApiCars != null) {
-      setInternalCars(normalizeCarReadList(fetchedApiCars));
-    } else if (!isLoading && !error) {
-      setInternalCars([]);
-    }
-  }, [fetchedApiCars, isLoading, error]);
+  const internalCars = useMemo(
+    () => (fetchedApiCars != null ? normalizeCarReadList(fetchedApiCars) : []),
+    [fetchedApiCars]
+  );
 
   if (isLoading) {
     return (

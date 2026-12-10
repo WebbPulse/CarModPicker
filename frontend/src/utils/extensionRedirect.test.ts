@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowedExtensionIds, validateRedirectUri } from './ExtensionHandoff';
+import { allowedExtensionIds, validateRedirectUri } from './extensionRedirect';
 
 const ALLOWED = ['abcdefghijklmnopabcdefghijklmnop'];
 
