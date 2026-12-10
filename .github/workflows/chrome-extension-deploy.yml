@@ -105,9 +105,8 @@ jobs:
             exit 0
           fi
 
-          if git diff --quiet "chrome-extension-v$LAST_TAG" HEAD -- \
-               chrome-extension ':(exclude)chrome-extension/manifest.json'; then
-            echo "Only manifest.json (or nothing) changed under chrome-extension/ since chrome-extension-v$LAST_TAG. Skipping release."
+          if git diff --quiet "chrome-extension-v$LAST_TAG" HEAD -- chrome-extension; then
+            echo "Nothing changed under chrome-extension/ since chrome-extension-v$LAST_TAG. Skipping release."
             echo "release=false" >> "$GITHUB_OUTPUT"
           else
             echo "Extension source changed since chrome-extension-v$LAST_TAG, releasing."
@@ -122,17 +121,12 @@ jobs:
     environment: production
     permissions:
       contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: main
-
-      - name: Configure git identity
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -285,19 +279,20 @@ jobs:
         id: tag
         if: steps.publish.outcome == 'success'
         env:
-          NEW_VERSION: ${{ steps.version.outputs.new }}
+          GH_TOKEN: ${{ github.token }}
           NEW_TAG: ${{ steps.version.outputs.tag }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
-          if git ls-remote --exit-code --tags origin "refs/tags/$NEW_TAG" >/dev/null 2>&1; then
+          EXISTING=$(gh api "repos/$REPO/git/matching-refs/tags/$NEW_TAG" --jq "map(select(.ref == \"refs/tags/$NEW_TAG\")) | length")
+          if [[ "$EXISTING" != "0" ]]; then
             echo "Tag $NEW_TAG already exists on origin. Nothing to push."
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          git tag -a "$NEW_TAG" -m "Chrome extension v$NEW_VERSION"
-          git push origin "refs/tags/$NEW_TAG"
+          gh api "repos/$REPO/git/refs" -f "ref=refs/tags/$NEW_TAG" -f "sha=$(git rev-parse HEAD)" --silent
           echo "pushed=true" >> "$GITHUB_OUTPUT"
           echo "Pushed $NEW_TAG."
 
@@ -311,99 +306,3 @@ jobs:
           draft: false
           prerelease: false
           generate_release_notes: true
-
-      - name: Prepare manifest bump branch for staging
-        id: bookkeeping
-        if: steps.publish.outcome == 'success'
-        env:
-          NEW_VERSION: ${{ steps.version.outputs.new }}
-        run: |
-          set -euo pipefail
-
-          BRANCH="chore/chrome-extension-v$NEW_VERSION"
-
-          git checkout -- chrome-extension/manifest.json
-          git fetch origin staging --quiet
-          git checkout -B "$BRANCH" origin/staging
-
-          CURRENT=$(node -p "require('./chrome-extension/manifest.json').version")
-          if [[ "$CURRENT" == "$NEW_VERSION" ]]; then
-            echo "staging manifest.json is already at $NEW_VERSION. No bookkeeping PR needed."
-            echo "needed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          node chrome-extension/scripts/release-version.ts stamp chrome-extension/manifest.json "$NEW_VERSION"
-
-          git add chrome-extension/manifest.json
-          git commit -m "chore(chrome-extension): record published v$NEW_VERSION"
-          git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" --quiet 2>/dev/null || true
-          git push --force-with-lease origin "$BRANCH"
-
-          {
-            echo "needed=true"
-            echo "branch=$BRANCH"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Open bookkeeping PR against staging
-        if: steps.bookkeeping.outputs.needed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BRANCH: ${{ steps.bookkeeping.outputs.branch }}
-          NEW_VERSION: ${{ steps.version.outputs.new }}
-          REPO: ${{ github.repository }}
-          SERVER_URL: ${{ github.server_url }}
-        run: |
-          set -uo pipefail
-
-          COMPARE_URL="$SERVER_URL/$REPO/compare/staging...$BRANCH?expand=1"
-
-          EXISTING=$(gh pr list --head "$BRANCH" --base staging --state open \
-            --json url --jq '.[0].url // empty' 2>/dev/null || true)
-          if [[ -n "$EXISTING" ]]; then
-            echo "Bookkeeping PR already open: $EXISTING"
-            {
-              echo "### Chrome extension v$NEW_VERSION"
-              echo
-              echo "Published to the Chrome Web Store and tagged."
-              echo
-              echo "Bookkeeping PR already open: $EXISTING"
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          if PR_URL=$(gh pr create \
-            --base staging \
-            --head "$BRANCH" \
-            --title "chore(chrome-extension): record published v$NEW_VERSION" \
-            --body "Records the version published to the Chrome Web Store by the \
-          Chrome Extension Deploy run for v$NEW_VERSION.
-
-          The release itself is already live and tagged \`chrome-extension-v$NEW_VERSION\`. \
-          This PR only realigns the committed \`chrome-extension/manifest.json\` with the \
-          published version, so it is safe to merge at any time and safe to close if a \
-          later release supersedes it." 2>"$RUNNER_TEMP/gh-pr-create.err"); then
-            PR_URL=$(printf '%s' "$PR_URL" | tail -n 1)
-            echo "Opened bookkeeping PR: $PR_URL"
-            {
-              echo "### Chrome extension v$NEW_VERSION"
-              echo
-              echo "Published to the Chrome Web Store and tagged."
-              echo
-              echo "Bookkeeping PR: $PR_URL"
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::warning::Could not open the bookkeeping PR automatically. Branch $BRANCH is pushed; open the PR by hand."
-            cat "$RUNNER_TEMP/gh-pr-create.err" || true
-            {
-              echo "### Chrome extension v$NEW_VERSION"
-              echo
-              echo "Published to the Chrome Web Store and tagged."
-              echo
-              echo "The bookkeeping PR could not be opened automatically, most likely"
-              echo "because Actions is not allowed to create pull requests in this org."
-              echo "The branch \`$BRANCH\` is pushed. Open the PR here:"
-              echo
-              echo "$COMPARE_URL"
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi

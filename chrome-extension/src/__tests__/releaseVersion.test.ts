@@ -57,8 +57,19 @@ describe("planRelease", () => {
     });
   });
 
-  it("rejects an untagged repository with a malformed manifest version", () => {
+  it("follows a hand-raised manifest version past the newest tag", () => {
+    expect(planRelease(["chrome-extension-v1.0.3"], "2.0.0")).toEqual({
+      last: "1.0.3",
+      next: "2.0.1",
+      tag: "chrome-extension-v2.0.1",
+    });
+  });
+
+  it("rejects a malformed manifest version", () => {
     expect(() => planRelease([], "1.4")).toThrow(/MAJOR.MINOR.PATCH/);
+    expect(() => planRelease(["chrome-extension-v1.0.3"], "1.4")).toThrow(
+      /MAJOR.MINOR.PATCH/,
+    );
   });
 });
 

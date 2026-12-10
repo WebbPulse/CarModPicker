@@ -3,9 +3,10 @@
 /**
  * Release versioning for the Chrome extension.
  *
- * The published version is derived from the newest `chrome-extension-vX.Y.Z`
- * tag and stamped into the built `manifest.json` only, so a release never has
- * to commit a version bump to a protected branch.
+ * The published version is one patch above the newer of the newest
+ * `chrome-extension-vX.Y.Z` tag and the committed manifest version, stamped
+ * into the built `manifest.json` only, so a release never has to commit a
+ * version bump to a protected branch.
  *
  * Usage:
  *   git tag -l 'chrome-extension-v*' | node scripts/release-version.ts next manifest.json
@@ -98,25 +99,27 @@ export interface ReleasePlan {
 }
 
 /**
- * Plan the next release: one patch above the newest tag, or above the
- * committed manifest version when nothing has been tagged yet.
+ * Plan the next release: one patch above the newer of the newest tag and the
+ * committed manifest version, so a hand-raised manifest sets the next line.
  *
  * @param tags - Tag names, such as the lines of `git tag -l`.
  * @param manifestVersion - The `version` field of the committed manifest.
  * @returns The last and next versions and the tag to create.
- * @throws Error when there is no tag and `manifestVersion` is not strict semver.
+ * @throws Error when `manifestVersion` is not strict semver.
  */
 export function planRelease(
   tags: readonly string[],
   manifestVersion: string,
 ): ReleasePlan {
-  const last = latestReleaseVersion(tags);
-  const base = parseVersion(last ?? manifestVersion);
-  if (!base) {
+  const manifest = parseVersion(manifestVersion);
+  if (!manifest) {
     throw new Error(
       `manifest.json version is not MAJOR.MINOR.PATCH: ${manifestVersion}`,
     );
   }
+  const last = latestReleaseVersion(tags);
+  const tagged = last ? parseVersion(last) : null;
+  const base = tagged && compareVersions(tagged, manifest) > 0 ? tagged : manifest;
   const next = formatVersion([base[0], base[1], base[2] + 1]);
   return { last, next, tag: `${TAG_PREFIX}${next}` };
 }
