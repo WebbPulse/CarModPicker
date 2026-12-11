@@ -6,6 +6,7 @@ import type {
   Retailer,
   ScrapedProductData,
 } from '../../types';
+import { frontendUrlFor } from '../../utils/frontendUrl';
 import { getCanonicalImageUrl } from '../../utils/imageUrlUtils';
 
 interface RecordPriceDialogProps {
@@ -126,27 +127,16 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
             const openInNewTab = settings['openInNewTab'] !== false;
 
             if (shouldOpen) {
-              const apiUrl =
-                (settings['apiUrl'] as string) ||
-                'https://api.carmodpicker.com/api';
-              let frontendUrl = 'https://www.carmodpicker.com';
-              if (
-                apiUrl.includes('localhost') ||
-                apiUrl.includes('127.0.0.1')
-              ) {
-                frontendUrl = 'http://localhost:4000';
-              } else if (apiUrl.includes('staging')) {
-                frontendUrl = 'https://staging.carmodpicker.com';
-              }
+              const frontendUrl = frontendUrlFor(settings['apiUrl']);
               const partUrl = `${frontendUrl}/parts/${existingPart.id}`;
               if (openInNewTab) {
-                chrome.tabs.create({ url: partUrl });
+                void chrome.tabs.create({ url: partUrl });
               } else {
                 chrome.tabs.query(
                   { active: true, currentWindow: true },
                   (tabs) => {
                     if (tabs[0]?.id) {
-                      chrome.tabs.update(tabs[0].id, { url: partUrl });
+                      void chrome.tabs.update(tabs[0].id, { url: partUrl });
                     }
                   }
                 );
@@ -302,7 +292,7 @@ const RecordPriceDialog: React.FC<RecordPriceDialogProps> = ({
             </button>
             <button
               type="button"
-              onClick={handleRecordPrice}
+              onClick={() => void handleRecordPrice()}
               className="flex-1 py-3 px-6 rounded-xl font-semibold bg-linear-to-r from-[#667eea] to-[#764ba2] text-white transition-all duration-300 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
               disabled={isLoading || !canRecordPrice}
             >

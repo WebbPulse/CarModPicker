@@ -6,6 +6,8 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { isRecord, readString } from '../utils/guards';
+
 type Listener = (
   request: Record<string, unknown>,
   sender: unknown,
@@ -20,27 +22,79 @@ const localStore: Record<string, unknown> = {
   authToken: 'test-token',
 };
 
-/** A minimal chrome.storage area backed by a plain object. */
-function area(store: Record<string, unknown>) {
+interface StorageArea {
+  get: (keys: string[] | string) => Promise<Record<string, unknown>>;
+  set: (items: Record<string, unknown>) => Promise<void>;
+  remove: (keys: string[] | string) => Promise<void>;
+}
+
+/**
+ * A minimal chrome.storage area backed by a plain object.
+ * @param store - The object the area reads and writes.
+ * @returns The storage area.
+ */
+function area(store: Record<string, unknown>): StorageArea {
   return {
-    get: async (keys: string[] | string) => {
+    get: (keys) => {
       const wanted = Array.isArray(keys) ? keys : [keys];
       const out: Record<string, unknown> = {};
       for (const k of wanted) if (k in store) out[k] = store[k];
-      return out;
+      return Promise.resolve(out);
     },
-    set: async (items: Record<string, unknown>) => {
+    set: (items) => {
       Object.assign(store, items);
+      return Promise.resolve();
     },
-    remove: async (keys: string[] | string) => {
+    remove: (keys) => {
       for (const k of Array.isArray(keys) ? keys : [keys]) delete store[k];
+      return Promise.resolve();
     },
   };
 }
 
+/**
+ * The URL a fetch call was made to.
+ * @param input - The first argument passed to fetch.
+ * @returns The URL as a string.
+ */
+function urlOf(input: RequestInfo | URL): string {
+  if (typeof input === 'string') return input;
+  if (input instanceof URL) return input.href;
+  return input.url;
+}
+
+/**
+ * A fetch stub that answers each call with a synchronous handler.
+ * @param handler - Builds the response for one call, or throws to fail it.
+ * @returns A mock usable as `globalThis.fetch`.
+ */
+function fakeFetch(
+  handler: (url: string, init: RequestInit | undefined) => Response
+): typeof fetch {
+  return vi.fn<typeof fetch>((input, init) => {
+    try {
+      return Promise.resolve(handler(urlOf(input), init));
+    } catch (error) {
+      return Promise.reject(
+        error instanceof Error ? error : new Error(String(error))
+      );
+    }
+  });
+}
+
+/**
+ * Parse the JSON body a fetch call sent.
+ * @param init - The second argument passed to fetch.
+ * @returns The parsed body, or undefined when the body was not a string.
+ */
+function jsonBody(init: RequestInit | undefined): unknown {
+  const body = init?.body;
+  return typeof body === 'string' ? (JSON.parse(body) as unknown) : undefined;
+}
+
 /** Install the chrome API surface background.ts touches at import time. */
 function installChromeMock(): void {
-  (globalThis as Record<string, unknown>)['chrome'] = {
+  vi.stubGlobal('chrome', {
     runtime: {
       onMessage: { addListener: (fn: Listener) => listeners.push(fn) },
       onMessageExternal: { addListener: () => undefined },
@@ -54,16 +108,20 @@ function installChromeMock(): void {
       local: area(localStore),
     },
     tabs: {
-      create: async () => ({ id: 1 }),
-      remove: async () => undefined,
+      create: () => Promise.resolve({ id: 1 }),
+      remove: () => Promise.resolve(),
       onRemoved: { addListener: () => undefined },
     },
-    action: { setBadgeText: async () => undefined },
-  };
+    action: { setBadgeText: () => Promise.resolve() },
+  });
 }
 
-/** Send one message through the worker's listener and await its response. */
-function send(request: Record<string, unknown>): Promise<any> {
+/**
+ * Send one message through the worker's listener and await its response.
+ * @param request - The message to send.
+ * @returns The worker's response.
+ */
+function send(request: Record<string, unknown>): Promise<unknown> {
   return new Promise((resolve) => {
     for (const fn of listeners) fn(request, {}, resolve);
   });
@@ -78,10 +136,10 @@ describe('uploadImage', () => {
   });
 
   it('asks the server to fetch the image instead of reading the bytes', async () => {
-    const calls: Array<{ url: string; init?: RequestInit }> = [];
-    globalThis.fetch = vi.fn(async (url: any, init?: any) => {
-      calls.push({ url: String(url), init });
-      if (String(url).includes('/images/by-source-url')) {
+    const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+    globalThis.fetch = fakeFetch((url, init) => {
+      calls.push({ url, init });
+      if (url.includes('/images/by-source-url')) {
         return new Response(
           JSON.stringify({
             success: false,
@@ -100,7 +158,7 @@ describe('uploadImage', () => {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
-    }) as typeof fetch;
+    });
 
     const res = await send({
       action: 'uploadImage',
@@ -117,12 +175,16 @@ describe('uploadImage', () => {
       c.url.includes('/images/fetch-from-url')
     );
     expect(fetchFromUrl).toBeDefined();
-    expect(fetchFromUrl!.init?.method).toBe('POST');
+    expect(fetchFromUrl?.init?.method).toBe('POST');
 
-    const body = JSON.parse(String(fetchFromUrl!.init?.body));
-    expect(body.entity_type).toBe('part');
-    expect(body.entity_id).toBe('11111111-1111-1111-1111-111111111111');
-    expect(body.source_url).toBe('https://cdn.retailer.test/a.jpg');
+    const body = jsonBody(fetchFromUrl?.init);
+    expect(readString(body, 'entity_type')).toBe('part');
+    expect(readString(body, 'entity_id')).toBe(
+      '11111111-1111-1111-1111-111111111111'
+    );
+    expect(readString(body, 'source_url')).toBe(
+      'https://cdn.retailer.test/a.jpg'
+    );
 
     const retailerHit = calls.find(
       (c) => new URL(c.url).host === 'cdn.retailer.test'
@@ -132,9 +194,9 @@ describe('uploadImage', () => {
 
   it('returns the cached file key without asking the server to fetch', async () => {
     const calls: string[] = [];
-    globalThis.fetch = vi.fn(async (url: any) => {
-      calls.push(String(url));
-      if (String(url).includes('/images/by-source-url')) {
+    globalThis.fetch = fakeFetch((url) => {
+      calls.push(url);
+      if (url.includes('/images/by-source-url')) {
         return new Response(
           JSON.stringify({ file_key: 'part/cached/img.jpg' }),
           {
@@ -144,7 +206,7 @@ describe('uploadImage', () => {
         );
       }
       throw new Error('unexpected request');
-    }) as typeof fetch;
+    });
 
     const res = await send({
       action: 'uploadImage',
@@ -159,8 +221,8 @@ describe('uploadImage', () => {
   });
 
   it('surfaces a server side rejection as a failed response', async () => {
-    globalThis.fetch = vi.fn(async (url: any) => {
-      if (String(url).includes('/images/by-source-url')) {
+    globalThis.fetch = fakeFetch((url) => {
+      if (url.includes('/images/by-source-url')) {
         return new Response(
           JSON.stringify({
             success: false,
@@ -178,20 +240,20 @@ describe('uploadImage', () => {
         }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
-    }) as typeof fetch;
+    });
 
     const res = await send({
       action: 'uploadImage',
       imageUrl: 'https://internal.retailer.test/c.jpg',
     });
 
-    expect(res.success).toBe(false);
+    expect(isRecord(res) && res['success']).toBe(false);
   });
 
   it('omits entity_id when no part id is given', async () => {
-    let body: any = null;
-    globalThis.fetch = vi.fn(async (url: any, init?: any) => {
-      if (String(url).includes('/images/by-source-url')) {
+    let body: unknown = null;
+    globalThis.fetch = fakeFetch((url, init) => {
+      if (url.includes('/images/by-source-url')) {
         return new Response(
           JSON.stringify({
             success: false,
@@ -203,19 +265,19 @@ describe('uploadImage', () => {
           { status: 404 }
         );
       }
-      body = JSON.parse(String(init?.body));
+      body = jsonBody(init);
       return new Response(JSON.stringify({ file_key: 'part/x/img.jpg' }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
-    }) as typeof fetch;
+    });
 
     await send({
       action: 'uploadImage',
       imageUrl: 'https://cdn.retailer.test/d.jpg',
     });
 
-    expect(body).not.toBeNull();
-    expect('entity_id' in body).toBe(false);
+    expect(isRecord(body)).toBe(true);
+    expect(isRecord(body) && 'entity_id' in body).toBe(false);
   });
 });

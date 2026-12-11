@@ -9,6 +9,9 @@
     "build:dev": "vite build && node scripts/inline-content.js",
     "watch": "vite build --watch",
     "dev": "vite build --watch",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write \"src/**/*.{ts,tsx,json,css}\" \"scripts/**/*.{js,ts}\" \"*.{ts,js,json}\" \".prettierrc.json\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,json,css}\" \"scripts/**/*.{js,ts}\" \"*.{ts,js,json}\" \".prettierrc.json\"",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"

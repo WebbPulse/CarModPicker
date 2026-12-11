@@ -9,6 +9,15 @@ const API_URLS = {
 type ApiEnvironment = keyof typeof API_URLS;
 
 /**
+ * Whether a value names one of the known API environments.
+ * @param value - The value to test, such as a select element's value.
+ * @returns True when the value is a key of `API_URLS`.
+ */
+function isApiEnvironment(value: string): value is ApiEnvironment {
+  return Object.hasOwn(API_URLS, value);
+}
+
+/**
  * Which sign in the extension uses. A runtime setting rather than a build flag,
  * because the extension ships one artifact to the store. Defaults to identity
  * since row 13, and the checkbox stays as the lever for older installs.
@@ -41,11 +50,13 @@ function Options() {
           const env = getEnvironmentFromUrl(apiUrl);
           setEnvironment(env);
         }
-        if (result['openPartAfterCreation'] !== undefined) {
-          setOpenPartAfterCreation(result['openPartAfterCreation'] as boolean);
+        const storedOpenPart = result['openPartAfterCreation'];
+        if (typeof storedOpenPart === 'boolean') {
+          setOpenPartAfterCreation(storedOpenPart);
         }
-        if (result['openInNewTab'] !== undefined) {
-          setOpenInNewTab(result['openInNewTab'] as boolean);
+        const storedOpenInNewTab = result['openInNewTab'];
+        if (typeof storedOpenInNewTab === 'boolean') {
+          setOpenInNewTab(storedOpenInNewTab);
         }
         setAuthMode(result['authMode'] === 'legacy' ? 'legacy' : 'identity');
       }
@@ -196,7 +207,10 @@ function Options() {
             <select
               id="apiEnvironment"
               value={environment}
-              onChange={(e) => setEnvironment(e.target.value as ApiEnvironment)}
+              onChange={(e) => {
+                const selected = e.target.value;
+                if (isApiEnvironment(selected)) setEnvironment(selected);
+              }}
               className="w-full px-5 py-4 rounded-2xl bg-linear-to-br from-white/10 to-white/5 border border-white/20 text-white text-sm transition-all duration-300 backdrop-blur-[15px] focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/15 focus:bg-linear-to-br focus:from-white/15 focus:to-white/8 focus:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed appearance-none cursor-pointer"
               style={{
                 backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='white' d='M6 9L1 4h10z'/%3E%3C/svg%3E")`,
@@ -244,7 +258,7 @@ function Options() {
           </div>
 
           <button
-            onClick={handleSave}
+            onClick={() => void handleSave()}
             className="px-6 py-3 rounded-xl font-semibold bg-linear-to-r from-[#667eea] to-[#764ba2] bg-size-[200%_200%] text-white border-none transition-all duration-300 hover:translate-y-[-3px] hover:shadow-[0_15px_35px_rgba(102,126,234,0.4)] hover:animate-[gradientShift_3s_ease_infinite] relative overflow-hidden cursor-pointer"
           >
             Save Settings

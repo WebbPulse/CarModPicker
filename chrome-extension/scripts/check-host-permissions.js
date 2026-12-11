@@ -11,15 +11,15 @@
  * it only holds while every reachable API host stays listed here.
  */
 
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Read a file from the extension root. */
 function read(relativePath) {
-  return readFileSync(resolve(root, relativePath), "utf-8");
+  return readFileSync(resolve(root, relativePath), 'utf-8');
 }
 
 /**
@@ -35,20 +35,20 @@ function apiOrigins() {
   const origins = new Set();
 
   const environments = /const API_URLS = \{([\s\S]*?)\} as const;/.exec(
-    read("src/pages/options.tsx"),
+    read('src/pages/options.tsx')
   );
   if (environments !== null) {
     for (const [, origin] of environments[1].matchAll(
-      /["'](https?:\/\/[^"'\s/]+)\/api["']/g,
+      /["'](https?:\/\/[^"'\s/]+)\/api["']/g
     )) {
       origins.add(origin);
     }
   }
 
-  const background = read("src/background.ts");
-  for (const name of ["DEFAULT_API_URL", "DEFAULT_LOCAL_API_URL"]) {
+  const background = read('src/background.ts');
+  for (const name of ['DEFAULT_API_URL', 'DEFAULT_LOCAL_API_URL']) {
     const declared = new RegExp(
-      `const ${name} = ["'](https?://[^"'\\s/]+)/api["']`,
+      `const ${name} = ["'](https?://[^"'\\s/]+)/api["']`
     ).exec(background);
     if (declared !== null) origins.add(declared[1]);
   }
@@ -64,9 +64,11 @@ function matcher(pattern) {
   return (origin) => {
     const url = new URL(origin);
     const schemeOk =
-      scheme === "*" ? url.protocol === "http:" || url.protocol === "https:" : `${scheme}:` === url.protocol;
+      scheme === '*'
+        ? url.protocol === 'http:' || url.protocol === 'https:'
+        : `${scheme}:` === url.protocol;
     if (!schemeOk) return false;
-    if (host.startsWith("*.")) {
+    if (host.startsWith('*.')) {
       const suffix = host.slice(1);
       return url.host === host.slice(2) || url.host.endsWith(suffix);
     }
@@ -74,33 +76,33 @@ function matcher(pattern) {
   };
 }
 
-const manifest = JSON.parse(read("dist/manifest.json"));
+const manifest = JSON.parse(read('dist/manifest.json'));
 const patterns = manifest.host_permissions ?? [];
 const matchers = patterns.map(matcher);
 const origins = apiOrigins();
 
 if (origins.length === 0) {
   console.error(
-    "check-host-permissions: found no API origins to check. The literals this " +
-      "reads moved, so the check is no longer proving anything.",
+    'check-host-permissions: found no API origins to check. The literals this ' +
+      'reads moved, so the check is no longer proving anything.'
   );
   process.exit(1);
 }
 
 const uncovered = origins.filter(
-  (origin) => !matchers.some((isMatch) => isMatch(origin)),
+  (origin) => !matchers.some((isMatch) => isMatch(origin))
 );
 
 if (uncovered.length > 0) {
   console.error(
-    "check-host-permissions: these API origins are not covered by " +
-      "host_permissions, so the extension would need CORS to reach them:\n" +
-      uncovered.map((origin) => `  ${origin}`).join("\n") +
-      `\n\nhost_permissions: ${JSON.stringify(patterns)}`,
+    'check-host-permissions: these API origins are not covered by ' +
+      'host_permissions, so the extension would need CORS to reach them:\n' +
+      uncovered.map((origin) => `  ${origin}`).join('\n') +
+      `\n\nhost_permissions: ${JSON.stringify(patterns)}`
   );
   process.exit(1);
 }
 
 console.log(
-  `check-host-permissions: ${origins.length} API origins all covered by host_permissions.`,
+  `check-host-permissions: ${origins.length} API origins all covered by host_permissions.`
 );

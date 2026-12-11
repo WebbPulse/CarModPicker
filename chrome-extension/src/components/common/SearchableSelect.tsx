@@ -91,7 +91,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
         setFilteredOptions(result);
       }
     };
-    filter();
+    void filter();
   }, [searchText, options, customFilterOptions, defaultFilterOptions]);
 
   const handleSelect = useCallback(
@@ -115,10 +115,8 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
       setSearchText(displayValue);
     } else if (value === null || value === '') {
       setSearchText('');
-    } else if (selectedOption && searchText !== selectedOption.label) {
-      if (!isOpen) {
-        setSearchText(selectedOption.label);
-      }
+    } else if (selectedOption && !isOpen) {
+      setSearchText(selectedOption.label);
     }
   }, [value, selectedOption, isOpen, displayValue]);
 
@@ -135,7 +133,8 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
     const handleClickOutside = (event: MouseEvent) => {
       if (
         containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
+        event.target instanceof Node &&
+        !containerRef.current.contains(event.target)
       ) {
         setIsOpen(false);
         setHighlightedIndex(-1);
@@ -204,20 +203,12 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
   ]);
 
   useEffect(() => {
-    if (
-      highlightedIndex >= 0 &&
-      dropdownRef.current &&
-      dropdownRef.current.children[highlightedIndex] &&
-      highlightedIndex < totalOptions
-    ) {
-      const optionElement = dropdownRef.current.children[
-        highlightedIndex
-      ] as HTMLElement;
-      if (optionElement) {
-        optionElement.scrollIntoView({ block: 'nearest' });
-      }
+    if (highlightedIndex < 0 || highlightedIndex >= totalOptions) return;
+    const optionElement = dropdownRef.current?.children[highlightedIndex];
+    if (optionElement instanceof HTMLElement) {
+      optionElement.scrollIntoView({ block: 'nearest' });
     }
-  }, [highlightedIndex]);
+  }, [highlightedIndex, totalOptions]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newText = e.target.value;

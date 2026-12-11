@@ -26,7 +26,7 @@ const MainScreen: React.FC<MainScreenProps> = ({
 
   const handleSettingsClick = (e: React.MouseEvent) => {
     e.preventDefault();
-    chrome.runtime.openOptionsPage();
+    void chrome.runtime.openOptionsPage();
   };
 
   return (

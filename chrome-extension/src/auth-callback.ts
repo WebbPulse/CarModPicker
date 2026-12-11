@@ -4,6 +4,9 @@
  * and clears it from the address bar so it stays out of browser history.
  */
 
+import type { ApiResponse } from './types';
+import { sendMessage } from './utils/messaging';
+
 const heading = document.getElementById('heading');
 const detail = document.getElementById('detail');
 
@@ -33,13 +36,13 @@ async function run(): Promise<void> {
     return;
   }
 
-  let response: { success?: boolean; error?: string } | undefined;
+  let response: ApiResponse<unknown> | undefined;
   try {
-    response = (await chrome.runtime.sendMessage({
+    response = await sendMessage<unknown>({
       action: 'completeIdentityAuth',
       code,
       state,
-    })) as { success?: boolean; error?: string } | undefined;
+    });
   } catch (e) {
     report(
       'Sign in did not complete',

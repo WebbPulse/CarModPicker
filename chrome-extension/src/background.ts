@@ -145,7 +145,7 @@ async function apiRequest<T>(
       return failure;
     }
 
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the API's JSON body is trusted to match T until responses are schema-validated (CAR-102)
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the API's JSON body is trusted to match T until responses are schema-validated (CAR-105)
     return { success: true, data: data as T };
   } catch (error) {
     const errorMessage =
