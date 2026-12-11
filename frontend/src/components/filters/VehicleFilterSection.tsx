@@ -4,7 +4,7 @@ import {
   formatCarYearRange,
 } from '../../utils/carUtils';
 import type { CarGenerationRead } from '../../types/Api';
-import Spinner from '../ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 
 /** Props for VehicleFilterSection: the selected vehicles and a change handler. */
 export interface VehicleFilterSectionProps {
@@ -84,7 +84,7 @@ const VehicleFilterSection: React.FC<VehicleFilterSectionProps> = (props) => {
 
         {isLoadingMakes ? (
           <div className="flex justify-center py-3">
-            <Spinner />
+            <Spinner className="flex justify-center" />
           </div>
         ) : (
           <select
@@ -139,7 +139,7 @@ const VehicleFilterSection: React.FC<VehicleFilterSectionProps> = (props) => {
               <div className="space-y-2">
                 {isLoadingCars ? (
                   <div className="flex justify-center py-3">
-                    <Spinner />
+                    <Spinner className="flex justify-center" />
                   </div>
                 ) : (
                   generations.map((car) => (

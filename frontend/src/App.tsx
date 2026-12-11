@@ -26,7 +26,7 @@ import ChromeExtensionPromo from './components/shell/ChromeExtensionPromo';
 import CookieConsentBanner from './components/shell/CookieConsentBanner';
 import ErrorBoundary from './components/shell/ErrorBoundary';
 import SubscriptionPromo from './components/shell/SubscriptionPromo';
-import Spinner from './components/ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 import { useIsPremium, useIsPremiumSystemDisabled } from './hooks/useIsPremium';
 
 const ADSENSE_SCRIPT_ATTR = 'data-adsense-loader';
@@ -201,7 +201,12 @@ function App() {
             <Suspense
               fallback={
                 <div className="container mx-auto px-4 py-20">
-                  <Spinner size="lg" text="Loading page..." />
+                  <Spinner
+                    size="lg"
+                    label="Loading page..."
+                    showLabel
+                    className="flex flex-col justify-center"
+                  />
                 </div>
               }
             >

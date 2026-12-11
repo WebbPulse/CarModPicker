@@ -2,8 +2,7 @@ import { ErrorBoundary, type ErrorFallbackProps } from '@webbpulse/app-shell';
 import type { ErrorInfo, ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import { Button } from '../ui/button';
-import Spinner from '../ui/spinner';
+import { Button, Spinner } from '@webbpulse/ui';
 
 /**
  * The four route groups the app wraps in their own error boundaries.
@@ -37,7 +36,12 @@ export function RouteGroupFallback({
         data-route-group={groupName}
         className="container mx-auto px-4 py-16"
       >
-        <Spinner size="lg" text="Loading the latest version..." />
+        <Spinner
+          size="lg"
+          label="Loading the latest version..."
+          showLabel
+          className="flex flex-col justify-center"
+        />
       </section>
     );
   }

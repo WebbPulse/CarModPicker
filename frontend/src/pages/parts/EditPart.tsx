@@ -7,9 +7,8 @@ import { partsApi } from '../../api/parts';
 import EditPartForm from '../../components/parts/EditPartForm';
 import PageHeader from '../../components/layout/PageHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import { Button } from '../../components/ui/button';
+import { Button, Spinner } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
-import Spinner from '../../components/ui/spinner';
 
 const fetchPartRequestFn = (partId: string) => partsApi.getPart(partId);
 
@@ -57,7 +56,7 @@ function EditPart() {
         <PageHeader title="Edit Part" />
         <Card>
           <div className="flex justify-center py-8">
-            <Spinner />
+            <Spinner className="flex justify-center" />
           </div>
         </Card>
       </div>

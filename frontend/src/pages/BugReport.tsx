@@ -4,9 +4,8 @@ import { bugReportsApi } from '../api/bug_reports';
 import type { BugReportCreate } from '../types/Api';
 
 import { ErrorAlert, SuccessAlert } from '../components/ui/alert';
-import { Button } from '../components/ui/button';
+import { Button, Input } from '@webbpulse/ui';
 import { Card } from '../components/ui/card';
-import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
 import PageHeader from '../components/layout/PageHeader';
 

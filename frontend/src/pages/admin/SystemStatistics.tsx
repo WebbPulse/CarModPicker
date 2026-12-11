@@ -5,9 +5,8 @@ import { useAuth } from '../../hooks/useAuth';
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import { Button } from '../../components/ui/button';
+import { Button, Spinner } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
-import Spinner from '../../components/ui/spinner';
 import type { AdminTableCountsResponse } from '../../api/admin';
 import type { BucketEntityTypeCountResponse } from '../../api/images';
 import { adminApi } from '../../api/admin';
@@ -450,7 +449,7 @@ function SystemStatistics() {
                 className="flex items-center gap-2 text-xs text-foreground"
                 aria-live="polite"
               >
-                <Spinner inline />
+                <Spinner />
                 <span>Loading…</span>
               </div>
             )}

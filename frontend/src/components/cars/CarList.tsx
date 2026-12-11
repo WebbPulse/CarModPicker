@@ -6,7 +6,7 @@ import type { CarGenerationRead } from '../../types/Api';
 import { normalizeCarReadList } from '../../utils/carUtils';
 import AddItemTile from '../buildLists/AddItemTile';
 import { ErrorAlert } from '../ui/alert';
-import Spinner from '../ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 import SectionHeader from '../layout/SectionHeader';
 import CarListItem from './CarListItem';
 
@@ -86,7 +86,7 @@ const CarList: React.FC<CarListProps> = ({
     return (
       <>
         <SectionHeader title={title} />
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </>
     );
   }

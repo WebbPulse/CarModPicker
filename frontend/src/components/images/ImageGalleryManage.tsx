@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { buildExternalImageUrl } from '../../utils/externalImageUrls';
 import ImageWithPlaceholder from './ImageWithPlaceholder';
 import { ErrorAlert } from '../ui/alert';
-import { ConfirmDialog } from '../ui/confirm-dialog';
+import { ConfirmDialog } from '@webbpulse/ui';
 
 const CAROUSEL_SIZE = 5;
 
@@ -43,7 +43,6 @@ export default function ImageGalleryManage({
   const [imageIndexToRemove, setImageIndexToRemove] = useState<number | null>(
     null
   );
-  const [isRemoving, setIsRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [settingPrimaryIndex, setSettingPrimaryIndex] = useState<number | null>(
     null
@@ -82,7 +81,6 @@ export default function ImageGalleryManage({
 
   const handleConfirmRemove = async () => {
     if (imageIndexToRemove == null) return;
-    setIsRemoving(true);
     setRemoveError(null);
     try {
       await onRemove(imageIndexToRemove);
@@ -90,8 +88,7 @@ export default function ImageGalleryManage({
       closeRemoveDialog();
     } catch (e) {
       setRemoveError(e instanceof Error ? e.message : 'Failed to remove image');
-    } finally {
-      setIsRemoving(false);
+      throw e;
     }
   };
 
@@ -218,18 +215,21 @@ export default function ImageGalleryManage({
         <ConfirmDialog
           open={removeDialogOpen}
           onOpenChange={(open) => {
-            if (!open && isRemoving) return;
             if (!open) closeRemoveDialog();
           }}
-          onConfirm={() => void handleConfirmRemove()}
+          onConfirm={handleConfirmRemove}
           title="Confirm Deletion"
-          description="Are you sure you want to delete this image? This action cannot be undone."
           confirmLabel="Confirm Delete"
-          loadingLabel="Deleting..."
           variant="destructive"
-          loading={isRemoving}
-          error={removeError}
-        />
+        >
+          <div className="space-y-3">
+            <p>
+              Are you sure you want to delete this image? This action cannot be
+              undone.
+            </p>
+            {removeError && <ErrorAlert message={removeError} />}
+          </div>
+        </ConfirmDialog>
       </div>
     );
   }
@@ -319,18 +319,21 @@ export default function ImageGalleryManage({
       <ConfirmDialog
         open={removeDialogOpen}
         onOpenChange={(open) => {
-          if (!open && isRemoving) return;
           if (!open) closeRemoveDialog();
         }}
-        onConfirm={() => void handleConfirmRemove()}
+        onConfirm={handleConfirmRemove}
         title="Confirm Deletion"
-        description="Are you sure you want to delete this image? This action cannot be undone."
         confirmLabel="Confirm Delete"
-        loadingLabel="Deleting..."
         variant="destructive"
-        loading={isRemoving}
-        error={removeError}
-      />
+      >
+        <div className="space-y-3">
+          <p>
+            Are you sure you want to delete this image? This action cannot be
+            undone.
+          </p>
+          {removeError && <ErrorAlert message={removeError} />}
+        </div>
+      </ConfirmDialog>
     </div>
   );
 }

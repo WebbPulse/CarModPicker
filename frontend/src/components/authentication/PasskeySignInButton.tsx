@@ -6,7 +6,7 @@
  */
 import { FaKey } from 'react-icons/fa';
 import { usePasskeySignInButton } from '@webbpulse/auth/react';
-import { Button } from '../ui/button';
+import { Button } from '@webbpulse/ui';
 import {
   PASSKEY_AVAILABILITY_PATH,
   getIdentityClient,

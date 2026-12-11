@@ -27,17 +27,9 @@ import Divider from '../../components/layout/Divider';
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import { Button } from '../../components/ui/button';
+import { Button, ConfirmDialog, Dialog, Spinner } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
 import CardInfoItem from '../../components/ui/card-info-item';
-import { ConfirmDialog } from '../../components/ui/confirm-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog';
-import Spinner from '../../components/ui/spinner';
 import { carFullDisplayName, formatCarYearRange } from '../../utils/carUtils';
 
 const fetchBuildListRequestFn = (buildListId: string) =>
@@ -204,13 +196,14 @@ function ViewBuildList() {
     if (!buildList || !buildListId) return;
 
     const result = await executeDeleteBuildList(buildListId);
-    if (result !== null) {
-      setIsDeleteConfirmOpen(false);
-      if (buildList.car_id) {
-        void navigate(`/car-generations/${buildList.car_id}`);
-      } else {
-        void navigate('/builder');
-      }
+    if (result === null) {
+      throw new Error('Failed to delete build list');
+    }
+    setIsDeleteConfirmOpen(false);
+    if (buildList.car_id) {
+      void navigate(`/car-generations/${buildList.car_id}`);
+    } else {
+      void navigate('/builder');
     }
   };
 
@@ -238,7 +231,7 @@ function ViewBuildList() {
     return (
       <>
         <PageHeader title="Build List Details" />
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </>
     );
   }
@@ -485,20 +478,14 @@ function ViewBuildList() {
         <Dialog
           open={isEditBuildListFormOpen}
           onOpenChange={setIsEditBuildListFormOpen}
+          title={`Edit ${buildList.name}`}
+          size="lg"
         >
-          <DialogContent
-            data-testid="build-list-edit-dialog"
-            className="sm:max-w-2xl"
-          >
-            <DialogHeader>
-              <DialogTitle>{`Edit ${buildList.name}`}</DialogTitle>
-            </DialogHeader>
-            <EditBuildListForm
-              buildList={buildList}
-              onBuildListUpdated={handleBuildListUpdated}
-              onCancel={closeEditBuildListDialog}
-            />
-          </DialogContent>
+          <EditBuildListForm
+            buildList={buildList}
+            onBuildListUpdated={handleBuildListUpdated}
+            onCancel={closeEditBuildListDialog}
+          />
         </Dialog>
       )}
 
@@ -507,24 +494,24 @@ function ViewBuildList() {
         <ConfirmDialog
           open={isDeleteConfirmOpen}
           onOpenChange={handleDeleteOpenChange}
-          onConfirm={() => void handleConfirmDelete()}
+          onConfirm={handleConfirmDelete}
           title="Confirm Deletion"
-          description={
-            <>
+          confirmLabel="Confirm Delete"
+          variant="destructive"
+        >
+          <div className="space-y-3">
+            <p>
               Are you sure you want to delete the build list{' '}
               <span className="font-semibold text-foreground">
                 &quot;{buildList.name}&quot;
               </span>
               ? This action cannot be undone.
-            </>
-          }
-          confirmLabel="Confirm Delete"
-          loadingLabel="Deleting..."
-          variant="destructive"
-          loading={isDeletingBuildList}
-          error={deleteBuildListError}
-          dataTestid="build-list-delete-confirm"
-        />
+            </p>
+            {deleteBuildListError && (
+              <ErrorAlert message={deleteBuildListError} />
+            )}
+          </div>
+        </ConfirmDialog>
       )}
 
       {/* Dialog for Creating Part */}
@@ -532,20 +519,14 @@ function ViewBuildList() {
         <Dialog
           open={isCreatePartFormOpen}
           onOpenChange={setIsCreatePartFormOpen}
+          title="Add Part to Build List"
+          size="xl"
         >
-          <DialogContent
-            data-testid="build-list-add-part-dialog"
-            className="sm:max-w-[64rem]"
-          >
-            <DialogHeader>
-              <DialogTitle>Add Part to Build List</DialogTitle>
-            </DialogHeader>
-            <CreateBuildListPartForm
-              buildListId={buildList.id}
-              onPartAdded={handlePartAdded}
-              onCancel={closeCreatePartDialog}
-            />
-          </DialogContent>
+          <CreateBuildListPartForm
+            buildListId={buildList.id}
+            onPartAdded={handlePartAdded}
+            onCancel={closeCreatePartDialog}
+          />
         </Dialog>
       )}
 

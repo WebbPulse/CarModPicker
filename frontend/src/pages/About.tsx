@@ -7,7 +7,7 @@ import {
   FaUsers,
 } from 'react-icons/fa';
 import { GiCarWheel, GiRaceCar } from 'react-icons/gi';
-import { Button } from '../components/ui/button';
+import { Button } from '@webbpulse/ui';
 import { Card } from '../components/ui/card';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 

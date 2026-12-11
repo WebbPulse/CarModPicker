@@ -15,17 +15,10 @@ import type {
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import { Button } from '../../components/ui/button';
+import { Button, Dialog, Spinner } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog';
 import { LoadingOverlay } from '../../components/ui/loading-overlay';
 import Pagination from '../../components/ui/pagination';
-import Spinner from '../../components/ui/spinner';
 import { PriorityBadge, StatusBadge } from '../../components/ui/status-badge';
 import { Textarea } from '../../components/ui/textarea';
 import { ADMIN_ITEMS_PER_PAGE } from '../../constants';
@@ -267,33 +260,33 @@ function BugReportReview() {
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             <Button
-              variant={selectedStatus === 'pending' ? 'default' : 'secondary'}
+              variant={selectedStatus === 'pending' ? 'primary' : 'secondary'}
               onClick={() => selectStatus('pending')}
             >
               Pending ({pendingCount})
             </Button>
             <Button
               variant={
-                selectedStatus === 'in_progress' ? 'default' : 'secondary'
+                selectedStatus === 'in_progress' ? 'primary' : 'secondary'
               }
               onClick={() => selectStatus('in_progress')}
             >
               In Progress
             </Button>
             <Button
-              variant={selectedStatus === 'resolved' ? 'default' : 'secondary'}
+              variant={selectedStatus === 'resolved' ? 'primary' : 'secondary'}
               onClick={() => selectStatus('resolved')}
             >
               Resolved
             </Button>
             <Button
-              variant={selectedStatus === 'dismissed' ? 'default' : 'secondary'}
+              variant={selectedStatus === 'dismissed' ? 'primary' : 'secondary'}
               onClick={() => selectStatus('dismissed')}
             >
               Dismissed
             </Button>
             <Button
-              variant={selectedStatus === 'all' ? 'default' : 'secondary'}
+              variant={selectedStatus === 'all' ? 'primary' : 'secondary'}
               onClick={() => selectStatus('all')}
             >
               All
@@ -306,7 +299,7 @@ function BugReportReview() {
             {['all', 'low', 'medium', 'high', 'critical'].map((p) => (
               <Button
                 key={p}
-                variant={selectedPriority === p ? 'default' : 'secondary'}
+                variant={selectedPriority === p ? 'primary' : 'secondary'}
                 onClick={() => selectPriority(p)}
               >
                 {p.charAt(0).toUpperCase() + p.slice(1)}
@@ -327,7 +320,7 @@ function BugReportReview() {
       {isLoadingBugReports && !bugReportsData ? (
         <Card>
           <div className="flex justify-center items-center py-16">
-            <Spinner />
+            <Spinner className="flex justify-center" />
           </div>
         </Card>
       ) : bugReportsData ? (
@@ -514,100 +507,95 @@ function BugReportReview() {
         onOpenChange={(next) => {
           if (!next) closeReviewDialog();
         }}
+        title={`Review Bug Report #${selectedBugReport?.id ?? ''}`}
       >
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{`Review Bug Report #${selectedBugReport?.id ?? ''}`}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <h4 className="font-medium text-foreground mb-2">
-                Bug Report Details
-              </h4>
-              <div className="bg-muted p-3 rounded text-foreground">
-                <p>
-                  <strong>Title:</strong> {selectedBugReport?.title}
-                </p>
-                <p>
-                  <strong>Description:</strong> {selectedBugReport?.description}
-                </p>
-                <p>
-                  <strong>Reporter:</strong>{' '}
-                  {selectedBugReport?.reporter_username || 'Anonymous'}
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="priority"
-                className="block text-sm font-medium text-foreground mb-2"
-              >
-                Priority
-              </label>
-              <select
-                id="priority"
-                value={priority}
-                onChange={(e) =>
-                  setPriority(
-                    findOption(BUG_REPORT_PRIORITIES, e.target.value) ??
-                      'medium'
-                  )
-                }
-                className="w-full rounded border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="critical">Critical</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="admin_notes"
-                className="block text-sm font-medium text-foreground mb-2"
-              >
-                Admin Notes
-              </label>
-              <Textarea
-                id="admin_notes"
-                value={adminNotes}
-                onChange={(e) => setAdminNotes(e.target.value)}
-                rows={4}
-                placeholder="Add notes about your decision..."
-              />
-            </div>
-
-            {updateError && <ErrorAlert message={updateError} />}
-
-            <div className="flex justify-end space-x-2">
-              <Button variant="secondary" onClick={closeReviewDialog}>
-                Cancel
-              </Button>
-              <Button
-                onClick={() => void handleUpdateBugReport('in_progress')}
-                disabled={isUpdating}
-              >
-                Mark In Progress
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => void handleUpdateBugReport('dismissed')}
-                disabled={isUpdating}
-              >
-                Dismiss
-              </Button>
-              <Button
-                onClick={() => void handleUpdateBugReport('resolved')}
-                className="bg-success hover:bg-success/90 text-success-foreground"
-                disabled={isUpdating}
-              >
-                Resolve
-              </Button>
+        <div className="space-y-4">
+          <div>
+            <h4 className="font-medium text-foreground mb-2">
+              Bug Report Details
+            </h4>
+            <div className="bg-muted p-3 rounded text-foreground">
+              <p>
+                <strong>Title:</strong> {selectedBugReport?.title}
+              </p>
+              <p>
+                <strong>Description:</strong> {selectedBugReport?.description}
+              </p>
+              <p>
+                <strong>Reporter:</strong>{' '}
+                {selectedBugReport?.reporter_username || 'Anonymous'}
+              </p>
             </div>
           </div>
-        </DialogContent>
+
+          <div>
+            <label
+              htmlFor="priority"
+              className="block text-sm font-medium text-foreground mb-2"
+            >
+              Priority
+            </label>
+            <select
+              id="priority"
+              value={priority}
+              onChange={(e) =>
+                setPriority(
+                  findOption(BUG_REPORT_PRIORITIES, e.target.value) ?? 'medium'
+                )
+              }
+              className="w-full rounded border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
+            >
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="admin_notes"
+              className="block text-sm font-medium text-foreground mb-2"
+            >
+              Admin Notes
+            </label>
+            <Textarea
+              id="admin_notes"
+              value={adminNotes}
+              onChange={(e) => setAdminNotes(e.target.value)}
+              rows={4}
+              placeholder="Add notes about your decision..."
+            />
+          </div>
+
+          {updateError && <ErrorAlert message={updateError} />}
+
+          <div className="flex justify-end space-x-2">
+            <Button variant="secondary" onClick={closeReviewDialog}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => void handleUpdateBugReport('in_progress')}
+              disabled={isUpdating}
+            >
+              Mark In Progress
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => void handleUpdateBugReport('dismissed')}
+              disabled={isUpdating}
+            >
+              Dismiss
+            </Button>
+            <Button
+              onClick={() => void handleUpdateBugReport('resolved')}
+              className="bg-success hover:bg-success/90 text-success-foreground"
+              disabled={isUpdating}
+            >
+              Resolve
+            </Button>
+          </div>
+        </div>
       </Dialog>
     </div>
   );

@@ -1,9 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
 import { ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Input } from '../ui/input';
+import { Button, Dialog, Input } from '@webbpulse/ui';
 import { changePassword } from '../../api/identityAuth';
 
 interface ChangePasswordDialogProps {
@@ -95,93 +93,89 @@ const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({
       onOpenChange={(open) => {
         if (!open) handleClose();
       }}
+      title="Change Password"
     >
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Change Password</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
-          {error && <ErrorAlert message={error} />}
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
+        {error && <ErrorAlert message={error} />}
 
-          <div>
-            <label
-              htmlFor="currentPassword"
-              className="block text-sm font-medium text-foreground mb-2"
-            >
-              Current Password
-            </label>
-            <Input
-              id="currentPassword"
-              name="currentPassword"
-              type="password"
-              value={formData.currentPassword}
-              onChange={handleInputChange}
-              disabled={isSubmitting}
-              required
-              autoComplete="current-password"
-            />
-          </div>
+        <div>
+          <label
+            htmlFor="currentPassword"
+            className="block text-sm font-medium text-foreground mb-2"
+          >
+            Current Password
+          </label>
+          <Input
+            id="currentPassword"
+            name="currentPassword"
+            type="password"
+            value={formData.currentPassword}
+            onChange={handleInputChange}
+            disabled={isSubmitting}
+            required
+            autoComplete="current-password"
+          />
+        </div>
 
-          <div>
-            <label
-              htmlFor="newPassword"
-              className="block text-sm font-medium text-foreground mb-2"
-            >
-              New Password
-            </label>
-            <Input
-              id="newPassword"
-              name="newPassword"
-              type="password"
-              value={formData.newPassword}
-              onChange={handleInputChange}
-              disabled={isSubmitting}
-              required
-              autoComplete="new-password"
-              minLength={8}
-            />
-          </div>
+        <div>
+          <label
+            htmlFor="newPassword"
+            className="block text-sm font-medium text-foreground mb-2"
+          >
+            New Password
+          </label>
+          <Input
+            id="newPassword"
+            name="newPassword"
+            type="password"
+            value={formData.newPassword}
+            onChange={handleInputChange}
+            disabled={isSubmitting}
+            required
+            autoComplete="new-password"
+            minLength={8}
+          />
+        </div>
 
-          <div>
-            <label
-              htmlFor="confirmNewPassword"
-              className="block text-sm font-medium text-foreground mb-2"
-            >
-              Confirm New Password
-            </label>
-            <Input
-              id="confirmNewPassword"
-              name="confirmNewPassword"
-              type="password"
-              value={formData.confirmNewPassword}
-              onChange={handleInputChange}
-              disabled={isSubmitting}
-              required
-              autoComplete="new-password"
-            />
-          </div>
+        <div>
+          <label
+            htmlFor="confirmNewPassword"
+            className="block text-sm font-medium text-foreground mb-2"
+          >
+            Confirm New Password
+          </label>
+          <Input
+            id="confirmNewPassword"
+            name="confirmNewPassword"
+            type="password"
+            value={formData.confirmNewPassword}
+            onChange={handleInputChange}
+            disabled={isSubmitting}
+            required
+            autoComplete="new-password"
+          />
+        </div>
 
-          <div className="flex space-x-3 pt-4">
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              loading={isSubmitting}
-              className="w-full"
-            >
-              {isSubmitting ? 'Changing Password...' : 'Change Password'}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleClose}
-              disabled={isSubmitting}
-              className="w-full"
-            >
-              Cancel
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
+        <div className="flex space-x-3 pt-4">
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            loading={isSubmitting}
+            className="w-full"
+          >
+            {isSubmitting ? 'Changing Password...' : 'Change Password'}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={handleClose}
+            disabled={isSubmitting}
+            className="w-full"
+          >
+            Cancel
+          </Button>
+        </div>
+      </form>
     </Dialog>
   );
 };

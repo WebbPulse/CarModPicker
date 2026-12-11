@@ -10,7 +10,7 @@ import { buildListsApi } from '../../api/build_lists';
 import AddItemTile from './AddItemTile';
 import { ErrorAlert } from '../ui/alert';
 import Pagination from '../ui/pagination';
-import Spinner from '../ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 import SectionHeader from '../layout/SectionHeader';
 import BuildListItem from './BuildListItem';
 
@@ -92,7 +92,7 @@ const BuildListList: React.FC<BuildListListProps> = ({
     return (
       <>
         <SectionHeader title={title} />
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </>
     );
   }

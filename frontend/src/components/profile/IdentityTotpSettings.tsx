@@ -9,8 +9,7 @@ import { useCallback, useState } from 'react';
 import { FaShieldAlt } from 'react-icons/fa';
 import { useTotpPanel, type TotpPanel } from '@webbpulse/auth/panels';
 import { qrCodeSvgPath } from '@webbpulse/qrcode';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
+import { Button, Input } from '@webbpulse/ui';
 import { ConfirmationAlert, ErrorAlert } from '../ui/alert';
 import {
   getIdentityClient,

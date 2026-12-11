@@ -244,19 +244,68 @@ test('edit dialog opens, focuses, and Escape closes', async ({
   await expect(trigger).toBeVisible();
   await trigger.click();
 
-  const dialog = page.getByTestId('build-list-edit-dialog');
+  const dialog = page.getByRole('dialog', { name: /^Edit / });
   await expect(dialog).toBeVisible();
 
-  const focusInsideDialog = await page.evaluate(() => {
-    const dialogEl = document.querySelector(
-      '[data-testid="build-list-edit-dialog"]'
-    );
-    const focused = document.activeElement;
-    return !!(dialogEl && focused && dialogEl.contains(focused));
-  });
+  const focusInsideDialog = await dialog.evaluate((dialogEl) =>
+    dialogEl.contains(document.activeElement)
+  );
   expect(focusInsideDialog).toBe(true);
 
   await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('edit dialog open state visual regression', async ({ page }, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'desktop',
+    'Open dialog is snapshotted once on desktop'
+  );
+
+  await setupPage(page);
+
+  await page.goto(`/build-lists/${BUILD_LIST_ID}`);
+  await waitForPageReady(page);
+
+  await page.getByTestId('build-list-edit-trigger').click();
+
+  const dialog = page.getByRole('dialog', { name: /^Edit / });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await waitForPageReady(page);
+
+  await expect(dialog).toHaveScreenshot('edit-dialog-open.png');
+});
+
+test('delete confirm dialog opens with confirm and cancel, and Cancel closes', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'desktop',
+    'Confirm dialog open state is asserted once on desktop'
+  );
+
+  await setupPage(page);
+
+  await page.goto(`/build-lists/${BUILD_LIST_ID}`);
+  await waitForPageReady(page);
+
+  await page.getByTestId('build-list-delete-trigger').click();
+
+  const dialog = page.getByRole('dialog', { name: 'Confirm Deletion' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(MOCK_BUILD_LIST.name);
+
+  const confirm = dialog.getByRole('button', { name: 'Confirm Delete' });
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  await expect(confirm).toBeVisible();
+  await expect(confirm).toBeEnabled();
+  await expect(cancel).toBeVisible();
+  await waitForPageReady(page);
+
+  await expect(dialog).toHaveScreenshot('delete-confirm-dialog-open.png');
+
+  await cancel.click();
   await expect(dialog).toBeHidden();
 });
 

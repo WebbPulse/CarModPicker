@@ -12,9 +12,8 @@ import type {
   CategoryResponse,
 } from '../../types/Api';
 import ImageWithPlaceholder from '../images/ImageWithPlaceholder';
-import { Button } from '../ui/button';
+import { Button, Spinner } from '@webbpulse/ui';
 import { Card } from '../ui/card';
-import Spinner from '../ui/spinner';
 import { buildExternalImageUrl } from '../../utils/externalImageUrls';
 import { carFullDisplayName } from '../../utils/carUtils';
 
@@ -1003,7 +1002,7 @@ const BuildListPartList: React.FC<BuildListPartListProps> = ({
   if (loading) {
     return (
       <div className="flex justify-center items-center py-8">
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </div>
     );
   }

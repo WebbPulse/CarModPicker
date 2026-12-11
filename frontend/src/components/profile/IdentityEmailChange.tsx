@@ -12,8 +12,7 @@ import {
   type IdentityClient,
 } from '../../api/identityClient';
 import { ConfirmationAlert, ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
+import { Button, Input } from '@webbpulse/ui';
 
 /** The sentence shown when the request could not reach the server. */
 const FAILED =

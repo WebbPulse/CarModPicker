@@ -19,10 +19,8 @@ import type {
 } from '../../types/Api';
 import ImageUpload from '../forms/ImageUpload';
 import { ConfirmationAlert, ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
+import { Button, Input, Spinner } from '@webbpulse/ui';
 import { Card } from '../ui/card';
-import { Input } from '../ui/input';
-import Spinner from '../ui/spinner';
 
 interface EditBuildListFormProps {
   buildList: BuildListRead;
@@ -307,7 +305,7 @@ const EditBuildListForm: React.FC<EditBuildListFormProps> = ({
                 {isLoadingMakes ? (
                   <Card>
                     <div className="flex items-center justify-center py-4">
-                      <Spinner />
+                      <Spinner className="flex justify-center" />
                     </div>
                   </Card>
                 ) : (
@@ -336,7 +334,7 @@ const EditBuildListForm: React.FC<EditBuildListFormProps> = ({
                 {isLoadingCars ? (
                   <Card>
                     <div className="flex items-center justify-center py-4">
-                      <Spinner />
+                      <Spinner className="flex justify-center" />
                     </div>
                   </Card>
                 ) : (

@@ -9,7 +9,7 @@
 
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { useState, type ReactNode } from 'react';
 import type { AuthStatus } from '@webbpulse/auth';
 import EmailVerifiedRoute from './EmailVerifiedRoute';
@@ -18,10 +18,6 @@ import ProtectedRoute from './ProtectedRoute';
 import { authHarness } from '../../test/utils/authHarness';
 import { mockUser } from '../../test/mocks/api';
 import type { UserRead } from '../../types/Api';
-
-vi.mock('../ui/spinner', () => ({
-  default: () => <div data-testid="spinner">loading</div>,
-}));
 
 /**
  * A child that stamps a fresh number into state on every mount, so a test can
@@ -68,7 +64,7 @@ function mountGuard(
 describe('ProtectedRoute', () => {
   it('renders a spinner until the first refresh settles', () => {
     mountGuard(<ProtectedRoute />, { status: 'unknown' });
-    expect(screen.getByTestId('spinner')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
   });
 
   it('renders the outlet for a signed in user', () => {
@@ -90,7 +86,7 @@ describe('ProtectedRoute', () => {
 
     act(() => stub.setState({ status: 'loading' }));
 
-    expect(screen.queryByTestId('spinner')).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
     expect(screen.getByTestId('counted')).toBe(before);
   });
 
@@ -124,7 +120,7 @@ describe('GuestRoute', () => {
 
   it('renders a spinner while the first session call is in flight', () => {
     mountGuard(<GuestRoute />, { status: 'loading' }, '/guest');
-    expect(screen.getByTestId('spinner')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
   });
 
   it('keeps the page mounted when a later call goes back to loading', () => {
@@ -138,7 +134,7 @@ describe('GuestRoute', () => {
 
     act(() => stub.setState({ status: 'loading' }));
 
-    expect(screen.queryByTestId('spinner')).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
     const after = screen.getByTestId('counted');
     expect(after).toBe(before);
     expect(after.getAttribute('data-instance')).toBe(instance);
@@ -193,7 +189,7 @@ describe('EmailVerifiedRoute', () => {
 
     act(() => stub.setState({ status: 'loading' }));
 
-    expect(screen.queryByTestId('spinner')).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
     expect(screen.getByTestId('counted')).toBe(before);
   });
 });

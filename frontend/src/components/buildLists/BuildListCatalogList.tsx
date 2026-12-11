@@ -9,7 +9,7 @@ import type {
 
 import { ErrorAlert } from '../ui/alert';
 import { Card } from '../ui/card';
-import Spinner from '../ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 import SectionHeader from '../layout/SectionHeader';
 import BuildListCard from './BuildListCard';
 import BuildListItem from './BuildListItem';
@@ -193,7 +193,7 @@ function BuildListCatalogList({
     return (
       <Card>
         <div className="flex justify-center py-8">
-          <Spinner />
+          <Spinner className="flex justify-center" />
         </div>
       </Card>
     );

@@ -14,17 +14,10 @@ import type {
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import { Button } from '../../components/ui/button';
+import { Button, Dialog, Spinner } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog';
 import { LoadingOverlay } from '../../components/ui/loading-overlay';
 import Pagination from '../../components/ui/pagination';
-import Spinner from '../../components/ui/spinner';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { Textarea } from '../../components/ui/textarea';
 import { ADMIN_ITEMS_PER_PAGE } from '../../constants';
@@ -208,19 +201,19 @@ function ReportReview() {
         </Button>
         <div className="flex flex-wrap gap-2">
           <Button
-            variant={selectedStatus === 'pending' ? 'default' : 'secondary'}
+            variant={selectedStatus === 'pending' ? 'primary' : 'secondary'}
             onClick={() => selectStatus('pending')}
           >
             Pending ({pendingCount})
           </Button>
           <Button
-            variant={selectedStatus === 'resolved' ? 'default' : 'secondary'}
+            variant={selectedStatus === 'resolved' ? 'primary' : 'secondary'}
             onClick={() => selectStatus('resolved')}
           >
             Resolved
           </Button>
           <Button
-            variant={selectedStatus === 'dismissed' ? 'default' : 'secondary'}
+            variant={selectedStatus === 'dismissed' ? 'primary' : 'secondary'}
             onClick={() => selectStatus('dismissed')}
           >
             Dismissed
@@ -237,7 +230,7 @@ function ReportReview() {
       {isLoadingReports && !reportsData ? (
         <Card>
           <div className="flex justify-center items-center py-16">
-            <Spinner />
+            <Spinner className="flex justify-center" />
           </div>
         </Card>
       ) : reportsData ? (
@@ -371,74 +364,68 @@ function ReportReview() {
         onOpenChange={(next) => {
           if (!next) closeReviewDialog();
         }}
+        title={`Review Report #${selectedReport?.id ?? ''}`}
       >
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{`Review Report #${selectedReport?.id ?? ''}`}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <h4 className="font-medium text-foreground mb-2">
-                Report Details
-              </h4>
-              <div className="bg-muted p-3 rounded text-foreground">
+        <div className="space-y-4">
+          <div>
+            <h4 className="font-medium text-foreground mb-2">Report Details</h4>
+            <div className="bg-muted p-3 rounded text-foreground">
+              <p>
+                <strong>Entity:</strong> {selectedReport?.entity_name} (
+                {selectedReport?.entity_type})
+              </p>
+              <p>
+                <strong>Reason:</strong> {selectedReport?.reason}
+              </p>
+              <p>
+                <strong>Reporter:</strong> {selectedReport?.reporter_username}
+              </p>
+              {selectedReport?.description && (
                 <p>
-                  <strong>Entity:</strong> {selectedReport?.entity_name} (
-                  {selectedReport?.entity_type})
+                  <strong>Description:</strong> {selectedReport.description}
                 </p>
-                <p>
-                  <strong>Reason:</strong> {selectedReport?.reason}
-                </p>
-                <p>
-                  <strong>Reporter:</strong> {selectedReport?.reporter_username}
-                </p>
-                {selectedReport?.description && (
-                  <p>
-                    <strong>Description:</strong> {selectedReport.description}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="admin_notes"
-                className="block text-sm font-medium text-foreground mb-2"
-              >
-                Admin Notes
-              </label>
-              <Textarea
-                id="admin_notes"
-                value={adminNotes}
-                onChange={(e) => setAdminNotes(e.target.value)}
-                rows={4}
-                placeholder="Add notes about your decision..."
-              />
-            </div>
-
-            {updateError && <ErrorAlert message={updateError} />}
-
-            <div className="flex justify-end space-x-2">
-              <Button variant="secondary" onClick={closeReviewDialog}>
-                Cancel
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => void handleUpdateReport('dismissed')}
-                disabled={isUpdating}
-              >
-                Dismiss Report
-              </Button>
-              <Button
-                onClick={() => void handleUpdateReport('resolved')}
-                className="bg-success hover:bg-success/90 text-success-foreground"
-                disabled={isUpdating}
-              >
-                Resolve Report
-              </Button>
+              )}
             </div>
           </div>
-        </DialogContent>
+
+          <div>
+            <label
+              htmlFor="admin_notes"
+              className="block text-sm font-medium text-foreground mb-2"
+            >
+              Admin Notes
+            </label>
+            <Textarea
+              id="admin_notes"
+              value={adminNotes}
+              onChange={(e) => setAdminNotes(e.target.value)}
+              rows={4}
+              placeholder="Add notes about your decision..."
+            />
+          </div>
+
+          {updateError && <ErrorAlert message={updateError} />}
+
+          <div className="flex justify-end space-x-2">
+            <Button variant="secondary" onClick={closeReviewDialog}>
+              Cancel
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => void handleUpdateReport('dismissed')}
+              disabled={isUpdating}
+            >
+              Dismiss Report
+            </Button>
+            <Button
+              onClick={() => void handleUpdateReport('resolved')}
+              className="bg-success hover:bg-success/90 text-success-foreground"
+              disabled={isUpdating}
+            >
+              Resolve Report
+            </Button>
+          </div>
+        </div>
       </Dialog>
     </div>
   );

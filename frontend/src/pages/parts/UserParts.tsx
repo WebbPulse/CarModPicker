@@ -6,8 +6,7 @@ import PartsActiveFilterChips from '../../components/parts/PartsActiveFilterChip
 import PageHeader from '../../components/layout/PageHeader';
 import { ErrorAlert } from '../../components/ui/alert';
 import { Card } from '../../components/ui/card';
-import { ConfirmDialog } from '../../components/ui/confirm-dialog';
-import { Input } from '../../components/ui/input';
+import { ConfirmDialog, Input } from '@webbpulse/ui';
 import CursorPager from '../../components/ui/cursor-pager';
 import { useAuth } from '../../hooks/useAuth';
 import { usePartsFilters } from '../../hooks/usePartsFilters';
@@ -67,8 +66,6 @@ const UserParts: React.FC = () => {
       setBuildListCount(null);
       filters.setCurrentPage(1);
       setListRefreshKey((k) => k + 1);
-      // eslint-disable-next-line no-empty
-    } catch {
     } finally {
       setIsDeleting(false);
     }
@@ -197,20 +194,24 @@ const UserParts: React.FC = () => {
             setBuildListCount(null);
           }
         }}
-        onConfirm={() => void handleDelete()}
+        onConfirm={handleDelete}
         title="Confirm Deletion"
-        description={
-          <>
+        confirmLabel="Confirm Delete"
+        variant="destructive"
+      >
+        <div className="space-y-3">
+          <p>
             Are you sure you want to delete the part{' '}
             <span className="font-semibold text-foreground">
               &quot;{deletingPartName}&quot;
             </span>
             ? This action cannot be undone.
-          </>
-        }
-        warning={
-          buildListCount !== null && buildListCount > 0 ? (
-            <>
+          </p>
+          {buildListCount !== null && buildListCount > 0 && (
+            <div
+              role="note"
+              className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm text-warning"
+            >
               <p className="font-semibold mb-1">
                 ⚠️ Warning: This part is currently in {buildListCount} build
                 list{buildListCount !== 1 ? 's' : ''}
@@ -220,14 +221,10 @@ const UserParts: React.FC = () => {
                 build list{buildListCount !== 1 ? 's' : ''}. This action cannot
                 be undone.
               </p>
-            </>
-          ) : undefined
-        }
-        confirmLabel="Confirm Delete"
-        loadingLabel="Deleting..."
-        variant="destructive"
-        loading={isDeleting}
-      />
+            </div>
+          )}
+        </div>
+      </ConfirmDialog>
     </div>
   );
 };
