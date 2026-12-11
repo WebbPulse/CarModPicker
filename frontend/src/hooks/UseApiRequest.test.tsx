@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient, type ApiClientResponse } from '../api/client';
 import { buildApiError, buildResponse } from '../test/apiResponse';
 import useApiRequest from './UseApiRequest';
+import { z } from 'zod';
 
 describe('useApiRequest', () => {
   beforeEach(() => {
@@ -27,7 +28,9 @@ describe('useApiRequest', () => {
   it('transitions to success state when the request resolves', async () => {
     const payload = { items: ['a', 'b'] };
     vi.mocked(apiClient.get).mockResolvedValueOnce(buildResponse(payload));
-    const requestFn = vi.fn(() => apiClient.get<typeof payload>('/x'));
+    const requestFn = vi.fn(() =>
+      apiClient.get('/x', { parse: z.object({ items: z.array(z.string()) }) })
+    );
 
     const { result } = renderHook(() =>
       useApiRequest<typeof payload, unknown>(requestFn)
@@ -104,7 +107,7 @@ describe('useApiRequest', () => {
     expect(result.current.error).toBe('Request validation failed.');
   });
 
-  it('falls back to err.message when the error is not an ApiError', async () => {
+  it('shows the fallback rather than runtime text when the error is not an ApiError', async () => {
     const requestFn = vi
       .fn<() => Promise<ApiClientResponse<unknown>>>()
       .mockRejectedValue(new Error('boom'));
@@ -115,7 +118,7 @@ describe('useApiRequest', () => {
       await result.current.executeRequest();
     });
 
-    expect(result.current.error).toBe('boom');
+    expect(result.current.error).toBe('An unexpected error occurred.');
     expect(result.current.data).toBeNull();
   });
 
@@ -145,7 +148,7 @@ describe('useApiRequest', () => {
     await act(async () => {
       await result.current.executeRequest();
     });
-    expect(result.current.error).toBe('first failure');
+    expect(result.current.error).toBe('An unexpected error occurred.');
 
     await act(async () => {
       await result.current.executeRequest();
@@ -164,7 +167,7 @@ describe('useApiRequest', () => {
       await result.current.executeRequest();
     });
 
-    expect(result.current.error).toBe('network down');
+    expect(result.current.error).toBe('An unexpected error occurred.');
     expect(result.current.isLoading).toBe(false);
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledTimes(1);
   });

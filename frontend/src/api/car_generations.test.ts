@@ -7,6 +7,7 @@ import { apiClient } from './client';
 import { carGenerationsApi } from './car_generations';
 import { mockCar } from '../test/mocks/api';
 import { objectContaining } from '../test/matchers';
+import { anyParser } from '../test/utils/parser';
 
 describe('carGenerationsApi', () => {
   beforeEach(() => {
@@ -19,7 +20,8 @@ describe('carGenerationsApi', () => {
     const result = await carGenerationsApi.getCar(mockCar.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/car-generations/${mockCar.id}`
+      `/car-generations/${mockCar.id}`,
+      { parse: anyParser() }
     );
     expect(result.data).toEqual(mockCar);
   });
@@ -31,6 +33,7 @@ describe('carGenerationsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/car-generations', {
       params: undefined,
+      parse: anyParser(),
     });
   });
 
@@ -46,6 +49,7 @@ describe('carGenerationsApi', () => {
         cursor: 'cursor-10',
         limit: 25,
       }),
+      parse: anyParser(),
     });
   });
 
@@ -56,6 +60,7 @@ describe('carGenerationsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/car-generations/search', {
       params: objectContaining({ q: 'Camry' }),
+      parse: anyParser(),
     });
   });
 
@@ -73,6 +78,7 @@ describe('carGenerationsApi', () => {
         cursor: 'cursor-5',
         limit: 10,
       }),
+      parse: anyParser(),
     });
   });
 
@@ -88,6 +94,7 @@ describe('carGenerationsApi', () => {
       '/car-generations/car-makes/Alfa%20Romeo',
       {
         params: objectContaining({ cursor: 'cursor-0', limit: 20 }),
+        parse: anyParser(),
       }
     );
   });
@@ -99,7 +106,7 @@ describe('carGenerationsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       '/car-generations/car-makes/Toyota',
-      { params: undefined }
+      { params: undefined, parse: anyParser() }
     );
   });
 
@@ -113,7 +120,10 @@ describe('carGenerationsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       '/car-generations/car-makes/Alfa%20Romeo/car-models/Giulia%20GTA',
-      { params: objectContaining({ cursor: 'cursor-0', limit: 20 }) }
+      {
+        params: objectContaining({ cursor: 'cursor-0', limit: 20 }),
+        parse: anyParser(),
+      }
     );
   });
 
@@ -126,6 +136,7 @@ describe('carGenerationsApi', () => {
       params: objectContaining({
         ids: [mockCar.id, 'another-id'],
       }),
+      parse: anyParser(),
     });
   });
 
@@ -137,7 +148,8 @@ describe('carGenerationsApi', () => {
     const result = await carGenerationsApi.getCarMakeStats();
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      '/car-generations/stats/car-makes'
+      '/car-generations/stats/car-makes',
+      { parse: anyParser() }
     );
     expect(result.data).toEqual({ Toyota: 12, Honda: 8 });
   });
@@ -147,7 +159,9 @@ describe('carGenerationsApi', () => {
 
     const result = await carGenerationsApi.countCars();
 
-    expect(apiClient.get).toHaveBeenCalledWith('/car-generations/count');
+    expect(apiClient.get).toHaveBeenCalledWith('/car-generations/count', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual({ count: 150 });
   });
 
@@ -157,7 +171,8 @@ describe('carGenerationsApi', () => {
     const result = await carGenerationsApi.countMakes();
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      '/car-generations/car-makes/count'
+      '/car-generations/car-makes/count',
+      { parse: anyParser() }
     );
     expect(result.data).toEqual({ count: 30 });
   });
@@ -168,7 +183,8 @@ describe('carGenerationsApi', () => {
     const result = await carGenerationsApi.countCarModels();
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      '/car-generations/car-models/count'
+      '/car-generations/car-models/count',
+      { parse: anyParser() }
     );
     expect(result.data).toEqual({ count: 75 });
   });

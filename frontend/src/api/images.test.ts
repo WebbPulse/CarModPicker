@@ -12,6 +12,7 @@ import {
 } from 'vitest';
 import { apiClient } from './client';
 import { imageApi } from './images';
+import { anyParser } from '../test/utils/parser';
 
 const getMock = apiClient.get as MockedFunction<typeof apiClient.get>;
 
@@ -39,7 +40,10 @@ describe('imageApi — uploadImage (FormData)', () => {
     expect(postMock).toHaveBeenCalledWith(
       '/images/upload?entity_type=part&entity_id=abc-123',
       expect.any(FormData),
-      { headers: { 'Content-Type': 'multipart/form-data' } }
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        parse: anyParser(),
+      }
     );
 
     const fd = postMock.mock.calls[0]?.[1] as FormData;
@@ -60,7 +64,10 @@ describe('imageApi — uploadImage (FormData)', () => {
     expect(postMock).toHaveBeenCalledWith(
       '/images/upload?entity_type=user',
       expect.any(FormData),
-      { headers: { 'Content-Type': 'multipart/form-data' } }
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        parse: anyParser(),
+      }
     );
   });
 });
@@ -78,7 +85,8 @@ describe('imageApi — presigned URLs and deletion', () => {
     const result = await imageApi.getPresignedUrl('uploads/k.jpg');
 
     expect(getMock).toHaveBeenCalledWith(
-      '/images/presigned-url?file_key=uploads%2Fk.jpg'
+      '/images/presigned-url?file_key=uploads%2Fk.jpg',
+      { parse: anyParser() }
     );
     expect(result.file_key).toBe('uploads/k.jpg');
   });
@@ -91,7 +99,8 @@ describe('imageApi — presigned URLs and deletion', () => {
     await imageApi.getPresignedUrl('k', 3600);
 
     expect(getMock).toHaveBeenCalledWith(
-      '/images/presigned-url?file_key=k&expiration=3600'
+      '/images/presigned-url?file_key=k&expiration=3600',
+      { parse: anyParser() }
     );
   });
 
@@ -103,7 +112,8 @@ describe('imageApi — presigned URLs and deletion', () => {
     const result = await imageApi.deleteImage('uploads/k.jpg');
 
     expect(deleteMock).toHaveBeenCalledWith(
-      '/images/delete?file_key=uploads%2Fk.jpg'
+      '/images/delete?file_key=uploads%2Fk.jpg',
+      { parse: anyParser() }
     );
     expect(result.message).toBe('deleted');
   });
@@ -119,7 +129,9 @@ describe('imageApi — admin bucket stats', () => {
 
     const result = await imageApi.countBucketObjects();
 
-    expect(getMock).toHaveBeenCalledWith('/images/admin/count');
+    expect(getMock).toHaveBeenCalledWith('/images/admin/count', {
+      parse: anyParser(),
+    });
     expect(result.data.count).toBe(100);
   });
 
@@ -135,7 +147,9 @@ describe('imageApi — admin bucket stats', () => {
 
     const result = await imageApi.getBucketCountByEntityType();
 
-    expect(getMock).toHaveBeenCalledWith('/images/admin/count-by-entity-type');
+    expect(getMock).toHaveBeenCalledWith('/images/admin/count-by-entity-type', {
+      parse: anyParser(),
+    });
     expect(result.data.by_entity_type['part']).toBe(500);
   });
 
@@ -151,7 +165,9 @@ describe('imageApi — admin bucket stats', () => {
 
     const result = await imageApi.getOrphanedBucketObjects();
 
-    expect(getMock).toHaveBeenCalledWith('/images/admin/orphaned');
+    expect(getMock).toHaveBeenCalledWith('/images/admin/orphaned', {
+      parse: anyParser(),
+    });
     expect(result.data.count).toBe(2);
   });
 
@@ -162,7 +178,11 @@ describe('imageApi — admin bucket stats', () => {
 
     const result = await imageApi.purgeOrphanedBucketObjects();
 
-    expect(postMock).toHaveBeenCalledWith('/images/admin/purge-orphaned');
+    expect(postMock).toHaveBeenCalledWith(
+      '/images/admin/purge-orphaned',
+      undefined,
+      { parse: anyParser() }
+    );
     expect(result.data.deleted).toBe(2);
   });
 });

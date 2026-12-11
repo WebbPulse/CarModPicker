@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { anyParser } from '../test/utils/parser';
+import { mockUser } from '../test/mocks/api';
 import {
   CURRENT_USER_PATH,
   getIdentityClient,
@@ -93,7 +95,21 @@ describe('CURRENT_USER_PATH', () => {
 
       const get = vi.fn().mockResolvedValue({ data: { id: 1 } });
       await expect(options.loadUser({ get })).resolves.toEqual({ id: 1 });
-      expect(get).toHaveBeenCalledWith('/api/users/me');
+      expect(get).toHaveBeenCalledWith('/api/users/me', {
+        parse: anyParser(),
+      });
+      const config: unknown = get.mock.calls.at(0)?.at(1);
+      const parseUser: unknown =
+        typeof config === 'object' && config !== null && 'parse' in config
+          ? config.parse
+          : undefined;
+      if (typeof parseUser !== 'function') {
+        throw new Error('loadUser passed no parser');
+      }
+      const parse = (body: unknown): unknown =>
+        Reflect.apply(parseUser, undefined, [body]);
+      expect(() => parse({ id: 1 })).toThrow();
+      expect(parse(mockUser)).toEqual(mockUser);
       expect(options.baseUrl + String(get.mock.calls.at(0)?.at(0))).toBe(
         'https://api.carmodpicker.com/api/users/me'
       );

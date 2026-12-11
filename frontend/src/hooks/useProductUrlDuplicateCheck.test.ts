@@ -2,6 +2,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '../api/client';
 import { useProductUrlDuplicateCheck } from './useProductUrlDuplicateCheck';
+import { anyParser } from '../test/utils/parser';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -24,6 +25,7 @@ describe('useProductUrlDuplicateCheck', () => {
     expect(result.current.isCheckingUrl).toBe(false);
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith('/parts/check-url', {
       params: { product_url: 'https://shop.example/p' },
+      parse: anyParser(),
     });
   });
 

@@ -12,6 +12,7 @@ vi.mock('../hooks/useAuth', () => ({
 }));
 
 import BugReport from './BugReport';
+import { anyParser } from '../test/utils/parser';
 
 describe('BugReport page', () => {
   beforeEach(() => {
@@ -67,7 +68,8 @@ describe('BugReport page', () => {
         expect.objectContaining({
           title: 'Test bug',
           description: 'Description text',
-        })
+        }),
+        { parse: anyParser() }
       )
     );
   });

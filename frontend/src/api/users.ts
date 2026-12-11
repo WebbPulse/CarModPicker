@@ -5,45 +5,56 @@
 import { apiClient } from './client';
 import type {
   AdminUserUpdate,
-  CursorPage,
   CursorParams,
-  PublicUserRead,
   UserRead,
   UserUpdate,
 } from '../types/Api';
+import {
+  AnyUserReadSchema,
+  CountSchema,
+  UserReadSchema,
+  cursorPageSchema,
+} from './schemas';
 
 /** User profile, settings, and subscription endpoints. */
 export const usersApi = {
-  getMe: () => apiClient.get<UserRead>('/users/me'),
+  getMe: () => apiClient.get('/users/me', { parse: UserReadSchema }),
   getUser: (userId: string) =>
-    apiClient.get<UserRead | PublicUserRead>(`/users/${userId}`),
+    apiClient.get(`/users/${userId}`, { parse: AnyUserReadSchema }),
   updateUser: (userId: string, data: UserUpdate) =>
-    apiClient.put<UserRead>(`/users/${userId}`, data),
+    apiClient.put(`/users/${userId}`, data, { parse: UserReadSchema }),
   deleteUser: (userId: string) =>
-    apiClient.delete<UserRead>(`/users/${userId}`),
+    apiClient.delete(`/users/${userId}`, { parse: UserReadSchema }),
 
   uploadProfilePicture: (file: File): Promise<{ data: UserRead }> => {
     const formData = new FormData();
     formData.append('file', file);
-    return apiClient.post<UserRead>('/users/me/profile-picture', formData, {
+    return apiClient.post('/users/me/profile-picture', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+      parse: UserReadSchema,
     });
   },
   deleteProfilePicture: () =>
-    apiClient.delete<UserRead>('/users/me/profile-picture'),
+    apiClient.delete('/users/me/profile-picture', { parse: UserReadSchema }),
 
   listUsers: (params?: CursorParams & { search?: string }) =>
-    apiClient.get<CursorPage<UserRead | PublicUserRead>>('/users', { params }),
-  countUsers: () => apiClient.get<{ count: number }>('/users/count'),
+    apiClient.get('/users', {
+      params,
+      parse: cursorPageSchema(AnyUserReadSchema),
+    }),
+  countUsers: () => apiClient.get('/users/count', { parse: CountSchema }),
 
   getAllUsers: (params?: CursorParams & { search?: string }) =>
-    apiClient.get<CursorPage<UserRead>>('/users/admin/users', {
+    apiClient.get('/users/admin/users', {
       params,
+      parse: cursorPageSchema(UserReadSchema),
     }),
   adminUpdateUser: (userId: string, data: AdminUserUpdate) =>
-    apiClient.put<UserRead>(`/users/admin/users/${userId}`, data),
+    apiClient.put(`/users/admin/users/${userId}`, data, {
+      parse: UserReadSchema,
+    }),
   adminDeleteUser: (userId: string) =>
-    apiClient.delete<UserRead>(`/users/admin/users/${userId}`),
+    apiClient.delete(`/users/admin/users/${userId}`, { parse: UserReadSchema }),
 };

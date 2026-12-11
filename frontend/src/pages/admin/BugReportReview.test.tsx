@@ -12,6 +12,7 @@ import {
 } from '../../test/utils/test-utils';
 import BugReportReview from './BugReportReview';
 import { objectContaining } from '../../test/matchers';
+import { anyParser } from '../../test/utils/parser';
 
 describe('BugReportReview page', () => {
   beforeEach(() => {
@@ -72,7 +73,8 @@ describe('BugReportReview page', () => {
     await waitFor(() =>
       expect(vi.mocked(apiClient.put)).toHaveBeenCalledWith(
         expect.stringMatching(/^\/bug-reports\/[^/]+$/),
-        objectContaining({ status: 'in_progress' })
+        objectContaining({ status: 'in_progress' }),
+        { parse: anyParser() }
       )
     );
   });
@@ -98,7 +100,8 @@ describe('BugReportReview page', () => {
     await waitFor(() =>
       expect(vi.mocked(apiClient.put)).toHaveBeenCalledWith(
         expect.stringMatching(/^\/bug-reports\/[^/]+$/),
-        objectContaining({ status: 'resolved' })
+        objectContaining({ status: 'resolved' }),
+        { parse: anyParser() }
       )
     );
   });

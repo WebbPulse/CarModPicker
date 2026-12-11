@@ -12,10 +12,11 @@ import useApiRequest from '../hooks/UseApiRequest';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { buildListsApi } from '../api/build_lists';
 import { apiClient } from '../api/client';
-import type { BuildListRead, PublicUserRead } from '../types/Api';
+import type { BuildListRead } from '../types/Api';
+import { PublicUserReadSchema } from '../api/schemas';
 
 const fetchUserRequestFn = (userId: string) =>
-  apiClient.get<PublicUserRead>(`/users/${userId}`);
+  apiClient.get(`/users/${userId}`, { parse: PublicUserReadSchema });
 
 const fetchBuildListsByUserRequestFn = (userId: string) =>
   buildListsApi.getBuildListsByUser(userId);

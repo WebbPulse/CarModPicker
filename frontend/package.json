@@ -35,13 +35,13 @@
     "@react-oauth/google": "^0.13.5",
     "@simplewebauthn/browser": "^14.0.0",
     "@tailwindcss/vite": "^4.3.5",
-    "@webbpulse/api-client": "0.24.0",
-    "@webbpulse/app-shell": "0.2.0",
-    "@webbpulse/auth": "0.32.1",
+    "@webbpulse/api-client": "0.27.0",
+    "@webbpulse/app-shell": "0.3.0",
+    "@webbpulse/auth": "0.36.0",
     "@webbpulse/config": ">=0.14.0 <1",
     "@webbpulse/discovery": ">=0.11.0 <1",
     "@webbpulse/qrcode": ">=0.11.0 <1",
-    "@webbpulse/ui": "0.2.0",
+    "@webbpulse/ui": "0.3.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -53,7 +53,8 @@
     "react-icons": "^5.7.0",
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.18.7",
-    "tailwind-merge": "^3.7.3"
+    "tailwind-merge": "^3.7.3",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

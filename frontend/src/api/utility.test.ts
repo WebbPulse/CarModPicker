@@ -12,6 +12,7 @@ import {
 } from 'vitest';
 import { apiClient } from './client';
 import { utilityApi } from './utility';
+import { anyParser } from '../test/utils/parser';
 
 const getMock = apiClient.get as MockedFunction<typeof apiClient.get>;
 
@@ -29,7 +30,7 @@ describe('utilityApi', () => {
 
     const result = await utilityApi.getRoot();
 
-    expect(getMock).toHaveBeenCalledWith('/');
+    expect(getMock).toHaveBeenCalledWith('/', { parse: anyParser() });
     expect(getMock).toHaveBeenCalledTimes(1);
     expect(result.data).toEqual(payload);
   });
@@ -44,7 +45,9 @@ describe('utilityApi', () => {
 
     const result = await utilityApi.healthCheck();
 
-    expect(getMock).toHaveBeenCalledWith('/health');
+    expect(getMock).toHaveBeenCalledWith('/health', {
+      parse: anyParser(),
+    });
     expect(getMock).toHaveBeenCalledTimes(1);
     expect(result.data['status']).toBe('healthy');
   });

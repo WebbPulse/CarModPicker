@@ -4,6 +4,7 @@
  */
 
 import { apiClient } from './client';
+import { z } from 'zod';
 
 /** Global settings every client reads before rendering premium surfaces. */
 export interface AppSettings {
@@ -12,6 +13,12 @@ export interface AppSettings {
   premium_disabled: boolean;
   updated_at: string;
 }
+
+/** Validates the settings body at the boundary. */
+const AppSettingsSchema: z.ZodType<AppSettings> = z.looseObject({
+  premium_disabled: z.boolean(),
+  updated_at: z.string(),
+});
 
 /** Editable global settings. */
 export interface AppSettingsUpdate {
@@ -25,7 +32,7 @@ export const appSettingsApi = {
    *
    * @returns The current global app settings.
    */
-  get: () => apiClient.get<AppSettings>('/app-settings/'),
+  get: () => apiClient.get('/app-settings/', { parse: AppSettingsSchema }),
   /**
    * Admin-only: update global app settings.
    *
@@ -33,5 +40,5 @@ export const appSettingsApi = {
    * @returns The app settings after the update.
    */
   update: (body: AppSettingsUpdate) =>
-    apiClient.put<AppSettings>('/app-settings/', body),
+    apiClient.put('/app-settings/', body, { parse: AppSettingsSchema }),
 };

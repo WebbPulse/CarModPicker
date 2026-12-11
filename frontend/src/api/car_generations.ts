@@ -3,41 +3,54 @@
  */
 
 import { apiClient } from './client';
-import type { CarGenerationRead, CursorPage, CursorParams } from '../types/Api';
+import type { CursorParams } from '../types/Api';
+import { z } from 'zod';
+import {
+  CarGenerationReadSchema,
+  CountSchema,
+  NumberRecordSchema,
+  cursorPageSchema,
+} from './schemas';
 
 /** Car generation lookup, search, and make or model browsing. */
 export const carGenerationsApi = {
   getCar: (carId: string) =>
-    apiClient.get<CarGenerationRead>(`/car-generations/${carId}`),
+    apiClient.get(`/car-generations/${carId}`, {
+      parse: CarGenerationReadSchema,
+    }),
   listCars: (params?: CursorParams) =>
-    apiClient.get<CursorPage<CarGenerationRead>>('/car-generations', {
+    apiClient.get('/car-generations', {
       params,
+      parse: cursorPageSchema(CarGenerationReadSchema),
     }),
   searchCars: (q: string, params?: CursorParams) =>
-    apiClient.get<CursorPage<CarGenerationRead>>('/car-generations/search', {
+    apiClient.get('/car-generations/search', {
       params: { q, ...params },
+      parse: cursorPageSchema(CarGenerationReadSchema),
     }),
   getCarsByMake: (make: string, params?: CursorParams) =>
-    apiClient.get<CursorPage<CarGenerationRead>>(
-      `/car-generations/car-makes/${encodeURIComponent(make)}`,
-      {
-        params,
-      }
-    ),
+    apiClient.get(`/car-generations/car-makes/${encodeURIComponent(make)}`, {
+      params,
+      parse: cursorPageSchema(CarGenerationReadSchema),
+    }),
   getCarsByMakeModel: (make: string, model: string, params?: CursorParams) =>
-    apiClient.get<CursorPage<CarGenerationRead>>(
+    apiClient.get(
       `/car-generations/car-makes/${encodeURIComponent(make)}/car-models/${encodeURIComponent(model)}`,
-      { params }
+      { params, parse: cursorPageSchema(CarGenerationReadSchema) }
     ),
   getCarsByIds: (ids: string[]) =>
-    apiClient.get<CarGenerationRead[]>('/car-generations/by-ids', {
+    apiClient.get('/car-generations/by-ids', {
       params: { ids },
+      parse: z.array(CarGenerationReadSchema),
     }),
   getCarMakeStats: () =>
-    apiClient.get<Record<string, number>>('/car-generations/stats/car-makes'),
-  countCars: () => apiClient.get<{ count: number }>('/car-generations/count'),
+    apiClient.get('/car-generations/stats/car-makes', {
+      parse: NumberRecordSchema,
+    }),
+  countCars: () =>
+    apiClient.get('/car-generations/count', { parse: CountSchema }),
   countMakes: () =>
-    apiClient.get<{ count: number }>('/car-generations/car-makes/count'),
+    apiClient.get('/car-generations/car-makes/count', { parse: CountSchema }),
   countCarModels: () =>
-    apiClient.get<{ count: number }>('/car-generations/car-models/count'),
+    apiClient.get('/car-generations/car-models/count', { parse: CountSchema }),
 };

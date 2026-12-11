@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from './client';
 import { adminApi } from './admin';
 import { makeSystemStats } from '../test/mocks/admin/stats';
+import { anyParser } from '../test/utils/parser';
 
 describe('adminApi — db-ops', () => {
   beforeEach(() => {
@@ -20,7 +21,9 @@ describe('adminApi — db-ops', () => {
     await adminApi.initCarGenerations();
 
     expect(vi.mocked(apiClient.post)).toHaveBeenCalledWith(
-      '/admin/db-ops/init/car-generations'
+      '/admin/db-ops/init/car-generations',
+      undefined,
+      { parse: anyParser() }
     );
   });
 
@@ -32,7 +35,9 @@ describe('adminApi — db-ops', () => {
     await adminApi.initPartCategories();
 
     expect(vi.mocked(apiClient.post)).toHaveBeenCalledWith(
-      '/admin/db-ops/init/part-categories'
+      '/admin/db-ops/init/part-categories',
+      undefined,
+      { parse: anyParser() }
     );
   });
 
@@ -44,7 +49,9 @@ describe('adminApi — db-ops', () => {
     const result = await adminApi.deleteAllParts();
 
     expect(vi.mocked(apiClient.post)).toHaveBeenCalledWith(
-      '/admin/db-ops/parts/delete-all'
+      '/admin/db-ops/parts/delete-all',
+      undefined,
+      { parse: anyParser() }
     );
     expect(result.data.deleted_count).toBe(42);
   });
@@ -61,7 +68,9 @@ describe('adminApi — db-ops', () => {
     const result = await adminApi.deleteAllCars();
 
     expect(vi.mocked(apiClient.post)).toHaveBeenCalledWith(
-      '/admin/db-ops/cars/delete-all'
+      '/admin/db-ops/cars/delete-all',
+      undefined,
+      { parse: anyParser() }
     );
     expect(result.data.deleted_makes_count).toBe(3);
   });
@@ -74,7 +83,9 @@ describe('adminApi — db-ops', () => {
     await adminApi.deleteAllPartManufacturers();
 
     expect(vi.mocked(apiClient.post)).toHaveBeenCalledWith(
-      '/admin/db-ops/part-manufacturers/delete-all'
+      '/admin/db-ops/part-manufacturers/delete-all',
+      undefined,
+      { parse: anyParser() }
     );
   });
 });
@@ -91,7 +102,8 @@ describe('adminApi — system stats', () => {
     const result = await adminApi.getTableCounts();
 
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-      '/admin/stats/table-counts'
+      '/admin/stats/table-counts',
+      { parse: anyParser() }
     );
     expect(result.data).toEqual(stats);
     expect(result.data.build_logs).toBe(123);

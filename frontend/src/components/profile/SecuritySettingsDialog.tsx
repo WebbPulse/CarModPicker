@@ -19,7 +19,7 @@ import IdentityConnectedAccounts from './IdentityConnectedAccounts';
 import IdentityEmailChange from './IdentityEmailChange';
 import IdentityPasskeySettings from './IdentityPasskeySettings';
 import IdentitySessions from './IdentitySessions';
-import { getApiErrorMessage } from '../../utils/apiError';
+import { errorMessage } from '@webbpulse/api-client';
 
 const SESSION_EXPIRE_OPTIONS: { value: number | null; label: string }[] = [
   { value: null, label: 'Use server default (60 min)' },
@@ -164,9 +164,7 @@ function SecuritySettingsDialog({
       );
       onSessionUpdated?.();
     } catch (err: unknown) {
-      setSessionError(
-        getApiErrorMessage(err, 'Failed to update session length.')
-      );
+      setSessionError(errorMessage(err, 'Failed to update session length.'));
     } finally {
       setIsSavingSession(false);
     }

@@ -7,6 +7,7 @@ import { apiClient } from './client';
 import { buildListsApi } from './build_lists';
 import { mockBuildList, mockCar, mockUser } from '../test/mocks/api';
 import { objectContaining } from '../test/matchers';
+import { anyParser } from '../test/utils/parser';
 
 describe('buildListsApi', () => {
   beforeEach(() => {
@@ -25,7 +26,9 @@ describe('buildListsApi', () => {
 
     const result = await buildListsApi.createBuildList(body);
 
-    expect(apiClient.post).toHaveBeenCalledWith('/build-lists/', body);
+    expect(apiClient.post).toHaveBeenCalledWith('/build-lists/', body, {
+      parse: anyParser(),
+    });
     expect(result.data).toMatchObject(body);
   });
 
@@ -35,7 +38,8 @@ describe('buildListsApi', () => {
     const result = await buildListsApi.getBuildList(mockBuildList.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/build-lists/${mockBuildList.id}`
+      `/build-lists/${mockBuildList.id}`,
+      { parse: anyParser() }
     );
     expect(result.data).toEqual(mockBuildList);
   });
@@ -50,7 +54,8 @@ describe('buildListsApi', () => {
 
     expect(apiClient.put).toHaveBeenCalledWith(
       `/build-lists/${mockBuildList.id}`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 
@@ -60,7 +65,8 @@ describe('buildListsApi', () => {
     await buildListsApi.deleteBuildList(mockBuildList.id);
 
     expect(apiClient.delete).toHaveBeenCalledWith(
-      `/build-lists/${mockBuildList.id}`
+      `/build-lists/${mockBuildList.id}`,
+      { parse: anyParser() }
     );
   });
 
@@ -73,6 +79,7 @@ describe('buildListsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/build-lists', {
       params: undefined,
+      parse: anyParser(),
     });
   });
 
@@ -88,6 +95,7 @@ describe('buildListsApi', () => {
         cursor: 'cursor-10',
         limit: 25,
       }),
+      parse: anyParser(),
     });
   });
 
@@ -118,6 +126,7 @@ describe('buildListsApi', () => {
         sort: 'votes',
         min_cost_cents: 100,
       }),
+      parse: anyParser(),
     });
   });
 
@@ -143,7 +152,7 @@ describe('buildListsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/build-lists/car/${mockCar.id}`,
-      { params: { skip: 0, limit: 20 } }
+      { params: { skip: 0, limit: 20 }, parse: anyParser() }
     );
   });
 
@@ -154,7 +163,7 @@ describe('buildListsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/build-lists/user/${mockUser.id}`,
-      { params: { limit: 5 } }
+      { params: { limit: 5 }, parse: anyParser() }
     );
   });
 
@@ -163,7 +172,9 @@ describe('buildListsApi', () => {
 
     const result = await buildListsApi.countBuildLists();
 
-    expect(apiClient.get).toHaveBeenCalledWith('/build-lists/count');
+    expect(apiClient.get).toHaveBeenCalledWith('/build-lists/count', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual({ count: 42 });
   });
 
@@ -174,7 +185,8 @@ describe('buildListsApi', () => {
 
     expect(apiClient.post).toHaveBeenCalledWith(
       `/build-lists/${mockBuildList.id}/copy`,
-      { new_name: 'My Copy' }
+      { new_name: 'My Copy' },
+      { parse: anyParser() }
     );
   });
 
@@ -185,7 +197,8 @@ describe('buildListsApi', () => {
 
     expect(apiClient.post).toHaveBeenCalledWith(
       `/build-lists/${mockBuildList.id}/copy`,
-      { new_name: null }
+      { new_name: null },
+      { parse: anyParser() }
     );
   });
 
@@ -195,7 +208,8 @@ describe('buildListsApi', () => {
     await buildListsApi.getPhases(mockBuildList.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/build-lists/${mockBuildList.id}/phases`
+      `/build-lists/${mockBuildList.id}/phases`,
+      { parse: anyParser() }
     );
   });
 
@@ -214,7 +228,8 @@ describe('buildListsApi', () => {
 
     expect(apiClient.post).toHaveBeenCalledWith(
       `/build-lists/${mockBuildList.id}/phases`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 });

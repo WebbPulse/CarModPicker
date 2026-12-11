@@ -3,24 +3,33 @@
  */
 
 import { apiClient } from './client';
-import type {
-  CategoryResponse,
-  CursorPage,
-  CursorParams,
-  PartRead,
-} from '../types/Api';
+import type { CursorParams } from '../types/Api';
+import { z } from 'zod';
+import {
+  CategoryResponseSchema,
+  CountSchema,
+  PartReadSchema,
+  cursorPageSchema,
+} from './schemas';
 
 /** Part category lookup and the parts under each category. */
 export const categoriesApi = {
-  getCategories: () => apiClient.get<CategoryResponse[]>('/categories'),
+  getCategories: () =>
+    apiClient.get('/categories', { parse: z.array(CategoryResponseSchema) }),
   getCategory: (categoryId: string) =>
-    apiClient.get<CategoryResponse>(`/categories/${categoryId}`),
+    apiClient.get(`/categories/${categoryId}`, {
+      parse: CategoryResponseSchema,
+    }),
   getPartsByCategory: (categoryId: string, params?: CursorParams) =>
-    apiClient.get<CursorPage<PartRead>>(`/categories/${categoryId}/parts`, {
+    apiClient.get(`/categories/${categoryId}/parts`, {
       params,
+      parse: cursorPageSchema(PartReadSchema),
     }),
 
   getCategoryPartsCount: (categoryId: string) =>
-    apiClient.get<{ count: number }>(`/categories/${categoryId}/parts-count`),
-  countCategories: () => apiClient.get<{ count: number }>('/categories/count'),
+    apiClient.get(`/categories/${categoryId}/parts-count`, {
+      parse: CountSchema,
+    }),
+  countCategories: () =>
+    apiClient.get('/categories/count', { parse: CountSchema }),
 };

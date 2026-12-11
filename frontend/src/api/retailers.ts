@@ -3,8 +3,10 @@
  */
 
 import { apiClient } from './client';
+import { CountSchema } from './schemas';
 
 /** Retailer lookup and their part listings. */
 export const retailersApi = {
-  countRetailers: () => apiClient.get<{ count: number }>('/retailers/count'),
+  countRetailers: () =>
+    apiClient.get('/retailers/count', { parse: CountSchema }),
 };

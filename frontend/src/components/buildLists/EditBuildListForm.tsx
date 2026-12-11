@@ -21,6 +21,7 @@ import ImageUpload from '../forms/ImageUpload';
 import { ConfirmationAlert, ErrorAlert } from '../ui/alert';
 import { Button, Input, Spinner } from '@webbpulse/ui';
 import { Card } from '../ui/card';
+import { BuildListReadSchema } from '../../api/schemas';
 
 interface EditBuildListFormProps {
   buildList: BuildListRead;
@@ -32,10 +33,9 @@ const updateBuildListRequestFn = (payload: {
   buildListId: string;
   data: BuildListUpdate;
 }) =>
-  apiClient.put<BuildListRead>(
-    `/build-lists/${payload.buildListId}`,
-    payload.data
-  );
+  apiClient.put(`/build-lists/${payload.buildListId}`, payload.data, {
+    parse: BuildListReadSchema,
+  });
 
 /**
  * Edits a build list's details and its vehicle assignment.

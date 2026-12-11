@@ -7,6 +7,7 @@ import { apiClient } from './client';
 import { categoriesApi } from './categories';
 import { mockCategory, mockPart } from '../test/mocks/api';
 import { objectContaining } from '../test/matchers';
+import { anyParser } from '../test/utils/parser';
 
 describe('categoriesApi', () => {
   beforeEach(() => {
@@ -18,7 +19,9 @@ describe('categoriesApi', () => {
 
     const result = await categoriesApi.getCategories();
 
-    expect(apiClient.get).toHaveBeenCalledWith('/categories');
+    expect(apiClient.get).toHaveBeenCalledWith('/categories', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual([mockCategory]);
   });
 
@@ -28,7 +31,8 @@ describe('categoriesApi', () => {
     const result = await categoriesApi.getCategory(mockCategory.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/categories/${mockCategory.id}`
+      `/categories/${mockCategory.id}`,
+      { parse: anyParser() }
     );
     expect(result.data).toEqual(mockCategory);
   });
@@ -40,7 +44,7 @@ describe('categoriesApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/categories/${mockCategory.id}/parts`,
-      { params: undefined }
+      { params: undefined, parse: anyParser() }
     );
   });
 
@@ -54,7 +58,10 @@ describe('categoriesApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/categories/${mockCategory.id}/parts`,
-      { params: objectContaining({ cursor: 'cursor-10', limit: 25 }) }
+      {
+        params: objectContaining({ cursor: 'cursor-10', limit: 25 }),
+        parse: anyParser(),
+      }
     );
   });
 
@@ -64,7 +71,8 @@ describe('categoriesApi', () => {
     const result = await categoriesApi.getCategoryPartsCount(mockCategory.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/categories/${mockCategory.id}/parts-count`
+      `/categories/${mockCategory.id}/parts-count`,
+      { parse: anyParser() }
     );
     expect(result.data).toEqual({ count: 12 });
   });
@@ -74,7 +82,9 @@ describe('categoriesApi', () => {
 
     const result = await categoriesApi.countCategories();
 
-    expect(apiClient.get).toHaveBeenCalledWith('/categories/count');
+    expect(apiClient.get).toHaveBeenCalledWith('/categories/count', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual({ count: 8 });
   });
 });

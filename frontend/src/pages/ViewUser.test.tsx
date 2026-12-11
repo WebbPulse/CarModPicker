@@ -11,6 +11,7 @@ vi.mock('../hooks/useAuth', () => ({
 }));
 
 import ViewUser from './ViewUser';
+import { anyParser } from '../test/utils/parser';
 
 describe('ViewUser page', () => {
   beforeEach(() => {
@@ -52,7 +53,8 @@ describe('ViewUser page', () => {
       ).toBeInTheDocument()
     );
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-      `/users/${mockUser.id}`
+      `/users/${mockUser.id}`,
+      { parse: anyParser() }
     );
     expect(
       screen.getByText(/this user has no public build lists yet/i)

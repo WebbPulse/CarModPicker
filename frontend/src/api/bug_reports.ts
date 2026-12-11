@@ -3,26 +3,29 @@
  */
 
 import { apiClient } from './client';
-import type {
-  BugReportCreate,
-  BugReportRead,
-  BugReportUpdate,
-  BugReportWithDetails,
-  PaginatedResponse,
-} from '../types/Api';
+import type { BugReportCreate, BugReportUpdate } from '../types/Api';
+import { z } from 'zod';
+import {
+  BugReportReadSchema,
+  BugReportWithDetailsSchema,
+  CountSchema,
+  StringRecordSchema,
+  paginatedSchema,
+} from './schemas';
 
 /** Bug report submission and the admin triage endpoints. */
 export const bugReportsApi = {
   createBugReport: (data: BugReportCreate) =>
-    apiClient.post<BugReportRead>('/bug-reports', data),
+    apiClient.post('/bug-reports', data, { parse: BugReportReadSchema }),
   getBugReports: (params?: {
     status?: string;
     priority?: string;
     skip?: number;
     limit?: number;
   }) =>
-    apiClient.get<BugReportRead[]>('/bug-reports/admin/list', {
+    apiClient.get('/bug-reports/admin/list', {
       params,
+      parse: z.array(BugReportReadSchema),
     }),
   getBugReportsWithDetails: (params?: {
     status?: string;
@@ -30,17 +33,22 @@ export const bugReportsApi = {
     skip?: number;
     limit?: number;
   }) =>
-    apiClient.get<PaginatedResponse<BugReportWithDetails>>(
-      '/bug-reports/admin/list-with-details',
-      {
-        params,
-      }
-    ),
+    apiClient.get('/bug-reports/admin/list-with-details', {
+      params,
+      parse: paginatedSchema(BugReportWithDetailsSchema),
+    }),
   getBugReport: (bugReportId: string) =>
-    apiClient.get<BugReportWithDetails>(`/bug-reports/${bugReportId}`),
+    apiClient.get(`/bug-reports/${bugReportId}`, {
+      parse: BugReportWithDetailsSchema,
+    }),
   updateBugReport: (bugReportId: string, data: BugReportUpdate) =>
-    apiClient.put<BugReportRead>(`/bug-reports/${bugReportId}`, data),
+    apiClient.put(`/bug-reports/${bugReportId}`, data, {
+      parse: BugReportReadSchema,
+    }),
   deleteBugReport: (bugReportId: string) =>
-    apiClient.delete<Record<string, string>>(`/bug-reports/${bugReportId}`),
-  countBugReports: () => apiClient.get<{ count: number }>('/bug-reports/count'),
+    apiClient.delete(`/bug-reports/${bugReportId}`, {
+      parse: StringRecordSchema,
+    }),
+  countBugReports: () =>
+    apiClient.get('/bug-reports/count', { parse: CountSchema }),
 };

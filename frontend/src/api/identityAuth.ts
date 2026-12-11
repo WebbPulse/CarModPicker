@@ -1,33 +1,19 @@
 /**
- * Sign in and sign out in the shape the pages render, over `AuthClient` since
- * row 13 removed the legacy mechanism. An MFA challenge is a successful outcome
- * here rather than a thrown error, and a null client is a refusal to show.
+ * Account calls in the shape the pages render, over `AuthClient`. The sign-in
+ * legs themselves run on `useSignInFlow`; this module keeps the copy for their
+ * failures and the calls around them. A null client is a refusal to show.
  */
-import { describeAuthError, getAuthErrorCode } from '@webbpulse/auth';
+import {
+  describeAuthError,
+  getAuthErrorCode,
+  type AuthErrorCode,
+} from '@webbpulse/auth';
+import { errorMessage } from '@webbpulse/api-client';
 import { apiClient } from './client';
 import { getIdentityClient } from './identityClient';
-import { getApiErrorMessage } from '../utils/apiError';
-import type { UserRead } from '../types/Api';
 
 /** Shown when the identity client could not be built. One wording, one cause. */
 const CLIENT_UNAVAILABLE = 'Sign in is unavailable in this deployment.';
-
-/**
- * What the second leg of a sign in needs. The `kind` discriminator is kept so a
- * second challenge type can be added without every construction site becoming
- * ambiguous.
- */
-export type LoginChallenge = {
-  kind: 'identity-ticket';
-  ticket: string;
-  factors: string[];
-};
-
-/** What a sign in attempt produced. */
-export type LoginResult =
-  | { status: 'authenticated'; user: UserRead | null }
-  | { status: 'mfa-required'; challenge: LoginChallenge }
-  | { status: 'failed'; error: string };
 
 /**
  * True when the code field should also accept a recovery code. A function, not
@@ -36,70 +22,6 @@ export type LoginResult =
  * @returns Always true for this deployment.
  */
 export const acceptsRecoveryCodes = (): boolean => true;
-
-/**
- * Runs the first leg of a sign in. Returns no user, so the caller follows a
- * success with `reloadUser()`.
- *
- * @param username - The username or email address typed into the form.
- * @param password - The account password.
- * @returns Whether the sign in succeeded, needs an MFA code, or failed.
- */
-export const signIn = async (
-  username: string,
-  password: string
-): Promise<LoginResult> => {
-  const identity = getIdentityClient();
-  if (identity === null) {
-    return { status: 'failed', error: CLIENT_UNAVAILABLE };
-  }
-  try {
-    const outcome = await identity.login({ email: username, password });
-    if (outcome.mfaRequired) {
-      return {
-        status: 'mfa-required',
-        challenge: {
-          kind: 'identity-ticket',
-          ticket: outcome.ticket,
-          factors: outcome.factors,
-        },
-      };
-    }
-    return { status: 'authenticated', user: null };
-  } catch (error) {
-    return { status: 'failed', error: describeIdentityFailure(error) };
-  }
-};
-
-/**
- * Runs the second leg with a TOTP code or a recovery code. The server tells the
- * two apart, so the form needs one field rather than a choice.
- *
- * @param challenge - The MFA challenge returned by the first leg.
- * @param code - The TOTP code or recovery code the user typed.
- * @returns The outcome of the second leg.
- */
-export const completeMfa = async (
-  challenge: LoginChallenge,
-  code: string
-): Promise<LoginResult> => {
-  const identity = getIdentityClient();
-  if (identity === null) {
-    return { status: 'failed', error: 'Two factor sign in is unavailable.' };
-  }
-  try {
-    const outcome = await identity.completeTotp({
-      ticket: challenge.ticket,
-      code,
-    });
-    if (outcome.mfaRequired) {
-      return { status: 'failed', error: 'That code was not accepted.' };
-    }
-    return { status: 'authenticated', user: null };
-  } catch (error) {
-    return { status: 'failed', error: describeIdentityFailure(error) };
-  }
-};
 
 /**
  * Ends the session. A server call, since the httpOnly refresh cookie is what
@@ -129,20 +51,25 @@ export const restoreSession = async (): Promise<boolean> => {
 };
 
 /**
- * Turns a thrown identity error into a sentence for a form. The two named codes
- * are the ones whose server wording is deliberately vague.
+ * The sentence the login form shows for a failed sign-in leg. The two named
+ * codes are the ones whose server wording is deliberately vague, so they get
+ * this product's copy; anything else keeps the flow's own message.
  *
- * @param error - The value thrown by the identity client.
+ * @param code - The identity error code the flow reported, if any.
+ * @param message - The flow's own sentence for the failure.
  * @returns A user-facing sentence describing the failure.
  */
-export const describeIdentityFailure = (error: unknown): string => {
-  switch (getAuthErrorCode(error)) {
+export const describeSignInFailure = (
+  code: AuthErrorCode | null,
+  message: string
+): string => {
+  switch (code) {
     case 'INVALID_CREDENTIALS':
       return 'Incorrect email or password.';
     case 'EMAIL_NOT_VERIFIED':
       return 'Verify your email address before signing in.';
     default:
-      return describeAuthError(error, 'Sign in failed. Please try again.');
+      return message;
   }
 };
 
@@ -272,7 +199,7 @@ export const changePassword = async (
   } catch (error) {
     return {
       status: 'failed',
-      error: getApiErrorMessage(error, 'Failed to change password'),
+      error: errorMessage(error, 'Failed to change password'),
     };
   }
 };

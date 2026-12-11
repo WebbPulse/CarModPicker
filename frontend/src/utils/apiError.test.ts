@@ -5,11 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@webbpulse/api-client';
 import { buildApiError } from '../test/apiResponse';
-import {
-  getApiErrorCode,
-  getApiErrorDetails,
-  getApiErrorMessage,
-} from './apiError';
+import { getApiErrorCode, getApiErrorDetails } from './apiError';
 
 /** The envelope every backend renders on a non-2xx. */
 const envelope = (over: Record<string, unknown> = {}) => ({
@@ -18,45 +14,6 @@ const envelope = (over: Record<string, unknown> = {}) => ({
   message: 'Something specific went wrong.',
   request_id: 'req-1',
   ...over,
-});
-
-describe('getApiErrorMessage', () => {
-  it('prefers the envelope message over the caller fallback', () => {
-    const err = buildApiError(400, envelope());
-    expect(getApiErrorMessage(err, 'fallback')).toBe(
-      'Something specific went wrong.'
-    );
-  });
-
-  it('uses the fallback when the body is not an envelope', () => {
-    const err = buildApiError(500, {});
-    expect(getApiErrorMessage(err, 'Failed to change password')).toBe(
-      'Failed to change password'
-    );
-  });
-
-  it('uses the fallback for a FastAPI detail body, which is not an envelope', () => {
-    const err = buildApiError(404, { detail: 'Not Found' });
-    expect(getApiErrorMessage(err, 'Could not load that page.')).toBe(
-      'Could not load that page.'
-    );
-  });
-
-  it('uses the fallback when the envelope message is blank', () => {
-    const err = buildApiError(400, envelope({ message: '   ' }));
-    expect(getApiErrorMessage(err, 'fallback')).toBe('fallback');
-  });
-
-  it('prefers a plain Error message over the fallback', () => {
-    expect(
-      getApiErrorMessage(new Error('Passkeys are unsupported.'), 'fb')
-    ).toBe('Passkeys are unsupported.');
-  });
-
-  it('falls back for a thrown value that is not an Error at all', () => {
-    expect(getApiErrorMessage('a string', 'fallback')).toBe('fallback');
-    expect(getApiErrorMessage(undefined, 'fallback')).toBe('fallback');
-  });
 });
 
 describe('getApiErrorCode', () => {

@@ -11,6 +11,7 @@ import type {
   PriceHistoryBatchResponse,
   PriceHistorySummary,
 } from '../types/Api';
+import { anyParser } from '../test/utils/parser';
 
 function makeSummary(
   overrides: Partial<PriceHistorySummary> = {}
@@ -76,7 +77,8 @@ describe('usePartPriceSummaries', () => {
       expect.objectContaining({
         part_ids: ['p-1', 'p-2'],
         window: '90d',
-      })
+      }),
+      { parse: anyParser() }
     );
   });
 
@@ -92,7 +94,8 @@ describe('usePartPriceSummaries', () => {
     });
     expect(vi.mocked(apiClient.post)).toHaveBeenCalledWith(
       '/parts/price-history',
-      expect.objectContaining({ part_ids: ['x'], window: '30d' })
+      expect.objectContaining({ part_ids: ['x'], window: '30d' }),
+      { parse: anyParser() }
     );
   });
 

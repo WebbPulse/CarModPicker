@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from './client';
 import { buildLogsApi } from './build_logs';
 import { mockBuildList, mockUser } from '../test/mocks/api';
+import { anyParser } from '../test/utils/parser';
 
 const mockPostId = 'bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb';
 
@@ -22,7 +23,8 @@ describe('buildLogsApi', () => {
     await buildLogsApi.getBuildLogByBuildList(mockBuildList.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/build-logs/build-list/${mockBuildList.id}`
+      `/build-logs/build-list/${mockBuildList.id}`,
+      { parse: anyParser() }
     );
   });
 
@@ -34,7 +36,8 @@ describe('buildLogsApi', () => {
     await buildLogsApi.getBuildLogByBuildList(mockBuildList.id, 5, 10);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/build-logs/build-list/${mockBuildList.id}?skip=5&limit=10`
+      `/build-logs/build-list/${mockBuildList.id}?skip=5&limit=10`,
+      { parse: anyParser() }
     );
   });
 
@@ -53,7 +56,8 @@ describe('buildLogsApi', () => {
 
     expect(apiClient.post).toHaveBeenCalledWith(
       `/build-logs/build-list/${mockBuildList.id}/posts`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 
@@ -72,7 +76,8 @@ describe('buildLogsApi', () => {
 
     expect(apiClient.put).toHaveBeenCalledWith(
       `/build-logs/posts/${mockPostId}`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 
@@ -84,7 +89,8 @@ describe('buildLogsApi', () => {
     const result = await buildLogsApi.deleteBuildLogPost(mockPostId);
 
     expect(apiClient.delete).toHaveBeenCalledWith(
-      `/build-logs/posts/${mockPostId}`
+      `/build-logs/posts/${mockPostId}`,
+      { parse: anyParser() }
     );
     expect(result.data).toEqual({ message: 'deleted' });
   });
@@ -94,7 +100,9 @@ describe('buildLogsApi', () => {
 
     const result = await buildLogsApi.countBuildLogPosts();
 
-    expect(apiClient.get).toHaveBeenCalledWith('/build-logs/posts/count');
+    expect(apiClient.get).toHaveBeenCalledWith('/build-logs/posts/count', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual({ count: 12 });
   });
 });
