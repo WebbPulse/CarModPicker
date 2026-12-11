@@ -7,7 +7,7 @@ Backend is nine Lambda container images from one tree (Python 3.13); frontend is
 | | Backend (`backend/`) | Frontend (`frontend/`) | Extension (`chrome-extension/`) |
 |---|---|---|---|
 | Targeted tests | `pytest -n auto path/to/test_file.py -k name` | `npx vitest run src/path` | `npx vitest run src/path` |
-| Lint / format | `ruff check .`, `ruff format .`, `bandit -r app` | `npm run lint`, `npm run format:check` | none configured |
+| Lint / format | `ruff check .`, `ruff format .`, `bandit -r app` | `npm run lint`, `npm run format:check` | `npm run lint`, `npm run format:check` |
 | Typecheck | `pyright` | `npm run type-check` | `npm run type-check` |
 | Docstrings | Google style | TSDoc | TSDoc |
 

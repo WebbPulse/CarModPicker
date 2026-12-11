@@ -190,75 +190,29 @@ jobs:
     name: Chrome extension
     needs: changes
     if: needs.changes.outputs.chrome-extension == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: chrome-extension/package-lock.json
-
-      - name: Configure AWS credentials for CodeArtifact
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
-        with:
-          role-to-assume: ${{ vars.CI_AWS_ROLE_ARN }}
-          aws-region: us-west-2
-
-      - name: Log in to CodeArtifact for npm
-        env:
-          CODEARTIFACT_DOMAIN_OWNER: ${{ vars.CODEARTIFACT_DOMAIN_OWNER }}
-        run: |
-          set -euo pipefail
-          aws codeartifact login \
-            --tool npm \
-            --domain webbpulse \
-            --domain-owner "$CODEARTIFACT_DOMAIN_OWNER" \
-            --repository npm \
-            --namespace "@webbpulse"
-
-      - name: Install dependencies
-        working-directory: chrome-extension
-        run: npm ci
-
-      - name: Type check
-        working-directory: chrome-extension
-        run: npm run type-check
-
-      - name: Unit tests
-        working-directory: chrome-extension
-        run: npm test
-
-      - name: Audit dependencies for vulnerabilities
-        working-directory: chrome-extension
-        run: npm audit --audit-level=moderate
-
-      - name: Build extension
-        working-directory: chrome-extension
-        run: npm run build
-
-      - name: Verify manifest.json is present in dist
-        working-directory: chrome-extension
-        run: test -f dist/manifest.json
-
-      - name: Verify the API hosts stay in host_permissions
-        working-directory: chrome-extension
-        run: node scripts/check-host-permissions.js
-
-      - name: Upload built extension as artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chrome-extension-dist-${{ github.sha }}
-          path: chrome-extension/dist/
-          retention-days: 14
+    uses: WebbPulse/.github/.github/workflows/typescript-ci.yml@v3
+    with:
+      node-version: "22"
+      working-directory: chrome-extension
+      lint-command: npm run lint
+      format-check-command: npm run format:check
+      typecheck-command: npm run type-check
+      test-command: npm test
+      build-command: >-
+        npm run build &&
+        test -f dist/manifest.json &&
+        node scripts/check-host-permissions.js
+      audit-level: moderate
+      codeartifact-domain: webbpulse
+      codeartifact-repository: npm
+      codeartifact-namespace: "@webbpulse"
+      aws-region: us-west-2
+    secrets:
+      role-to-assume: ${{ vars.CI_AWS_ROLE_ARN }}
+      codeartifact-domain-owner: ${{ vars.CODEARTIFACT_DOMAIN_OWNER }}
 
   e2e-local:
     name: E2E on a local stack
