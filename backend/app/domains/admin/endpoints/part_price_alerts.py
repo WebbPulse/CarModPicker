@@ -5,19 +5,19 @@ narrower than CRUD: scoped to current_user, no admin or list-all paths.
 """
 
 import logging
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Query, status
 from fastapi.responses import RedirectResponse, Response
 from webbpulse.security import TokenError
 
-from app.common.api.dependencies.auth import get_current_user
+from app.common.api.dependencies.auth import CurrentUser
 from app.common.api.dependencies.repositories import get_repositories
 from app.common.api.utils.endpoint_decorators import standard_responses
 from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.core.config import settings
 from app.common.db.dynamo.part_price_alerts import PartPriceAlert
-from app.common.db.dynamo.users import User as DBUser
 from app.domains.admin.schemas.part_price_alert import (
     PartPriceAlertCreate,
     PartPriceAlertRead,
@@ -36,7 +36,6 @@ router = APIRouter()
 
 @router.post(
     "",
-    response_model=PartPriceAlertRead,
     status_code=status.HTTP_201_CREATED,
     responses=standard_responses(
         success_description="Alert subscription created (or updated if one already existed)",
@@ -47,7 +46,7 @@ router = APIRouter()
 )
 async def subscribe_to_part_price_alert(
     payload: PartPriceAlertCreate,
-    current_user: DBUser = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> PartPriceAlertRead:
     """Subscribe the current user to a price-drop alert on a part.
 
@@ -75,13 +74,12 @@ async def subscribe_to_part_price_alert(
 
 @router.get(
     "/me",
-    response_model=list[PartPriceAlertRead],
     responses=standard_responses(
         success_description="Active price-drop alerts for the current user",
         unauthorized=True,
     ),
 )
-async def list_my_active_alerts(current_user: DBUser = Depends(get_current_user)) -> list[PartPriceAlertRead]:
+async def list_my_active_alerts(current_user: CurrentUser) -> list[PartPriceAlertRead]:
     """List the current user's active alerts (active=True only)."""
     alerts = part_price_alert_service.list_active_alerts_for_user(current_user.id)
     return [PartPriceAlertRead.model_validate(a) for a in alerts]
@@ -157,7 +155,7 @@ def _deactivate_granted(grant: AlertUnsubscribeGrant) -> PartPriceAlert | None:
         302: {"description": "Redirected to /account/alerts with a status flag"},
     },
 )
-async def unsubscribe_via_token(token: str = Query(...)) -> RedirectResponse:
+async def unsubscribe_via_token(token: Annotated[str, Query()]) -> RedirectResponse:
     """Unsubscribe from the email footer link; the signed token is the only auth.
 
     Deactivates the alert the token names and redirects the browser to the alerts page
@@ -183,7 +181,7 @@ async def unsubscribe_via_token(token: str = Query(...)) -> RedirectResponse:
         400: {"description": "The link is invalid or expired, or names no alert"},
     },
 )
-async def unsubscribe_one_click(token: str = Query(...)) -> Response:
+async def unsubscribe_one_click(token: Annotated[str, Query()]) -> Response:
     """RFC 8058 one-click unsubscribe, POSTed by a mail client from `List-Unsubscribe`.
 
     The client sends `List-Unsubscribe=One-Click` as its body, which carries nothing the
@@ -202,7 +200,6 @@ async def unsubscribe_one_click(token: str = Query(...)) -> Response:
 
 @router.patch(
     "/{alert_id}",
-    response_model=PartPriceAlertRead,
     responses=standard_responses(
         success_description="Alert updated",
         unauthorized=True,
@@ -213,7 +210,7 @@ async def unsubscribe_one_click(token: str = Query(...)) -> Response:
 async def update_my_alert(
     alert_id: UUID,
     payload: PartPriceAlertUpdate,
-    current_user: DBUser = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> PartPriceAlertRead:
     """Update threshold and/or active flag on the user's own alert.
 
@@ -240,7 +237,7 @@ async def update_my_alert(
 )
 async def delete_my_alert(
     alert_id: UUID,
-    current_user: DBUser = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> None:
     """Soft-delete the user's own alert by setting active=False.
 

@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import FastAPI, Query, Response
 from fastapi.responses import JSONResponse
@@ -261,7 +261,7 @@ def add_root_routes(app: FastAPI, domains: Sequence[Domain] = ()) -> None:
     @app.get("/sitemap-{name}.xml", include_in_schema=False)
     def sitemap_child(
         name: str,
-        page: int = Query(1, ge=1),
+        page: Annotated[int, Query(ge=1)] = 1,
     ) -> Response:
         """One page of a named child sitemap, or 404 when the name is unknown."""
         xml = sitemap_service.generate_child_sitemap(name, page)

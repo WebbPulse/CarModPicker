@@ -1,13 +1,16 @@
 """Bug reports endpoint for handling bug reports."""
 
 import logging
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 
-from app.common.api.dependencies.auth import get_current_admin_user, get_optional_current_user
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.auth import (
+    CurrentAdminUser,
+    OptionalCurrentUser,
+)
+from app.common.api.dependencies.repositories import RepositoriesDep
 from app.common.api.schemas.bug_report import (
     BugReportCreate,
     BugReportRead,
@@ -15,13 +18,11 @@ from app.common.api.schemas.bug_report import (
     BugReportWithDetails,
 )
 from app.common.api.utils.common_patterns import (
-    PublicEndpointDeps,
+    PublicDeps,
     create_paginated_response,
-    get_standard_public_endpoint_dependencies,
 )
 from app.common.api.utils.endpoint_decorators import standard_responses
 from app.common.api.utils.response_patterns import ResponsePatterns
-from app.common.db.dynamo.users import User as DBUser
 from app.domains.moderation.services.bug_report_service import BugReportService
 
 logger = logging.getLogger(__name__)
@@ -33,12 +34,11 @@ bug_report_service = BugReportService()
 
 @router.get(
     "/count",
-    response_model=dict[str, int],
     responses=standard_responses(
         success_description="Count of bug reports",
     ),
 )
-async def count_bug_reports(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
+async def count_bug_reports(repos: RepositoriesDep) -> dict[str, int]:
     """Get total count of bug reports."""
     try:
         count = repos.bug_reports.count()
@@ -51,7 +51,6 @@ async def count_bug_reports(repos: Repositories = Depends(get_repositories)) -> 
 
 @router.post(
     "",
-    response_model=BugReportRead,
     responses=standard_responses(
         success_description="Bug report created successfully",
         validation_error=True,
@@ -59,7 +58,7 @@ async def count_bug_reports(repos: Repositories = Depends(get_repositories)) -> 
 )
 async def create_bug_report(
     bug_report_data: BugReportCreate,
-    current_user: DBUser | None = Depends(get_optional_current_user),
+    current_user: OptionalCurrentUser,
 ) -> BugReportRead:
     """Create a new bug report. Can be created by authenticated or anonymous users."""
     user_id = current_user.id if current_user else None
@@ -73,7 +72,6 @@ async def create_bug_report(
 
 @router.get(
     "/admin/list",
-    response_model=list[BugReportRead],
     responses=standard_responses(
         success_description="Bug reports retrieved successfully",
         unauthorized=True,
@@ -81,12 +79,12 @@ async def create_bug_report(
     ),
 )
 async def list_bug_reports(
-    status: str | None = Query(None, description="Filter by status"),
-    priority: str | None = Query(None, description="Filter by priority"),
-    skip: int = Query(0, ge=0, description="Number of bug reports to skip"),
-    limit: int = Query(100, ge=1, le=1000, description="Maximum number of bug reports to return"),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_admin_user),
+    deps: PublicDeps,
+    current_user: CurrentAdminUser,
+    status: Annotated[str | None, Query(description="Filter by status")] = None,
+    priority: Annotated[str | None, Query(description="Filter by priority")] = None,
+    skip: Annotated[int, Query(ge=0, description="Number of bug reports to skip")] = 0,
+    limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of bug reports to return")] = 100,
 ) -> list[BugReportRead]:
     """List bug reports with optional filtering. Admin only."""
     logger = deps["logger"]
@@ -109,12 +107,12 @@ async def list_bug_reports(
     ),
 )
 async def list_bug_reports_with_details(
-    status: str | None = Query(None, description="Filter by status"),
-    priority: str | None = Query(None, description="Filter by priority"),
-    skip: int = Query(0, ge=0, description="Number of bug reports to skip"),
-    limit: int = Query(100, ge=1, le=1000, description="Maximum number of bug reports to return"),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_admin_user),
+    deps: PublicDeps,
+    current_user: CurrentAdminUser,
+    status: Annotated[str | None, Query(description="Filter by status")] = None,
+    priority: Annotated[str | None, Query(description="Filter by priority")] = None,
+    skip: Annotated[int, Query(ge=0, description="Number of bug reports to skip")] = 0,
+    limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of bug reports to return")] = 100,
 ) -> dict[str, Any]:
     """List bug reports with detailed information. Admin only."""
     logger = deps["logger"]
@@ -137,7 +135,6 @@ async def list_bug_reports_with_details(
 
 @router.put(
     "/{bug_report_id}",
-    response_model=BugReportRead,
     responses=standard_responses(
         success_description="Bug report updated successfully",
         validation_error=True,
@@ -149,7 +146,7 @@ async def list_bug_reports_with_details(
 async def update_bug_report(
     bug_report_id: UUID,
     bug_report_update: BugReportUpdate,
-    current_user: DBUser = Depends(get_current_admin_user),
+    current_user: CurrentAdminUser,
 ) -> BugReportRead:
     """Update a bug report (typically for admin review). Admin only."""
     bug_report = bug_report_service.update_bug_report(
@@ -171,7 +168,7 @@ async def update_bug_report(
 )
 async def delete_bug_report(
     bug_report_id: UUID,
-    current_user: DBUser = Depends(get_current_admin_user),
+    current_user: CurrentAdminUser,
 ) -> dict[str, str]:
     """Delete a bug report (admin only)."""
     bug_report_service.delete_bug_report(
@@ -183,7 +180,6 @@ async def delete_bug_report(
 
 @router.get(
     "/{bug_report_id}",
-    response_model=BugReportWithDetails,
     responses=standard_responses(
         success_description="Bug report retrieved successfully",
         not_found=True,
@@ -193,7 +189,7 @@ async def delete_bug_report(
 )
 async def get_bug_report(
     bug_report_id: UUID,
-    current_user: DBUser = Depends(get_current_admin_user),
+    current_user: CurrentAdminUser,
 ) -> BugReportWithDetails:
     """Get a specific bug report with details. Admin only."""
     bug_report = bug_report_service.get_bug_report_by_id(

@@ -6,19 +6,17 @@ this router owns the per-estimate update and delete routes.
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 
-from app.common.api.dependencies.auth import get_current_user
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.auth import CurrentUser
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.utils.common_patterns import (
-    PublicEndpointDeps,
-    get_standard_public_endpoint_dependencies,
+    PublicDeps,
     verify_user_access_or_admin,
 )
 from app.common.api.utils.endpoint_decorators import standard_responses
 from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.db.dynamo.build_lists import BuildList, BuildListLaborEstimate
-from app.common.db.dynamo.users import User as DBUser
 from app.domains.build_lists.schemas.build_list_labor_estimate import (
     BuildListLaborEstimateRead,
     BuildListLaborEstimateUpdate,
@@ -59,17 +57,15 @@ def _validate_phase_belongs_to_build_list(repos: Repositories, phase_id: UUID | 
 
 @router.get(
     "/count",
-    response_model=dict[str, int],
     responses=standard_responses(success_description="Count of build list labor estimates"),
 )
-async def count_build_list_labor_estimates(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
+async def count_build_list_labor_estimates(repos: RepositoriesDep) -> dict[str, int]:
     """Get total count of build list labor estimates."""
     return {"count": len(repos.build_list_labor_estimates.scan_all())}
 
 
 @router.put(
     "/{labor_estimate_id}",
-    response_model=BuildListLaborEstimateRead,
     responses=standard_responses(
         success_description="Build list labor estimate updated successfully",
         not_found=True,
@@ -79,9 +75,9 @@ async def count_build_list_labor_estimates(repos: Repositories = Depends(get_rep
 async def update_build_list_labor_estimate(
     labor_estimate_id: UUID,
     body: BuildListLaborEstimateUpdate,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListLaborEstimateRead:
     """Update a labor estimate. Only build list owner or admin."""
     logger = deps["logger"]
@@ -101,7 +97,6 @@ async def update_build_list_labor_estimate(
 
 @router.delete(
     "/{labor_estimate_id}",
-    response_model=BuildListLaborEstimateRead,
     responses=standard_responses(
         success_description="Build list labor estimate deleted successfully",
         not_found=True,
@@ -110,9 +105,9 @@ async def update_build_list_labor_estimate(
 )
 async def delete_build_list_labor_estimate(
     labor_estimate_id: UUID,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListLaborEstimateRead:
     """Delete a labor estimate. Only build list owner or admin."""
     logger = deps["logger"]

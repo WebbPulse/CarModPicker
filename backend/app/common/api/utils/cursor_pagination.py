@@ -2,9 +2,9 @@
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Any, TypeVar
+from typing import Annotated, Any, TypeVar
 
-from fastapi import Query
+from fastapi import Depends, Query
 from webbpulse.dynamodb import InvalidStartKey, decode_start_key, encode_start_key
 
 from app.common.api.schemas.pagination import CursorPage
@@ -30,11 +30,16 @@ class CursorParams:
 
 
 def get_cursor_params(
-    limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="Maximum number of items to return"),
-    cursor: str | None = Query(None, description="Opaque cursor from a previous page's next_cursor"),
+    limit: Annotated[
+        int, Query(ge=1, le=MAX_PAGE_SIZE, description="Maximum number of items to return")
+    ] = DEFAULT_PAGE_SIZE,
+    cursor: Annotated[str | None, Query(description="Opaque cursor from a previous page's next_cursor")] = None,
 ) -> CursorParams:
     """FastAPI dependency supplying validated pagination parameters."""
     return CursorParams(limit=limit, cursor=cursor)
+
+
+CursorParamsDep = Annotated[CursorParams, Depends(get_cursor_params)]
 
 
 def encode_position(position: dict[str, str]) -> str:
