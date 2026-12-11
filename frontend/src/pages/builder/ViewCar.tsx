@@ -20,14 +20,7 @@ import SectionHeader from '../../components/layout/SectionHeader';
 import { ErrorAlert } from '../../components/ui/alert';
 import { Card } from '../../components/ui/card';
 import CardInfoItem from '../../components/ui/card-info-item';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog';
-import { Input } from '../../components/ui/input';
-import Spinner from '../../components/ui/spinner';
+import { Dialog, Input, Spinner } from '@webbpulse/ui';
 
 const fetchCarRequestFn = (carId: string) => carGenerationsApi.getCar(carId);
 
@@ -85,7 +78,7 @@ function ViewCar(): React.JSX.Element {
     return (
       <>
         <PageHeader title="Car Details" />
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </>
     );
   }
@@ -150,13 +143,10 @@ function ViewCar(): React.JSX.Element {
       <Dialog
         open={isCreateBuildListFormOpen}
         onOpenChange={setIsCreateBuildListFormOpen}
+        title={`Create Build List for ${car.car_make_name ?? ''} ${carModelDisplayName(car)}`}
+        size="lg"
       >
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{`Create Build List for ${car.car_make_name ?? ''} ${carModelDisplayName(car)}`}</DialogTitle>
-          </DialogHeader>
-          <CreateBuildListForm onBuildListCreated={handleBuildListCreated} />
-        </DialogContent>
+        <CreateBuildListForm onBuildListCreated={handleBuildListCreated} />
       </Dialog>
 
       {/* Build Lists Section */}

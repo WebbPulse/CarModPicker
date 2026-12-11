@@ -43,17 +43,9 @@ import Divider from '../../components/layout/Divider';
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import { Button } from '../../components/ui/button';
+import { Button, ConfirmDialog, Dialog, Spinner } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
 import CardInfoItem from '../../components/ui/card-info-item';
-import { ConfirmDialog } from '../../components/ui/confirm-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog';
-import Spinner from '../../components/ui/spinner';
 
 const STALE_LISTING_THRESHOLD_DAYS = 60;
 
@@ -368,10 +360,11 @@ function ViewPart() {
     if (!part || !partId) return;
 
     const result = await executeDeletePart(partId);
-    if (result !== null) {
-      setIsDeleteConfirmOpen(false);
-      void navigate('/');
+    if (result === null) {
+      throw new Error('Failed to delete part');
     }
+    setIsDeleteConfirmOpen(false);
+    void navigate('/');
   };
 
   const isLoading =
@@ -386,7 +379,7 @@ function ViewPart() {
     return (
       <>
         <PageHeader title="Part Details" />
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </>
     );
   }
@@ -902,17 +895,17 @@ function ViewPart() {
 
       {/* Dialog for Editing Part */}
       {part && canEdit && (
-        <Dialog open={isEditPartFormOpen} onOpenChange={setIsEditPartFormOpen}>
-          <DialogContent className="sm:max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>{`Edit ${part.name}`}</DialogTitle>
-            </DialogHeader>
-            <EditPartForm
-              part={part}
-              onPartUpdated={handlePartUpdated}
-              onCancel={closeEditPartDialog}
-            />
-          </DialogContent>
+        <Dialog
+          open={isEditPartFormOpen}
+          onOpenChange={setIsEditPartFormOpen}
+          title={`Edit ${part.name}`}
+          size="lg"
+        >
+          <EditPartForm
+            part={part}
+            onPartUpdated={handlePartUpdated}
+            onCancel={closeEditPartDialog}
+          />
         </Dialog>
       )}
 
@@ -924,20 +917,24 @@ function ViewPart() {
             if (!open && isDeletingPart) return;
             setIsDeleteConfirmOpen(open);
           }}
-          onConfirm={() => void handleConfirmDelete()}
+          onConfirm={handleConfirmDelete}
           title="Confirm Deletion"
-          description={
-            <>
+          confirmLabel="Confirm Delete"
+          variant="destructive"
+        >
+          <div className="space-y-3">
+            <p>
               Are you sure you want to delete the part{' '}
               <span className="font-semibold text-foreground">
                 &quot;{part.name}&quot;
               </span>
               ? This action cannot be undone.
-            </>
-          }
-          warning={
-            buildListCount !== null && buildListCount > 0 ? (
-              <>
+            </p>
+            {buildListCount !== null && buildListCount > 0 && (
+              <div
+                role="note"
+                className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm text-warning"
+              >
                 <p className="font-semibold mb-1">
                   ⚠️ Warning: This part is currently in {buildListCount} build
                   list{buildListCount !== 1 ? 's' : ''}
@@ -947,15 +944,11 @@ function ViewPart() {
                   build list{buildListCount !== 1 ? 's' : ''}. This action
                   cannot be undone.
                 </p>
-              </>
-            ) : undefined
-          }
-          confirmLabel="Confirm Delete"
-          loadingLabel="Deleting..."
-          variant="destructive"
-          loading={isDeletingPart}
-          error={deletePartError}
-        />
+              </div>
+            )}
+            {deletePartError && <ErrorAlert message={deletePartError} />}
+          </div>
+        </ConfirmDialog>
       )}
 
       {/* Dialog for Reporting Part */}

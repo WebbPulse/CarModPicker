@@ -6,7 +6,7 @@ import {
 } from 'react-icons/fa';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { Alert, AlertDescription } from '../../components/ui/alert';
-import Spinner from '../../components/ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 import { useAuth } from '../../hooks/useAuth';
 import { getStoredToken } from '../../api/client';
 import { allowedExtensionIds } from '../../utils/extensionRedirect';
@@ -158,7 +158,12 @@ function ExtensionAuth() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <Spinner size="lg" text="Checking your session…" />
+        <Spinner
+          size="lg"
+          label="Checking your session…"
+          showLabel
+          className="flex flex-col justify-center"
+        />
       </div>
     );
   }
@@ -187,7 +192,12 @@ function ExtensionAuth() {
 
           {handoff.kind === 'sending' && (
             <div className="text-center">
-              <Spinner size="md" text="Handing off your session…" />
+              <Spinner
+                size="md"
+                label="Handing off your session…"
+                showLabel
+                className="flex flex-col justify-center"
+              />
             </div>
           )}
 

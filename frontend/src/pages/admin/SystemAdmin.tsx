@@ -6,10 +6,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { DangerActionPanel } from '../../components/admin/DangerActionPanel';
 import PageHeader from '../../components/layout/PageHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import { Button } from '../../components/ui/button';
+import { Button, ConfirmDialog, Spinner } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
-import { ConfirmDialog } from '../../components/ui/confirm-dialog';
-import Spinner from '../../components/ui/spinner';
 import { adminApi } from '../../api/admin';
 import { appSettingsApi } from '../../api/app_settings';
 import { imageApi } from '../../api/images';
@@ -163,6 +161,7 @@ function SystemAdmin() {
       setDeleteAllCarsError(
         error instanceof Error ? error.message : 'Failed to delete all cars.'
       );
+      throw error;
     } finally {
       setIsDeletingAllCars(false);
     }
@@ -181,6 +180,7 @@ function SystemAdmin() {
           ? error.message
           : 'Failed to delete all global parts.'
       );
+      throw error;
     } finally {
       setIsDeletingAllParts(false);
     }
@@ -199,6 +199,7 @@ function SystemAdmin() {
           ? error.message
           : 'Failed to delete all part manufacturers.'
       );
+      throw error;
     } finally {
       setIsDeletingAllPartManufacturers(false);
     }
@@ -230,6 +231,7 @@ function SystemAdmin() {
           ? error.message
           : 'Failed to purge orphaned bucket objects.'
       );
+      throw error;
     } finally {
       setIsPurgingOrphaned(false);
     }
@@ -296,7 +298,7 @@ function SystemAdmin() {
                   <span className="text-sm font-medium text-foreground">
                     Disconnect premium system
                   </span>
-                  {isSavingAppSettings && <Spinner size="sm" inline />}
+                  {isSavingAppSettings && <Spinner size="sm" />}
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Hard kill switch for everything paid. When on: ads are
@@ -597,27 +599,26 @@ function SystemAdmin() {
             setPurgeOrphanError(null);
           }
         }}
-        onConfirm={() => void handleConfirmPurgeOrphaned()}
+        onConfirm={handleConfirmPurgeOrphaned}
         title="Confirm Deletion"
-        description={
-          <>
+        confirmLabel="Confirm Delete"
+        variant="destructive"
+      >
+        <div className="space-y-3">
+          <p>
             Are you sure you want to delete the storage{' '}
             <span className="font-semibold text-foreground">
               "orphaned bucket objects (only unreferenced images)"
             </span>
             ? This action cannot be undone.
-          </>
-        }
-        confirmLabel="Confirm Delete"
-        loadingLabel="Deleting..."
-        variant="destructive"
-        loading={isPurgingOrphaned}
-        error={
-          purgeOrphanError
-            ? `Failed to delete storage: ${purgeOrphanError}`
-            : null
-        }
-      />
+          </p>
+          {purgeOrphanError && (
+            <ErrorAlert
+              message={`Failed to delete storage: ${purgeOrphanError}`}
+            />
+          )}
+        </div>
+      </ConfirmDialog>
       <ConfirmDialog
         open={isDeleteAllPartsConfirmOpen}
         onOpenChange={(next) => {
@@ -626,27 +627,26 @@ function SystemAdmin() {
             setDeleteAllPartsError(null);
           }
         }}
-        onConfirm={() => void handleConfirmDeleteAllParts()}
+        onConfirm={handleConfirmDeleteAllParts}
         title="Confirm Deletion"
-        description={
-          <>
+        confirmLabel="Confirm Delete"
+        variant="destructive"
+      >
+        <div className="space-y-3">
+          <p>
             Are you sure you want to delete the catalog{' '}
             <span className="font-semibold text-foreground">
               "all global parts"
             </span>
             ? This action cannot be undone.
-          </>
-        }
-        confirmLabel="Confirm Delete"
-        loadingLabel="Deleting..."
-        variant="destructive"
-        loading={isDeletingAllParts}
-        error={
-          deleteAllPartsError
-            ? `Failed to delete catalog: ${deleteAllPartsError}`
-            : null
-        }
-      />
+          </p>
+          {deleteAllPartsError && (
+            <ErrorAlert
+              message={`Failed to delete catalog: ${deleteAllPartsError}`}
+            />
+          )}
+        </div>
+      </ConfirmDialog>
       <ConfirmDialog
         open={isDeleteAllPartManufacturersConfirmOpen}
         onOpenChange={(next) => {
@@ -655,27 +655,26 @@ function SystemAdmin() {
             setDeleteAllPartManufacturersError(null);
           }
         }}
-        onConfirm={() => void handleConfirmDeleteAllPartManufacturers()}
+        onConfirm={handleConfirmDeleteAllPartManufacturers}
         title="Confirm Deletion"
-        description={
-          <>
+        confirmLabel="Confirm Delete"
+        variant="destructive"
+      >
+        <div className="space-y-3">
+          <p>
             Are you sure you want to delete the catalog{' '}
             <span className="font-semibold text-foreground">
               "all part manufacturers"
             </span>
             ? This action cannot be undone.
-          </>
-        }
-        confirmLabel="Confirm Delete"
-        loadingLabel="Deleting..."
-        variant="destructive"
-        loading={isDeletingAllPartManufacturers}
-        error={
-          deleteAllPartManufacturersError
-            ? `Failed to delete catalog: ${deleteAllPartManufacturersError}`
-            : null
-        }
-      />
+          </p>
+          {deleteAllPartManufacturersError && (
+            <ErrorAlert
+              message={`Failed to delete catalog: ${deleteAllPartManufacturersError}`}
+            />
+          )}
+        </div>
+      </ConfirmDialog>
       <ConfirmDialog
         open={isDeleteAllCarsConfirmOpen}
         onOpenChange={(next) => {
@@ -684,27 +683,26 @@ function SystemAdmin() {
             setDeleteAllCarsError(null);
           }
         }}
-        onConfirm={() => void handleConfirmDeleteAllCars()}
+        onConfirm={handleConfirmDeleteAllCars}
         title="Confirm Deletion"
-        description={
-          <>
+        confirmLabel="Confirm Delete"
+        variant="destructive"
+      >
+        <div className="space-y-3">
+          <p>
             Are you sure you want to delete the catalog{' '}
             <span className="font-semibold text-foreground">
               "all cars (generations)"
             </span>
             ? This action cannot be undone.
-          </>
-        }
-        confirmLabel="Confirm Delete"
-        loadingLabel="Deleting..."
-        variant="destructive"
-        loading={isDeletingAllCars}
-        error={
-          deleteAllCarsError
-            ? `Failed to delete catalog: ${deleteAllCarsError}`
-            : null
-        }
-      />
+          </p>
+          {deleteAllCarsError && (
+            <ErrorAlert
+              message={`Failed to delete catalog: ${deleteAllCarsError}`}
+            />
+          )}
+        </div>
+      </ConfirmDialog>
     </div>
   );
 }

@@ -16,9 +16,7 @@ import SearchableSelect, {
   type SearchableSelectOption,
 } from '../forms/SearchableSelect';
 import { ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import Spinner from '../ui/spinner';
+import { Button, Input, Spinner } from '@webbpulse/ui';
 import { LARGE_FETCH_LIMIT } from '../../constants';
 import {
   getApiErrorCode,
@@ -458,7 +456,7 @@ function CreatePartForm({ onPartCreated }: CreatePartFormProps) {
         />
         {isCheckingUrl && formData.product_url.trim() && (
           <p className="mt-1 text-xs text-gray-400 flex items-center gap-1">
-            <Spinner inline size="xs" />
+            <Spinner size="sm" />
             <span>Checking if URL already exists...</span>
           </p>
         )}
@@ -575,11 +573,7 @@ function CreatePartForm({ onPartCreated }: CreatePartFormProps) {
           Cancel
         </Button>
         <Button type="submit" disabled={isLoading || isCreating}>
-          {isLoading || isCreating ? (
-            <Spinner inline size="xs" />
-          ) : (
-            'Create Part'
-          )}
+          {isLoading || isCreating ? <Spinner size="sm" /> : 'Create Part'}
         </Button>
       </div>
     </form>

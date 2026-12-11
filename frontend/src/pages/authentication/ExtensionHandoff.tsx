@@ -13,7 +13,7 @@ import {
 } from 'react-icons/fa';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { Alert, AlertDescription } from '../../components/ui/alert';
-import Spinner from '../../components/ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 import { useAuth } from '../../hooks/useAuth';
 import { getIdentityClient, identityUrl } from '../../api/identityClient';
 import {
@@ -130,7 +130,7 @@ function ExtensionHandoff() {
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </div>
     );
   }
@@ -159,7 +159,7 @@ function ExtensionHandoff() {
 
         {state.kind === 'working' && (
           <div className="flex flex-col items-center gap-3">
-            <Spinner />
+            <Spinner className="flex justify-center" />
             <p className="text-muted-foreground">Completing sign in…</p>
           </div>
         )}

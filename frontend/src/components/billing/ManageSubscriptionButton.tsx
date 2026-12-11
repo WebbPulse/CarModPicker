@@ -4,7 +4,7 @@ import { FaCreditCard } from 'react-icons/fa';
 import { createPortalSession, redirectToBilling } from '../../api/billing';
 import { getPortalErrorMessage } from '../../utils/billingErrors';
 import { ErrorAlert } from '../ui/alert';
-import { Button, type ButtonProps } from '../ui/button';
+import { Button, type ButtonProps } from '@webbpulse/ui';
 
 /** Props for ManageSubscriptionButton. */
 interface ManageSubscriptionButtonProps {

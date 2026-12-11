@@ -1,7 +1,7 @@
 import type * as React from 'react';
 
 import { cn } from '../../lib/utils';
-import { Button } from './button';
+import { Button } from '@webbpulse/ui';
 
 /** Props for CursorPager: the current page number and whether more follow. */
 export interface CursorPagerProps {

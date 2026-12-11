@@ -15,8 +15,7 @@ import { GiRaceCar } from 'react-icons/gi';
 import { Link, useNavigate } from 'react-router-dom';
 import { CHROME_EXTENSION_STORE_URL } from '../../../constants';
 import { useAuth } from '../../../hooks/useAuth';
-import { Button } from '../../ui/button';
-import Spinner from '../../ui/spinner';
+import { Button, Spinner } from '@webbpulse/ui';
 
 /**
  * The site header: logo, auth controls, primary navigation, and the mobile menu.
@@ -60,7 +59,7 @@ function Header() {
             <div className="hidden md:flex items-center space-x-4">
               {isLoading ? (
                 <div className="flex items-center space-x-2">
-                  <Spinner inline />
+                  <Spinner />
                   <span className="text-sm text-muted-foreground">
                     Loading...
                   </span>

@@ -1,121 +1,84 @@
 import type * as React from 'react';
-import { cva, type VariantProps } from 'class-variance-authority';
+import { Badge, type BadgeProps, type BadgeVariant } from '@webbpulse/ui';
 
-import { cn } from '../../lib/utils';
+/** A moderation status a report or bug report can be in. */
+export type ReviewStatus = 'pending' | 'in_progress' | 'resolved' | 'dismissed';
 
-const statusBadgeVariants = cva(
-  'inline-flex items-center rounded px-2 py-1 text-xs font-medium',
-  {
-    variants: {
-      variant: {
-        pending: 'bg-warning/15 text-warning',
-        in_progress: 'bg-info/15 text-info',
-        resolved: 'bg-success/15 text-success',
-        dismissed: 'bg-muted text-muted-foreground',
-      },
-    },
-    defaultVariants: {
-      variant: 'pending',
-    },
-  }
-);
+/** A bug report's triage priority. */
+export type ReviewPriority = 'low' | 'medium' | 'high' | 'critical';
 
-const statusLabels: Record<NonNullable<StatusBadgeProps['variant']>, string> = {
+const statusTones: Record<ReviewStatus, BadgeVariant> = {
+  pending: 'warning',
+  in_progress: 'info',
+  resolved: 'success',
+  dismissed: 'neutral',
+};
+
+const statusLabels: Record<ReviewStatus, string> = {
   pending: 'Pending',
   in_progress: 'In Progress',
   resolved: 'Resolved',
   dismissed: 'Dismissed',
 };
 
-/** Props for StatusBadge: span attributes plus a status variant. */
-export interface StatusBadgeProps
-  extends
-    Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'>,
-    VariantProps<typeof statusBadgeVariants> {
-  variant: 'pending' | 'in_progress' | 'resolved' | 'dismissed';
-  children?: React.ReactNode;
-  ref?: React.Ref<HTMLSpanElement>;
-}
+const priorityTones: Record<ReviewPriority, BadgeVariant> = {
+  low: 'neutral',
+  medium: 'info',
+  high: 'warning',
+  critical: 'destructive',
+};
 
-/**
- * A small pill showing a record's status, labelled from its variant.
- *
- * @returns The status badge.
- */
-export function StatusBadge({
-  className,
-  variant,
-  children,
-  ref,
-  ...props
-}: StatusBadgeProps) {
-  return (
-    <span
-      ref={ref}
-      className={cn(statusBadgeVariants({ variant }), className)}
-      {...props}
-    >
-      {children ?? statusLabels[variant]}
-    </span>
-  );
-}
-
-const priorityBadgeVariants = cva(
-  'inline-flex items-center rounded px-2 py-1 text-xs font-medium',
-  {
-    variants: {
-      priority: {
-        low: 'bg-muted text-muted-foreground',
-        medium: 'bg-warning/15 text-warning',
-        high: 'bg-warning/25 text-warning-foreground',
-        critical: 'bg-destructive/15 text-destructive',
-      },
-    },
-    defaultVariants: {
-      priority: 'medium',
-    },
-  }
-);
-
-const priorityLabels: Record<
-  NonNullable<PriorityBadgeProps['priority']>,
-  string
-> = {
+const priorityLabels: Record<ReviewPriority, string> = {
   low: 'Low',
   medium: 'Medium',
   high: 'High',
   critical: 'Critical',
 };
 
-/** Props for PriorityBadge: span attributes plus a priority variant. */
-export interface PriorityBadgeProps
-  extends
-    Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'>,
-    VariantProps<typeof priorityBadgeVariants> {
-  priority: 'low' | 'medium' | 'high' | 'critical';
+/** Props for StatusBadge: Badge props with a review status in place of the tone. */
+export interface StatusBadgeProps extends Omit<BadgeProps, 'variant'> {
+  variant: ReviewStatus;
   children?: React.ReactNode;
-  ref?: React.Ref<HTMLSpanElement>;
 }
 
 /**
- * A small pill showing a priority level, labelled from its variant.
+ * A Badge toned and labelled for a moderation status.
  *
- * @returns The priority badge.
+ * @param props - The status, plus optional children that replace its label.
+ * @returns The badge element.
+ */
+export function StatusBadge({
+  variant,
+  children,
+  ...props
+}: StatusBadgeProps): React.JSX.Element {
+  return (
+    <Badge variant={statusTones[variant]} {...props}>
+      {children ?? statusLabels[variant]}
+    </Badge>
+  );
+}
+
+/** Props for PriorityBadge: Badge props with a priority in place of the tone. */
+export interface PriorityBadgeProps extends Omit<BadgeProps, 'variant'> {
+  priority: ReviewPriority;
+  children?: React.ReactNode;
+}
+
+/**
+ * A Badge toned and labelled for a bug report priority.
+ *
+ * @param props - The priority, plus optional children that replace its label.
+ * @returns The badge element.
  */
 export function PriorityBadge({
-  className,
   priority,
   children,
-  ref,
   ...props
-}: PriorityBadgeProps) {
+}: PriorityBadgeProps): React.JSX.Element {
   return (
-    <span
-      ref={ref}
-      className={cn(priorityBadgeVariants({ priority }), className)}
-      {...props}
-    >
+    <Badge variant={priorityTones[priority]} {...props}>
       {children ?? priorityLabels[priority]}
-    </span>
+    </Badge>
   );
 }

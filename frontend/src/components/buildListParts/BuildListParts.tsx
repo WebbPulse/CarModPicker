@@ -19,11 +19,7 @@ import type {
 import { normalizeCarReadList } from '../../utils/carUtils';
 import SectionHeader from '../layout/SectionHeader';
 import { ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
-import { ConfirmDialog } from '../ui/confirm-dialog';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Input } from '../ui/input';
-import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
+import { Button, Dialog, Input, ConfirmDialog, Tabs } from '@webbpulse/ui';
 import BuildListPartList from './BuildListPartList';
 import EditBuildListPartForm from './EditBuildListPartForm';
 import LaborEstimatesSection from './LaborEstimatesSection';
@@ -83,7 +79,6 @@ const BuildListParts: React.FC<BuildListPartsProps> = ({
   const [isEditFormOpen, setIsEditFormOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [deletingPartId, setDeletingPartId] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<PartsViewMode>('category');
   const [newPhaseName, setNewPhaseName] = useState('');
@@ -231,7 +226,6 @@ const BuildListParts: React.FC<BuildListPartsProps> = ({
       return;
     }
 
-    setIsDeleting(true);
     setDeleteError(null);
 
     try {
@@ -247,14 +241,12 @@ const BuildListParts: React.FC<BuildListPartsProps> = ({
           ? error.message
           : 'Failed to remove part from build list'
       );
-    } finally {
-      setIsDeleting(false);
+      throw error;
     }
   };
 
   const handleDeletePartOpenChange = (open: boolean) => {
     if (open) return;
-    if (isDeleting) return;
     setDeletingPartId(null);
     setDeleteError(null);
   };
@@ -320,6 +312,7 @@ const BuildListParts: React.FC<BuildListPartsProps> = ({
       setPhaseError(
         err instanceof Error ? err.message : 'Failed to delete phase'
       );
+      throw err;
     }
   };
 
@@ -468,17 +461,17 @@ const BuildListParts: React.FC<BuildListPartsProps> = ({
         <div className="flex items-center gap-4 flex-wrap">
           <SectionHeader title={title} />
           <Tabs
+            label="Group parts"
             value={viewMode}
             onValueChange={(v) =>
               setViewMode(findOption(PARTS_VIEW_MODES, v) ?? 'category')
             }
-          >
-            <TabsList data-testid="build-list-view-mode-tabs">
-              <TabsTrigger value="category">By category</TabsTrigger>
-              <TabsTrigger value="purchased">By purchased</TabsTrigger>
-              <TabsTrigger value="phase">By phase</TabsTrigger>
-            </TabsList>
-          </Tabs>
+            tabs={[
+              { value: 'category', label: 'By category', content: null },
+              { value: 'purchased', label: 'By purchased', content: null },
+              { value: 'phase', label: 'By phase', content: null },
+            ]}
+          />
         </div>
         {canManageParts && onAddPartClick && (
           <Button type="button" onClick={() => void onAddPartClick()}>
@@ -507,124 +500,121 @@ const BuildListParts: React.FC<BuildListPartsProps> = ({
       )}
 
       {canManageParts && (
-        <Dialog open={isManagePhasesOpen} onOpenChange={setIsManagePhasesOpen}>
-          <DialogContent className="max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Phases</DialogTitle>
-            </DialogHeader>
-            <p className="text-sm text-gray-400 mb-3">
-              Organize parts into phases or priority groups. Assign phases when
-              adding or editing parts.
+        <Dialog
+          open={isManagePhasesOpen}
+          onOpenChange={setIsManagePhasesOpen}
+          title="Phases"
+        >
+          <p className="text-sm text-gray-400 mb-3">
+            Organize parts into phases or priority groups. Assign phases when
+            adding or editing parts.
+          </p>
+          <div className="flex flex-wrap gap-2 mb-3">
+            <Input
+              type="text"
+              value={newPhaseName}
+              onChange={(e) => setNewPhaseName(e.target.value)}
+              placeholder="New phase name"
+              className="w-48"
+              data-testid="build-list-add-phase-input"
+            />
+            <Button
+              type="button"
+              onClick={() => void handleAddPhase()}
+              disabled={!newPhaseName.trim() || isAddingPhase}
+              loading={isAddingPhase}
+              data-testid="build-list-add-phase-submit"
+            >
+              {isAddingPhase ? 'Adding...' : 'Add phase'}
+            </Button>
+          </div>
+          {phaseError && (
+            <div className="text-red-400 text-sm mb-2">{phaseError}</div>
+          )}
+          {phasesList.length > 0 ? (
+            <ul className="space-y-2">
+              {[...phasesList]
+                .sort((a, b) => a.sort_order - b.sort_order)
+                .map((phase) => (
+                  <li
+                    key={phase.id}
+                    data-testid={`build-list-phase-row-${phase.id}`}
+                    className="flex items-center gap-2 py-1 border-b border-gray-700 last:border-0"
+                  >
+                    {editingPhaseId === phase.id ? (
+                      <>
+                        <Input
+                          type="text"
+                          value={editingPhaseName}
+                          onChange={(e) => setEditingPhaseName(e.target.value)}
+                          className="flex-1"
+                        />
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={handleCancelEditPhase}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          onClick={() => void handleSaveEditPhase()}
+                        >
+                          Save
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-gray-200 flex-1">
+                          {phase.name}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => handleStartEditPhase(phase)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => setDeletingPhaseId(phase.id)}
+                          className="text-red-400 hover:text-red-300"
+                        >
+                          Delete
+                        </Button>
+                      </>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-gray-500">
+              No phases yet. Add one above to group parts by phase.
             </p>
-            <div className="flex flex-wrap gap-2 mb-3">
-              <Input
-                type="text"
-                value={newPhaseName}
-                onChange={(e) => setNewPhaseName(e.target.value)}
-                placeholder="New phase name"
-                className="w-48"
-                data-testid="build-list-add-phase-input"
-              />
-              <Button
-                type="button"
-                onClick={() => void handleAddPhase()}
-                disabled={!newPhaseName.trim() || isAddingPhase}
-                loading={isAddingPhase}
-                data-testid="build-list-add-phase-submit"
-              >
-                {isAddingPhase ? 'Adding...' : 'Add phase'}
-              </Button>
-            </div>
-            {phaseError && (
-              <div className="text-red-400 text-sm mb-2">{phaseError}</div>
-            )}
-            {phasesList.length > 0 ? (
-              <ul className="space-y-2">
-                {[...phasesList]
-                  .sort((a, b) => a.sort_order - b.sort_order)
-                  .map((phase) => (
-                    <li
-                      key={phase.id}
-                      data-testid={`build-list-phase-row-${phase.id}`}
-                      className="flex items-center gap-2 py-1 border-b border-gray-700 last:border-0"
-                    >
-                      {editingPhaseId === phase.id ? (
-                        <>
-                          <Input
-                            type="text"
-                            value={editingPhaseName}
-                            onChange={(e) =>
-                              setEditingPhaseName(e.target.value)
-                            }
-                            className="flex-1"
-                          />
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={handleCancelEditPhase}
-                          >
-                            Cancel
-                          </Button>
-                          <Button
-                            type="button"
-                            onClick={() => void handleSaveEditPhase()}
-                          >
-                            Save
-                          </Button>
-                        </>
-                      ) : (
-                        <>
-                          <span className="text-gray-200 flex-1">
-                            {phase.name}
-                          </span>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => handleStartEditPhase(phase)}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => setDeletingPhaseId(phase.id)}
-                            className="text-red-400 hover:text-red-300"
-                          >
-                            Delete
-                          </Button>
-                        </>
-                      )}
-                    </li>
-                  ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-gray-500">
-                No phases yet. Add one above to group parts by phase.
-              </p>
-            )}
-          </DialogContent>
+          )}
         </Dialog>
       )}
 
       <ConfirmDialog
         open={deletingPhaseId !== null}
         onOpenChange={handleDeletePhaseOpenChange}
-        onConfirm={() => void handleDeletePhase()}
+        onConfirm={handleDeletePhase}
         title="Confirm Deletion"
-        description={
-          <>
+        confirmLabel="Confirm Delete"
+        variant="destructive"
+      >
+        <div className="space-y-3">
+          <p>
             Are you sure you want to delete the phase{' '}
             <span className="font-semibold text-foreground">
               &quot;{deletingPhaseName}&quot;
             </span>
             ? This action cannot be undone.
-          </>
-        }
-        confirmLabel="Confirm Delete"
-        variant="destructive"
-        error={phaseError}
-        dataTestid="build-list-phase-delete-confirm"
-      />
+          </p>
+          {phaseError && <ErrorAlert message={phaseError} />}
+        </div>
+      </ConfirmDialog>
 
       {hasCarMismatchParts && (
         <div className="rounded-lg border border-warning/50 bg-warning/10 p-4">
@@ -702,24 +692,22 @@ const BuildListParts: React.FC<BuildListPartsProps> = ({
       <ConfirmDialog
         open={deletingPartId !== null}
         onOpenChange={handleDeletePartOpenChange}
-        onConfirm={() => void handleConfirmDelete()}
+        onConfirm={handleConfirmDelete}
         title="Confirm Deletion"
-        description={
-          <>
+        confirmLabel="Confirm Delete"
+        variant="destructive"
+      >
+        <div className="space-y-3">
+          <p>
             Are you sure you want to remove{' '}
             <span className="font-semibold text-foreground">
               &quot;{deletingPartName}&quot;
             </span>{' '}
             from this build list? This action cannot be undone.
-          </>
-        }
-        confirmLabel="Confirm Delete"
-        loadingLabel="Removing..."
-        variant="destructive"
-        loading={isDeleting}
-        error={deleteError}
-        dataTestid="build-list-part-delete-confirm"
-      />
+          </p>
+          {deleteError && <ErrorAlert message={deleteError} />}
+        </div>
+      </ConfirmDialog>
     </div>
   );
 };

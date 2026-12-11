@@ -8,19 +8,10 @@ import type { AdminUserUpdate, CursorPage, UserRead } from '../../types/Api';
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import { Button } from '../../components/ui/button';
+import { Button, ConfirmDialog, Dialog, Input, Spinner } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
-import { ConfirmDialog } from '../../components/ui/confirm-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog';
-import { Input } from '../../components/ui/input';
 import { LoadingOverlay } from '../../components/ui/loading-overlay';
 import CursorPager from '../../components/ui/cursor-pager';
-import Spinner from '../../components/ui/spinner';
 import { ADMIN_ITEMS_PER_PAGE } from '../../constants';
 
 /** Query params for one page of the admin users list. */
@@ -85,7 +76,6 @@ function UserManagement() {
   } = useApiRequest(updateUserRequestFn);
 
   const {
-    isLoading: isDeleting,
     error: deleteError,
     executeRequest: executeDelete,
     setError: setDeleteError,
@@ -221,11 +211,12 @@ function UserManagement() {
   const handleDeleteUser = async () => {
     if (!selectedUser) return;
     const result = await executeDelete(selectedUser.id);
-    if (result) {
-      setIsDeleteDialogOpen(false);
-      setSelectedUser(null);
-      void fetchUsers(usersParams);
+    if (!result) {
+      throw new Error('Failed to delete user');
     }
+    setIsDeleteDialogOpen(false);
+    setSelectedUser(null);
+    void fetchUsers(usersParams);
   };
 
   const openEditDialog = (user: UserRead) => {
@@ -323,7 +314,7 @@ function UserManagement() {
       {isLoadingUsers && !usersData ? (
         <Card>
           <div className="flex justify-center items-center py-16">
-            <Spinner />
+            <Spinner className="flex justify-center" />
           </div>
         </Card>
       ) : users && users.length > 0 ? (
@@ -498,211 +489,205 @@ function UserManagement() {
         onOpenChange={(next) => {
           if (!next) closeEditDialog();
         }}
+        title={`Edit User: ${selectedUser?.username ?? ''}`}
+        size="lg"
       >
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{`Edit User: ${selectedUser?.username ?? ''}`}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-1">
-              <label
-                htmlFor="edit-username"
-                className="block text-sm font-medium text-foreground"
-              >
-                Username
-              </label>
-              <Input
-                id="edit-username"
-                value={formData.username || ''}
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <label
+              htmlFor="edit-username"
+              className="block text-sm font-medium text-foreground"
+            >
+              Username
+            </label>
+            <Input
+              id="edit-username"
+              value={formData.username || ''}
+              onChange={(e) =>
+                setFormData({ ...formData, username: e.target.value || null })
+              }
+              placeholder="Username"
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <label
+              htmlFor="edit-email"
+              className="block text-sm font-medium text-foreground"
+            >
+              Email
+            </label>
+            <Input
+              id="edit-email"
+              type="email"
+              value={formData.email || ''}
+              onChange={(e) => {
+                const email = e.target.value || null;
+                const unchanged =
+                  (email ?? '').toLowerCase() ===
+                  (selectedUser?.email ?? '').toLowerCase();
+                setFormData({
+                  ...formData,
+                  email,
+                  email_verified: unchanged
+                    ? (selectedUser?.email_verified ?? false)
+                    : false,
+                });
+              }}
+              placeholder="Email address"
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <label
+              htmlFor="edit-image-url"
+              className="block text-sm font-medium text-foreground"
+            >
+              Image URL
+            </label>
+            <Input
+              id="edit-image-url"
+              value={formData.image_urls?.[0] || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  image_urls: e.target.value ? [e.target.value] : null,
+                })
+              }
+              placeholder="https://example.com/image.jpg"
+            />
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                id="edit-disabled"
+                checked={formData.disabled ?? false}
                 onChange={(e) =>
-                  setFormData({ ...formData, username: e.target.value || null })
+                  setFormData({ ...formData, disabled: e.target.checked })
                 }
-                placeholder="Username"
-                required
+                className="rounded"
               />
-            </div>
-            <div className="space-y-1">
-              <label
-                htmlFor="edit-email"
-                className="block text-sm font-medium text-foreground"
-              >
-                Email
+              <label htmlFor="edit-disabled" className="text-foreground">
+                Disabled
               </label>
-              <Input
-                id="edit-email"
-                type="email"
-                value={formData.email || ''}
-                onChange={(e) => {
-                  const email = e.target.value || null;
-                  const unchanged =
-                    (email ?? '').toLowerCase() ===
-                    (selectedUser?.email ?? '').toLowerCase();
-                  setFormData({
-                    ...formData,
-                    email,
-                    email_verified: unchanged
-                      ? (selectedUser?.email_verified ?? false)
-                      : false,
-                  });
-                }}
-                placeholder="Email address"
-                required
-              />
             </div>
-            <div className="space-y-1">
-              <label
-                htmlFor="edit-image-url"
-                className="block text-sm font-medium text-foreground"
-              >
-                Image URL
-              </label>
-              <Input
-                id="edit-image-url"
-                value={formData.image_urls?.[0] || ''}
+            <div className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                id="edit-email-verified"
+                checked={formData.email_verified ?? false}
                 onChange={(e) =>
                   setFormData({
                     ...formData,
-                    image_urls: e.target.value ? [e.target.value] : null,
+                    email_verified: e.target.checked,
                   })
                 }
-                placeholder="https://example.com/image.jpg"
+                className="rounded"
               />
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
-                  id="edit-disabled"
-                  checked={formData.disabled ?? false}
-                  onChange={(e) =>
-                    setFormData({ ...formData, disabled: e.target.checked })
-                  }
-                  className="rounded"
-                />
-                <label htmlFor="edit-disabled" className="text-foreground">
-                  Disabled
-                </label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
-                  id="edit-email-verified"
-                  checked={formData.email_verified ?? false}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      email_verified: e.target.checked,
-                    })
-                  }
-                  className="rounded"
-                />
-                <label
-                  htmlFor="edit-email-verified"
-                  className="text-foreground"
-                >
-                  Email Verified
-                </label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
-                  id="edit-is-admin"
-                  checked={formData.is_admin ?? false}
-                  onChange={(e) =>
-                    setFormData({ ...formData, is_admin: e.target.checked })
-                  }
-                  className="rounded"
-                  disabled={
-                    selectedUser?.id === currentUser.id &&
-                    formData.is_admin === true
-                  }
-                />
-                <label htmlFor="edit-is-admin" className="text-foreground">
-                  Admin
-                </label>
-                {selectedUser?.id === currentUser.id && (
-                  <span className="text-xs text-muted-foreground">
-                    (Cannot remove your own admin status)
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="border-t border-border pt-4 space-y-2">
-              <label className="block text-sm text-foreground">
-                Subscription tier
+              <label htmlFor="edit-email-verified" className="text-foreground">
+                Email Verified
               </label>
-              <select
-                id="edit-subscription-tier"
-                value={formData.subscription_tier ?? 'free'}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    subscription_tier: e.target.value,
-                  })
-                }
-                className="w-full rounded border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
-              >
-                <option value="free">Free</option>
-                <option value="premium">Premium</option>
-              </select>
-              <label className="block text-sm text-foreground mt-2">
-                Subscription status
-              </label>
-              <select
-                id="edit-subscription-status"
-                value={formData.subscription_status ?? 'active'}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    subscription_status: e.target.value,
-                  })
-                }
-                className="w-full rounded border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
-              >
-                <option value="active">Active</option>
-                <option value="cancelled">Cancelled</option>
-                <option value="expired">Expired</option>
-              </select>
-              <div className="space-y-1">
-                <label
-                  htmlFor="edit-subscription-expires"
-                  className="block text-sm font-medium text-foreground"
-                >
-                  Subscription expires at (leave empty for no expiry)
-                </label>
-                <Input
-                  id="edit-subscription-expires"
-                  type="date"
-                  value={
-                    formData.subscription_expires_at
-                      ? formData.subscription_expires_at.slice(0, 10)
-                      : ''
-                  }
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      subscription_expires_at: e.target.value
-                        ? e.target.value
-                        : null,
-                    })
-                  }
-                />
-              </div>
             </div>
-            {updateError && <ErrorAlert message={updateError} />}
-            <div className="flex justify-end space-x-2">
-              <Button variant="secondary" onClick={closeEditDialog}>
-                Cancel
-              </Button>
-              <Button
-                onClick={() => void handleUpdateUser()}
-                disabled={isUpdating || !formData.username || !formData.email}
-              >
-                {isUpdating ? 'Updating...' : 'Update User'}
-              </Button>
+            <div className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                id="edit-is-admin"
+                checked={formData.is_admin ?? false}
+                onChange={(e) =>
+                  setFormData({ ...formData, is_admin: e.target.checked })
+                }
+                className="rounded"
+                disabled={
+                  selectedUser?.id === currentUser.id &&
+                  formData.is_admin === true
+                }
+              />
+              <label htmlFor="edit-is-admin" className="text-foreground">
+                Admin
+              </label>
+              {selectedUser?.id === currentUser.id && (
+                <span className="text-xs text-muted-foreground">
+                  (Cannot remove your own admin status)
+                </span>
+              )}
             </div>
           </div>
-        </DialogContent>
+          <div className="border-t border-border pt-4 space-y-2">
+            <label className="block text-sm text-foreground">
+              Subscription tier
+            </label>
+            <select
+              id="edit-subscription-tier"
+              value={formData.subscription_tier ?? 'free'}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  subscription_tier: e.target.value,
+                })
+              }
+              className="w-full rounded border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
+            >
+              <option value="free">Free</option>
+              <option value="premium">Premium</option>
+            </select>
+            <label className="block text-sm text-foreground mt-2">
+              Subscription status
+            </label>
+            <select
+              id="edit-subscription-status"
+              value={formData.subscription_status ?? 'active'}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  subscription_status: e.target.value,
+                })
+              }
+              className="w-full rounded border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
+            >
+              <option value="active">Active</option>
+              <option value="cancelled">Cancelled</option>
+              <option value="expired">Expired</option>
+            </select>
+            <div className="space-y-1">
+              <label
+                htmlFor="edit-subscription-expires"
+                className="block text-sm font-medium text-foreground"
+              >
+                Subscription expires at (leave empty for no expiry)
+              </label>
+              <Input
+                id="edit-subscription-expires"
+                type="date"
+                value={
+                  formData.subscription_expires_at
+                    ? formData.subscription_expires_at.slice(0, 10)
+                    : ''
+                }
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    subscription_expires_at: e.target.value
+                      ? e.target.value
+                      : null,
+                  })
+                }
+              />
+            </div>
+          </div>
+          {updateError && <ErrorAlert message={updateError} />}
+          <div className="flex justify-end space-x-2">
+            <Button variant="secondary" onClick={closeEditDialog}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => void handleUpdateUser()}
+              disabled={isUpdating || !formData.username || !formData.email}
+            >
+              {isUpdating ? 'Updating...' : 'Update User'}
+            </Button>
+          </div>
+        </div>
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
@@ -711,24 +696,25 @@ function UserManagement() {
         onOpenChange={(next) => {
           if (!next) closeDeleteDialog();
         }}
-        onConfirm={() => void handleDeleteUser()}
+        onConfirm={handleDeleteUser}
         title="Confirm Deletion"
-        description={
-          <>
+        confirmLabel="Confirm Delete"
+        cancelLabel="Cancel"
+        variant="destructive"
+      >
+        <div className="space-y-3">
+          <p>
             Are you sure you want to delete the user{' '}
             <span className="font-semibold text-foreground">
               "{selectedUser?.username || 'user'}"
             </span>
             ? This action cannot be undone.
-          </>
-        }
-        confirmLabel="Confirm Delete"
-        loadingLabel="Deleting..."
-        cancelLabel="Cancel"
-        variant="destructive"
-        loading={isDeleting}
-        error={deleteError ? `Failed to delete user: ${deleteError}` : null}
-      />
+          </p>
+          {deleteError && (
+            <ErrorAlert message={`Failed to delete user: ${deleteError}`} />
+          )}
+        </div>
+      </ConfirmDialog>
     </div>
   );
 }

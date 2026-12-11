@@ -11,17 +11,9 @@ import ImageUpload from '../../components/forms/ImageUpload';
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import { Button } from '../../components/ui/button';
+import { Button, ConfirmDialog, Dialog, Spinner } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
-import { ConfirmDialog } from '../../components/ui/confirm-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog';
 import Pagination from '../../components/ui/pagination';
-import Spinner from '../../components/ui/spinner';
 import { Textarea } from '../../components/ui/textarea';
 import { BUILD_LOG_POSTS_PER_PAGE } from '../../constants';
 
@@ -137,6 +129,7 @@ function ViewBuildLog() {
       }
     } catch (error) {
       console.error('Failed to delete post:', error);
+      throw error;
     }
   };
 
@@ -212,7 +205,7 @@ function ViewBuildLog() {
     return (
       <>
         <PageHeader title="Build Log" />
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </>
     );
   }
@@ -493,27 +486,25 @@ function ViewBuildLog() {
             setIsCreateDialogOpen(open);
             if (!open) setNewPostContent('');
           }}
+          title="New Post"
+          size="xl"
         >
-          <DialogContent className="sm:max-w-4xl">
-            <DialogHeader>
-              <DialogTitle>New Post</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div>
-                <label
-                  htmlFor="post-content"
-                  className="block text-sm font-medium text-foreground mb-2"
-                >
-                  Post Content (Markdown supported)
-                </label>
-                <Textarea
-                  id="post-content"
-                  ref={createTextareaRef}
-                  value={newPostContent}
-                  onChange={(e) => setNewPostContent(e.target.value)}
-                  className="font-mono"
-                  rows={12}
-                  placeholder="Share your build progress, ask questions, or provide updates...
+          <div className="space-y-4">
+            <div>
+              <label
+                htmlFor="post-content"
+                className="block text-sm font-medium text-foreground mb-2"
+              >
+                Post Content (Markdown supported)
+              </label>
+              <Textarea
+                id="post-content"
+                ref={createTextareaRef}
+                value={newPostContent}
+                onChange={(e) => setNewPostContent(e.target.value)}
+                className="font-mono"
+                rows={12}
+                placeholder="Share your build progress, ask questions, or provide updates...
 
 Markdown examples:
 **bold text**
@@ -523,49 +514,48 @@ Markdown examples:
 [Link text](https://example.com)
 ![Image](image-url)
 `code`"
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Markdown formatting is supported. Use **bold**, *italic*, #
-                  headings, - lists, and more.
-                </p>
-              </div>
-              <div>
-                <ImageUpload
-                  entityType="build_log_post"
-                  entityId={buildListId ?? ''}
-                  onImageUploaded={handleImageUploaded}
-                  label="Upload Image"
-                  maxSizeMB={10}
-                  showPreview={false}
-                  className="mb-2"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Upload an image and it will be inserted into your post as
-                  markdown.
-                </p>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    setIsCreateDialogOpen(false);
-                    setNewPostContent('');
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => void handleCreatePost()}
-                  disabled={!newPostContent.trim()}
-                  className="bg-info hover:bg-info/90 text-white"
-                >
-                  Post
-                </Button>
-              </div>
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Markdown formatting is supported. Use **bold**, *italic*, #
+                headings, - lists, and more.
+              </p>
             </div>
-          </DialogContent>
+            <div>
+              <ImageUpload
+                entityType="build_log_post"
+                entityId={buildListId ?? ''}
+                onImageUploaded={handleImageUploaded}
+                label="Upload Image"
+                maxSizeMB={10}
+                showPreview={false}
+                className="mb-2"
+              />
+              <p className="text-xs text-muted-foreground">
+                Upload an image and it will be inserted into your post as
+                markdown.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setIsCreateDialogOpen(false);
+                  setNewPostContent('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void handleCreatePost()}
+                disabled={!newPostContent.trim()}
+                className="bg-info hover:bg-info/90 text-white"
+              >
+                Post
+              </Button>
+            </div>
+          </div>
         </Dialog>
       )}
 
@@ -580,70 +570,67 @@ Markdown examples:
               setEditContent('');
             }
           }}
+          title="Edit Post"
+          size="xl"
         >
-          <DialogContent className="sm:max-w-4xl">
-            <DialogHeader>
-              <DialogTitle>Edit Post</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div>
-                <label
-                  htmlFor="edit-content"
-                  className="block text-sm font-medium text-foreground mb-2"
-                >
-                  Post Content (Markdown supported)
-                </label>
-                <Textarea
-                  id="edit-content"
-                  ref={editTextareaRef}
-                  value={editContent}
-                  onChange={(e) => setEditContent(e.target.value)}
-                  className="font-mono"
-                  rows={12}
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Markdown formatting is supported. Use **bold**, *italic*, #
-                  headings, - lists, and more.
-                </p>
-              </div>
-              <div>
-                <ImageUpload
-                  entityType="build_log_post"
-                  entityId={buildListId ?? ''}
-                  onImageUploaded={handleEditImageUploaded}
-                  label="Upload Image"
-                  maxSizeMB={10}
-                  showPreview={false}
-                  className="mb-2"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Upload an image and it will be inserted into your post as
-                  markdown.
-                </p>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    setIsEditDialogOpen(false);
-                    setPostToEdit(null);
-                    setEditContent('');
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => void handleEditPost()}
-                  disabled={!editContent.trim()}
-                  className="bg-info hover:bg-info/90 text-white"
-                >
-                  Save
-                </Button>
-              </div>
+          <div className="space-y-4">
+            <div>
+              <label
+                htmlFor="edit-content"
+                className="block text-sm font-medium text-foreground mb-2"
+              >
+                Post Content (Markdown supported)
+              </label>
+              <Textarea
+                id="edit-content"
+                ref={editTextareaRef}
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                className="font-mono"
+                rows={12}
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Markdown formatting is supported. Use **bold**, *italic*, #
+                headings, - lists, and more.
+              </p>
             </div>
-          </DialogContent>
+            <div>
+              <ImageUpload
+                entityType="build_log_post"
+                entityId={buildListId ?? ''}
+                onImageUploaded={handleEditImageUploaded}
+                label="Upload Image"
+                maxSizeMB={10}
+                showPreview={false}
+                className="mb-2"
+              />
+              <p className="text-xs text-muted-foreground">
+                Upload an image and it will be inserted into your post as
+                markdown.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setIsEditDialogOpen(false);
+                  setPostToEdit(null);
+                  setEditContent('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void handleEditPost()}
+                disabled={!editContent.trim()}
+                className="bg-info hover:bg-info/90 text-white"
+              >
+                Save
+              </Button>
+            </div>
+          </div>
         </Dialog>
       )}
 
@@ -655,18 +642,16 @@ Markdown examples:
             setIsDeleteConfirmOpen(open);
             if (!open) setPostToDelete(null);
           }}
-          onConfirm={() => void handleDeletePost()}
+          onConfirm={handleDeletePost}
           title="Confirm Deletion"
-          description={
-            <>
-              Are you sure you want to delete this post? This action cannot be
-              undone.
-            </>
-          }
           confirmLabel="Confirm Delete"
-          loadingLabel="Deleting..."
           variant="destructive"
-        />
+        >
+          <p>
+            Are you sure you want to delete this post? This action cannot be
+            undone.
+          </p>
+        </ConfirmDialog>
       )}
     </div>
   );

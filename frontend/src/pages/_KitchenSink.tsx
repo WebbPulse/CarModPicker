@@ -8,7 +8,22 @@ import {
   ErrorAlert,
   SuccessAlert,
 } from '../components/ui/alert';
-import { Button } from '../components/ui/button';
+import {
+  Button,
+  type ButtonProps,
+  Dialog,
+  Input,
+  Menu,
+  MenuItem,
+  MenuLabel,
+  MenuSeparator,
+  Select,
+  Spinner,
+  type SpinnerProps,
+  Tabs,
+  ToastProvider,
+  useToast,
+} from '@webbpulse/ui';
 import {
   Card,
   CardContent,
@@ -18,35 +33,7 @@ import {
   CardTitle,
 } from '../components/ui/card';
 import { Combobox, type ComboboxOption } from '../components/ui/combobox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from '../components/ui/dropdown-menu';
-import { Input } from '../components/ui/input';
 import Pagination from '../components/ui/pagination';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../components/ui/select';
 import {
   Sheet,
   SheetContent,
@@ -54,15 +41,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from '../components/ui/sheet';
-import Spinner, { type SpinnerSize } from '../components/ui/spinner';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '../components/ui/tabs';
-import { toast } from 'sonner';
-import { Toaster } from '../components/ui/toast';
 
 const COMBOBOX_OPTIONS: ComboboxOption[] = [
   { value: 'r34', label: 'Nissan Skyline R34' },
@@ -74,37 +52,65 @@ const COMBOBOX_OPTIONS: ComboboxOption[] = [
 
 const NO_RESULTS_OPTIONS: ComboboxOption[] = [];
 
-const BUTTON_VARIANTS = [
-  'default',
+const BUTTON_VARIANTS: NonNullable<ButtonProps['variant']>[] = [
+  'primary',
   'secondary',
   'destructive',
   'outline',
   'ghost',
   'link',
-] as const;
+];
 
-const BUTTON_SIZES = ['sm', 'default', 'lg', 'icon'] as const;
+const BUTTON_SIZES: NonNullable<ButtonProps['size']>[] = [
+  'sm',
+  'md',
+  'lg',
+  'icon',
+];
+
+const CHASSIS_OPTIONS = [
+  { value: 'r34', label: 'Nissan Skyline R34' },
+  { value: 'rx7', label: 'Mazda RX-7' },
+  { value: 'evo', label: 'Mitsubishi Evo' },
+  { value: 'sti', label: 'Subaru STI' },
+];
 
 const SECTION_CLASS =
   'space-y-4 rounded-lg border border-border bg-card p-6 text-card-foreground';
 
-const SPINNER_SIZES: SpinnerSize[] = ['xs', 'sm', 'base', 'md', 'lg', 'xl'];
+const SPINNER_SIZES: NonNullable<SpinnerProps['size']>[] = ['sm', 'md', 'lg'];
 
 /**
  * Internal gallery rendering every shared UI component in one place, as a
  * visual reference while building.
  *
- * @returns The component gallery page.
+ * @returns The component gallery page wrapped in a toast provider.
  */
 export default function KitchenSink() {
+  return (
+    <ToastProvider>
+      <KitchenSinkContent />
+    </ToastProvider>
+  );
+}
+
+/**
+ * The gallery body, rendered inside {@link ToastProvider} so it can fire
+ * toasts.
+ *
+ * @returns The component gallery sections.
+ */
+function KitchenSinkContent() {
+  const toast = useToast();
   const [comboboxValue, setComboboxValue] = React.useState<string>('rx7');
   const [emptyComboboxValue, setEmptyComboboxValue] =
     React.useState<string>('');
   const [paginationPage, setPaginationPage] = React.useState<number>(7);
 
   React.useEffect(() => {
-    toast('Sample toast', { id: 'kitchen-sink-static' });
-  }, []);
+    const id = toast.show('Sample toast', { duration: Infinity });
+    return () => toast.dismiss(id);
+  }, [toast]);
 
   return (
     <main className="bg-background text-foreground min-h-screen p-8 space-y-12">
@@ -202,32 +208,29 @@ export default function KitchenSink() {
         <h2 className="text-xl font-semibold tracking-tight">Select</h2>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
-            <span className="text-sm font-medium">Closed (default)</span>
-            <Select>
-              <SelectTrigger>
-                <SelectValue placeholder="Pick a chassis" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="r34">Nissan Skyline R34</SelectItem>
-                <SelectItem value="rx7">Mazda RX-7</SelectItem>
-                <SelectItem value="evo">Mitsubishi Evo</SelectItem>
-                <SelectItem value="sti">Subaru STI</SelectItem>
-              </SelectContent>
-            </Select>
+            <span className="text-sm font-medium">Empty</span>
+            <Select
+              aria-label="Chassis"
+              placeholder="Pick a chassis"
+              options={CHASSIS_OPTIONS}
+            />
           </div>
           <div className="space-y-2">
-            <span className="text-sm font-medium">Open</span>
-            <Select defaultOpen>
-              <SelectTrigger>
-                <SelectValue placeholder="Pick a chassis" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="r34">Nissan Skyline R34</SelectItem>
-                <SelectItem value="rx7">Mazda RX-7</SelectItem>
-                <SelectItem value="evo">Mitsubishi Evo</SelectItem>
-                <SelectItem value="sti">Subaru STI</SelectItem>
-              </SelectContent>
-            </Select>
+            <span className="text-sm font-medium">With value</span>
+            <Select
+              aria-label="Chassis with value"
+              defaultValue="rx7"
+              options={CHASSIS_OPTIONS}
+            />
+          </div>
+          <div className="space-y-2">
+            <span className="text-sm font-medium">Disabled</span>
+            <Select
+              aria-label="Disabled chassis"
+              placeholder="Pick a chassis"
+              disabled
+              options={CHASSIS_OPTIONS}
+            />
           </div>
         </div>
       </section>
@@ -263,90 +266,77 @@ export default function KitchenSink() {
 
       <section data-testid="section-tabs" className={SECTION_CLASS}>
         <h2 className="text-xl font-semibold tracking-tight">Tabs</h2>
-        <Tabs defaultValue="overview" className="w-full">
-          <TabsList>
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="parts">Parts</TabsTrigger>
-            <TabsTrigger value="locked" disabled>
-              Locked
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="overview">
-            <p className="text-sm text-muted-foreground">
-              Overview tab content — high-level summary lives here.
-            </p>
-          </TabsContent>
-          <TabsContent value="parts">
-            <p className="text-sm text-muted-foreground">
-              Parts tab content — list of parts goes here.
-            </p>
-          </TabsContent>
-          <TabsContent value="locked">
-            <p className="text-sm text-muted-foreground">
-              Locked content (this trigger is disabled).
-            </p>
-          </TabsContent>
-        </Tabs>
+        <Tabs
+          label="Build sections"
+          defaultValue="overview"
+          className="w-full"
+          tabs={[
+            {
+              value: 'overview',
+              label: 'Overview',
+              content: (
+                <p className="text-sm text-muted-foreground">
+                  Overview tab content — high-level summary lives here.
+                </p>
+              ),
+            },
+            {
+              value: 'parts',
+              label: 'Parts',
+              count: 12,
+              content: (
+                <p className="text-sm text-muted-foreground">
+                  Parts tab content — list of parts goes here.
+                </p>
+              ),
+            },
+            {
+              value: 'locked',
+              label: 'Locked',
+              disabled: true,
+              content: (
+                <p className="text-sm text-muted-foreground">
+                  Locked content (this trigger is disabled).
+                </p>
+              ),
+            },
+          ]}
+        />
       </section>
 
       <section data-testid="section-dialog" className={SECTION_CLASS}>
         <h2 className="text-xl font-semibold tracking-tight">Dialog</h2>
-        <p className="text-sm text-muted-foreground">
-          The dialog below is rendered with <code>defaultOpen</code> so the
-          screenshot captures the open state.
-        </p>
-        <Dialog defaultOpen modal={false}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Confirm build delete</DialogTitle>
-              <DialogDescription>
-                This action cannot be undone. The build list and all its parts
-                will be permanently removed.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="outline">Cancel</Button>
-              <Button variant="destructive">Delete</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <div className="flex">
+          <Dialog
+            trigger={<Button variant="outline">Open dialog</Button>}
+            title="Confirm build delete"
+            description="This action cannot be undone. The build list and all its parts will be permanently removed."
+            footer={
+              <>
+                <Button variant="outline">Cancel</Button>
+                <Button variant="destructive">Delete</Button>
+              </>
+            }
+          />
+        </div>
       </section>
 
       <section data-testid="section-dropdown-menu" className={SECTION_CLASS}>
-        <h2 className="text-xl font-semibold tracking-tight">Dropdown Menu</h2>
-        <p className="text-sm text-muted-foreground">
-          Dropdown rendered with <code>defaultOpen</code>; items, checkbox,
-          separator, and sub-menu visible.
-        </p>
+        <h2 className="text-xl font-semibold tracking-tight">Menu</h2>
         <div className="flex">
-          <DropdownMenu defaultOpen modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline">Open menu</Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuLabel>My Account</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem>Profile</DropdownMenuItem>
-              <DropdownMenuItem>Billing</DropdownMenuItem>
-              <DropdownMenuCheckboxItem checked>
-                Email notifications
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem checked={false}>
-                SMS notifications
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>More tools</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuItem>Export data</DropdownMenuItem>
-                  <DropdownMenuItem>Import data</DropdownMenuItem>
-                  <DropdownMenuItem>API tokens</DropdownMenuItem>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem>Log out</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Menu
+            label="Account"
+            align="start"
+            trigger={<Button variant="outline">Open menu</Button>}
+          >
+            <MenuLabel>My Account</MenuLabel>
+            <MenuSeparator />
+            <MenuItem>Profile</MenuItem>
+            <MenuItem>Billing</MenuItem>
+            <MenuItem disabled>API tokens</MenuItem>
+            <MenuSeparator />
+            <MenuItem destructive>Log out</MenuItem>
+          </Menu>
         </div>
       </section>
 
@@ -381,29 +371,30 @@ export default function KitchenSink() {
       <section data-testid="section-toast" className={SECTION_CLASS}>
         <h2 className="text-xl font-semibold tracking-tight">Toast</h2>
         <p className="text-sm text-muted-foreground">
-          A static toast is auto-fired on mount via <code>useEffect</code> with
-          a stable id; the button below fires another for interactive testing.
+          A persistent toast is fired on mount via <code>useEffect</code>; the
+          buttons below fire more for interactive testing.
         </p>
         <div className="flex flex-wrap gap-3">
           <Button
-            onClick={() =>
-              toast('Build saved', { description: 'Your build is now public.' })
-            }
+            onClick={() => {
+              toast.show('Build saved', {
+                description: 'Your build is now public.',
+              });
+            }}
           >
             Fire success toast
           </Button>
           <Button
             variant="destructive"
-            onClick={() =>
+            onClick={() => {
               toast.error('Save failed', {
                 description: 'Could not reach the server.',
-              })
-            }
+              });
+            }}
           >
             Fire error toast
           </Button>
         </div>
-        <Toaster />
       </section>
 
       <section data-testid="section-card" className={SECTION_CLASS}>
@@ -475,9 +466,9 @@ export default function KitchenSink() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-6 pt-2">
-          <Spinner size="md" text="Loading parts…" />
+          <Spinner size="md" label="Loading parts…" showLabel />
           <div className="flex items-center gap-2 text-sm">
-            <Spinner size="sm" inline /> inline next to text
+            <Spinner size="sm" /> inline next to text
           </div>
         </div>
       </section>

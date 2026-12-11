@@ -1,9 +1,8 @@
 import type React from 'react';
 import { useState } from 'react';
 import VehicleFilterSection from '../filters/VehicleFilterSection';
-import { Button } from '../ui/button';
+import { Button, Input } from '@webbpulse/ui';
 import { Card } from '../ui/card';
-import { Input } from '../ui/input';
 import type {
   PartManufacturerResponse,
   CarGenerationRead,

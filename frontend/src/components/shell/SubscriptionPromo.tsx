@@ -6,7 +6,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCookieConsent } from '../../hooks/useCookieConsent';
 import { useIsPremium } from '../../hooks/useIsPremium';
 import { dismissForToday, isDismissedToday } from '../../utils/dailyDismiss';
-import { Button } from '../ui/button';
+import { Button } from '@webbpulse/ui';
 
 const DISMISS_KEY = 'subscription_promo_last_dismissed';
 

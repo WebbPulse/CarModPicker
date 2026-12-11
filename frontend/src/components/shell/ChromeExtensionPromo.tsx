@@ -7,7 +7,7 @@ import {
 } from '../../constants';
 import { useCookieConsent } from '../../hooks/useCookieConsent';
 import { dismissForToday, isDismissedToday } from '../../utils/dailyDismiss';
-import { Button } from '../ui/button';
+import { Button } from '@webbpulse/ui';
 
 const DISMISS_KEY = 'chrome_extension_promo_last_dismissed';
 const DETECTION_TIMEOUT_MS = 2000;

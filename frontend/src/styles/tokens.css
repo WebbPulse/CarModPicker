@@ -69,6 +69,43 @@
   --z-toast: 1100;
 }
 
+:root {
+  --wp-color-background: hsl(var(--background));
+  --wp-color-foreground: hsl(var(--foreground));
+  --wp-color-surface: hsl(var(--popover));
+  --wp-color-muted: hsl(var(--muted));
+  --wp-color-muted-foreground: hsl(var(--muted-foreground));
+  --wp-color-border: hsl(var(--border));
+  --wp-color-input: hsl(var(--input));
+  --wp-color-ring: hsl(var(--ring));
+  --wp-color-primary: hsl(var(--primary));
+  --wp-color-primary-foreground: hsl(var(--primary-foreground));
+  --wp-color-primary-hover: hsl(var(--primary-hover));
+  --wp-color-primary-soft: hsl(var(--primary) / 0.15);
+  --wp-color-secondary: hsl(var(--secondary));
+  --wp-color-secondary-foreground: hsl(var(--secondary-foreground));
+  --wp-color-secondary-hover: hsl(var(--secondary-hover));
+  --wp-color-accent: hsl(var(--accent));
+  --wp-color-accent-foreground: hsl(var(--accent-foreground));
+  --wp-color-destructive: hsl(var(--destructive));
+  --wp-color-destructive-foreground: hsl(var(--destructive-foreground));
+  --wp-color-destructive-hover: hsl(var(--destructive-hover));
+  --wp-color-destructive-soft: hsl(var(--destructive) / 0.15);
+  --wp-color-success: hsl(var(--success));
+  --wp-color-success-soft: hsl(var(--success) / 0.15);
+  --wp-color-warning: hsl(var(--warning));
+  --wp-color-warning-soft: hsl(var(--warning) / 0.15);
+  --wp-color-info: hsl(var(--info));
+  --wp-color-info-soft: hsl(var(--info) / 0.15);
+  --wp-color-overlay: hsl(var(--background) / 0.8);
+  --wp-shadow-overlay: var(--shadow-lg);
+  --wp-radius-sm: var(--radius-sm);
+  --wp-radius-md: var(--radius-md);
+  --wp-radius-lg: var(--radius-lg);
+  --wp-font-sans:
+    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
 /* Tailwind v4 @theme bridge: exposes the tokens above as utilities such as
    `bg-background`, `text-foreground`, `border-border`, `ring-ring`,
    `rounded-sm/md/lg/xl`, `shadow-sm/md/lg/xl`, `font-sans`, `font-mono`.

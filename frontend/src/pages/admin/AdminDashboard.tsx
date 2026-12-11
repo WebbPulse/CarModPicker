@@ -5,7 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import { Button } from '../../components/ui/button';
+import { Button } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
 
 /**

@@ -14,9 +14,7 @@ import { changePassword } from '../../api/identityAuth';
 import IdentityTotpSettings from './IdentityTotpSettings';
 import { usersApi } from '../../api/users';
 import { ConfirmationAlert, ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Input } from '../ui/input';
+import { Button, Dialog, Input } from '@webbpulse/ui';
 import IdentityConnectedAccounts from './IdentityConnectedAccounts';
 import IdentityEmailChange from './IdentityEmailChange';
 import IdentityPasskeySettings from './IdentityPasskeySettings';
@@ -243,336 +241,322 @@ function SecuritySettingsDialog({
       onOpenChange={(open) => {
         if (!open) handleClose();
       }}
+      title="Manage Security Settings"
+      size="lg"
     >
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Manage Security Settings</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-6">
-          <div className="flex border-b border-gray-700">
+      <div className="space-y-6">
+        <div className="flex border-b border-gray-700">
+          <button
+            type="button"
+            onClick={() => setActiveTab('password')}
+            className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
+              activeTab === 'password'
+                ? 'text-primary border-b-2 border-primary'
+                : 'text-gray-400 hover:text-gray-300'
+            }`}
+          >
+            <div className="flex items-center justify-center space-x-2">
+              <FaLock />
+              <span>Change Password</span>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('email')}
+            className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
+              activeTab === 'email'
+                ? 'text-primary border-b-2 border-primary'
+                : 'text-gray-400 hover:text-gray-300'
+            }`}
+          >
+            <div className="flex items-center justify-center space-x-2">
+              <FaEnvelope />
+              <span>Email</span>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('2fa')}
+            className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
+              activeTab === '2fa'
+                ? 'text-primary border-b-2 border-primary'
+                : 'text-gray-400 hover:text-gray-300'
+            }`}
+          >
+            <div className="flex items-center justify-center space-x-2">
+              <FaShieldAlt />
+              <span>Two-Factor Authentication</span>
+            </div>
+          </button>
+          {available.passkeys && (
             <button
               type="button"
-              onClick={() => setActiveTab('password')}
+              onClick={() => setActiveTab('passkeys')}
               className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
-                activeTab === 'password'
+                activeTab === 'passkeys'
                   ? 'text-primary border-b-2 border-primary'
                   : 'text-gray-400 hover:text-gray-300'
               }`}
             >
               <div className="flex items-center justify-center space-x-2">
-                <FaLock />
-                <span>Change Password</span>
+                <FaKey />
+                <span>Passkeys</span>
               </div>
             </button>
+          )}
+          {available.googleOauth && (
             <button
               type="button"
-              onClick={() => setActiveTab('email')}
+              onClick={() => setActiveTab('connected')}
               className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
-                activeTab === 'email'
+                activeTab === 'connected'
                   ? 'text-primary border-b-2 border-primary'
                   : 'text-gray-400 hover:text-gray-300'
               }`}
             >
               <div className="flex items-center justify-center space-x-2">
-                <FaEnvelope />
-                <span>Email</span>
+                <FaLink />
+                <span>Connected</span>
               </div>
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('2fa')}
-              className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
-                activeTab === '2fa'
-                  ? 'text-primary border-b-2 border-primary'
-                  : 'text-gray-400 hover:text-gray-300'
-              }`}
-            >
-              <div className="flex items-center justify-center space-x-2">
-                <FaShieldAlt />
-                <span>Two-Factor Authentication</span>
-              </div>
-            </button>
-            {available.passkeys && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('passkeys')}
-                className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
-                  activeTab === 'passkeys'
-                    ? 'text-primary border-b-2 border-primary'
-                    : 'text-gray-400 hover:text-gray-300'
-                }`}
-              >
-                <div className="flex items-center justify-center space-x-2">
-                  <FaKey />
-                  <span>Passkeys</span>
-                </div>
-              </button>
-            )}
-            {available.googleOauth && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('connected')}
-                className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
-                  activeTab === 'connected'
-                    ? 'text-primary border-b-2 border-primary'
-                    : 'text-gray-400 hover:text-gray-300'
-                }`}
-              >
-                <div className="flex items-center justify-center space-x-2">
-                  <FaLink />
-                  <span>Connected</span>
-                </div>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setActiveTab('sessions')}
-              className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
-                activeTab === 'sessions'
-                  ? 'text-primary border-b-2 border-primary'
-                  : 'text-gray-400 hover:text-gray-300'
-              }`}
-            >
-              <div className="flex items-center justify-center space-x-2">
-                <FaDesktop />
-                <span>Sessions</span>
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('session')}
-              className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
-                activeTab === 'session'
-                  ? 'text-primary border-b-2 border-primary'
-                  : 'text-gray-400 hover:text-gray-300'
-              }`}
-            >
-              <div className="flex items-center justify-center space-x-2">
-                <FaClock />
-                <span>Session Length</span>
-              </div>
-            </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setActiveTab('sessions')}
+            className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
+              activeTab === 'sessions'
+                ? 'text-primary border-b-2 border-primary'
+                : 'text-gray-400 hover:text-gray-300'
+            }`}
+          >
+            <div className="flex items-center justify-center space-x-2">
+              <FaDesktop />
+              <span>Sessions</span>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('session')}
+            className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
+              activeTab === 'session'
+                ? 'text-primary border-b-2 border-primary'
+                : 'text-gray-400 hover:text-gray-300'
+            }`}
+          >
+            <div className="flex items-center justify-center space-x-2">
+              <FaClock />
+              <span>Session Length</span>
+            </div>
+          </button>
+        </div>
 
-          {activeTab === 'password' && (
-            <form
-              onSubmit={(e) => void handlePasswordChange(e)}
-              className="space-y-6"
-            >
-              {passwordSuccess && (
-                <ConfirmationAlert message={passwordSuccess} />
-              )}
-              {passwordError && <ErrorAlert message={passwordError} />}
+        {activeTab === 'password' && (
+          <form
+            onSubmit={(e) => void handlePasswordChange(e)}
+            className="space-y-6"
+          >
+            {passwordSuccess && <ConfirmationAlert message={passwordSuccess} />}
+            {passwordError && <ErrorAlert message={passwordError} />}
 
-              <IconField
+            <IconField
+              id="currentPassword"
+              label="Current Password"
+              icon={<FaLock />}
+            >
+              <Input
                 id="currentPassword"
-                label="Current Password"
-                icon={<FaLock />}
-              >
-                <Input
-                  id="currentPassword"
-                  name="currentPassword"
-                  type="password"
-                  value={passwordData.currentPassword}
-                  onChange={(e) => {
-                    setPasswordData((prev) => ({
-                      ...prev,
-                      currentPassword: e.target.value,
-                    }));
-                    setPasswordError(null);
-                  }}
-                  disabled={isChangingPassword}
-                  required
-                  autoComplete="current-password"
-                  className="pl-10"
-                />
-              </IconField>
+                name="currentPassword"
+                type="password"
+                value={passwordData.currentPassword}
+                onChange={(e) => {
+                  setPasswordData((prev) => ({
+                    ...prev,
+                    currentPassword: e.target.value,
+                  }));
+                  setPasswordError(null);
+                }}
+                disabled={isChangingPassword}
+                required
+                autoComplete="current-password"
+                className="pl-10"
+              />
+            </IconField>
 
-              <IconField
+            <IconField id="newPassword" label="New Password" icon={<FaLock />}>
+              <Input
                 id="newPassword"
-                label="New Password"
-                icon={<FaLock />}
-              >
-                <Input
-                  id="newPassword"
-                  name="newPassword"
-                  type="password"
-                  value={passwordData.newPassword}
-                  onChange={(e) => {
-                    setPasswordData((prev) => ({
-                      ...prev,
-                      newPassword: e.target.value,
-                    }));
-                    setPasswordError(null);
-                  }}
-                  disabled={isChangingPassword}
-                  required
-                  autoComplete="new-password"
-                  minLength={8}
-                  className="pl-10"
-                />
-              </IconField>
+                name="newPassword"
+                type="password"
+                value={passwordData.newPassword}
+                onChange={(e) => {
+                  setPasswordData((prev) => ({
+                    ...prev,
+                    newPassword: e.target.value,
+                  }));
+                  setPasswordError(null);
+                }}
+                disabled={isChangingPassword}
+                required
+                autoComplete="new-password"
+                minLength={8}
+                className="pl-10"
+              />
+            </IconField>
 
-              <IconField
+            <IconField
+              id="confirmNewPassword"
+              label="Confirm New Password"
+              icon={<FaLock />}
+            >
+              <Input
                 id="confirmNewPassword"
-                label="Confirm New Password"
-                icon={<FaLock />}
+                name="confirmNewPassword"
+                type="password"
+                value={passwordData.confirmNewPassword}
+                onChange={(e) => {
+                  setPasswordData((prev) => ({
+                    ...prev,
+                    confirmNewPassword: e.target.value,
+                  }));
+                  setPasswordError(null);
+                }}
+                disabled={isChangingPassword}
+                required
+                autoComplete="new-password"
+                className="pl-10"
+              />
+            </IconField>
+
+            {user?.totp_enabled && (
+              <IconField
+                id="otp"
+                label="2FA Code"
+                icon={<FaShieldAlt />}
+                helperText="Enter the 6-digit code from your authenticator app"
               >
                 <Input
-                  id="confirmNewPassword"
-                  name="confirmNewPassword"
-                  type="password"
-                  value={passwordData.confirmNewPassword}
+                  id="otp"
+                  name="otp"
+                  type="text"
+                  value={passwordData.otp}
                   onChange={(e) => {
-                    setPasswordData((prev) => ({
-                      ...prev,
-                      confirmNewPassword: e.target.value,
-                    }));
+                    const value = e.target.value.replace(/\D/g, '').slice(0, 6);
+                    setPasswordData((prev) => ({ ...prev, otp: value }));
                     setPasswordError(null);
                   }}
+                  placeholder="000000"
                   disabled={isChangingPassword}
                   required
-                  autoComplete="new-password"
+                  maxLength={6}
                   className="pl-10"
                 />
               </IconField>
+            )}
 
-              {user?.totp_enabled && (
-                <IconField
-                  id="otp"
-                  label="2FA Code"
-                  icon={<FaShieldAlt />}
-                  helperText="Enter the 6-digit code from your authenticator app"
-                >
-                  <Input
-                    id="otp"
-                    name="otp"
-                    type="text"
-                    value={passwordData.otp}
-                    onChange={(e) => {
-                      const value = e.target.value
-                        .replace(/\D/g, '')
-                        .slice(0, 6);
-                      setPasswordData((prev) => ({ ...prev, otp: value }));
-                      setPasswordError(null);
-                    }}
-                    placeholder="000000"
-                    disabled={isChangingPassword}
-                    required
-                    maxLength={6}
-                    className="pl-10"
-                  />
-                </IconField>
-              )}
-
-              <div className="flex space-x-3 pt-4">
-                <Button
-                  type="submit"
-                  disabled={isChangingPassword}
-                  loading={isChangingPassword}
-                  className="flex-1"
-                >
-                  {isChangingPassword
-                    ? 'Changing Password...'
-                    : 'Change Password'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={handleClose}
-                  disabled={isChangingPassword}
-                  className="flex-1"
-                >
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          )}
-
-          {activeTab === 'email' && user && (
-            <IdentityEmailChange currentEmail={user.email} />
-          )}
-
-          {activeTab === '2fa' && (
-            <IdentityTotpSettings
-              enabled={user?.totp_enabled === true}
-              onChanged={() => {
-                if (user?.totp_enabled === true) {
-                  on2FADisabled();
-                } else {
-                  on2FAEnabled();
-                }
-              }}
-            />
-          )}
-
-          {activeTab === 'sessions' && <IdentitySessions />}
-
-          {activeTab === 'session' && (
-            <div className="space-y-6">
-              {sessionSuccess && <ConfirmationAlert message={sessionSuccess} />}
-              {sessionError && <ErrorAlert message={sessionError} />}
-
-              <div className="flex items-center space-x-3 text-gray-300">
-                <FaClock className="text-primary text-2xl" />
-                <div>
-                  <h3 className="text-lg font-semibold">Session length</h3>
-                  <p className="text-sm text-gray-400">
-                    Choose how long you stay signed in. Shorter sessions are
-                    more secure. A new token with the selected expiry is issued
-                    when you save.
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="session-expire"
-                  className="block text-sm font-medium text-gray-300 mb-2"
-                >
-                  Stay signed in for
-                </label>
-                <select
-                  id="session-expire"
-                  value={sessionExpireMinutes ?? ''}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setSessionExpireMinutes(v === '' ? null : Number(v));
-                    setSessionError(null);
-                  }}
-                  disabled={isSavingSession}
-                  className="block w-full rounded-lg border border-gray-600 bg-gray-800 px-4 py-2 text-gray-300 focus:border-primary focus:ring-1 focus:ring-primary"
-                >
-                  {SESSION_EXPIRE_OPTIONS.map((opt) => (
-                    <option
-                      key={opt.value ?? 'default'}
-                      value={opt.value ?? ''}
-                    >
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
+            <div className="flex space-x-3 pt-4">
+              <Button
+                type="submit"
+                disabled={isChangingPassword}
+                loading={isChangingPassword}
+                className="flex-1"
+              >
+                {isChangingPassword
+                  ? 'Changing Password...'
+                  : 'Change Password'}
+              </Button>
               <Button
                 type="button"
-                onClick={() => void handleSaveSession()}
-                disabled={isSavingSession}
-                loading={isSavingSession}
-                className="w-full"
+                variant="secondary"
+                onClick={handleClose}
+                disabled={isChangingPassword}
+                className="flex-1"
               >
-                {isSavingSession ? 'Saving...' : 'Save session length'}
+                Cancel
               </Button>
             </div>
-          )}
-          {available.passkeys && activeTab === 'passkeys' && (
-            <IdentityPasskeySettings />
-          )}
-          {available.googleOauth && activeTab === 'connected' && (
-            <IdentityConnectedAccounts />
-          )}
-        </div>
-      </DialogContent>
+          </form>
+        )}
+
+        {activeTab === 'email' && user && (
+          <IdentityEmailChange currentEmail={user.email} />
+        )}
+
+        {activeTab === '2fa' && (
+          <IdentityTotpSettings
+            enabled={user?.totp_enabled === true}
+            onChanged={() => {
+              if (user?.totp_enabled === true) {
+                on2FADisabled();
+              } else {
+                on2FAEnabled();
+              }
+            }}
+          />
+        )}
+
+        {activeTab === 'sessions' && <IdentitySessions />}
+
+        {activeTab === 'session' && (
+          <div className="space-y-6">
+            {sessionSuccess && <ConfirmationAlert message={sessionSuccess} />}
+            {sessionError && <ErrorAlert message={sessionError} />}
+
+            <div className="flex items-center space-x-3 text-gray-300">
+              <FaClock className="text-primary text-2xl" />
+              <div>
+                <h3 className="text-lg font-semibold">Session length</h3>
+                <p className="text-sm text-gray-400">
+                  Choose how long you stay signed in. Shorter sessions are more
+                  secure. A new token with the selected expiry is issued when
+                  you save.
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="session-expire"
+                className="block text-sm font-medium text-gray-300 mb-2"
+              >
+                Stay signed in for
+              </label>
+              <select
+                id="session-expire"
+                value={sessionExpireMinutes ?? ''}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setSessionExpireMinutes(v === '' ? null : Number(v));
+                  setSessionError(null);
+                }}
+                disabled={isSavingSession}
+                className="block w-full rounded-lg border border-gray-600 bg-gray-800 px-4 py-2 text-gray-300 focus:border-primary focus:ring-1 focus:ring-primary"
+              >
+                {SESSION_EXPIRE_OPTIONS.map((opt) => (
+                  <option key={opt.value ?? 'default'} value={opt.value ?? ''}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <Button
+              type="button"
+              onClick={() => void handleSaveSession()}
+              disabled={isSavingSession}
+              loading={isSavingSession}
+              className="w-full"
+            >
+              {isSavingSession ? 'Saving...' : 'Save session length'}
+            </Button>
+          </div>
+        )}
+        {available.passkeys && activeTab === 'passkeys' && (
+          <IdentityPasskeySettings />
+        )}
+        {available.googleOauth && activeTab === 'connected' && (
+          <IdentityConnectedAccounts />
+        )}
+      </div>
     </Dialog>
   );
 }

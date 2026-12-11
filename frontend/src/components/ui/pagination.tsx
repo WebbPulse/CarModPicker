@@ -1,7 +1,7 @@
 import type * as React from 'react';
 
 import { cn } from '../../lib/utils';
-import { Button } from './button';
+import { Button } from '@webbpulse/ui';
 import { PAGINATION_MAX_VISIBLE_PAGES } from '../../constants';
 
 /** Props for Pagination: current page, total pages, and a page-change handler. */
@@ -112,7 +112,7 @@ const Pagination: React.FC<PaginationProps> = ({
               <Button
                 key={pageNum}
                 type="button"
-                variant={isActive ? 'default' : 'secondary'}
+                variant={isActive ? 'primary' : 'secondary'}
                 size="sm"
                 className="min-w-[2.5rem] px-3"
                 onClick={() => onPageChange(pageNum)}

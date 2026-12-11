@@ -244,16 +244,12 @@ test('edit dialog opens, focuses, and Escape closes', async ({
   await expect(trigger).toBeVisible();
   await trigger.click();
 
-  const dialog = page.getByTestId('build-list-edit-dialog');
+  const dialog = page.getByRole('dialog', { name: /^Edit / });
   await expect(dialog).toBeVisible();
 
-  const focusInsideDialog = await page.evaluate(() => {
-    const dialogEl = document.querySelector(
-      '[data-testid="build-list-edit-dialog"]'
-    );
-    const focused = document.activeElement;
-    return !!(dialogEl && focused && dialogEl.contains(focused));
-  });
+  const focusInsideDialog = await dialog.evaluate((dialogEl) =>
+    dialogEl.contains(document.activeElement)
+  );
   expect(focusInsideDialog).toBe(true);
 
   await page.keyboard.press('Escape');

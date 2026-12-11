@@ -10,11 +10,9 @@ import SectionHeader from '../components/layout/SectionHeader';
 import ManageSubscriptionButton from '../components/billing/ManageSubscriptionButton';
 import SecuritySettingsDialog from '../components/profile/SecuritySettingsDialog';
 import { ConfirmationAlert, ErrorAlert } from '../components/ui/alert';
-import { Button } from '../components/ui/button';
+import { Button, Input, Spinner } from '@webbpulse/ui';
 import { Card } from '../components/ui/card';
 import CardInfoItem from '../components/ui/card-info-item';
-import { Input } from '../components/ui/input';
-import Spinner from '../components/ui/spinner';
 import useApiRequest from '../hooks/UseApiRequest';
 import { useAuth } from '../hooks/useAuth';
 import { apiClient } from '../api/client';
@@ -152,7 +150,7 @@ function Profile() {
   };
 
   if (authIsLoading) {
-    return <Spinner />;
+    return <Spinner className="flex justify-center" />;
   }
 
   if (!user) {

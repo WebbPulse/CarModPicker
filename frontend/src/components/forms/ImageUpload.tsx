@@ -3,7 +3,7 @@ import { imageApi } from '../../api/images';
 import type { ImageUploadResponse } from '../../api/images';
 import ImageWithPlaceholder from '../images/ImageWithPlaceholder';
 import { ErrorAlert } from '../ui/alert';
-import Spinner from '../ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 
 interface ImageUploadProps {
   /** Current image URL or file key (S3 object key from upload endpoint) */
@@ -175,7 +175,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
         >
           {isUploading ? (
             <React.Fragment>
-              <Spinner />
+              <Spinner className="flex justify-center" />
               <span>Uploading...</span>
             </React.Fragment>
           ) : (

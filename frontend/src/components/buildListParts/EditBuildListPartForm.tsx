@@ -5,8 +5,7 @@ import type {
   BuildListPartUpdate,
   BuildListPhaseRead,
 } from '../../types/Api';
-import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Button, Dialog } from '@webbpulse/ui';
 
 interface EditBuildListPartFormProps {
   buildListPart: BuildListPartReadWithPart;
@@ -93,114 +92,109 @@ const EditBuildListPartForm: React.FC<EditBuildListPartFormProps> = ({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent data-testid="build-list-part-edit-dialog">
-        <DialogHeader>
-          <DialogTitle>Edit Part</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <h3 className="text-lg font-semibold text-white mb-2">
-              {buildListPart.part.name}
-            </h3>
-            <p className="text-gray-400 text-sm mb-4">
-              Update quantity and notes for this part in your build list.
-            </p>
-          </div>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange} title="Edit Part">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <h3 className="text-lg font-semibold text-white mb-2">
+            {buildListPart.part.name}
+          </h3>
+          <p className="text-gray-400 text-sm mb-4">
+            Update quantity and notes for this part in your build list.
+          </p>
+        </div>
 
+        <div>
+          <label
+            htmlFor="edit-part-quantity"
+            className="block text-sm font-medium text-gray-300 mb-2"
+          >
+            Quantity
+          </label>
+          <input
+            id="edit-part-quantity"
+            type="number"
+            min={1}
+            max={999}
+            value={quantity}
+            onChange={(e) => {
+              const v = parseInt(e.target.value, 10);
+              if (!Number.isNaN(v) && v >= 1) setQuantity(v);
+            }}
+            className="mt-1 block w-24 px-3 py-2 bg-gray-700 border border-gray-600 rounded-md shadow-sm text-white focus:outline-none focus:ring-info focus:border-info sm:text-sm"
+          />
+        </div>
+
+        {phases.length > 0 && (
           <div>
             <label
-              htmlFor="edit-part-quantity"
+              htmlFor="edit-part-phase"
               className="block text-sm font-medium text-gray-300 mb-2"
             >
-              Quantity
+              Phase
             </label>
-            <input
-              id="edit-part-quantity"
-              type="number"
-              min={1}
-              max={999}
-              value={quantity}
+            <select
+              id="edit-part-phase"
+              value={phaseId ?? ''}
               onChange={(e) => {
-                const v = parseInt(e.target.value, 10);
-                if (!Number.isNaN(v) && v >= 1) setQuantity(v);
+                const v = e.target.value;
+                setPhaseId(v === '' ? null : v);
               }}
-              className="mt-1 block w-24 px-3 py-2 bg-gray-700 border border-gray-600 rounded-md shadow-sm text-white focus:outline-none focus:ring-info focus:border-info sm:text-sm"
-            />
-          </div>
-
-          {phases.length > 0 && (
-            <div>
-              <label
-                htmlFor="edit-part-phase"
-                className="block text-sm font-medium text-gray-300 mb-2"
-              >
-                Phase
-              </label>
-              <select
-                id="edit-part-phase"
-                value={phaseId ?? ''}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setPhaseId(v === '' ? null : v);
-                }}
-                className="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md shadow-sm text-white focus:outline-none focus:ring-info focus:border-info sm:text-sm"
-              >
-                <option value="">None</option>
-                {phases
-                  .sort((a, b) => a.sort_order - b.sort_order)
-                  .map((phase) => (
-                    <option key={phase.id} value={phase.id}>
-                      {phase.name}
-                    </option>
-                  ))}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label
-              htmlFor="notes"
-              className="block text-sm font-medium text-gray-300 mb-2"
+              className="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md shadow-sm text-white focus:outline-none focus:ring-info focus:border-info sm:text-sm"
             >
-              Notes
-            </label>
-            <textarea
-              id="notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Add your notes about this part..."
-              rows={4}
-              className="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-info focus:border-info sm:text-sm text-white"
-            />
+              <option value="">None</option>
+              {phases
+                .sort((a, b) => a.sort_order - b.sort_order)
+                .map((phase) => (
+                  <option key={phase.id} value={phase.id}>
+                    {phase.name}
+                  </option>
+                ))}
+            </select>
           </div>
+        )}
 
-          {error && (
-            <div className="text-red-400 text-sm bg-red-900/20 border border-red-800 rounded p-2">
-              {error}
-            </div>
-          )}
+        <div>
+          <label
+            htmlFor="notes"
+            className="block text-sm font-medium text-gray-300 mb-2"
+          >
+            Notes
+          </label>
+          <textarea
+            id="notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Add your notes about this part..."
+            rows={4}
+            className="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-info focus:border-info sm:text-sm text-white"
+          />
+        </div>
 
-          <div className="flex justify-end gap-3 pt-4">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleCancel}
-              disabled={loading}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={loading}
-              loading={loading}
-              data-testid="build-list-part-edit-submit"
-            >
-              {loading ? 'Saving...' : 'Save'}
-            </Button>
+        {error && (
+          <div className="text-red-400 text-sm bg-red-900/20 border border-red-800 rounded p-2">
+            {error}
           </div>
-        </form>
-      </DialogContent>
+        )}
+
+        <div className="flex justify-end gap-3 pt-4">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={handleCancel}
+            disabled={loading}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={loading}
+            loading={loading}
+            data-testid="build-list-part-edit-submit"
+          >
+            {loading ? 'Saving...' : 'Save'}
+          </Button>
+        </div>
+      </form>
     </Dialog>
   );
 };

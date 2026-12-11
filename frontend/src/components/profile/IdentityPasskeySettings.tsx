@@ -9,9 +9,7 @@ import { FaKey, FaPencilAlt, FaPlus, FaTrash } from 'react-icons/fa';
 import { usePasskeyPanel } from '@webbpulse/auth/panels';
 import type { Passkey } from '@webbpulse/auth';
 import { ConfirmationAlert, ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import Spinner from '../ui/spinner';
+import { Button, Input, Spinner } from '@webbpulse/ui';
 import {
   PASSKEY_AVAILABILITY_PATH,
   getIdentityClient,
@@ -71,7 +69,7 @@ const PasskeyPanelBody: React.FC<{ client: IdentityClient }> = ({ client }) => {
   if (panel.loading) {
     return (
       <div className="flex justify-center py-8">
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </div>
     );
   }
@@ -270,7 +268,7 @@ function IdentityPasskeySettings() {
   if (availability === null) {
     return (
       <div className="flex justify-center py-8">
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </div>
     );
   }

@@ -2,7 +2,7 @@ import type React from 'react';
 import { isSafeReturnPath } from '@webbpulse/auth';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import Spinner from '../ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 
 /**
  * Guards routes meant for signed-out users, honouring a same-origin returnTo.
@@ -17,7 +17,7 @@ const GuestRoute: React.FC = () => {
   const location = useLocation();
 
   if (isLoading) {
-    return <Spinner />;
+    return <Spinner className="flex justify-center" />;
   }
 
   if (isAuthenticated && !isBusy) {

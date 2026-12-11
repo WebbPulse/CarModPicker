@@ -1,6 +1,6 @@
 import type React from 'react';
 import { filterChipClass } from '../filters/VehicleFilterChips';
-import { Button } from '../ui/button';
+import { Button } from '@webbpulse/ui';
 import type {
   PartManufacturerResponse,
   CarGenerationRead,

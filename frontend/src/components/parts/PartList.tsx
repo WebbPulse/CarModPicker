@@ -28,9 +28,8 @@ import { buildExternalImageUrl } from '../../utils/externalImageUrls';
 import ImageWithPlaceholder from '../images/ImageWithPlaceholder';
 import SectionHeader from '../layout/SectionHeader';
 import { ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
+import { Button, Spinner } from '@webbpulse/ui';
 import { Card } from '../ui/card';
-import Spinner from '../ui/spinner';
 import VoteButtons from './VoteButtons';
 
 interface CachedData {
@@ -675,7 +674,7 @@ function PartList({
     return (
       <Card>
         <div className="flex justify-center py-8">
-          <Spinner />
+          <Spinner className="flex justify-center" />
         </div>
       </Card>
     );

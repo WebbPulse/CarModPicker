@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 
-import { Button } from '../components/ui/button';
+import { Button } from '@webbpulse/ui';
 
 /**
  * The 404 page the catch-all route renders. A module of its own so the route

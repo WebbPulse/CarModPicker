@@ -4,7 +4,7 @@ import type {
   BuildListPartReadWithPart,
   CategoryResponse,
 } from '../../types/Api';
-import { Button } from '../ui/button';
+import { Button } from '@webbpulse/ui';
 import { Card } from '../ui/card';
 
 interface BuildListPartListItemProps {

@@ -10,9 +10,8 @@ import { useSearchParams } from 'react-router-dom';
 import { LINK_TOKEN_PARAM } from '@webbpulse/auth';
 import AuthCard from '../../components/auth/AuthCard';
 import AuthRedirectLink from '../../components/auth/AuthRedirectLink';
-import { Button } from '../../components/ui/button';
+import { Button, Spinner } from '@webbpulse/ui';
 import { ConfirmationAlert, ErrorAlert } from '../../components/ui/alert';
-import Spinner from '../../components/ui/spinner';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { useAuth } from '../../hooks/useAuth';
 import { requestVerificationEmail } from '../../api/identityAuth';
@@ -63,7 +62,7 @@ function VerifyEmail() {
   if (authIsLoading) {
     return (
       <AuthCard title="Verify Your Email">
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </AuthCard>
     );
   }

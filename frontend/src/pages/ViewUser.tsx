@@ -7,7 +7,7 @@ import SocialLinks from '../components/profile/SocialLinks';
 import { ErrorAlert } from '../components/ui/alert';
 import { Card } from '../components/ui/card';
 import CardInfoItem from '../components/ui/card-info-item';
-import Spinner from '../components/ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 import useApiRequest from '../hooks/UseApiRequest';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { buildListsApi } from '../api/build_lists';
@@ -67,7 +67,7 @@ function ViewUser() {
     return (
       <>
         <PageHeader title="User Profile" />
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </>
     );
   }
@@ -132,7 +132,7 @@ function ViewUser() {
       <div className="mt-8">
         <SectionHeader title={`${user.username}'s Build Lists`} />
         {isLoadingBuildLists ? (
-          <Spinner />
+          <Spinner className="flex justify-center" />
         ) : buildLists.length > 0 ? (
           <div className="tile-grid-compact mt-4">
             {buildLists.map((buildList) => (
