@@ -2,15 +2,6 @@ name: Deploy Backend
 
 on:
   workflow_dispatch:
-    inputs:
-      fresh-dependencies:
-        description: >-
-          Rebuild every domain image from the locked dependencies without the
-          layer cache. The images are pushed under their own tag, so this
-          rebuilds and redeploys even on a commit that is already deployed.
-        type: boolean
-        required: false
-        default: false
   push:
     branches: [main, staging]
     paths:
@@ -32,32 +23,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-    uses: WebbPulse/.github/.github/workflows/lambda-domains-deploy.yml@v3
-    with:
-      aws-region: us-west-2
-      ecr-repository-template: carmodpicker-{environment}/{domain}
-      function-name-template: carmodpicker-{environment}-{domain}
-      unattributed: none
-      smoke-user-agent: carmodpicker-deploy-smoke
-      fresh-dependencies: ${{ inputs.fresh-dependencies || false }}
-      codeartifact-domain: webbpulse
-      codeartifact-repository: python
-      additional-ecr-registries: "432410731887"
-      bootstrap-note: >-
-        Row 13 of the split plan creates the first function and the next run
-        deploys it.
-      extra-full-paths: |
-        .github/workflows/deploy-backend.yml
-      consumers-json: >-
-        {"catalog": ["catalog-votes-consumer", "catalog-part-purge-consumer"],
-         "admin": ["admin-price-alerts-consumer"],
-         "users": ["users-delete-consumer"]}
-
   zip:
     permissions:
       contents: read

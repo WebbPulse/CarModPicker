@@ -1,21 +1,7 @@
 locals {
-  artifacts_account_id = "432410731887"
-
-  shared_base_image_repository_arn = "arn:aws:ecr:us-west-2:${local.artifacts_account_id}:repository/webbpulse/python-lambda-base"
-
-  lambda_domain_function_arns = [
-    for domain in sort(local.lambda_domain_names) :
-    "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${local.prefix}-${domain}"
-  ]
-
   lambda_api_deploy_function_arns = [
     for name in sort(keys(module.lambda_api.deploy_targets)) :
     "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${name}"
-  ]
-
-  lambda_stream_consumer_function_arns = [
-    for name in sort(keys(local.lambda_stream_consumers_declared)) :
-    "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${local.prefix}-${name}"
   ]
 }
 
@@ -63,19 +49,6 @@ module "github_actions_role" {
 
   lambda_zip_deploy = {
     function_arns = local.lambda_api_deploy_function_arns
-  }
-
-  lambda_image_deploy = {
-    function_arns = concat(
-      local.lambda_domain_function_arns,
-      local.lambda_stream_consumer_function_arns,
-    )
-    invoke_function_arns = local.lambda_domain_function_arns
-  }
-
-  ecr_push = {
-    repository_arns      = module.registry.repository_arns_list
-    pull_repository_arns = [local.shared_base_image_repository_arn]
   }
 
   spa_deploy = {
