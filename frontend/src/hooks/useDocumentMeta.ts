@@ -16,6 +16,12 @@ const SITE_ORIGIN = 'https://www.carmodpicker.com';
 const DEFAULT_DESCRIPTION =
   'CarModPicker helps car enthusiasts discover parts, plan modifications, track build progress, and share their builds with a community of builders.';
 
+/**
+ * Sets a `<meta name>` tag's content, creating the tag when absent.
+ *
+ * @param name - The meta tag's name attribute.
+ * @param content - The content to set.
+ */
 function setMetaByName(name: string, content: string) {
   let tag = document.head.querySelector<HTMLMetaElement>(
     `meta[name="${name}"]`
@@ -28,6 +34,12 @@ function setMetaByName(name: string, content: string) {
   tag.setAttribute('content', content);
 }
 
+/**
+ * Sets a `<meta property>` tag's content, creating the tag when absent.
+ *
+ * @param property - The meta tag's property attribute, such as `og:title`.
+ * @param content - The content to set.
+ */
 function setMetaByProperty(property: string, content: string) {
   let tag = document.head.querySelector<HTMLMetaElement>(
     `meta[property="${property}"]`
@@ -40,6 +52,11 @@ function setMetaByProperty(property: string, content: string) {
   tag.setAttribute('content', content);
 }
 
+/**
+ * Points the canonical link at `href`, creating the tag when absent.
+ *
+ * @param href - The canonical URL for the current page.
+ */
 function setCanonical(href: string) {
   let tag = document.head.querySelector<HTMLLinkElement>(
     'link[rel="canonical"]'

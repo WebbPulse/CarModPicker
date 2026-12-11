@@ -1,7 +1,11 @@
 import { Card } from '../components/ui/card';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
-/** Static contact page listing the business, support, and DMCA addresses. */
+/**
+ * Static contact page listing the business, support, and DMCA addresses.
+ *
+ * @returns The contact page.
+ */
 function ContactUs() {
   useDocumentMeta({
     title: 'Contact Us',

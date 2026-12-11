@@ -5,6 +5,8 @@ import { Button } from '../components/ui/button';
 /**
  * The 404 page the catch-all route renders. A module of its own so the route
  * can be lazy loaded and boundary wrapped like every other page.
+ *
+ * @returns The not found page.
  */
 function NotFound(): ReactElement {
   return (

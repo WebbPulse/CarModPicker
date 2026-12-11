@@ -33,7 +33,11 @@ function renderShell(article: ReactNode): ReactNode {
   );
 }
 
-/** Static privacy policy page. */
+/**
+ * Static privacy policy page.
+ *
+ * @returns The privacy policy page.
+ */
 function PrivacyPolicy() {
   useDocumentMeta({
     title: 'Privacy Policy',

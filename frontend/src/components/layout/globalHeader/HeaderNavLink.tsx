@@ -6,7 +6,11 @@ interface HeaderNavLinkProps extends LinkProps {
   icon?: React.ReactNode;
 }
 
-/** A header navigation link with an optional leading icon. */
+/**
+ * A header navigation link with an optional leading icon.
+ *
+ * @returns The navigation link.
+ */
 const HeaderNavLink: React.FC<HeaderNavLinkProps> = ({
   children,
   to,

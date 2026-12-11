@@ -1,13 +1,8 @@
 {
+  "extends": "@webbpulse/tsconfig/node.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2022", "DOM"],
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "types": ["@playwright/test", "node"],
-    "strict": true,
-    "skipLibCheck": true,
-    "noEmit": true
+    "lib": ["ES2023", "DOM"],
+    "types": ["@playwright/test", "node"]
   },
   "include": [
     "./**/*.ts",

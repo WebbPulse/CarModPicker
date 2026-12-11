@@ -12,7 +12,11 @@ const DEFAULT_WIDTH = 80;
 const DEFAULT_HEIGHT = 24;
 const STROKE_WIDTH = 1.5;
 
-/** A compact inline SVG trend line for a series of numbers. */
+/**
+ * A compact inline SVG trend line for a series of numbers.
+ *
+ * @returns The sparkline SVG, or null when the series is empty.
+ */
 export default function Sparkline({
   history,
   width = DEFAULT_WIDTH,

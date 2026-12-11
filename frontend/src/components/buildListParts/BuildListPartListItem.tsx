@@ -55,8 +55,9 @@ const BuildListPartListItem: React.FC<BuildListPartListItemProps> = React.memo(
     };
 
     const handleCardClickWithCheck = (e: React.MouseEvent<HTMLDivElement>) => {
-      const target = e.target as HTMLElement;
+      const target = e.target;
       const isInteractiveElement =
+        !(target instanceof Element) ||
         target.closest('button') ||
         target.closest('a') ||
         target.closest('input') ||

@@ -110,32 +110,30 @@ function makeMockPart(
   };
 }
 
-const MOCK_PARTS: Record<string, MockPart> = {
-  [MULTI_PART_ID]: makeMockPart({
+const MOCK_PARTS_LIST: MockPart[] = [
+  makeMockPart({
     id: MULTI_PART_ID,
     name: 'Multi-Observation Brake Pad',
     part_number: 'MULTI-001',
     best_price_cents: 12999,
   }),
-  [SINGLE_PART_ID]: makeMockPart({
+  makeMockPart({
     id: SINGLE_PART_ID,
     name: 'Single-Observation Coilover',
     part_number: 'SINGLE-001',
     best_price_cents: 49999,
   }),
-  [ZERO_PART_ID]: makeMockPart({
+  makeMockPart({
     id: ZERO_PART_ID,
     name: 'Zero-Observation Turbo',
     part_number: 'ZERO-001',
     best_price_cents: null,
   }),
-};
-
-const MOCK_PARTS_LIST: MockPart[] = [
-  MOCK_PARTS[MULTI_PART_ID],
-  MOCK_PARTS[SINGLE_PART_ID],
-  MOCK_PARTS[ZERO_PART_ID],
 ];
+
+const MOCK_PARTS: Record<string, MockPart> = Object.fromEntries(
+  MOCK_PARTS_LIST.map((part) => [part.id, part])
+);
 
 const MOCK_PAGINATED_PARTS = {
   items: MOCK_PARTS_LIST,
@@ -429,7 +427,7 @@ async function mockApi(
       const partMatch = path.match(/^\/parts\/([^/]+)$/);
       if (partMatch && method === 'GET') {
         const partId = partMatch[1];
-        const part = MOCK_PARTS[partId];
+        const part = partId === undefined ? undefined : MOCK_PARTS[partId];
         if (!part) {
           return jsonResponse(route, { detail: 'Not found' }, 404);
         }

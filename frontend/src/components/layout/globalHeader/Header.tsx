@@ -20,6 +20,8 @@ import Spinner from '../../ui/spinner';
 
 /**
  * The site header: logo, auth controls, primary navigation, and the mobile menu.
+ *
+ * @returns The site header.
  */
 function Header() {
   const { isAuthenticated, logout, isLoading, user } = useAuth();
@@ -255,7 +257,11 @@ function Header() {
   );
 }
 
-/** A desktop header link to an in-app route. */
+/**
+ * A desktop header link to an in-app route.
+ *
+ * @returns The navigation link.
+ */
 function NavLink({
   to,
   icon,
@@ -278,7 +284,11 @@ function NavLink({
   );
 }
 
-/** A mobile-menu link to an in-app route, closing the menu on click. */
+/**
+ * A mobile-menu link to an in-app route, closing the menu on click.
+ *
+ * @returns The mobile navigation link.
+ */
 function MobileNavLink({
   to,
   icon,
@@ -302,7 +312,11 @@ function MobileNavLink({
   );
 }
 
-/** A desktop header link to an external site. */
+/**
+ * A desktop header link to an external site.
+ *
+ * @returns The external navigation link.
+ */
 function ExternalNavLink({
   href,
   icon,
@@ -327,7 +341,11 @@ function ExternalNavLink({
   );
 }
 
-/** A mobile-menu link to an external site, closing the menu on click. */
+/**
+ * A mobile-menu link to an external site, closing the menu on click.
+ *
+ * @returns The mobile external navigation link.
+ */
 function MobileExternalNavLink({
   href,
   icon,

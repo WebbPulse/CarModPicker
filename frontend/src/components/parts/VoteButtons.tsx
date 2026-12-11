@@ -30,6 +30,8 @@ interface VoteButtonsProps {
 
 /**
  * Up and down vote controls, applying the write response's authoritative tallies.
+ *
+ * @returns The vote controls with the current score.
  */
 const VoteButtons: React.FC<VoteButtonsProps> = ({
   entityId,

@@ -9,7 +9,11 @@ import { Input } from '../../components/ui/input';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { requestPasswordReset } from '../../api/identityAuth';
 
-/** Form that requests a password reset link for an email address. */
+/**
+ * Form that requests a password reset link for an email address.
+ *
+ * @returns The forgot password page.
+ */
 function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);

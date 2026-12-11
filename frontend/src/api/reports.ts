@@ -52,24 +52,17 @@ export const reportsApi = {
 
 /** Report endpoints scoped to parts. */
 export const partReportsApi = {
-  reportPart: (
-    partId: string,
-    data: { reason: string; description?: string | null }
-  ) =>
+  reportPart: (partId: string, data: ReportCreate) =>
     reportsApi.reportEntity('part', partId, {
-      reason: data.reason as
-        'inappropriate_content' | 'spam' | 'inaccurate' | 'duplicate' | 'other',
+      reason: data.reason,
       description: data.description ?? null,
     }),
   getReports: (params?: { status?: string; skip?: number; limit?: number }) =>
     reportsApi.getReports({ ...params, entity_type: 'part' }),
   getReport: (reportId: string) => reportsApi.getReport(reportId),
-  updateReport: (
-    reportId: string,
-    data: { status: string; admin_notes?: string | null }
-  ) =>
+  updateReport: (reportId: string, data: ReportUpdate) =>
     reportsApi.updateReport(reportId, {
-      status: data.status as 'pending' | 'reviewed' | 'resolved' | 'dismissed',
+      status: data.status,
       admin_notes: data.admin_notes ?? null,
     }),
 };

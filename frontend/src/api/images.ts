@@ -85,13 +85,21 @@ export const imageApi = {
   countBucketObjects: () =>
     apiClient.get<{ count: number }>('/images/admin/count'),
 
-  /** Single S3 pass: total plus counts by standard key prefix (admin only). */
+  /**
+   * Single S3 pass: total plus counts by standard key prefix (admin only).
+   *
+   * @returns The bucket total and the object count for each key prefix.
+   */
   getBucketCountByEntityType: () =>
     apiClient.get<BucketEntityTypeCountResponse>(
       '/images/admin/count-by-entity-type'
     ),
 
-  /** Dry run: list bucket object keys not referenced by any entity (admin only). */
+  /**
+   * Dry run: list bucket object keys not referenced by any entity (admin only).
+   *
+   * @returns The orphaned keys with bucket and reference totals.
+   */
   getOrphanedBucketObjects: () =>
     apiClient.get<{
       orphaned_keys: string[];
@@ -100,7 +108,11 @@ export const imageApi = {
       total_referenced: number;
     }>('/images/admin/orphaned'),
 
-  /** Delete bucket objects not referenced by any entity (admin only). Non-destructive. */
+  /**
+   * Delete bucket objects not referenced by any entity (admin only). Non-destructive.
+   *
+   * @returns The number of objects deleted and their keys.
+   */
   purgeOrphanedBucketObjects: () =>
     apiClient.post<{ deleted: number; deleted_keys: string[] }>(
       '/images/admin/purge-orphaned'

@@ -11,7 +11,11 @@ import type { AppSettings } from '../api/app_settings';
 import { appSettingsApi } from '../api/app_settings';
 import { AppSettingsContext } from './AppSettingsContextDefinition';
 
-/** Loads global app settings once at mount and keeps them refreshable. */
+/**
+ * Loads global app settings once at mount and keeps them refreshable.
+ *
+ * @returns The settings provider wrapping `children`.
+ */
 export const AppSettingsProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {

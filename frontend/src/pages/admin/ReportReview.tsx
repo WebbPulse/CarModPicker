@@ -47,7 +47,11 @@ const getPendingReportsCountRequestFn = (): Promise<
   ApiClientResponse<PaginatedResponse<ReportWithDetails>>
 > => reportsApi.getReportsWithDetails({ status: 'pending', skip: 0, limit: 1 });
 
-/** Admin queue for reviewing user submitted reports across all entity types. */
+/**
+ * Admin queue for reviewing user submitted reports across all entity types.
+ *
+ * @returns The report review page.
+ */
 function ReportReview() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -82,7 +86,7 @@ function ReportReview() {
 
   const { data: countData, executeRequest: fetchPendingCount } = useApiRequest<
     PaginatedResponse<ReportWithDetails>,
-    never
+    void
   >(getPendingReportsCountRequestFn);
 
   useEffect(() => {

@@ -66,7 +66,11 @@ const fetchEstimatesFn = (buildListId: string) =>
 const fetchPhasesFn = (buildListId: string) =>
   buildListsApi.getPhases(buildListId);
 
-/** A build list's labor estimates, with add, edit, and delete. */
+/**
+ * A build list's labor estimates, with add, edit, and delete.
+ *
+ * @returns The labor estimates section.
+ */
 const LaborEstimatesSection: React.FC<Props> = ({
   buildListId,
   canManage,

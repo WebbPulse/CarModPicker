@@ -114,7 +114,8 @@ def build_router(settings: "Settings") -> "APIRouter":
     """The two extension routes, mounted by the caller with no prefix of its own.
 
     Paths come from `identity_prefix(settings)`, the one source of truth for where
-    these live. The signing client and `TokenService` are built once per router.
+    these live. The signing client and `TokenService` are built once per router, and
+    the KMS client behind them on the first signature.
 
     The client follows the package's `IDENTITY_SIGNER` switch, so a local stack signs
     handoff codes with the same in process key the identity router signs access tokens
@@ -122,12 +123,13 @@ def build_router(settings: "Settings") -> "APIRouter":
     """
     from fastapi import APIRouter
     from fastapi.responses import JSONResponse
-    from webbpulse.identity import KmsSigner, TokenService, identity_prefix, signing_client
+    from webbpulse.identity import KmsSigner, TokenService, identity_prefix
 
+    from app.domains.identity.lazy_clients import lazy_signing_client
     from app.domains.identity.package_glue import build_identity_settings
 
     identity_settings = build_identity_settings(settings)
-    kms_client = signing_client(identity_settings)
+    kms_client = lazy_signing_client(identity_settings)
     tokens = TokenService(identity_settings, kms_client)
     signer = KmsSigner(kms_client, identity_settings.signing_key_arns[0])
     prefix = identity_prefix(identity_settings)

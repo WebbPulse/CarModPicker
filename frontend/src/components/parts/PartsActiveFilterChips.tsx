@@ -30,7 +30,12 @@ export interface PartsActiveFilterChipsProps {
   clearPriceRange: () => void;
 }
 
-/** The active part filters as removable chips. */
+/**
+ * The active part filters as removable chips.
+ *
+ * @param props - The active filters and the callbacks that clear them.
+ * @returns The filter chips, or null when no filter is active.
+ */
 const PartsActiveFilterChips: React.FC<PartsActiveFilterChipsProps> = (
   props
 ) => {

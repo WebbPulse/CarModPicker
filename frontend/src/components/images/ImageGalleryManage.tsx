@@ -26,6 +26,8 @@ interface ImageGalleryManageProps {
  * Displays images with management actions for users with edit permission:
  * set primary image, remove image. Supports carousel (default) or hero layout.
  * Entity-agnostic — caller wires the API via onSetPrimary / onRemove.
+ *
+ * @returns The managed image gallery.
  */
 export default function ImageGalleryManage({
   imageUrls,

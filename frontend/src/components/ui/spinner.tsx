@@ -23,7 +23,11 @@ const sizeClasses: Record<SpinnerSize, string> = {
   xl: 'h-12 w-12',
 };
 
-/** The app's loading spinner, at one of the named sizes. */
+/**
+ * The app's loading spinner, at one of the named sizes.
+ *
+ * @returns The spinner element.
+ */
 const Spinner: React.FC<SpinnerProps> = ({
   size = 'md',
   className,

@@ -13,6 +13,8 @@ const DISMISS_KEY = 'subscription_promo_last_dismissed';
 /**
  * Prompts signed-in non-premium users to subscribe, once a day, and only after
  * the cookie consent decision so it does not stack with that banner.
+ *
+ * @returns The promo banner, or null when it should not show.
  */
 function SubscriptionPromo() {
   const [visible, setVisible] = useState(false);

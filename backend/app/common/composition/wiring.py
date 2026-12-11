@@ -77,13 +77,15 @@ def configure_tracing(domain: "Domain") -> bool:
 
 
 def check_signing_key(domains: "Sequence[Domain]") -> None:
-    """Fail fast on a missing secret, once at startup, per the domains served.
+    """Fail fast on a secret with no source, once at startup, per the domains served.
 
     The package's `check_secrets` under this product's own name, kept because the
     consumer entrypoints and the lifespan both call it. Strict on every deployment,
     staging included, so a missing secret refuses to start rather than only warning.
+    The strict check confirms a source without reading the app secret, so a cold start
+    makes no Secrets Manager call; `Settings.SECRET_KEY` refuses an empty key on first use.
     """
-    check_secrets(domains, settings, strict=settings.is_deployed)
+    check_secrets(domains, settings, require=settings.require_secret_sources, strict=settings.is_deployed)
 
 
 def tables_for_domain(domain: "Domain") -> "Tuple[str, ...]":
@@ -294,6 +296,10 @@ def build_domain_app(
 
     The package's builder with this product's hooks. `startup_tasks` is injectable
     so `app.main` can keep the module-level `run_startup_tasks` name the suite patches.
+
+    The root routes go in ahead of every domain router. FastAPI builds each route's
+    request model the first time a request walks past it, so a `/health` registered
+    last made the Lambda adapter's readiness probe build every route during init.
     """
     from webbpulse.composition import resolve_domains
 
@@ -311,7 +317,7 @@ def build_domain_app(
             (startup_tasks or run_startup_tasks)()
         yield
 
-    after_routers = [add_root_routes, _instrument] if include_root_routes else [_instrument]
+    configure = [add_shared_middleware, add_root_routes] if include_root_routes else [add_shared_middleware]
 
     return _build_domain_app(
         resolved,
@@ -319,8 +325,8 @@ def build_domain_app(
         settings=settings,
         title=title if title is not None else settings.PROJECT_NAME,
         service_name=resolved[0].service_name if len(resolved) == 1 else settings.PROJECT_NAME,
-        configure=[add_shared_middleware],
-        after_routers=after_routers,
+        configure=configure,
+        after_routers=[_instrument],
         version=OPENAPI_VERSION,
         cors_allow_origins=settings.allowed_origins_list,
         cors_allow_headers=CORS_ALLOW_HEADERS,

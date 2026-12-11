@@ -67,15 +67,19 @@ const PLATFORMS: Array<{
 /**
  * Renders a user's non-empty social profile links with platform logos,
  * opening each in a new tab with rel="noopener noreferrer".
+ *
+ * @returns The social links, or null when the user has none.
  */
 const SocialLinks: React.FC<SocialLinksProps> = ({
   links,
   className = '',
   iconSize = 18,
 }) => {
-  const entries = PLATFORMS.filter((p) => {
-    const v = links[p.key];
-    return typeof v === 'string' && v.trim() !== '';
+  const entries = PLATFORMS.flatMap((platform) => {
+    const href = links[platform.key];
+    return typeof href === 'string' && href.trim() !== ''
+      ? [{ ...platform, href }]
+      : [];
   });
 
   if (entries.length === 0) {
@@ -86,8 +90,7 @@ const SocialLinks: React.FC<SocialLinksProps> = ({
     <div className={className}>
       <p className="text-sm font-medium text-gray-400 mb-2">Social links</p>
       <ul className="flex flex-wrap gap-2" role="list">
-        {entries.map(({ key, label, ariaLabel, Icon }) => {
-          const href = links[key] as string;
+        {entries.map(({ key, label, ariaLabel, Icon, href }) => {
           return (
             <li key={key}>
               <a

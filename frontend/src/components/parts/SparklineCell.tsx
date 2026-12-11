@@ -17,7 +17,11 @@ interface SparklineCellProps {
 const DEFAULT_WIDTH = 60;
 const DEFAULT_HEIGHT = 16;
 
-/** A table cell showing a part's price trend, fetched through the shared cache. */
+/**
+ * A table cell showing a part's price trend, fetched through the shared cache.
+ *
+ * @returns The sparkline cell.
+ */
 export default function SparklineCell({
   partId,
   summary,

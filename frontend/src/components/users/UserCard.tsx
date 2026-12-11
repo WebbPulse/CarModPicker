@@ -7,7 +7,11 @@ interface UserCardProps {
   user: PublicUserRead;
 }
 
-/** A user as a card with their avatar, linking to their profile. */
+/**
+ * A user as a card with their avatar, linking to their profile.
+ *
+ * @returns The user card.
+ */
 const UserCard: React.FC<UserCardProps> = ({ user }) => {
   return (
     <Link to={`/user/${user.id}`} className="block hover:no-underline h-full">

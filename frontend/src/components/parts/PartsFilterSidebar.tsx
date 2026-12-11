@@ -47,6 +47,9 @@ export interface PartsFilterSidebarProps {
 
 /**
  * The parts search sidebar: vehicle, price, category, and manufacturer filters.
+ *
+ * @param props - The filter state, its options, and the setters that change it.
+ * @returns The filter sidebar.
  */
 const PartsFilterSidebar: React.FC<PartsFilterSidebarProps> = (props) => {
   const [part_manufacturerSearchTerm, setPartManufacturerSearchTerm] =

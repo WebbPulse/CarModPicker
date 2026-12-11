@@ -10,7 +10,11 @@ export interface LoadingOverlayProps extends React.HTMLAttributes<HTMLDivElement
   ref?: React.Ref<HTMLDivElement>;
 }
 
-/** A translucent cover with a spinner, shown over content while it loads. */
+/**
+ * A translucent cover with a spinner, shown over content while it loads.
+ *
+ * @returns The overlay with its spinner.
+ */
 export function LoadingOverlay({
   className,
   visible,

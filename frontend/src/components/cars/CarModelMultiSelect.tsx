@@ -5,7 +5,12 @@ import SearchableSelect, {
   type SearchableSelectOption,
 } from '../forms/SearchableSelect';
 
-/** A car's display name with its year range appended. */
+/**
+ * A car's display name with its year range appended.
+ *
+ * @param car - The car generation to label.
+ * @returns The display name followed by the year range.
+ */
 function formatCarLabel(car: CarGenerationRead): string {
   return `${carFullDisplayName(car)} (${car.start_year ?? ''}${
     car.end_year ? `-${car.end_year}` : '+'
@@ -29,6 +34,8 @@ interface CarModelMultiSelectProps {
  */
 /**
  * Multi-select for car models: selected cars as removable chips plus a searchable dropdown.
+ *
+ * @returns The selected chips and the search dropdown.
  */
 function CarModelMultiSelect({
   cars,

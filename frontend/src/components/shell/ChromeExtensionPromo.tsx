@@ -13,7 +13,11 @@ const DISMISS_KEY = 'chrome_extension_promo_last_dismissed';
 const DETECTION_TIMEOUT_MS = 2000;
 const DETECTION_INTERVAL_MS = 200;
 
-/** True when the extension's content script has marked the document. */
+/**
+ * True when the extension's content script has marked the document.
+ *
+ * @returns True when the extension is installed.
+ */
 function isExtensionInstalled(): boolean {
   return (
     document.documentElement.dataset[EXTENSION_INSTALLED_DATA_ATTR] ===
@@ -21,7 +25,11 @@ function isExtensionInstalled(): boolean {
   );
 }
 
-/** True on Chromium browsers, where the extension can be installed. */
+/**
+ * True on Chromium browsers, where the extension can be installed.
+ *
+ * @returns True when the browser is Chromium based.
+ */
 function isChromiumBrowser(): boolean {
   if (typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent;
@@ -34,6 +42,8 @@ function isChromiumBrowser(): boolean {
 /**
  * Prompts Chromium users to install the extension, once a day. Polls briefly
  * for the content script so an installed extension does not flash the banner.
+ *
+ * @returns The promo banner, or null when it should not show.
  */
 function ChromeExtensionPromo() {
   const [visible, setVisible] = useState(false);

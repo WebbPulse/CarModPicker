@@ -34,7 +34,11 @@ interface CreateBuildListFormProps {
 const createBuildListRequestFn = (payload: BuildListCreate) =>
   apiClient.post<BuildListRead>('/build-lists/', payload);
 
-/** Creates a build list, picking the vehicle before its details. */
+/**
+ * Creates a build list, picking the vehicle before its details.
+ *
+ * @returns The build list creation form.
+ */
 const CreateBuildListForm: React.FC<CreateBuildListFormProps> = ({
   onBuildListCreated,
 }) => {

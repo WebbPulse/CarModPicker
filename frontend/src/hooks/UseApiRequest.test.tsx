@@ -4,7 +4,7 @@
 
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiClient } from '../api/client';
+import { apiClient, type ApiClientResponse } from '../api/client';
 import { buildApiError, buildResponse } from '../test/apiResponse';
 import useApiRequest from './UseApiRequest';
 
@@ -60,7 +60,9 @@ describe('useApiRequest', () => {
       },
       { statusText: 'Bad Request' }
     );
-    const requestFn = vi.fn().mockRejectedValue(err);
+    const requestFn = vi
+      .fn<() => Promise<ApiClientResponse<unknown>>>()
+      .mockRejectedValue(err);
 
     const { result } = renderHook(() => useApiRequest(requestFn));
 
@@ -89,7 +91,9 @@ describe('useApiRequest', () => {
       },
       { statusText: 'Unprocessable Entity' }
     );
-    const requestFn = vi.fn().mockRejectedValue(err);
+    const requestFn = vi
+      .fn<() => Promise<ApiClientResponse<unknown>>>()
+      .mockRejectedValue(err);
 
     const { result } = renderHook(() => useApiRequest(requestFn));
 
@@ -101,7 +105,9 @@ describe('useApiRequest', () => {
   });
 
   it('falls back to err.message when the error is not an ApiError', async () => {
-    const requestFn = vi.fn().mockRejectedValue(new Error('boom'));
+    const requestFn = vi
+      .fn<() => Promise<ApiClientResponse<unknown>>>()
+      .mockRejectedValue(new Error('boom'));
 
     const { result } = renderHook(() => useApiRequest(requestFn));
 
@@ -128,12 +134,12 @@ describe('useApiRequest', () => {
   it('clears previous error on a subsequent successful request', async () => {
     const firstErr = new Error('first failure');
     const requestFn = vi
-      .fn()
+      .fn<() => Promise<ApiClientResponse<{ ok: boolean }>>>()
       .mockRejectedValueOnce(firstErr)
       .mockResolvedValueOnce(buildResponse({ ok: true }));
 
     const { result } = renderHook(() =>
-      useApiRequest<{ ok: boolean }, unknown>(requestFn)
+      useApiRequest<{ ok: boolean }, void>(requestFn)
     );
 
     await act(async () => {

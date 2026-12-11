@@ -31,7 +31,11 @@ import Spinner from '../../components/ui/spinner';
 
 const fetchCarRequestFn = (carId: string) => carGenerationsApi.getCar(carId);
 
-/** Detail page for one car and the build lists attached to it. */
+/**
+ * Detail page for one car and the build lists attached to it.
+ *
+ * @returns The car detail page.
+ */
 function ViewCar(): React.JSX.Element {
   const { carId } = useParams<{ carId: string }>();
   const { user: currentUser } = useAuth();

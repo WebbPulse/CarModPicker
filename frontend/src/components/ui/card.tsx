@@ -35,7 +35,11 @@ export interface CardProps
   ref?: React.Ref<HTMLDivElement>;
 }
 
-/** A bordered surface that groups related content. */
+/**
+ * A bordered surface that groups related content.
+ *
+ * @returns The card container.
+ */
 export function Card({
   className,
   variant,
@@ -56,7 +60,11 @@ type DivWithRef = React.HTMLAttributes<HTMLDivElement> & {
   ref?: React.Ref<HTMLDivElement>;
 };
 
-/** The top section of a Card, holding its title and description. */
+/**
+ * The top section of a Card, holding its title and description.
+ *
+ * @returns The card header section.
+ */
 export function CardHeader({ className, ref, ...props }: DivWithRef) {
   return (
     <div
@@ -67,7 +75,11 @@ export function CardHeader({ className, ref, ...props }: DivWithRef) {
   );
 }
 
-/** The heading inside a CardHeader. */
+/**
+ * The heading inside a CardHeader.
+ *
+ * @returns The card title element.
+ */
 export function CardTitle({ className, ref, ...props }: DivWithRef) {
   return (
     <div
@@ -81,7 +93,11 @@ export function CardTitle({ className, ref, ...props }: DivWithRef) {
   );
 }
 
-/** The supporting text under a CardTitle. */
+/**
+ * The supporting text under a CardTitle.
+ *
+ * @returns The card description element.
+ */
 export function CardDescription({ className, ref, ...props }: DivWithRef) {
   return (
     <div
@@ -92,12 +108,20 @@ export function CardDescription({ className, ref, ...props }: DivWithRef) {
   );
 }
 
-/** The main body section of a Card. */
+/**
+ * The main body section of a Card.
+ *
+ * @returns The card body section.
+ */
 export function CardContent({ className, ref, ...props }: DivWithRef) {
   return <div ref={ref} className={cn('p-6 pt-0', className)} {...props} />;
 }
 
-/** The bottom section of a Card, usually holding actions. */
+/**
+ * The bottom section of a Card, usually holding actions.
+ *
+ * @returns The card footer section.
+ */
 export function CardFooter({ className, ref, ...props }: DivWithRef) {
   return (
     <div

@@ -5,7 +5,11 @@ interface PageHeaderProps {
   subtitle?: string;
 }
 
-/** A page's title and optional subtitle. */
+/**
+ * A page's title and optional subtitle.
+ *
+ * @returns The page header.
+ */
 const PageHeader: React.FC<PageHeaderProps> = ({ title, subtitle }) => {
   return (
     <div className="mb-6">

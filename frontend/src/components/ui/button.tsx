@@ -44,7 +44,11 @@ export interface ButtonProps
   ref?: React.Ref<HTMLButtonElement> | undefined;
 }
 
-/** The app's button, styled by variant and size. */
+/**
+ * The app's button, styled by variant and size.
+ *
+ * @returns The button element, or its slotted child when `asChild` is set.
+ */
 export function Button({
   className,
   variant,

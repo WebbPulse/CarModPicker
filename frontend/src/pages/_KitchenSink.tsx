@@ -93,6 +93,8 @@ const SPINNER_SIZES: SpinnerSize[] = ['xs', 'sm', 'base', 'md', 'lg', 'xl'];
 /**
  * Internal gallery rendering every shared UI component in one place, as a
  * visual reference while building.
+ *
+ * @returns The component gallery page.
  */
 export default function KitchenSink() {
   const [comboboxValue, setComboboxValue] = React.useState<string>('rx7');

@@ -22,6 +22,8 @@ interface EditBuildListPartFormProps {
 
 /**
  * Edits a part's quantity, notes, phase, and purchase state within a build list.
+ *
+ * @returns The build list part edit form.
  */
 const EditBuildListPartForm: React.FC<EditBuildListPartFormProps> = ({
   buildListPart,

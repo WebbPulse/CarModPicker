@@ -14,7 +14,11 @@ export const SheetClose = SheetPrimitive.Close;
 /** Renders Sheet content outside the normal DOM flow. */
 export const SheetPortal = SheetPrimitive.Portal;
 
-/** The dimmed backdrop behind an open Sheet. */
+/**
+ * The dimmed backdrop behind an open Sheet.
+ *
+ * @returns The sheet overlay.
+ */
 export function SheetOverlay({
   className,
   ...props
@@ -55,7 +59,11 @@ export interface SheetContentProps
     React.ComponentProps<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {}
 
-/** The Sheet's panel, sliding in from the given edge. */
+/**
+ * The Sheet's panel, sliding in from the given edge.
+ *
+ * @returns The sheet panel, portalled with its overlay.
+ */
 export function SheetContent({
   side = 'right',
   className,
@@ -79,7 +87,11 @@ export function SheetContent({
   );
 }
 
-/** The top section of a SheetContent, holding title and description. */
+/**
+ * The top section of a SheetContent, holding title and description.
+ *
+ * @returns The sheet header section.
+ */
 export const SheetHeader = ({
   className,
   ...props
@@ -94,7 +106,11 @@ export const SheetHeader = ({
 );
 SheetHeader.displayName = 'SheetHeader';
 
-/** The bottom section of a SheetContent, usually holding actions. */
+/**
+ * The bottom section of a SheetContent, usually holding actions.
+ *
+ * @returns The sheet footer section.
+ */
 export const SheetFooter = ({
   className,
   ...props
@@ -109,7 +125,11 @@ export const SheetFooter = ({
 );
 SheetFooter.displayName = 'SheetFooter';
 
-/** The accessible heading of a Sheet. */
+/**
+ * The accessible heading of a Sheet.
+ *
+ * @returns The sheet title element.
+ */
 export function SheetTitle({
   className,
   ...props
@@ -122,7 +142,11 @@ export function SheetTitle({
   );
 }
 
-/** The accessible supporting text of a Sheet. */
+/**
+ * The accessible supporting text of a Sheet.
+ *
+ * @returns The sheet description element.
+ */
 export function SheetDescription({
   className,
   ...props

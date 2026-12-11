@@ -29,7 +29,11 @@ export interface AlertProps
   ref?: React.Ref<HTMLDivElement>;
 }
 
-/** A bordered callout box with role="alert", styled by variant. */
+/**
+ * A bordered callout box with role="alert", styled by variant.
+ *
+ * @returns The alert element.
+ */
 export function Alert({ className, variant, ref, ...props }: AlertProps) {
   return (
     <div
@@ -41,7 +45,11 @@ export function Alert({ className, variant, ref, ...props }: AlertProps) {
   );
 }
 
-/** The heading line inside an Alert. */
+/**
+ * The heading line inside an Alert.
+ *
+ * @returns The alert heading element.
+ */
 export function AlertTitle({
   className,
   ref,
@@ -58,7 +66,11 @@ export function AlertTitle({
   );
 }
 
-/** The body text inside an Alert. */
+/**
+ * The body text inside an Alert.
+ *
+ * @returns The alert body element.
+ */
 export function AlertDescription({
   className,
   ref,
@@ -79,7 +91,11 @@ interface MessageAlertProps {
   message: string | null;
 }
 
-/** A destructive-variant Alert for a message, rendering nothing when null. */
+/**
+ * A destructive-variant Alert for a message, rendering nothing when null.
+ *
+ * @returns The error alert, or null when there is no message.
+ */
 export const ErrorAlert: React.FC<MessageAlertProps> = ({ message }) => {
   if (!message) return null;
   return (
@@ -89,7 +105,11 @@ export const ErrorAlert: React.FC<MessageAlertProps> = ({ message }) => {
   );
 };
 
-/** A success-variant Alert for a confirmation message, or nothing when null. */
+/**
+ * A success-variant Alert for a confirmation message, or nothing when null.
+ *
+ * @returns The confirmation alert, or null when there is no message.
+ */
 export const ConfirmationAlert: React.FC<MessageAlertProps> = ({ message }) => {
   if (!message) return null;
   return (
@@ -99,7 +119,11 @@ export const ConfirmationAlert: React.FC<MessageAlertProps> = ({ message }) => {
   );
 };
 
-/** A success-variant Alert for a message, rendering nothing when null. */
+/**
+ * A success-variant Alert for a message, rendering nothing when null.
+ *
+ * @returns The success alert, or null when there is no message.
+ */
 export const SuccessAlert: React.FC<MessageAlertProps> = ({ message }) => {
   if (!message) return null;
   return (

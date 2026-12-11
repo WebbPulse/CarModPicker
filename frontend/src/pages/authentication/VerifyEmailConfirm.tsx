@@ -3,7 +3,11 @@ import AuthCard from '../../components/auth/AuthCard';
 import { ErrorAlert, ConfirmationAlert } from '../../components/ui/alert';
 import AuthRedirectLink from '../../components/auth/AuthRedirectLink';
 
-/** Shows the outcome of an email verification attempt. */
+/**
+ * Shows the outcome of an email verification attempt.
+ *
+ * @returns The verification outcome page.
+ */
 function VerifyEmailConfirm() {
   const [searchParams] = useSearchParams();
   const status = searchParams.get('status') || null;

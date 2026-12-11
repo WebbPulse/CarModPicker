@@ -15,7 +15,11 @@ import { buildListPartsApi } from '../../api/build_list_parts';
 import { partsApi } from '../../api/parts';
 import type { CursorPageInfo, PartReadWithVotes } from '../../types/Api';
 
-/** The signed in user's own parts, with deletion. */
+/**
+ * The signed in user's own parts, with deletion.
+ *
+ * @returns The user's parts page.
+ */
 const UserParts: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
 

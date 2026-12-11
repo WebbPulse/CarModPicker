@@ -21,7 +21,11 @@ const formatPrice = (priceInCents: number) => {
   })}`;
 };
 
-/** Totals a build's parts, labor estimates, and base price into a cost card. */
+/**
+ * Totals a build's parts, labor estimates, and base price into a cost card.
+ *
+ * @returns The cost summary card.
+ */
 const BuildCostSummary: React.FC<BuildCostSummaryProps> = ({
   buildListParts,
   laborEstimates,

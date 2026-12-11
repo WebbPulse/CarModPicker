@@ -100,7 +100,12 @@ const appendPage = <T,>(
   };
 };
 
-/** Maps a first page search response onto per category state. */
+/**
+ * Maps a first page search response onto per category state.
+ *
+ * @param results - The first page of results from the search endpoint.
+ * @returns The per category items, cursors and loading flags.
+ */
 const searchStateFromResults = (results: SearchResults): SearchState => ({
   build_lists: categoryFromPage(results.build_lists, 'build_lists'),
   parts: categoryFromPage(results.parts, 'parts'),
@@ -114,6 +119,8 @@ const fetchSearchResultsRequestFn = (params: SearchParams) =>
  * Site search page. The query lives in the URL, so a search is shareable and
  * survives reload, and results cover build lists, parts and users, each paged
  * by its own cursor.
+ *
+ * @returns The search page.
  */
 function Search() {
   const [searchParams, setSearchParams] = useSearchParams();

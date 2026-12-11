@@ -45,7 +45,12 @@ const DATE_RANGE_OPTIONS: { value: DateRangeOption; label: string }[] = [
 /** User's local timezone for consistent date formatting */
 const LOCAL_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-/** Parses an observation timestamp, treating a naive one as UTC. */
+/**
+ * Parses an observation timestamp, treating a naive one as UTC.
+ *
+ * @param iso - The observation's ISO 8601 timestamp.
+ * @returns The timestamp as a Date.
+ */
 function parseObservedAt(iso: string): Date {
   const s = iso.trim();
   if (
@@ -58,7 +63,13 @@ function parseObservedAt(iso: string): Date {
   return new Date(s);
 }
 
-/** The x-axis bounds for a range option, widened to a minimum span. */
+/**
+ * The x-axis bounds for a range option, widened to a minimum span.
+ *
+ * @param range - The selected date range.
+ * @param data - The observations being plotted.
+ * @returns The x-axis minimum and maximum in epoch milliseconds.
+ */
 function getDateRangeBounds(
   range: DateRangeOption,
   data: PartPriceHistoryReadWithRetailer[]
@@ -138,7 +149,11 @@ interface PriceHistoryLineChartProps {
   padding?: { top: number; right: number; bottom: number; left: number };
 }
 
-/** An SVG chart of a part's price over time, one line per retailer. */
+/**
+ * An SVG chart of a part's price over time, one line per retailer.
+ *
+ * @returns The chart with its range and retailer controls.
+ */
 export default function PriceHistoryLineChart({
   data,
   dateRange,

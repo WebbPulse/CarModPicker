@@ -13,7 +13,11 @@ export const DialogPortal = DialogPrimitive.Portal;
 /** The element that closes its Dialog when activated. */
 export const DialogClose = DialogPrimitive.Close;
 
-/** The dimmed backdrop behind an open Dialog. */
+/**
+ * The dimmed backdrop behind an open Dialog.
+ *
+ * @returns The dialog overlay.
+ */
 export function DialogOverlay({
   className,
   ...props
@@ -29,7 +33,11 @@ export function DialogOverlay({
   );
 }
 
-/** The Dialog's panel, including its close button. */
+/**
+ * The Dialog's panel, including its close button.
+ *
+ * @returns The dialog panel, portalled with its overlay.
+ */
 export function DialogContent({
   className,
   children,
@@ -55,7 +63,11 @@ export function DialogContent({
   );
 }
 
-/** The top section of a DialogContent, holding title and description. */
+/**
+ * The top section of a DialogContent, holding title and description.
+ *
+ * @returns The dialog header section.
+ */
 export const DialogHeader = ({
   className,
   ...props
@@ -70,7 +82,11 @@ export const DialogHeader = ({
 );
 DialogHeader.displayName = 'DialogHeader';
 
-/** The bottom section of a DialogContent, usually holding actions. */
+/**
+ * The bottom section of a DialogContent, usually holding actions.
+ *
+ * @returns The dialog footer section.
+ */
 export const DialogFooter = ({
   className,
   ...props
@@ -85,7 +101,11 @@ export const DialogFooter = ({
 );
 DialogFooter.displayName = 'DialogFooter';
 
-/** The accessible heading of a Dialog. */
+/**
+ * The accessible heading of a Dialog.
+ *
+ * @returns The dialog title element.
+ */
 export function DialogTitle({
   className,
   ...props
@@ -101,7 +121,11 @@ export function DialogTitle({
   );
 }
 
-/** The accessible supporting text of a Dialog. */
+/**
+ * The accessible supporting text of a Dialog.
+ *
+ * @returns The dialog description element.
+ */
 export function DialogDescription({
   className,
   ...props

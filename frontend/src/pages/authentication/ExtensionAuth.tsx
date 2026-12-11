@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from '../../components/ui/alert';
 import Spinner from '../../components/ui/spinner';
 import { useAuth } from '../../hooks/useAuth';
 import { getStoredToken } from '../../api/client';
+import { allowedExtensionIds } from '../../utils/extensionRedirect';
 
 type ExtensionRuntime = {
   sendMessage: (
@@ -23,28 +24,44 @@ type ExtensionChrome = {
   runtime?: ExtensionRuntime;
 };
 
+declare global {
+  interface Window {
+    chrome?: ExtensionChrome;
+  }
+}
+
 const getChromeRuntime = (): ExtensionRuntime | null => {
-  const maybe = (window as unknown as { chrome?: ExtensionChrome }).chrome;
+  const maybe = window.chrome;
   return maybe?.runtime?.sendMessage ? maybe.runtime : null;
 };
 
+/** What the extension reports back after receiving the handoff. */
+interface HandoffResponse {
+  success: boolean;
+  error: string | null;
+}
+
 /**
- * Parse `VITE_ALLOWED_EXTENSION_IDS` into the set of extension ids this page
- * will hand a token to. Unknown ids are refused so a malicious site cannot
- * route visitors through `/extension-auth` with its own id.
+ * Reads the extension's reply, which arrives untyped across the messaging
+ * boundary.
+ *
+ * @param response - The raw value the extension passed to the callback.
+ * @returns Whether the extension accepted the token, and its error if any.
  */
-const getAllowedExtensionIds = (): ReadonlyArray<string> => {
-  const raw = import.meta.env['VITE_ALLOWED_EXTENSION_IDS'] as
-    string | undefined;
-  if (!raw) return [];
-  return raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+const readHandoffResponse = (response: unknown): HandoffResponse => {
+  if (typeof response !== 'object' || response === null) {
+    return { success: false, error: null };
+  }
+  const success = 'success' in response && response.success === true;
+  const error =
+    'error' in response && typeof response.error === 'string'
+      ? response.error
+      : null;
+  return { success, error };
 };
 
 const isExtensionIdAllowed = (extensionId: string): boolean => {
-  const allowlist = getAllowedExtensionIds();
+  const allowlist = allowedExtensionIds();
   if (allowlist.length > 0) return allowlist.includes(extensionId);
   return import.meta.env.DEV;
 };
@@ -58,6 +75,8 @@ type HandoffState =
 /**
  * Legacy token handoff page for the Chrome extension, which passes a token to
  * an allowlisted extension id.
+ *
+ * @returns The extension token handoff page.
  */
 function ExtensionAuth() {
   const [searchParams] = useSearchParams();
@@ -120,9 +139,8 @@ function ExtensionAuth() {
           });
           return;
         }
-        const resp = response as
-          { success?: boolean; error?: string } | undefined;
-        if (resp?.success) {
+        const resp = readHandoffResponse(response);
+        if (resp.success) {
           setHandoff({ kind: 'success' });
           window.setTimeout(() => {
             window.close();
@@ -130,7 +148,7 @@ function ExtensionAuth() {
         } else {
           setHandoff({
             kind: 'error',
-            message: resp?.error || 'Sign-in handoff failed.',
+            message: resp.error || 'Sign-in handoff failed.',
           });
         }
       }

@@ -58,6 +58,8 @@ const deleteBuildListRequestFn = (buildListId: string) =>
 /**
  * Detail page for one build list, showing its parts and letting the owner edit
  * or copy it.
+ *
+ * @returns The build list detail page.
  */
 function ViewBuildList() {
   const { buildListId } = useParams<{ buildListId: string }>();

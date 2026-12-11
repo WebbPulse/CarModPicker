@@ -13,7 +13,11 @@ import Spinner from '../../components/ui/spinner';
 
 const fetchPartRequestFn = (partId: string) => partsApi.getPart(partId);
 
-/** Form for editing a part the signed in user owns. */
+/**
+ * Form for editing a part the signed in user owns.
+ *
+ * @returns The edit part page.
+ */
 function EditPart() {
   const { partId } = useParams<{ partId: string }>();
   const { user: currentUser } = useAuth();

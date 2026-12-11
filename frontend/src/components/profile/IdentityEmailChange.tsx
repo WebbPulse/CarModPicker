@@ -19,7 +19,11 @@ import { Input } from '../ui/input';
 const FAILED =
   'Could not reach the server. Check your connection and try again.';
 
-/** The form body, mounted only once the identity client could be built. */
+/**
+ * The form body, mounted only once the identity client could be built.
+ *
+ * @returns The email change form.
+ */
 const EmailChangeBody: React.FC<{
   client: IdentityClient;
   currentEmail: string;
@@ -234,7 +238,11 @@ const EmailChangeBody: React.FC<{
   );
 };
 
-/** The email change form, or the unavailable notice in bearer mode. */
+/**
+ * The email change form, or the unavailable notice in bearer mode.
+ *
+ * @returns The email change form or the unavailable notice.
+ */
 function IdentityEmailChange({ currentEmail }: { currentEmail: string }) {
   const client = getIdentityClient();
   if (client === null) {

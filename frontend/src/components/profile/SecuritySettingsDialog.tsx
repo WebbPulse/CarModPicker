@@ -60,6 +60,11 @@ interface IconFieldProps {
   children: React.ReactNode;
 }
 
+/**
+ * A labelled form field with a leading icon and optional helper text.
+ *
+ * @returns The field with its label and helper text.
+ */
 function IconField({ id, label, helperText, icon, children }: IconFieldProps) {
   return (
     <div>
@@ -85,6 +90,12 @@ function IconField({ id, label, helperText, icon, children }: IconFieldProps) {
   );
 }
 
+/**
+ * The account security dialog: password, two-factor, passkeys, connected
+ * accounts and sessions, one tab each.
+ *
+ * @returns The dialog, or null when closed.
+ */
 function SecuritySettingsDialog({
   isOpen,
   onClose,

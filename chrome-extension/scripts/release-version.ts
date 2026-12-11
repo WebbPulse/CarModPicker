@@ -17,12 +17,12 @@
  * `$GITHUB_OUTPUT`.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** The tag prefix every extension release carries. */
-export const TAG_PREFIX = "chrome-extension-v";
+export const TAG_PREFIX = 'chrome-extension-v';
 
 /** A parsed `MAJOR.MINOR.PATCH` version. */
 export type Version = readonly [number, number, number];
@@ -51,7 +51,7 @@ export function parseVersion(text: string): Version | null {
  * @returns The dotted version string.
  */
 export function formatVersion(version: Version): string {
-  return version.join(".");
+  return version.join('.');
 }
 
 /**
@@ -109,17 +109,18 @@ export interface ReleasePlan {
  */
 export function planRelease(
   tags: readonly string[],
-  manifestVersion: string,
+  manifestVersion: string
 ): ReleasePlan {
   const manifest = parseVersion(manifestVersion);
   if (!manifest) {
     throw new Error(
-      `manifest.json version is not MAJOR.MINOR.PATCH: ${manifestVersion}`,
+      `manifest.json version is not MAJOR.MINOR.PATCH: ${manifestVersion}`
     );
   }
   const last = latestReleaseVersion(tags);
   const tagged = last ? parseVersion(last) : null;
-  const base = tagged && compareVersions(tagged, manifest) > 0 ? tagged : manifest;
+  const base =
+    tagged && compareVersions(tagged, manifest) > 0 ? tagged : manifest;
   const next = formatVersion([base[0], base[1], base[2] + 1]);
   return { last, next, tag: `${TAG_PREFIX}${next}` };
 }
@@ -134,14 +135,20 @@ export function planRelease(
  */
 export function stampManifestVersion(
   manifestJson: string,
-  version: string,
+  version: string
 ): string {
   if (!parseVersion(version)) {
-    throw new Error(`Refusing to stamp a non MAJOR.MINOR.PATCH version: ${version}`);
+    throw new Error(
+      `Refusing to stamp a non MAJOR.MINOR.PATCH version: ${version}`
+    );
   }
   const manifest: unknown = JSON.parse(manifestJson);
-  if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) {
-    throw new Error("manifest.json is not a JSON object");
+  if (
+    typeof manifest !== 'object' ||
+    manifest === null ||
+    Array.isArray(manifest)
+  ) {
+    throw new Error('manifest.json is not a JSON object');
   }
   return `${JSON.stringify({ ...manifest, version }, null, 2)}\n`;
 }
@@ -153,12 +160,16 @@ export function stampManifestVersion(
  * @returns The version string, or an empty string when the field is missing.
  */
 function readManifestVersion(path: string): string {
-  const manifest: unknown = JSON.parse(readFileSync(path, "utf-8"));
-  if (typeof manifest === "object" && manifest !== null && "version" in manifest) {
+  const manifest: unknown = JSON.parse(readFileSync(path, 'utf-8'));
+  if (
+    typeof manifest === 'object' &&
+    manifest !== null &&
+    'version' in manifest
+  ) {
     const { version } = manifest;
-    return typeof version === "string" ? version : "";
+    return typeof version === 'string' ? version : '';
   }
-  return "";
+  return '';
 }
 
 /**
@@ -171,20 +182,23 @@ function readManifestVersion(path: string): string {
  */
 export function runCli(args: readonly string[], stdin: string): string {
   const [command, first, second] = args;
-  const tags = stdin.split("\n").filter((line) => line.trim() !== "");
-  if (command === "latest") {
-    return `last=${latestReleaseVersion(tags) ?? ""}\n`;
+  const tags = stdin.split('\n').filter((line) => line.trim() !== '');
+  if (command === 'latest') {
+    return `last=${latestReleaseVersion(tags) ?? ''}\n`;
   }
-  if (command === "next" && first) {
+  if (command === 'next' && first) {
     const plan = planRelease(tags, readManifestVersion(first));
-    return `last=${plan.last ?? ""}\nnew=${plan.next}\ntag=${plan.tag}\n`;
+    return `last=${plan.last ?? ''}\nnew=${plan.next}\ntag=${plan.tag}\n`;
   }
-  if (command === "stamp" && first && second) {
-    writeFileSync(first, stampManifestVersion(readFileSync(first, "utf-8"), second));
+  if (command === 'stamp' && first && second) {
+    writeFileSync(
+      first,
+      stampManifestVersion(readFileSync(first, 'utf-8'), second)
+    );
     return `stamped ${first} with ${second}\n`;
   }
   throw new Error(
-    "usage: release-version.ts latest | next <manifest.json> | stamp <manifest.json> <version>",
+    'usage: release-version.ts latest | next <manifest.json> | stamp <manifest.json> <version>'
   );
 }
 
@@ -195,12 +209,14 @@ export function runCli(args: readonly string[], stdin: string): string {
  */
 function isEntryPoint(): boolean {
   const entry = process.argv[1];
-  return entry !== undefined && resolve(entry) === fileURLToPath(import.meta.url);
+  return (
+    entry !== undefined && resolve(entry) === fileURLToPath(import.meta.url)
+  );
 }
 
 if (isEntryPoint()) {
-  const needsStdin = process.argv[2] === "latest" || process.argv[2] === "next";
+  const needsStdin = process.argv[2] === 'latest' || process.argv[2] === 'next';
   process.stdout.write(
-    runCli(process.argv.slice(2), needsStdin ? readFileSync(0, "utf-8") : ""),
+    runCli(process.argv.slice(2), needsStdin ? readFileSync(0, 'utf-8') : '')
   );
 }

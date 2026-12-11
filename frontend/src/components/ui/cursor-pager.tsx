@@ -11,7 +11,11 @@ export interface CursorPagerProps {
   className?: string;
 }
 
-/** Previous and next controls for a cursor paged list. */
+/**
+ * Previous and next controls for a cursor paged list.
+ *
+ * @returns The previous and next page controls.
+ */
 const CursorPager: React.FC<CursorPagerProps> = ({
   currentPage,
   hasNext,
