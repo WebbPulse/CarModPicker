@@ -17,6 +17,12 @@ import type {
 } from './types';
 import { isRecord, readNumber, readString } from './utils/guards';
 import {
+  identityTokenRequest,
+  parsePendingIdentityAuth,
+  startIdentityHandoff,
+  type PendingIdentityAuth,
+} from './utils/identityHandoff';
+import {
   getCanonicalImageUrl,
   getHighResImageUrl,
 } from './utils/imageUrlUtils';
@@ -327,26 +333,17 @@ chrome.runtime.onMessageExternal.addListener(
 /**
  * Identity sign in: the web app redirects to a page inside this extension with
  * a short lived code in the URL fragment, and only this worker spends that code
- * for an access token. The handoff page accepts `chrome-extension:` redirect
- * targets only, which is why a bundled callback page stands in for
- * `chrome.identity.launchWebAuthFlow`.
+ * for an access token, with the PKCE verifier it never let out. A bundled
+ * callback page stands in for `chrome.identity.launchWebAuthFlow`, so the
+ * extension needs no `identity` permission.
  */
 
 /** Where the web app sends the user back to. Must be a `chrome-extension:` URL. */
 const IDENTITY_CALLBACK_PAGE = 'auth-callback.html';
 
-/** The handoff page's route in the web app. */
-const IDENTITY_HANDOFF_PATH = '/auth/extension-handoff';
-
 /** Pending identity sign in, kept apart from the legacy nonce so neither mode
  * can consume the other's state. */
 const IDENTITY_NONCE_STORAGE_KEY = 'pendingIdentityAuth';
-
-type PendingIdentityAuth = {
-  state: string;
-  createdAt: number;
-  tabId?: number;
-};
 
 /**
  * Which sign in the popup offers. A runtime setting rather than a build flag,
@@ -387,29 +384,13 @@ async function getWebOrigin(): Promise<string> {
 }
 
 /**
- * URL of the identity handoff page for a given state nonce.
- * @param state
- * @returns The absolute URL of the identity handoff page.
- */
-async function getIdentityAuthUrl(state: string): Promise<string> {
-  const origin = await getWebOrigin();
-  const redirectUri = chrome.runtime.getURL(IDENTITY_CALLBACK_PAGE);
-  const params = new URLSearchParams({
-    redirect_uri: redirectUri,
-    state,
-  });
-  return `${origin}${IDENTITY_HANDOFF_PATH}?${params.toString()}`;
-}
-
-/**
  * The in-flight identity sign in, or null when none is pending or it expired.
  * @returns The pending identity sign in, or null.
  */
 async function getPendingIdentityAuth(): Promise<PendingIdentityAuth | null> {
   const result = await chrome.storage.local.get(IDENTITY_NONCE_STORAGE_KEY);
-  const pending = parsePendingAuth(result[IDENTITY_NONCE_STORAGE_KEY]);
-  if (!pending) return null;
-  if (Date.now() - pending.createdAt > AUTH_NONCE_TTL_MS) {
+  const pending = parsePendingIdentityAuth(result[IDENTITY_NONCE_STORAGE_KEY]);
+  if (!pending || Date.now() - pending.createdAt > AUTH_NONCE_TTL_MS) {
     await chrome.storage.local.remove(IDENTITY_NONCE_STORAGE_KEY);
     return null;
   }
@@ -422,19 +403,24 @@ async function clearPendingIdentityAuth(): Promise<void> {
 }
 
 /**
- * Start an identity sign in by opening the handoff page in a new tab.
+ * Start an identity sign in by opening the handoff page in a new tab, with a
+ * fresh PKCE pair whose verifier stays in this worker's storage.
  * @returns The URL opened, or the error that stopped the sign in.
  */
 async function initiateIdentityAuth(): Promise<
   ApiResponse<{ authUrl: string }>
 > {
-  const state = generateNonce();
-  const pending: PendingIdentityAuth = { state, createdAt: Date.now() };
-  await chrome.storage.local.set({ [IDENTITY_NONCE_STORAGE_KEY]: pending });
-
   let authUrl: string;
+  let pending: PendingIdentityAuth;
   try {
-    authUrl = await getIdentityAuthUrl(state);
+    ({ authUrl, pending } = await startIdentityHandoff(
+      await getWebOrigin(),
+      chrome.runtime.getURL(IDENTITY_CALLBACK_PAGE),
+      chrome.runtime.id,
+      generateNonce(),
+      Date.now()
+    ));
+    await chrome.storage.local.set({ [IDENTITY_NONCE_STORAGE_KEY]: pending });
   } catch (e) {
     await clearPendingIdentityAuth();
     return {
@@ -462,20 +448,23 @@ async function initiateIdentityAuth(): Promise<
  * Spend a handoff code for an access token and store it.
  *
  * Bypasses `apiRequest` so the call carries no Authorization header: the code
- * alone authorizes it, which is what lets a signed out extension sign in. No
- * refresh token comes back, so an expired token means signing in again.
- * @param code
+ * and the PKCE verifier alone authorize it, which is what lets a signed out
+ * extension sign in. No refresh token comes back, so an expired token means
+ * signing in again.
+ * @param code - The code the handoff page returned.
+ * @param pending - The attempt the code answers, holding its verifier.
  * @returns The token lifetime in seconds, or the error that stopped the exchange.
  */
 async function exchangeHandoffCode(
-  code: string
+  code: string,
+  pending: PendingIdentityAuth
 ): Promise<ApiResponse<{ expiresIn: number }>> {
   const apiUrl = await getApiUrl();
   try {
     const response = await fetch(`${apiUrl}/auth/extension/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code }),
+      body: JSON.stringify(identityTokenRequest(code, pending)),
     });
     if (!response.ok) {
       return {
@@ -518,7 +507,7 @@ async function completeIdentityAuth(
     return { success: false, error: 'State mismatch' };
   }
 
-  const result = await exchangeHandoffCode(code);
+  const result = await exchangeHandoffCode(code, pending);
   const tabId = pending.tabId;
   await clearPendingIdentityAuth();
   if (typeof tabId === 'number') {
