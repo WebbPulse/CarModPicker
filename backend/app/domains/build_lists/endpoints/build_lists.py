@@ -5,14 +5,17 @@ still SQL rows, which is why the vote-aware listing and the create/copy paths
 """
 
 import logging
-from typing import Any, cast
+from typing import Annotated, Any, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, HTTPException, Query, status
 from pydantic import BaseModel
 
-from app.common.api.dependencies.auth import get_current_user, get_optional_current_user
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.auth import (
+    CurrentUser,
+    OptionalCurrentUser,
+)
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.schemas.build_list import (
     MAX_IMAGES_PER_BUILDLIST,
     BuildListAppendImages,
@@ -25,8 +28,7 @@ from app.common.api.schemas.build_list import (
 from app.common.api.schemas.build_list_phase import BuildListPhaseCreate, BuildListPhaseRead
 from app.common.api.utils.base_dynamo_endpoint_router import BaseDynamoEndpointRouter
 from app.common.api.utils.common_patterns import (
-    PublicEndpointDeps,
-    get_standard_public_endpoint_dependencies,
+    PublicDeps,
     validate_pagination_params,
     verify_user_access_or_admin,
 )
@@ -88,37 +90,36 @@ def _log_user(current_user: DBUser | None) -> str:
 
 @router.get(
     "/count",
-    response_model=dict[str, int],
     responses={200: {"description": "Build list count retrieved successfully"}},
 )
-async def count_build_lists(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
+async def count_build_lists(repos: RepositoriesDep) -> dict[str, int]:
     """Get total count of build lists."""
     return {"count": repos.build_lists.count()}
 
 
 @router.get(
     "/with-votes",
-    response_model=dict[str, Any],
     responses=pagination_responses("build list", allow_public_read=True),
 )
 async def read_build_lists_with_votes(
-    skip: int = Query(0, ge=0, description="Number of build lists to skip"),
-    limit: int = Query(100, ge=1, le=1000, description="Maximum number of build lists to return"),
-    search_term: str | None = Query(None, alias="search", description="Search in build list names and descriptions"),
-    car_id: UUID | None = Query(None, description="Filter by car ID (single generation)"),
-    car_ids: list[UUID] | None = Query(
-        None, description="Filter by car IDs (e.g. all generations for a make or model)"
-    ),
-    owner_id: UUID | None = Query(None, description="Filter by owner (user) ID"),
-    min_cost_cents: int | None = Query(None, ge=0, description="Minimum total build list cost (cents)"),
-    max_cost_cents: int | None = Query(None, ge=0, description="Maximum total build list cost (cents)"),
-    sort: str | None = Query(
-        None,
-        description="Sort order: votes (default), votes_asc, price_asc, price_desc",
-    ),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser | None = Depends(get_optional_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: OptionalCurrentUser,
+    repos: RepositoriesDep,
+    skip: Annotated[int, Query(ge=0, description="Number of build lists to skip")] = 0,
+    limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of build lists to return")] = 100,
+    search_term: Annotated[
+        str | None, Query(alias="search", description="Search in build list names and descriptions")
+    ] = None,
+    car_id: Annotated[UUID | None, Query(description="Filter by car ID (single generation)")] = None,
+    car_ids: Annotated[
+        list[UUID] | None, Query(description="Filter by car IDs (e.g. all generations for a make or model)")
+    ] = None,
+    owner_id: Annotated[UUID | None, Query(description="Filter by owner (user) ID")] = None,
+    min_cost_cents: Annotated[int | None, Query(ge=0, description="Minimum total build list cost (cents)")] = None,
+    max_cost_cents: Annotated[int | None, Query(ge=0, description="Maximum total build list cost (cents)")] = None,
+    sort: Annotated[
+        str | None, Query(description="Sort order: votes (default), votes_asc, price_asc, price_desc")
+    ] = None,
 ) -> dict[str, Any]:
     """Get all build lists with vote data and optional filtering and search."""
     logger = deps["logger"]
@@ -222,7 +223,6 @@ async def read_build_lists_with_votes(
 
 @router.post(
     "",
-    response_model=BuildListRead,
     responses=standard_responses(
         success_description="Build list created successfully",
         not_found=True,
@@ -231,8 +231,8 @@ async def read_build_lists_with_votes(
 )
 async def create_build_list(
     data: BuildListCreate,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
+    deps: PublicDeps,
+    current_user: CurrentUser,
 ) -> BuildListRead:
     """Create a build list. Free accounts are capped at one."""
     build_list = build_list_service.create(data, current_user, logger=deps["logger"])
@@ -241,7 +241,6 @@ async def create_build_list(
 
 @router.get(
     "/{build_list_id}",
-    response_model=BuildListRead,
     responses={
         200: {"description": "Build list retrieved successfully"},
         404: {"description": "Build list not found"},
@@ -249,9 +248,9 @@ async def create_build_list(
 )
 async def read_build_list(
     build_list_id: UUID,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser | None = Depends(get_optional_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: OptionalCurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListRead:
     """Retrieve a build list by ID.
 
@@ -266,7 +265,6 @@ async def read_build_list(
 
 @router.get(
     "/{build_list_id}/phases",
-    response_model=list[BuildListPhaseRead],
     responses=standard_responses(
         success_description="Build list phases retrieved successfully",
         not_found=True,
@@ -274,9 +272,9 @@ async def read_build_list(
 )
 async def list_build_list_phases(
     build_list_id: UUID,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser | None = Depends(get_optional_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: OptionalCurrentUser,
+    repos: RepositoriesDep,
 ) -> list[BuildListPhaseRead]:
     """List phases for a build list. Public read access."""
     logger = deps["logger"]
@@ -288,7 +286,6 @@ async def list_build_list_phases(
 
 @router.post(
     "/{build_list_id}/phases",
-    response_model=BuildListPhaseRead,
     responses=standard_responses(
         success_description="Build list phase created successfully",
         not_found=True,
@@ -298,9 +295,9 @@ async def list_build_list_phases(
 async def create_build_list_phase(
     build_list_id: UUID,
     body: BuildListPhaseCreate,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListPhaseRead:
     """Create a phase for a build list. Only build list owner or admin."""
     logger = deps["logger"]
@@ -323,7 +320,6 @@ async def create_build_list_phase(
 
 @router.get(
     "/{build_list_id}/labor-estimates",
-    response_model=list[BuildListLaborEstimateRead],
     responses=standard_responses(
         success_description="Build list labor estimates retrieved successfully",
         not_found=True,
@@ -331,9 +327,9 @@ async def create_build_list_phase(
 )
 async def list_build_list_labor_estimates(
     build_list_id: UUID,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser | None = Depends(get_optional_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: OptionalCurrentUser,
+    repos: RepositoriesDep,
 ) -> list[BuildListLaborEstimateRead]:
     """List labor estimates for a build list. Public read access."""
     logger = deps["logger"]
@@ -345,7 +341,6 @@ async def list_build_list_labor_estimates(
 
 @router.post(
     "/{build_list_id}/labor-estimates",
-    response_model=BuildListLaborEstimateRead,
     responses=standard_responses(
         success_description="Build list labor estimate created successfully",
         not_found=True,
@@ -355,9 +350,9 @@ async def list_build_list_labor_estimates(
 async def create_build_list_labor_estimate(
     build_list_id: UUID,
     body: BuildListLaborEstimateCreate,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListLaborEstimateRead:
     """Create a labor estimate for a build list. Only build list owner or admin."""
     logger = deps["logger"]
@@ -391,17 +386,18 @@ async def create_build_list_labor_estimate(
 
 @router.get(
     "/car/{car_id}",
-    response_model=dict[str, Any],
     responses=pagination_responses("build list", allow_public_read=True),
 )
 async def read_build_lists_by_car(
     car_id: UUID,
-    skip: int = Query(0, ge=0, description="Number of build lists to skip"),
-    limit: int = Query(100, ge=1, le=1000, description="Maximum number of build lists to return"),
-    search_term: str | None = Query(None, alias="search", description="Search in build list names and descriptions"),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser | None = Depends(get_optional_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: OptionalCurrentUser,
+    repos: RepositoriesDep,
+    skip: Annotated[int, Query(ge=0, description="Number of build lists to skip")] = 0,
+    limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of build lists to return")] = 100,
+    search_term: Annotated[
+        str | None, Query(alias="search", description="Search in build list names and descriptions")
+    ] = None,
 ) -> dict[str, Any]:
     """Retrieve all build lists associated with a specific car with pagination.
 
@@ -436,15 +432,14 @@ async def read_build_lists_by_car(
 
 @router.get(
     "/user/me",
-    response_model=dict[str, Any],
     responses=pagination_responses("build list", allow_public_read=False),
 )
 async def read_my_build_lists(
-    skip: int = Query(0, ge=0, description="Number of build lists to skip"),
-    limit: int = Query(100, ge=1, le=1000, description="Maximum number of build lists to return"),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
+    skip: Annotated[int, Query(ge=0, description="Number of build lists to skip")] = 0,
+    limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of build lists to return")] = 100,
 ) -> dict[str, Any]:
     """Retrieve all build lists owned by the current user with pagination."""
     logger = deps["logger"]
@@ -466,15 +461,14 @@ async def read_my_build_lists(
 
 @router.get(
     "/user/{user_id}",
-    response_model=list[BuildListRead],
     responses=pagination_responses("build list", allow_public_read=True),
 )
 async def read_build_lists_by_user(
     user_id: UUID,
-    skip: int = Query(0, ge=0, description="Number of build lists to skip"),
-    limit: int = Query(100, ge=1, le=1000, description="Maximum number of build lists to return"),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser | None = Depends(get_optional_current_user),
+    deps: PublicDeps,
+    current_user: OptionalCurrentUser,
+    skip: Annotated[int, Query(ge=0, description="Number of build lists to skip")] = 0,
+    limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of build lists to return")] = 100,
 ) -> list[BuildListRead]:
     """Retrieve all build lists owned by a specific user.
 
@@ -498,9 +492,11 @@ class CopyBuildListRequest(BaseModel):
     new_name: str | None = None
 
 
+DEFAULT_COPY_REQUEST = CopyBuildListRequest()
+
+
 @router.post(
     "/{build_list_id}/copy",
-    response_model=BuildListRead,
     responses=standard_responses(
         success_description="Build list copied successfully",
         not_found=True,
@@ -509,10 +505,10 @@ class CopyBuildListRequest(BaseModel):
 )
 async def copy_build_list(
     build_list_id: UUID,
-    request: CopyBuildListRequest = Body(default=CopyBuildListRequest()),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
+    request: Annotated[CopyBuildListRequest, Body()] = DEFAULT_COPY_REQUEST,
 ) -> BuildListRead:
     """Copy a build list and all its parts.
 
@@ -550,7 +546,6 @@ def _require_owned_build_list(
 
 @router.post(
     "/{build_list_id}/append-images",
-    response_model=BuildListRead,
     responses=standard_responses(
         success_description="Images appended to build list",
         not_found=True,
@@ -560,9 +555,9 @@ def _require_owned_build_list(
 async def append_images_to_build_list(
     build_list_id: UUID,
     data: BuildListAppendImages,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListRead:
     """Append image file keys to a build list's gallery."""
     from app.common.api.services.storage_service import storage_service
@@ -591,7 +586,6 @@ async def append_images_to_build_list(
 
 @router.delete(
     "/{build_list_id}/images/{image_index}",
-    response_model=BuildListRead,
     responses=standard_responses(
         success_description="Image removed from build list",
         not_found=True,
@@ -601,9 +595,9 @@ async def append_images_to_build_list(
 async def remove_image_from_build_list(
     build_list_id: UUID,
     image_index: int,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListRead:
     """Remove the image at the given index from the build list's gallery."""
     from app.common.api.services.storage_service import storage_service
@@ -638,7 +632,6 @@ async def remove_image_from_build_list(
 
 @router.patch(
     "/{build_list_id}/primary-image",
-    response_model=BuildListRead,
     responses=standard_responses(
         success_description="Primary image updated",
         not_found=True,
@@ -648,9 +641,9 @@ async def remove_image_from_build_list(
 async def set_primary_image_for_build_list(
     build_list_id: UUID,
     data: BuildListSetPrimaryImageRequest,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListRead:
     """Set the image at the given index as the primary (display) image."""
     build_list = _require_owned_build_list(repos, build_list_id, current_user, deps["logger"])
