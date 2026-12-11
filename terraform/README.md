@@ -14,9 +14,9 @@ There is no backend block: the control plane's runner writes an S3 backend for e
 
 ## What this builds
 
-Single region, `us-west-2`. Route 53 and ACM for the served domain, CloudFront and S3 for the SPA, an HTTP API in front of nine per-domain Lambda container images plus stream consumers, DynamoDB tables, SQS queues, S3 for user images and crawl data, SES, Secrets Manager, CloudWatch alarms and X-Ray Transaction Search. The CloudFront certificate is issued in `us-east-1` through the `aws.us_east_1` alias; the API certificate is regional. There is no VPC and no NAT Gateway.
+Single region, `us-west-2`. Route 53 and ACM for the served domain, CloudFront and S3 for the SPA, an HTTP API in front of one zip-packaged `lambda-api` function and its stream and work-queue worker, DynamoDB tables, SQS queues, S3 for user images and crawl data, SES, Secrets Manager, CloudWatch alarms and X-Ray Transaction Search. The CloudFront certificate is issued in `us-east-1` through the `aws.us_east_1` alias; the API certificate is regional. There is no VPC and no NAT Gateway.
 
-Most of the stack comes from `terraform.webbpulse.com/WebbPulse/platform-modules/aws` submodules: `staging-dns`, `http-api`, `staging-access-gate`, `spa-frontend`, `ecr-repository`, `lambda-function`, `app-secrets`, `identity` and `github-actions-role`. Hand written is what a single-provider module cannot own: the ACM certificates, the CloudFront Function, and the SES records.
+Most of the stack comes from `terraform.webbpulse.com/WebbPulse/platform-modules/aws` submodules: `staging-dns`, `http-api`, `staging-access-gate`, `spa-frontend`, `lambda-api`, `lambda-event-source`, `app-secrets`, `identity` and `github-actions-role`. Hand written is what a single-provider module cannot own: the ACM certificates, the CloudFront Function, and the SES records.
 
 ## File map
 
@@ -78,7 +78,6 @@ Other hostname-bearing outputs worth knowing: `api_url`, `frontend_url`, `domain
 - **An API Gateway route key cannot end in a slash.** The plan is green and the apply fails with a `BadRequestException`. The gateway does not normalise a trailing slash away for you at declaration time.
 - **A path part is either a whole variable or a literal, never a variable embedded in a literal.** `GET /sitemap-{name}.xml` plans green and fails the apply the same way, which is why `local.sitemap_child_names` in `apigateway.tf` spells out one literal route key per child sitemap. A fifth child sitemap needs its name added there or it 404s at the gateway while still working on a direct invoke.
 - **`aws/spans` is a reserved log group name.** `CreateLogGroup` rejects names beginning with `aws/`, so Terraform cannot create it: X-Ray creates it on the first span export and `transaction_search.tf` imports it to hold 7 day retention. An import block whose target does not exist is a plan time error, so a brand new account applies once with `adopt_spans_log_group = false`, generates one span, then sets it `true` and applies again.
-- **The ECR repositories use immutable tags**, so a workflow rerun for the same commit would fail on a tag that already exists. The build job skips instead, resolving the tag with `aws ecr batch-get-image`.
 - **A DynamoDB stream view type cannot be edited once a stream exists.** Changing one mints a new stream ARN and silently detaches every consumer reading the old one.
 
 ## Conventions
