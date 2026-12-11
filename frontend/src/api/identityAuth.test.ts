@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { buildApiError } from '../test/apiResponse';
 
 /** A stand-in for the one method a given test drives. */
 type Stub = Record<string, ReturnType<typeof vi.fn>>;
@@ -126,6 +127,71 @@ describe('requestPasswordReset', () => {
       ok: true,
       message:
         'If an account with that email exists, a password reset link has been sent.',
+    });
+  });
+});
+
+/**
+ * The rejection identity's register route answers with.
+ *
+ * @param status - The HTTP status of the refusal.
+ * @param code - The identity error code in the envelope.
+ * @param message - The server's sentence for the refusal.
+ * @returns The error the register call rejects with.
+ */
+const registerRefusal = (status: number, code: string, message: string) =>
+  buildApiError(
+    status,
+    {
+      success: false,
+      status,
+      message,
+      request_id: 'req-1',
+      error_code: code,
+    },
+    { url: 'https://api.test/api/auth/register', method: 'POST' }
+  );
+
+describe('register', () => {
+  it('reports a registration that issued no refusal as registered', async () => {
+    const register = vi.fn().mockResolvedValue({});
+    const { register: run } = await loadWith({ register });
+    await expect(run('newuser', 'a@b.test', 'password123')).resolves.toEqual({
+      status: 'registered',
+    });
+    expect(register).toHaveBeenCalledWith({
+      email: 'a@b.test',
+      password: 'password123',
+      attributes: { username: 'newuser' },
+    });
+  });
+
+  it('reports EMAIL_VERIFICATION_REQUIRED as needing the address confirmed, not as a failure', async () => {
+    const register = vi
+      .fn()
+      .mockRejectedValue(
+        registerRefusal(
+          403,
+          'EMAIL_VERIFICATION_REQUIRED',
+          'Check your email to confirm your address before signing in.'
+        )
+      );
+    const { register: run } = await loadWith({ register });
+    await expect(run('newuser', 'a@b.test', 'password123')).resolves.toEqual({
+      status: 'verification_required',
+    });
+  });
+
+  it('still reports a weak password as a failure with the server sentence', async () => {
+    const register = vi
+      .fn()
+      .mockRejectedValue(
+        registerRefusal(422, 'WEAK_PASSWORD', 'That password is too common.')
+      );
+    const { register: run } = await loadWith({ register });
+    await expect(run('newuser', 'a@b.test', 'password123')).resolves.toEqual({
+      status: 'failed',
+      error: 'That password is too common.',
     });
   });
 });
