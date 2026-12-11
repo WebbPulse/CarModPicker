@@ -188,6 +188,75 @@ def test_require_secrets_passes_when_the_secret_resolves(clean_env: None, monkey
     assert settings.SECRET_KEY == "from-secret"
 
 
+def test_require_secret_sources_passes_on_the_arn_without_reading_it(
+    clean_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An `APP_SECRETS_ARN` is a source, so the startup check reads nothing from Secrets Manager."""
+    from app.common.core.config import Settings
+
+    reads: list[str] = []
+    monkeypatch.setenv("APP_SECRETS_ARN", MISSING_SECRET_ARN)
+    monkeypatch.setattr(config_module, "app_secrets", lambda arn, **kwargs: reads.append(arn) or {})
+
+    Settings().require_secret_sources("SECRET_KEY")
+
+    assert reads == []
+
+
+def test_require_secret_sources_raises_with_no_source(clean_env: None) -> None:
+    """With neither the environment nor an ARN, the startup check names the missing secret."""
+    from app.common.core.config import Settings
+
+    with pytest.raises(ValueError, match="SECRET_KEY"):
+        Settings().require_secret_sources("SECRET_KEY")
+
+
+def test_require_secret_sources_rejects_an_unknown_name(clean_env: None) -> None:
+    """A name that is not a known secret raises, as `require_secrets` does."""
+    from app.common.core.config import Settings
+
+    with pytest.raises(ValueError, match="Unknown secret"):
+        Settings().require_secret_sources("NOT_A_SECRET")
+
+
+def test_an_empty_signing_key_refuses_on_a_deployment(clean_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A deployment never signs with an empty key, now that the startup check reads no secret."""
+    from app.common.core.config import Settings
+
+    monkeypatch.setenv("APP_ENVIRONMENT", "staging")
+    monkeypatch.setenv("DEBUG", "false")
+    monkeypatch.setenv("APP_SECRETS_ARN", MISSING_SECRET_ARN)
+    monkeypatch.setattr(config_module, "app_secrets", lambda arn, **kwargs: {})
+
+    with pytest.raises(ValueError, match="SECRET_KEY"):
+        _ = Settings().SECRET_KEY
+
+
+def test_an_empty_signing_key_is_allowed_locally(clean_env: None) -> None:
+    """A workstation with no key still resolves it to an empty string."""
+    from app.common.core.config import Settings
+
+    assert Settings().SECRET_KEY == ""
+
+
+def test_the_deployed_startup_check_reads_no_secret(clean_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`check_signing_key` on a deployment confirms a source and makes no Secrets Manager read."""
+    from app.common.composition import wiring
+    from app.common.composition.domains import DOMAINS
+    from app.common.core.config import Settings
+
+    reads: list[str] = []
+    monkeypatch.setenv("APP_ENVIRONMENT", "staging")
+    monkeypatch.setenv("DEBUG", "false")
+    monkeypatch.setenv("APP_SECRETS_ARN", MISSING_SECRET_ARN)
+    monkeypatch.setattr(config_module, "app_secrets", lambda arn, **kwargs: reads.append(arn) or {})
+    monkeypatch.setattr(wiring, "settings", Settings())
+
+    wiring.check_signing_key(list(DOMAINS.values()))
+
+    assert reads == []
+
+
 def test_require_secrets_rejects_an_unknown_name(clean_env: None) -> None:
     """Requiring a name that is not a known secret raises."""
     from app.common.core.config import Settings
