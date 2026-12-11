@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
-from typing import Any, AsyncIterator, Callable, Dict, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, AsyncIterator, Callable, Dict, Sequence, Tuple
 
 from fastapi import FastAPI, Query, Response
 from fastapi.responses import JSONResponse
@@ -25,6 +25,9 @@ from webbpulse.http import DEFAULT_CORS_ALLOW_HEADERS
 
 from app.common.composition.service import OPENAPI_VERSION, SERVICE_NAME_TEMPLATE
 from app.common.core.config import settings
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from app.common.api.dependencies.repositories import Repositories
 
 logger = logging.getLogger(__name__)
 
@@ -119,7 +122,7 @@ def start_domain(domain: "Domain", _settings: "Any" = None) -> None:
     check_signing_key([domain])
 
 
-def bundle_for(domains: "Sequence[Domain]") -> "Any":
+def bundle_for(domains: "Sequence[Domain]") -> "Repositories":
     """The bundle carrying exactly the repositories these domains declare.
 
     Reads the package's `scope_for` for the names rather than recomputing the
@@ -127,10 +130,10 @@ def bundle_for(domains: "Sequence[Domain]") -> "Any":
     constructs no repository, so an image's import graph stays proportional to
     the routes it serves.
     """
-    from app.common.api.dependencies.repositories import build_bundle
+    from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY, as_repositories
 
     scope = scope_for(list(domains))
-    return build_bundle(list(scope.names), name=scope.name)
+    return as_repositories(REPOSITORY_REGISTRY.bundle(scope.names, name=scope.name, read_only=scope.read_only))
 
 
 def run_startup_tasks() -> None:
@@ -162,13 +165,15 @@ def add_shared_middleware(app: FastAPI, domains: "Sequence[Domain]" = ()) -> Non
     before any router, and Starlette runs middleware outermost-first in the order
     added, so CORS wraps the request id middleware which wraps the rate limiter.
     """
-    from app.common.api.dependencies.repositories import bind_repositories
+    from webbpulse.dynamodb.bundle import bind_repositories
+
+    from app.common.api.dependencies.repositories import get_repositories
     from app.common.api.middleware import rate_limit_middleware
     from app.domains.identity.package_glue import build_identity_settings
 
     app.middleware("http")(rate_limit_middleware)
     local_authorizer(app, settings, build_identity_settings=build_identity_settings)
-    bind_repositories(app, bundle_for(domains))
+    bind_repositories(app, bundle_for(domains), dependency=get_repositories)
 
 
 def add_local_authorizer(app: FastAPI) -> bool:

@@ -825,9 +825,9 @@ class TestAgainstRealRepositories:
     @staticmethod
     def _bundle(names: List[str]) -> Any:
         """A real repository bundle over the named tables."""
-        from app.common.api.dependencies.repositories import build_bundle
+        from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY
 
-        return build_bundle(tuple(names), name="users-delete-consumer-test")
+        return REPOSITORY_REGISTRY.bundle(tuple(names), name="users-delete-consumer-test")
 
     def test_the_cascade_removes_every_owned_row(self, dynamo_tables: Any) -> None:
         """The unstubbed cascade, over the real bundle the entrypoint declares."""
@@ -908,13 +908,12 @@ class TestTheSynchronousHalfStayedBehind:
 
     def test_reaching_for_it_anyway_raises_rather_than_writing(self, dynamo_tables: Any) -> None:
         """`RepositoryNotInBundle` is the mechanism that makes the absence load bearing."""
-        from app.common.api.dependencies.repositories import (
-            RepositoryNotInBundle,
-            build_bundle,
-        )
+        from webbpulse.dynamodb.bundle import RepositoryNotInBundle
+
+        from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY
         from app.domains.users.consumers.delete_entrypoint import REPOSITORIES
 
-        repos = build_bundle(tuple(REPOSITORIES), name="users-delete-consumer-test")
+        repos = REPOSITORY_REGISTRY.bundle(tuple(REPOSITORIES), name="users-delete-consumer-test")
         with pytest.raises(RepositoryNotInBundle):
             _ = repos.users
 
@@ -1095,12 +1094,15 @@ class TestEntrypoint:
         monkeypatch.setattr(entrypoint, "_repos", None)
         built: List[int] = []
 
-        def fake_build_bundle(names: Any, *, name: str = "all") -> Any:
-            """Count bundle builds and return a placeholder."""
-            built.append(1)
-            return object()
+        class FakeRegistry:
+            """Counts bundle builds and returns a placeholder."""
 
-        monkeypatch.setattr("app.common.api.dependencies.repositories.build_bundle", fake_build_bundle)
+            def bundle(self, names: Any, *, name: str = "all") -> Any:
+                """Count one build and return a placeholder."""
+                built.append(1)
+                return object()
+
+        monkeypatch.setattr("app.common.api.dependencies.repositories.REPOSITORY_REGISTRY", FakeRegistry())
         assert entrypoint.repositories() is entrypoint.repositories()
         assert len(built) == 1
         monkeypatch.setattr(entrypoint, "_repos", None)

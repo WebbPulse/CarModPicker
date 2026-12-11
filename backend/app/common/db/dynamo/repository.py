@@ -145,6 +145,15 @@ class DynamoRepository(Generic[TModel]):
         self.spec = spec
 
     @property
+    def read_only(self) -> bool:
+        """Whether this repository refuses writes, which none of CarModPicker's do yet.
+
+        The shared bundle reads this after building a repository it asked for read only,
+        and raises `RepositoryNotReadOnly` when it is False.
+        """
+        return False
+
+    @property
     def shared(self) -> SharedRepository:
         """A package repository over this same table, for the mechanics it already owns.
 
