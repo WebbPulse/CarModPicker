@@ -214,7 +214,7 @@ locals {
 module "api" {
   source = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/http-api"
 
-  version = "2.69.0"
+  version = "2.72.0"
 
   name        = "${local.prefix}-api"
   description = "CarModPicker ${var.environment} API (Lambda proxy)"
@@ -264,7 +264,7 @@ module "api" {
     audience = local.identity_audience
   } : null
 
-  identity_jwt_depends_on = local.identity_jwt_native_enforced ? [module.lambda_api.alias_arn] : []
+  identity_jwt_depends_on = local.identity_jwt_native_enforced ? [module.lambda_api.alias_arn, module.lambda_api.version] : []
 
   domain_name      = local.custom_domain ? "api.${local.domain_name}" : null
   certificate_arn  = module.api_certificate.certificate_arn
