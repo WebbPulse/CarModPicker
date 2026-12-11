@@ -60,6 +60,8 @@ updates:
 
   - package-ecosystem: "npm"
     directory: "/chrome-extension"
+    registries:
+      - codeartifact-npm
     target-branch: "staging"
     schedule:
       interval: "weekly"

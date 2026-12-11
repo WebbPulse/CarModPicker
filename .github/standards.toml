@@ -25,18 +25,6 @@ expires = 2027-03-09
 
 [[allow]]
 rule = "floor"
-path = "chrome-extension/tsconfig.json"
-ticket = "CAR-96"
-expires = 2027-03-09
-
-[[allow]]
-rule = "floor"
-path = "frontend/e2e/tsconfig.json"
-ticket = "CAR-96"
-expires = 2027-03-09
-
-[[allow]]
-rule = "floor"
 path = "frontend/eslint.config.js"
 contains = "react-x/"
 ticket = "CAR-91"
