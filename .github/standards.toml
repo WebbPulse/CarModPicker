@@ -1,9 +1,5 @@
-[[allow]]
-rule = "floor"
-path = ".github/standards.toml"
-contains = "[presets] python"
-ticket = "CAR-94"
-expires = 2027-03-09
+[presets]
+python = "0.139.0"
 
 [[allow]]
 rule = "floor"
