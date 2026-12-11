@@ -1,9 +1,7 @@
-"""
-Bug reports endpoint for handling bug reports.
-"""
+"""Bug reports endpoint for handling bug reports."""
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -35,19 +33,19 @@ bug_report_service = BugReportService()
 
 @router.get(
     "/count",
-    response_model=Dict[str, int],
+    response_model=dict[str, int],
     responses=standard_responses(
         success_description="Count of bug reports",
     ),
 )
-async def count_bug_reports(repos: Repositories = Depends(get_repositories)) -> Dict[str, int]:
+async def count_bug_reports(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
     """Get total count of bug reports."""
     try:
         count = repos.bug_reports.count()
         logger.info(f"Retrieved bug reports count: {count}")
         return {"count": count}
     except Exception as e:
-        logger.error(f"Error counting bug reports: {str(e)}")
+        logger.error(f"Error counting bug reports: {e!s}")
         raise
 
 
@@ -61,7 +59,7 @@ async def count_bug_reports(repos: Repositories = Depends(get_repositories)) -> 
 )
 async def create_bug_report(
     bug_report_data: BugReportCreate,
-    current_user: Optional[DBUser] = Depends(get_optional_current_user),
+    current_user: DBUser | None = Depends(get_optional_current_user),
 ) -> BugReportRead:
     """Create a new bug report. Can be created by authenticated or anonymous users."""
     user_id = current_user.id if current_user else None
@@ -75,7 +73,7 @@ async def create_bug_report(
 
 @router.get(
     "/admin/list",
-    response_model=List[BugReportRead],
+    response_model=list[BugReportRead],
     responses=standard_responses(
         success_description="Bug reports retrieved successfully",
         unauthorized=True,
@@ -83,13 +81,13 @@ async def create_bug_report(
     ),
 )
 async def list_bug_reports(
-    status: Optional[str] = Query(None, description="Filter by status"),
-    priority: Optional[str] = Query(None, description="Filter by priority"),
+    status: str | None = Query(None, description="Filter by status"),
+    priority: str | None = Query(None, description="Filter by priority"),
     skip: int = Query(0, ge=0, description="Number of bug reports to skip"),
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of bug reports to return"),
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
     current_user: DBUser = Depends(get_current_admin_user),
-) -> List[BugReportRead]:
+) -> list[BugReportRead]:
     """List bug reports with optional filtering. Admin only."""
     logger = deps["logger"]
 
@@ -111,13 +109,13 @@ async def list_bug_reports(
     ),
 )
 async def list_bug_reports_with_details(
-    status: Optional[str] = Query(None, description="Filter by status"),
-    priority: Optional[str] = Query(None, description="Filter by priority"),
+    status: str | None = Query(None, description="Filter by status"),
+    priority: str | None = Query(None, description="Filter by priority"),
     skip: int = Query(0, ge=0, description="Number of bug reports to skip"),
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of bug reports to return"),
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
     current_user: DBUser = Depends(get_current_admin_user),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """List bug reports with detailed information. Admin only."""
     logger = deps["logger"]
 

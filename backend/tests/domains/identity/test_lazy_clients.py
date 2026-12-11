@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 import pytest
 
@@ -17,7 +18,7 @@ class RecordingKms:
 
     def __init__(self) -> None:
         """Start with no calls."""
-        self.calls: List[str] = []
+        self.calls: list[str] = []
 
     def sign(self, *, KeyId: str, Message: bytes, MessageType: str, SigningAlgorithm: str) -> Mapping[str, Any]:
         """Answer a signature naming the key."""
@@ -37,7 +38,7 @@ class RecordingKms:
 
 def test_the_factory_is_not_called_until_first_use() -> None:
     """Constructing the stand-in builds nothing."""
-    built: List[RecordingKms] = []
+    built: list[RecordingKms] = []
     client = LazyClient(lambda: built.append(RecordingKms()) or built[-1])
 
     assert built == []
@@ -46,7 +47,7 @@ def test_the_factory_is_not_called_until_first_use() -> None:
 
 def test_the_same_client_is_returned_every_time() -> None:
     """The factory runs once, and every later use reaches the same client."""
-    built: List[RecordingKms] = []
+    built: list[RecordingKms] = []
 
     def factory() -> RecordingKms:
         """Build and remember one client."""
@@ -65,7 +66,7 @@ def test_the_same_client_is_returned_every_time() -> None:
 
 def test_a_failing_factory_is_retried_on_the_next_use() -> None:
     """A factory that raises is not cached, so the next use builds again."""
-    attempts: List[int] = []
+    attempts: list[int] = []
 
     def factory() -> RecordingKms:
         """Fail on the first call only."""
@@ -99,7 +100,7 @@ def test_the_kms_stand_in_forwards_protocol_and_other_methods() -> None:
 
 def test_a_private_attribute_is_not_forwarded() -> None:
     """A dunder or private lookup fails on the stand-in rather than building the client."""
-    built: List[RecordingKms] = []
+    built: list[RecordingKms] = []
     client = LazyClient(lambda: built.append(RecordingKms()) or built[-1])
 
     with pytest.raises(AttributeError):
@@ -109,7 +110,7 @@ def test_a_private_attribute_is_not_forwarded() -> None:
 
 def test_the_ses_stand_in_sends_through_the_real_client() -> None:
     """`send_email` passes its parameters to the client built on that first send."""
-    sent: List[Dict[str, Any]] = []
+    sent: list[dict[str, Any]] = []
 
     class RecordingSes:
         """An SES stand-in that records each send."""
@@ -139,7 +140,7 @@ def test_the_kms_signer_is_wrapped_and_builds_no_client(monkeypatch: pytest.Monk
     """A KMS signer is a stand-in that has not called `signing_client` yet."""
     from webbpulse.identity import IdentitySettings
 
-    built: List[str] = []
+    built: list[str] = []
     monkeypatch.setattr("webbpulse.identity.signing_client", lambda settings: built.append("kms") or RecordingKms())
     settings = IdentitySettings.model_construct(signer="kms")
 
@@ -156,9 +157,9 @@ def test_the_oauth_client_secrets_are_not_read_until_used(monkeypatch: pytest.Mo
     from app.common.core.config import settings as app_settings
     from app.domains.identity.package_glue import build_oauth_client_secrets
 
-    reads: List[str] = []
+    reads: list[str] = []
 
-    def app_secrets(arn: str, **kwargs: Any) -> Dict[str, str]:
+    def app_secrets(arn: str, **kwargs: Any) -> dict[str, str]:
         """Answer both client secrets, recording the read."""
         reads.append(arn)
         return {"OAUTH_GOOGLE_CLIENT_SECRET": GOOGLE_CLIENT_SECRET, "OAUTH_GITHUB_CLIENT_SECRET": GITHUB_CLIENT_SECRET}

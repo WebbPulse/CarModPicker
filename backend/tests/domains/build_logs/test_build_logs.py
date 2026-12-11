@@ -1,7 +1,7 @@
 """Covers the build log endpoints and their posts."""
 
 import os
-from typing import Any, Dict
+from typing import Any
 from uuid import UUID
 
 from fastapi.testclient import TestClient
@@ -30,14 +30,14 @@ def get_auth_token(client: TestClient, username: str, password: str = "testpassw
     return login_user(client, username, password)
 
 
-def get_auth_headers(token: str) -> Dict[str, str]:
+def get_auth_headers(token: str) -> dict[str, str]:
     """Get Authorization headers with Bearer token."""
     return auth_headers(token)
 
 
 def create_and_login_admin_user(
     client: TestClient, db_session: Any, username_suffix: str = "admin"
-) -> tuple[Dict[str, Any], str]:
+) -> tuple[dict[str, Any], str]:
     """Create an admin user and log them in. Returns (user_dict, token)."""
     username = f"admin_test_{username_suffix}"
     email = f"admin_test_{username_suffix}@example.com"

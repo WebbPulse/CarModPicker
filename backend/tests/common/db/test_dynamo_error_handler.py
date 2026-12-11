@@ -3,7 +3,7 @@
 Moving a handler into the shared package cannot change what a caller receives.
 """
 
-from typing import Any, Dict
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -45,7 +45,7 @@ INTERNAL_BODY = {
 }
 
 
-def assert_body(body: Dict[str, Any], expected: Dict[str, Any]) -> None:
+def assert_body(body: dict[str, Any], expected: dict[str, Any]) -> None:
     """The whole envelope, with a real request id and nothing else besides."""
     assert body.keys() == expected.keys() | {"request_id"}
     assert {key: body[key] for key in expected} == expected

@@ -22,7 +22,8 @@ key ARNs instead would let every one of them mint tokens, since `kms:Sign` and
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING, Any
 
 from webbpulse.identity import bearer_credential, verified_bearer_subject
 from webbpulse.identity.claims import (
@@ -46,7 +47,7 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 
-def verify_bearer_subject(request: "Request") -> str:
+def verify_bearer_subject(request: Request) -> str:
     """The `sub` of a Bearer identity token verified in this process, or `""`.
 
     The fallback for a route the gateway put no claims on. A real verification:
@@ -64,11 +65,11 @@ def verify_bearer_subject(request: "Request") -> str:
     return verified_bearer_subject(request, _verifier())
 
 
-_verifier_cache: Optional[Callable[[str], Mapping[str, Any]]] = None
+_verifier_cache: Callable[[str], Mapping[str, Any]] | None = None
 _verifier_failed = False
 
 
-def _verifier() -> Optional[Callable[[str], Mapping[str, Any]]]:
+def _verifier() -> Callable[[str], Mapping[str, Any]] | None:
     """The memoised callable that verifies a token, or `None` where none can be built.
 
     `TokenService` where this function signs (the identity function), otherwise

@@ -1,7 +1,8 @@
 """Service layer for parts: creation, search, filtering and purge."""
 
 import logging
-from typing import Any, Callable, Dict, Iterable, List, Optional
+from collections.abc import Callable, Iterable
+from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -51,15 +52,15 @@ class PartListFilters:
     def __init__(
         self,
         *,
-        category_ids: Optional[List[UUID]] = None,
-        part_manufacturer_ids: Optional[List[UUID]] = None,
-        car_ids: Optional[List[UUID]] = None,
-        search: Optional[str] = None,
-        user_id: Optional[UUID] = None,
-        retailer_id: Optional[UUID] = None,
-        universal: Optional[bool] = None,
-        min_price_cents: Optional[int] = None,
-        max_price_cents: Optional[int] = None,
+        category_ids: list[UUID] | None = None,
+        part_manufacturer_ids: list[UUID] | None = None,
+        car_ids: list[UUID] | None = None,
+        search: str | None = None,
+        user_id: UUID | None = None,
+        retailer_id: UUID | None = None,
+        universal: bool | None = None,
+        min_price_cents: int | None = None,
+        max_price_cents: int | None = None,
     ) -> None:
         """Normalise the raw query parameters into filter sets."""
         self.category_ids = set(category_ids or [])
@@ -89,7 +90,7 @@ class PartListFilters:
 class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
     """Part CRUD plus catalog search, filtering and cascade delete."""
 
-    def __init__(self, repos: Optional[Repositories] = None) -> None:
+    def __init__(self, repos: Repositories | None = None) -> None:
         """Bind the service to a repository bundle."""
         self.repos = repos or get_repositories()
         super().__init__(repository=self.repos.parts, entity_name="part")
@@ -97,7 +98,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
     def get_by_id(
         self,
         entity_id: UUID,
-        current_user: Optional[DBUser] = None,
+        current_user: DBUser | None = None,
         allow_public: bool = False,
     ) -> Part:
         """The generic CRUD fetch, with a tombstoned part treated as absent."""
@@ -106,7 +107,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             raise self.not_found()
         return entity
 
-    def _require(self, found: Optional[Any], entity_name: str) -> Any:
+    def _require(self, found: Any | None, entity_name: str) -> Any:
         """Return the found entity or raise 404 naming it."""
         if found is None:
             ResponsePatterns.raise_not_found(entity_name.title())
@@ -123,7 +124,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
 
     def _conflict_from_unique(self, exc: UniqueAttributeTaken, candidate: Part) -> HTTPException:
         """Build the 409 describing which unique attribute collided."""
-        existing: Optional[Part] = None
+        existing: Part | None = None
         if exc.attribute == GTIN and candidate.gtin:
             existing = next(iter(self.repos.parts.list_by_gtin(candidate.gtin)), None)
             message = "A part with this GTIN already exists."
@@ -143,11 +144,11 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             message = "A part with this manufacturer and part number already exists."
         else:
             message = "A part with these identifiers already exists."
-        details: Dict[str, Any] = {"reason": "duplicate_identifier"}
+        details: dict[str, Any] = {"reason": "duplicate_identifier"}
         if existing is not None:
             details["existing_part_id"] = str(existing.id)
             details["existing_part_name"] = existing.name
-        detail: Dict[str, Any] = {
+        detail: dict[str, Any] = {
             "error_code": "PART_ALREADY_EXISTS",
             "message": message,
             "details": details,
@@ -159,7 +160,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
         data: PartCreate,
         current_user: DBUser,
         logger: logging.Logger,
-        additional_data: Optional[Dict[str, Any]] = None,
+        additional_data: dict[str, Any] | None = None,
     ) -> Part:
         """Create a part, rejecting a duplicate of one the user already owns."""
         if data.product_url and data.product_url.strip():
@@ -352,7 +353,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             return False
         return True
 
-    def _sort_key(self, sort: Optional[str], parts: list[Part]) -> Callable[[Part], str]:
+    def _sort_key(self, sort: str | None, parts: list[Part]) -> Callable[[Part], str]:
         """Return the sort key function for a sort option."""
         if sort == "lowest_price":
             return lambda part: search.numeric_key(part.best_price_cents)
@@ -397,10 +398,10 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
         self,
         filters: PartListFilters,
         *,
-        sort: Optional[str],
+        sort: str | None,
         limit: int,
-        cursor: Optional[str],
-        current_user: Optional[DBUser],
+        cursor: str | None,
+        current_user: DBUser | None,
     ) -> CursorPage[PartReadWithVotes]:
         """Return one page of filtered parts with their vote tallies."""
         parts = self.candidates(filters)
@@ -413,14 +414,14 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             has_next=page.has_next,
         )
 
-    def with_votes(self, parts: list[Part], current_user: Optional[DBUser]) -> list[PartReadWithVotes]:
+    def with_votes(self, parts: list[Part], current_user: DBUser | None) -> list[PartReadWithVotes]:
         """Attach vote tallies and the caller's own votes to parts."""
         if not parts:
             return []
         part_ids = [part.id for part in parts]
         repos = get_repositories()
         upvotes, downvotes = repos.votes.tallies("part", part_ids)
-        user_votes: Dict[UUID, str] = {}
+        user_votes: dict[UUID, str] = {}
         if current_user:
             user_votes = repos.votes.user_votes("part", part_ids, current_user.id)
         result: list[PartReadWithVotes] = []
@@ -433,10 +434,10 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             result.append(PartReadWithVotes(**part_dict))
         return result
 
-    def filter_options(self, filters: PartListFilters) -> Dict[str, Any]:
+    def filter_options(self, filters: PartListFilters) -> dict[str, Any]:
         """Return the filter values still available for this result set."""
         parts = self.candidates(filters)
-        result: Dict[str, Any] = {
+        result: dict[str, Any] = {
             "category_ids": sorted({part.category_id for part in parts}, key=str),
             "part_manufacturer_ids": sorted(
                 {part.part_manufacturer_id for part in parts if part.part_manufacturer_id is not None}, key=str
@@ -458,7 +459,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
         makes = self.repos.car_makes.get_many(model.car_make_id for model in models.values())
         return sorted({make.name for make in makes.values() if make.name})
 
-    def page_by_category(self, category_id: UUID, *, limit: int, cursor: Optional[str]) -> CursorPage[PartRead]:
+    def page_by_category(self, category_id: UUID, *, limit: int, cursor: str | None) -> CursorPage[PartRead]:
         """Return one page of canonical parts in a category, newest first."""
         parts = [
             part
@@ -473,7 +474,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             transform=PartRead.model_validate,
         )
 
-    def list_page_read(self, *, limit: int, cursor: Optional[str], term: Optional[str] = None) -> CursorPage[PartRead]:
+    def list_page_read(self, *, limit: int, cursor: str | None, term: str | None = None) -> CursorPage[PartRead]:
         """Return one page of canonical parts, optionally search filtered."""
         normalized = search.normalize_term(term)
         parts = search.scan_matching(
@@ -492,7 +493,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             transform=PartRead.model_validate,
         )
 
-    def search_parts(self, term: str, *, limit: int, cursor: Optional[str]) -> CursorPage[PartRead]:
+    def search_parts(self, term: str, *, limit: int, cursor: str | None) -> CursorPage[PartRead]:
         """Return one page of parts matching a term across name and manufacturer."""
         normalized = search.normalize_term(term)
         manufacturer_ids = {

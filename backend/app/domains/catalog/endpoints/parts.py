@@ -1,10 +1,8 @@
-"""
-Parts endpoint using base classes to eliminate redundancy.
-"""
+"""Parts endpoint using base classes to eliminate redundancy."""
 
 import logging
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -88,21 +86,21 @@ def _invalid_window(window: str) -> HTTPException:
 )
 async def read_parts_with_votes(
     params: CursorParams = Depends(get_cursor_params),
-    category_id: Optional[UUID] = Query(None, description="Filter by category ID (single; use category_ids for multi)"),
-    category_ids: Optional[List[UUID]] = Query(None, description="Filter by category IDs (parts matching any)"),
-    car_id: Optional[UUID] = Query(None, description="Filter by car ID (single generation)"),
-    car_ids: Optional[List[UUID]] = Query(
+    category_id: UUID | None = Query(None, description="Filter by category ID (single; use category_ids for multi)"),
+    category_ids: list[UUID] | None = Query(None, description="Filter by category IDs (parts matching any)"),
+    car_id: UUID | None = Query(None, description="Filter by car ID (single generation)"),
+    car_ids: list[UUID] | None = Query(
         None, description="Filter by car IDs (e.g. all generations for a make or model)"
     ),
-    part_manufacturer_id: Optional[UUID] = Query(
+    part_manufacturer_id: UUID | None = Query(
         None, description="Filter by part_manufacturer ID (single; use part_manufacturer_ids for multi)"
     ),
-    part_manufacturer_ids: Optional[List[UUID]] = Query(
+    part_manufacturer_ids: list[UUID] | None = Query(
         None, description="Filter by part_manufacturer IDs (parts matching any)"
     ),
-    retailer_id: Optional[UUID] = Query(None, description="Filter to parts that have a listing from this retailer"),
-    user_id: Optional[UUID] = Query(None, description="Filter to parts created by this user (for 'My Parts' view)"),
-    sort: Optional[str] = Query(
+    retailer_id: UUID | None = Query(None, description="Filter to parts that have a listing from this retailer"),
+    user_id: UUID | None = Query(None, description="Filter to parts created by this user (for 'My Parts' view)"),
+    sort: str | None = Query(
         None,
         description=(
             "Sort: votes_desc (default), votes_asc, lowest_price, highest_price, name_asc, "
@@ -110,14 +108,12 @@ async def read_parts_with_votes(
             "part_manufacturer_desc, category_asc, category_desc"
         ),
     ),
-    search: Optional[str] = Query(None, description="Search in part names and descriptions"),
-    min_price_cents: Optional[int] = Query(None, ge=0, description="Filter to parts with best price >= this (cents)"),
-    max_price_cents: Optional[int] = Query(None, ge=0, description="Filter to parts with best price <= this (cents)"),
-    universal: Optional[bool] = Query(
-        None, description="When true, return only parts that fit all cars (is_universal)"
-    ),
+    search: str | None = Query(None, description="Search in part names and descriptions"),
+    min_price_cents: int | None = Query(None, ge=0, description="Filter to parts with best price >= this (cents)"),
+    max_price_cents: int | None = Query(None, ge=0, description="Filter to parts with best price <= this (cents)"),
+    universal: bool | None = Query(None, description="When true, return only parts that fit all cars (is_universal)"),
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: Optional[DBUser] = Depends(get_optional_current_user),
+    current_user: DBUser | None = Depends(get_optional_current_user),
 ) -> CursorPage[PartReadWithVotes]:
     """Get all parts with vote data and optional filtering and search."""
     filters = PartListFilters(
@@ -141,24 +137,22 @@ async def read_parts_with_votes(
 
 @router.get(
     "/filter-options",
-    response_model=Dict[str, Any],
+    response_model=dict[str, Any],
 )
 async def get_parts_filter_options(
-    category_ids: Optional[List[UUID]] = Query(None, description="Filter by category IDs (parts matching any)"),
-    part_manufacturer_ids: Optional[List[UUID]] = Query(
+    category_ids: list[UUID] | None = Query(None, description="Filter by category IDs (parts matching any)"),
+    part_manufacturer_ids: list[UUID] | None = Query(
         None, description="Filter by part_manufacturer IDs (parts matching any)"
     ),
-    car_id: Optional[UUID] = Query(None, description="Filter by car ID (single generation)"),
-    car_ids: Optional[List[UUID]] = Query(
+    car_id: UUID | None = Query(None, description="Filter by car ID (single generation)"),
+    car_ids: list[UUID] | None = Query(
         None, description="Filter by car IDs (e.g. all generations for a make or model)"
     ),
-    search: Optional[str] = Query(None, description="Search in names and descriptions"),
-    user_id: Optional[UUID] = Query(None, description="Filter to parts created by this user (e.g. for My Parts)"),
-    universal: Optional[bool] = Query(None, description="When true, scope to parts that fit all cars (is_universal)"),
-) -> Dict[str, Any]:
-    """
-    Return category_ids and part_manufacturer_ids that have at least one part matching the current filters.
-    """
+    search: str | None = Query(None, description="Search in names and descriptions"),
+    user_id: UUID | None = Query(None, description="Filter to parts created by this user (e.g. for My Parts)"),
+    universal: bool | None = Query(None, description="When true, scope to parts that fit all cars (is_universal)"),
+) -> dict[str, Any]:
+    """Return category_ids and part_manufacturer_ids that have at least one part matching the current filters."""
     filters = PartListFilters(
         category_ids=category_ids,
         part_manufacturer_ids=part_manufacturer_ids,
@@ -188,14 +182,14 @@ async def get_parts_by_category(
 
 @router.get(
     "/check-url",
-    response_model=Dict[str, Optional[UUID]],
+    response_model=dict[str, UUID | None],
     responses=standard_responses(success_description="URL check completed"),
 )
 async def check_product_url_exists(
-    product_url: Optional[str] = Query(None, description="Product URL to check"),
+    product_url: str | None = Query(None, description="Product URL to check"),
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
     repos: Repositories = Depends(get_repositories),
-) -> Dict[str, Optional[UUID]]:
+) -> dict[str, UUID | None]:
     """Check if a product URL already exists in the parts catalog."""
     logger = deps["logger"]
 
@@ -213,7 +207,7 @@ async def check_product_url_exists(
         logger.debug(f"URL check: No existing part found for URL: {normalized_url[:50]}...")
         return {"existing_part_id": None}
     except Exception as e:
-        logger.error(f"Error checking product URL: {str(e)}", exc_info=True)
+        logger.error(f"Error checking product URL: {e!s}", exc_info=True)
         return {"existing_part_id": None}
 
 
@@ -255,13 +249,13 @@ async def create_part(
 
 @router.get(
     "/{part_id}/listings",
-    response_model=List[PartListingReadWithRetailer],
+    response_model=list[PartListingReadWithRetailer],
     responses=standard_responses(success_description="Part listings retrieved", not_found=True),
 )
 async def get_part_listings(
     part_id: UUID,
     repos: Repositories = Depends(get_repositories),
-) -> List[PartListingReadWithRetailer]:
+) -> list[PartListingReadWithRetailer]:
     """List all retailer listings for a part (with current price)."""
     _get_part_or_404(repos, part_id)
     return listings_with_retailers(repos.part_listings.list_by_part(part_id))
@@ -336,7 +330,7 @@ async def append_images_to_part(
     return PartRead.model_validate(part)
 
 
-def _get_part_image_file_keys(part: Part) -> List[str]:
+def _get_part_image_file_keys(part: Part) -> list[str]:
     """Return ordered list of image file keys. First entry is the primary/display image."""
     return list(part.image_urls or [])
 
@@ -411,7 +405,7 @@ async def set_primary_image_for_part(
     return PartRead.model_validate(part)
 
 
-def _best_listing(repos: Repositories, part_id: UUID) -> Optional[PartListingReadWithRetailer]:
+def _best_listing(repos: Repositories, part_id: UUID) -> PartListingReadWithRetailer | None:
     """Return the cheapest priced listing for a part, or None when none are priced."""
     listings = listings_with_retailers(repos.part_listings.list_by_part(part_id))
     priced = [
@@ -483,7 +477,7 @@ async def get_part_price_history(
         "90d",
         description=f"Time window for aggregation. Allowed: {ALLOWED_WINDOWS}",
     ),
-    retailer_id: Optional[UUID] = Query(None, description="Filter by retailer ID"),
+    retailer_id: UUID | None = Query(None, description="Filter by retailer ID"),
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
     repos: Repositories = Depends(get_repositories),
 ) -> PriceHistorySinglePartResponse:
@@ -527,7 +521,7 @@ async def get_part_price_history(
 async def post_batch_price_history(
     body: PriceHistoryBatchRequest,
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    caller: Optional[DBUser] = Depends(require_api_key_or_admin),
+    caller: DBUser | None = Depends(require_api_key_or_admin),
 ) -> PriceHistoryBatchResponse:
     """Aggregate min/max/last/trend per part for a batch of part IDs (1–100).
 
@@ -574,7 +568,7 @@ async def post_batch_price_history(
 )
 async def list_parts(
     params: CursorParams = Depends(get_cursor_params),
-    search: Optional[str] = Query(None, description="Search in part names and descriptions"),
+    search: str | None = Query(None, description="Search in part names and descriptions"),
 ) -> CursorPage[PartRead]:
     """List canonical parts newest-first, optionally filtered by a search term."""
     return part_service.list_page_read(limit=params.limit, cursor=params.cursor, term=search)
@@ -615,6 +609,6 @@ async def delete_part(
     response_model=dict,
     responses=standard_responses(success_description="Count of parts for user", not_found=True),
 )
-async def count_parts_by_user(user_id: UUID) -> Dict[str, int]:
+async def count_parts_by_user(user_id: UUID) -> dict[str, int]:
     """Count parts created by a specific user."""
     return {"count": part_service.count_by_user(user_id)}

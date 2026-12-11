@@ -3,7 +3,7 @@
 Drives a real app, since what matters is the body that reaches the caller.
 """
 
-from typing import Any, Dict
+from typing import Any
 
 import pytest
 from fastapi import FastAPI, HTTPException, status
@@ -79,14 +79,14 @@ def envelope_app() -> TestClient:
         raise TransactionCanceled([{"Code": "ValidationError"}])
 
     @app.post("/validate")
-    def validate(payload: _Payload) -> Dict[str, str]:
+    def validate(payload: _Payload) -> dict[str, str]:
         """Echo a validated payload, so an invalid one produces a validation error."""
         return {"name": payload.name}
 
     return TestClient(app, raise_server_exceptions=False)
 
 
-def assert_envelope(body: Dict[str, Any], status_code: int) -> None:
+def assert_envelope(body: dict[str, Any], status_code: int) -> None:
     """Every error body carries the four base fields, with a real request id."""
     assert ENVELOPE_KEYS <= set(body), f"missing envelope keys: {ENVELOPE_KEYS - set(body)}"
     assert body["success"] is False

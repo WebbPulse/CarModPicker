@@ -1,7 +1,7 @@
 """Schemas for part price history and its aggregated summaries."""
 
 from datetime import UTC, datetime
-from typing import Literal, Optional
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -45,10 +45,10 @@ PriceWindow = Literal["7d", "30d", "90d", "180d", "1y", "all"]
 class PriceHistorySummary(BaseModel):
     """Aggregated price stats over a window for one part (or one retailer slice of it)."""
 
-    min_cents: Optional[int] = Field(None, description="Lowest observed price in window (None if no observations)")
-    max_cents: Optional[int] = Field(None, description="Highest observed price in window (None if no observations)")
-    last_cents: Optional[int] = Field(None, description="Most recent observed price in window")
-    last_observed_at: Optional[datetime] = Field(None, description="When the most recent price was observed")
+    min_cents: int | None = Field(None, description="Lowest observed price in window (None if no observations)")
+    max_cents: int | None = Field(None, description="Highest observed price in window (None if no observations)")
+    last_cents: int | None = Field(None, description="Most recent observed price in window")
+    last_observed_at: datetime | None = Field(None, description="When the most recent price was observed")
     trend: PriceTrend = Field("flat", description="Linear-regression slope sign over the window")
     observation_count: int = Field(0, ge=0, description="Number of observations contributing to this summary")
 
@@ -58,10 +58,10 @@ class RetailerPriceBreakdown(BaseModel):
 
     retailer_id: UUID
     retailer_name: str
-    min_cents: Optional[int] = None
-    max_cents: Optional[int] = None
-    last_cents: Optional[int] = None
-    last_observed_at: Optional[datetime] = None
+    min_cents: int | None = None
+    max_cents: int | None = None
+    last_cents: int | None = None
+    last_observed_at: datetime | None = None
     observation_count: int = Field(0, ge=0)
 
 

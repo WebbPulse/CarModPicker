@@ -1,12 +1,12 @@
-"""
-Image upload endpoint for S3.
+"""Image upload endpoint for S3.
+
 Handles secure image uploads with validation and authentication.
 Supports source URL tracking for deduplication (avoid re-downloading same images).
 """
 
 import logging
 from io import BytesIO
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
@@ -34,8 +34,8 @@ async def get_image_by_source_url(
     current_user: DBUser = Depends(get_current_user),
     repos: Repositories = Depends(get_repositories),
 ) -> dict[str, str]:
-    """
-    Check if we've already stored an image from this source URL (deduplication).
+    """Check if we've already stored an image from this source URL (deduplication).
+
     Returns the existing file_key if found, so clients can skip re-uploading.
     """
     canonical = get_canonical_image_url(source_url)
@@ -50,7 +50,7 @@ ALLOWED_ENTITY_TYPES = ["build_list", "part", "user", "car_generation", "build_l
 
 def _authorize_image_target(
     entity_type: str,
-    entity_id: Optional[UUID],
+    entity_id: UUID | None,
     current_user: DBUser,
     repos: Repositories,
 ) -> None:
@@ -118,10 +118,8 @@ def _authorize_image_target(
 @router.post("/upload")
 async def upload_image(
     entity_type: str,
-    entity_id: Optional[UUID] = None,
-    source_url: Optional[str] = Form(
-        None, description="Original URL (for deduplication; skips upload if already stored)"
-    ),
+    entity_id: UUID | None = None,
+    source_url: str | None = Form(None, description="Original URL (for deduplication; skips upload if already stored)"),
     file: UploadFile = File(...),
     current_user: DBUser = Depends(get_current_user),
     repos: Repositories = Depends(get_repositories),
@@ -175,7 +173,7 @@ async def upload_image(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Unexpected error during image upload: {str(e)}")
+        logger.error(f"Unexpected error during image upload: {e!s}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred during image upload",
@@ -187,7 +185,7 @@ class FetchFromUrlRequest(BaseModel):
 
     source_url: str = Field(..., description="https URL of the image to fetch and store")
     entity_type: str = Field(..., description="Type of entity the image belongs to")
-    entity_id: Optional[UUID] = Field(None, description="Optional id of the entity being updated")
+    entity_id: UUID | None = Field(None, description="Optional id of the entity being updated")
 
 
 @router.post("/fetch-from-url")
@@ -248,7 +246,7 @@ async def fetch_image_from_url(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Unexpected error storing fetched image: {str(e)}")
+        logger.error(f"Unexpected error storing fetched image: {e!s}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred while storing the image",
@@ -258,7 +256,7 @@ async def fetch_image_from_url(
 @router.get("/presigned-url")
 async def get_presigned_url(
     file_key: str,
-    expiration: Optional[int] = None,
+    expiration: int | None = None,
     current_user: DBUser = Depends(get_current_user),
 ) -> dict[str, str]:
     """Generate a presigned URL for accessing an image in S3 bucket.
@@ -286,7 +284,7 @@ async def get_presigned_url(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to generate presigned URL: {str(e)}")
+        logger.error(f"Failed to generate presigned URL: {e!s}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to generate image URL",
@@ -329,7 +327,7 @@ async def delete_image(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to delete image: {str(e)}")
+        logger.error(f"Failed to delete image: {e!s}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred during image deletion",
@@ -349,7 +347,7 @@ async def get_bucket_object_count(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to get bucket object count: {str(e)}")
+        logger.error(f"Failed to get bucket object count: {e!s}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred while counting bucket objects",
@@ -360,9 +358,10 @@ async def get_bucket_object_count(
 async def get_bucket_object_count_by_entity_type(
     current_user: DBUser = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    """
-    Admin-only: one S3 list pass returning total keys, counts by standard upload prefix
-    (entity_type segment), and keys that do not match the expected layout under ``other``.
+    """Admin-only: count bucket objects by entity type in one S3 list pass.
+
+    Returns total keys, counts by standard upload prefix (entity_type segment), and keys that do not
+    match the expected layout under ``other``.
     """
     try:
         summary = storage_service.count_bucket_objects_by_entity_prefix()
@@ -372,7 +371,7 @@ async def get_bucket_object_count_by_entity_type(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to get bucket object counts by entity type: {str(e)}")
+        logger.error(f"Failed to get bucket object counts by entity type: {e!s}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred while summarizing bucket objects",
@@ -383,8 +382,8 @@ async def get_bucket_object_count_by_entity_type(
 async def list_orphaned_bucket_objects(
     current_user: DBUser = Depends(get_current_admin_user),
 ) -> dict[str, int | list[str]]:
-    """
-    List bucket object keys that are not referenced by any entity (dry run).
+    """List bucket object keys that are not referenced by any entity (dry run).
+
     Admin only. Use this to preview what would be deleted by purge-orphaned.
     No objects are deleted.
     """
@@ -405,7 +404,7 @@ async def list_orphaned_bucket_objects(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to list orphaned bucket objects: {str(e)}")
+        logger.error(f"Failed to list orphaned bucket objects: {e!s}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred while listing orphaned objects",
@@ -439,7 +438,7 @@ async def purge_orphaned_bucket_objects(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to purge orphaned bucket objects: {str(e)}")
+        logger.error(f"Failed to purge orphaned bucket objects: {e!s}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred while purging orphaned objects",

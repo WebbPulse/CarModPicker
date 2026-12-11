@@ -1,6 +1,4 @@
-"""
-Subscription helpers for premium tier and build list caps.
-"""
+"""Subscription helpers for premium tier and build list caps."""
 
 from datetime import UTC, datetime
 

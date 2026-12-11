@@ -1,7 +1,6 @@
 """Request and response schemas for parts within a build list."""
 
 from datetime import datetime
-from typing import List, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -12,19 +11,19 @@ from app.common.api.schemas.part import PartRead
 class BuildListPartCreate(BaseModel):
     """Request body for adding a part to a build list."""
 
-    part_id: Optional[UUID] = None
+    part_id: UUID | None = None
     quantity: int = Field(1, ge=1, description="Quantity of the part")
-    notes: Optional[str] = None
-    build_list_phase_id: Optional[UUID] = None
+    notes: str | None = None
+    build_list_phase_id: UUID | None = None
 
 
 class BuildListPartUpdate(BaseModel):
     """Request body for updating a build list part."""
 
-    quantity: Optional[int] = Field(None, ge=1, description="Quantity of the part")
-    notes: Optional[str] = None
-    purchased: Optional[bool] = None
-    build_list_phase_id: Optional[UUID] = None
+    quantity: int | None = Field(None, ge=1, description="Quantity of the part")
+    notes: str | None = None
+    purchased: bool | None = None
+    build_list_phase_id: UUID | None = None
 
 
 class BuildListPartRead(BaseModel):
@@ -35,10 +34,10 @@ class BuildListPartRead(BaseModel):
     part_id: UUID
     added_by: UUID
     quantity: int
-    notes: Optional[str] = None
+    notes: str | None = None
     purchased: bool
     added_at: datetime
-    build_list_phase_id: Optional[UUID] = None
+    build_list_phase_id: UUID | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -51,11 +50,11 @@ class BuildListPartReadWithPart(BaseModel):
     part_id: UUID
     added_by: UUID
     quantity: int
-    notes: Optional[str] = None
+    notes: str | None = None
     purchased: bool
     added_at: datetime
-    build_list_phase_id: Optional[UUID] = None
-    phase_name: Optional[str] = None
+    build_list_phase_id: UUID | None = None
+    phase_name: str | None = None
     part: PartRead
 
     model_config = ConfigDict(from_attributes=True)
@@ -66,7 +65,7 @@ class CreatePartAndAddToBuildListRequest(BaseModel):
 
     name: str
     description: str | None = None
-    image_urls: List[str] | None = None
+    image_urls: list[str] | None = None
     product_url: str | None = None
     category_id: UUID
     car_ids: list[UUID] | None = None
@@ -83,7 +82,7 @@ class CreatePartAndAddToBuildListRequest(BaseModel):
 
     @field_validator("price_cents")
     @classmethod
-    def validate_price_cents(cls, v: Optional[int]) -> Optional[int]:
+    def validate_price_cents(cls, v: int | None) -> int | None:
         """Reject prices outside the stored integer range."""
         if v is not None and (v < 0 or v > 2147483647):
             raise ValueError("Price must be between 0 and 2,147,483,647 (max PostgreSQL integer)")

@@ -2,7 +2,6 @@
 
 from datetime import datetime
 from enum import Enum
-from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -41,14 +40,14 @@ class ReportCreate(BaseModel):
     """Request body for filing a report."""
 
     reason: ReportReason
-    description: Optional[str] = None
+    description: str | None = None
 
 
 class ReportUpdate(BaseModel):
     """Request body for a moderator acting on a report."""
 
     status: ReportStatus
-    admin_notes: Optional[str] = None
+    admin_notes: str | None = None
 
 
 class ReportRead(BaseModel):
@@ -59,11 +58,11 @@ class ReportRead(BaseModel):
     entity_type: str
     entity_id: UUID
     reason: str
-    description: Optional[str] = None
+    description: str | None = None
     status: str
-    admin_notes: Optional[str] = None
-    reviewed_by: Optional[UUID] = None
-    reviewed_at: Optional[datetime] = None
+    admin_notes: str | None = None
+    reviewed_by: UUID | None = None
+    reviewed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -75,7 +74,7 @@ class ReportWithDetails(ReportRead):
 
     reporter_username: str
     entity_name: str
-    entity_description: Optional[str] = None
-    reviewer_username: Optional[str] = None
+    entity_description: str | None = None
+    reviewer_username: str | None = None
 
     model_config = ConfigDict(from_attributes=True)

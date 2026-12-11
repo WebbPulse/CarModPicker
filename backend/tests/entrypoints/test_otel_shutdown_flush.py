@@ -11,7 +11,8 @@ to the wrong object still looks attached.
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
 

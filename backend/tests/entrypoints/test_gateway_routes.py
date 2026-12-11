@@ -6,8 +6,9 @@ The set is recomputed from the real application, never listed here, so the two c
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Dict, Iterator, Set, Tuple
+from typing import Any
 
 BACKEND = Path(__file__).resolve().parents[2]
 APIGATEWAY_TF = BACKEND.parent / "terraform" / "apigateway.tf"
@@ -82,10 +83,10 @@ def _block(source: str, name: str) -> str:
     raise AssertionError(f"local.{name} is not brace balanced in {APIGATEWAY_TF}")
 
 
-def terraform_domain_route_keys() -> Dict[str, str]:
+def terraform_domain_route_keys() -> dict[str, str]:
     """Every route key in `local.domain_identity_jwt_route_paths`, to its domain."""
     block = _block(_strip_comments(_terraform_source()), "domain_identity_jwt_route_paths")
-    out: Dict[str, str] = {}
+    out: dict[str, str] = {}
     for match in DOMAIN_LIST.finditer(block):
         domain = match.group("domain")
         for key in re.findall(r'"([^"]+)"', match.group("body")):
@@ -94,7 +95,7 @@ def terraform_domain_route_keys() -> Dict[str, str]:
     return out
 
 
-def terraform_guard_route_keys() -> Dict[str, str]:
+def terraform_guard_route_keys() -> dict[str, str]:
     """Every route key in `local.domain_anonymous_guard_route_keys`, to its domain."""
     block = _block(_strip_comments(_terraform_source()), "domain_anonymous_guard_route_keys")
     return {match.group("key"): match.group("integration") for match in GUARD_ENTRY.finditer(block)}
@@ -116,7 +117,7 @@ def _conditional_block(source: str, name: str) -> str:
     raise AssertionError(f"local.{name} is not brace balanced in {APIGATEWAY_TF}")
 
 
-def terraform_ephemeral_route_keys() -> Dict[str, Tuple[str, str]]:
+def terraform_ephemeral_route_keys() -> dict[str, tuple[str, str]]:
     """Every route key in `local.ephemeral_users_route_keys`, to its integration and JWT flag."""
     block = _conditional_block(_strip_comments(_terraform_source()), "ephemeral_users_route_keys")
     return {
@@ -125,10 +126,10 @@ def terraform_ephemeral_route_keys() -> Dict[str, Tuple[str, str]]:
     }
 
 
-def terraform_domain_prefixes() -> Dict[str, str]:
+def terraform_domain_prefixes() -> dict[str, str]:
     """Each `/api` prefix in `local.lambda_domain_path_prefixes`, to its domain."""
     block = _block(_strip_comments(_terraform_source()), "lambda_domain_path_prefixes")
-    out: Dict[str, str] = {}
+    out: dict[str, str] = {}
     for match in DOMAIN_LIST.finditer(block):
         for prefix in re.findall(r'"([^"]+)"', match.group("body")):
             out[prefix] = match.group("domain")
@@ -145,14 +146,14 @@ def _effective_routes(app: object) -> Iterator[Any]:
             yield route
 
 
-def _dependency_names(route: object) -> Set[str]:
+def _dependency_names(route: object) -> set[str]:
     """Every dependency callable name in a route's flattened dependant tree."""
     dependant = getattr(route, "dependant", None)
     if dependant is None:
         return set()
-    names: Set[str] = set()
+    names: set[str] = set()
     stack = [dependant]
-    seen: Set[int] = set()
+    seen: set[int] = set()
     while stack:
         current = stack.pop()
         if id(current) in seen:
@@ -176,7 +177,7 @@ def _route_key(method: str, path: str) -> str:
     return f"{method} {path.rstrip('/') or path}"
 
 
-def _application_routes() -> Iterator[Tuple[str, str, Set[str]]]:
+def _application_routes() -> Iterator[tuple[str, str, set[str]]]:
     """`(method, path, dependency names)` for every route the monolith serves."""
     from app.main import app
 
@@ -197,7 +198,7 @@ def _in_scope(path: str) -> bool:
     return not (path == IDENTITY_PREFIX or path.startswith(IDENTITY_PREFIX + "/"))
 
 
-def application_authenticated_route_keys() -> Set[str]:
+def application_authenticated_route_keys() -> set[str]:
     """Every in scope route key whose resolver refuses an anonymous caller."""
     return {
         _route_key(method, path)
@@ -206,7 +207,7 @@ def application_authenticated_route_keys() -> Set[str]:
     }
 
 
-def application_anonymous_route_keys() -> Set[str]:
+def application_anonymous_route_keys() -> set[str]:
     """Every in scope route key that serves an anonymous caller."""
     return {
         _route_key(method, path)

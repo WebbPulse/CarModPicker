@@ -72,8 +72,9 @@ from __future__ import annotations
 
 import importlib
 import json
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator, List, Optional, Set, Tuple
+from typing import Any
 
 import pytest
 
@@ -81,7 +82,7 @@ from app.common.composition.domains import DOMAIN_NAMES, ENTRYPOINT_MODULES
 
 CONTRACT_PATH = Path(__file__).resolve().parents[1] / "fixtures" / "route_contract.json"
 
-ROOT_ROUTES: Set[Tuple[str, str]] = {
+ROOT_ROUTES: set[tuple[str, str]] = {
     ("GET", "/"),
     ("GET", "/health"),
     ("GET", "/ready"),
@@ -89,7 +90,7 @@ ROOT_ROUTES: Set[Tuple[str, str]] = {
     ("GET", "/sitemap-{name}.xml"),
 }
 
-DOCS_ROUTES: Set[Tuple[str, str]] = {
+DOCS_ROUTES: set[tuple[str, str]] = {
     ("GET", "/docs"),
     ("GET", "/docs/oauth2-redirect"),
     ("GET", "/redoc"),
@@ -114,7 +115,7 @@ EXPECTED_DOMAIN_ROUTES = {
 }
 
 
-def _effective_routes(app: object) -> "Iterator[Any]":
+def _effective_routes(app: object) -> Iterator[Any]:
     """Every route an application serves, flattened.
 
     Handles both the flat and the lazily included shapes app.routes can take.
@@ -127,12 +128,12 @@ def _effective_routes(app: object) -> "Iterator[Any]":
             yield route
 
 
-def _pairs(app: object) -> Set[Tuple[str, str]]:
+def _pairs(app: object) -> set[tuple[str, str]]:
     """Every (method, path) an application serves, HEAD excluded.
 
     Starlette pairs HEAD with every GET, which would double the GET counts.
     """
-    out: Set[Tuple[str, str]] = set()
+    out: set[tuple[str, str]] = set()
     for route in _effective_routes(app):
         path = getattr(route, "path", None)
         if path is None:
@@ -143,14 +144,14 @@ def _pairs(app: object) -> Set[Tuple[str, str]]:
     return out
 
 
-def _root_a() -> Set[Tuple[str, str]]:
+def _root_a() -> set[tuple[str, str]]:
     """The (method, path) pairs the monolith serves."""
     from app.main import app
 
     return _pairs(app)
 
 
-def _root_b(domain: str) -> Set[Tuple[str, str]]:
+def _root_b(domain: str) -> set[tuple[str, str]]:
     """The (method, path) pairs one domain entrypoint serves."""
     module = importlib.import_module(f"app.domains.{ENTRYPOINT_MODULES[domain]}.entrypoint")
     return _pairs(module.build_app())
@@ -158,7 +159,7 @@ def _root_b(domain: str) -> Set[Tuple[str, str]]:
 
 def test_root_a_matches_the_committed_route_contract() -> None:
     """The monolith's routing table matches the committed fixture."""
-    expected: List[Tuple[str, str]] = [tuple(pair) for pair in json.loads(CONTRACT_PATH.read_text())]  # type: ignore[misc]
+    expected: list[tuple[str, str]] = [tuple(pair) for pair in json.loads(CONTRACT_PATH.read_text())]  # type: ignore[misc]
     actual = sorted(_root_a())
     assert actual == sorted(expected), (
         "Route drift detected. Review the diff on backend/tests/fixtures/route_contract.json; "
@@ -203,7 +204,7 @@ def test_no_route_is_registered_twice() -> None:
     """No (method, path) is registered more than once."""
     from app.main import app
 
-    seen: List[Tuple[str, str]] = []
+    seen: list[tuple[str, str]] = []
     for route in _effective_routes(app):
         path = getattr(route, "path", None)
         if path is None:
@@ -217,7 +218,7 @@ def test_no_route_is_registered_twice() -> None:
 
 def test_the_union_of_root_b_equals_root_a() -> None:
     """The domain entrypoints together serve exactly the monolith's routes."""
-    union: Set[Tuple[str, str]] = set()
+    union: set[tuple[str, str]] = set()
     for domain in DOMAIN_NAMES:
         union |= _root_b(domain)
     root_a = _root_a()
@@ -237,7 +238,7 @@ def test_a_domain_serves_the_routes_section_one_one_gives_it(domain: str) -> Non
 
 def test_the_domains_partition_the_api_surface() -> None:
     """The domains partition the API surface with no overlap."""
-    owners: dict[Tuple[str, str], List[str]] = {}
+    owners: dict[tuple[str, str], list[str]] = {}
     for domain in DOMAIN_NAMES:
         for pair in _root_b(domain) - ROOT_ROUTES - DOCS_ROUTES:
             owners.setdefault(pair, []).append(domain)
@@ -269,7 +270,7 @@ def test_the_admin_users_routes_resolve_ahead_of_the_user_id_route() -> None:
 
     app = build_app()
 
-    def resolved(path: str) -> Optional[str]:
+    def resolved(path: str) -> str | None:
         """The path pattern that matches a GET of the given path, if any."""
         scope = {
             "type": "http",

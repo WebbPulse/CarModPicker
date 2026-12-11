@@ -6,7 +6,8 @@ and drains the cascade across its tables.
 """
 
 import logging
-from typing import Any, Dict, List, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from fastapi import FastAPI
 
@@ -102,7 +103,7 @@ def billing_gateway() -> Any:
     return _billing
 
 
-def handle_batch(event: Mapping[str, Any]) -> Dict[str, List[Dict[str, str]]]:
+def handle_batch(event: Mapping[str, Any]) -> dict[str, list[dict[str, str]]]:
     """Fan a tombstone onto the work queue, or drain a cascade off it.
 
     `is_queue_event` decides which by `eventSource`, so both mappings share one path.

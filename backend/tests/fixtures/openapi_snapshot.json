@@ -7311,7 +7311,7 @@
     },
     "/api/build-lists/car/{car_id}": {
       "get": {
-        "description": "Retrieve all build lists associated with a specific car with pagination.\nPublic read access - anyone can view build lists for any car.",
+        "description": "Retrieve all build lists associated with a specific car with pagination.\n\nPublic read access - anyone can view build lists for any car.",
         "operationId": "read_build_lists_by_car_api_build_lists_car__car_id__get",
         "parameters": [
           {
@@ -7517,7 +7517,7 @@
     },
     "/api/build-lists/user/{user_id}": {
       "get": {
-        "description": "Retrieve all build lists owned by a specific user.\nPublic endpoint - build lists are discoverable via search and catalog, so listing by user is allowed for profile pages.",
+        "description": "Retrieve all build lists owned by a specific user.\n\nPublic endpoint - build lists are discoverable via search and catalog, so listing by user is allowed for profile pages.",
         "operationId": "read_build_lists_by_user_api_build_lists_user__user_id__get",
         "parameters": [
           {
@@ -7799,7 +7799,7 @@
     },
     "/api/build-lists/{build_list_id}": {
       "get": {
-        "description": "Retrieve a build list by ID.\nPublic read access - anyone can view build lists.\nOnly owners can edit or delete.",
+        "description": "Retrieve a build list by ID.\n\nPublic read access - anyone can view build lists.\nOnly owners can edit or delete.",
         "operationId": "read_build_list_api_build_lists__build_list_id__get",
         "parameters": [
           {
@@ -7916,7 +7916,7 @@
     },
     "/api/build-lists/{build_list_id}/copy": {
       "post": {
-        "description": "Copy a build list and all its parts.\nCreates a new build list owned by the current user with all parts from the original.\nAll authenticated users can copy any build list.",
+        "description": "Copy a build list and all its parts.\n\nCreates a new build list owned by the current user with all parts from the original.\nAll authenticated users can copy any build list.",
         "operationId": "copy_build_list_api_build_lists__build_list_id__copy_post",
         "parameters": [
           {
@@ -8466,7 +8466,7 @@
     },
     "/api/build-logs/build-list/{build_list_id}": {
       "get": {
-        "description": "Get the build log thread for a specific build list.\nPublic read access - anyone can view build logs.",
+        "description": "Get the build log thread for a specific build list.\n\nPublic read access - anyone can view build logs.",
         "operationId": "get_build_log_by_build_list_api_build_logs_build_list__build_list_id__get",
         "parameters": [
           {
@@ -8545,7 +8545,7 @@
     },
     "/api/build-logs/build-list/{build_list_id}/posts": {
       "post": {
-        "description": "Create a new post in a build log thread.\nRequires authentication.",
+        "description": "Create a new post in a build log thread.\n\nRequires authentication.",
         "operationId": "create_build_log_post_api_build_logs_build_list__build_list_id__posts_post",
         "parameters": [
           {
@@ -8603,7 +8603,7 @@
     },
     "/api/build-logs/posts/count": {
       "get": {
-        "description": "Get total count of build log posts.\nPublic access - anyone can view the count.",
+        "description": "Get total count of build log posts.\n\nPublic access - anyone can view the count.",
         "operationId": "count_build_log_posts_api_build_logs_posts_count_get",
         "responses": {
           "200": {
@@ -8639,7 +8639,7 @@
     },
     "/api/build-logs/posts/{post_id}": {
       "delete": {
-        "description": "Delete a build log post.\nUsers can delete their own posts, build list owners can delete any post in their build log,\nor admins can delete any post.",
+        "description": "Delete a build log post.\n\nUsers can delete their own posts, build list owners can delete any post in their build log,\nor admins can delete any post.",
         "operationId": "delete_build_log_post_api_build_logs_posts__post_id__delete",
         "parameters": [
           {
@@ -8699,7 +8699,7 @@
         ]
       },
       "put": {
-        "description": "Update a build log post.\nUsers can update their own posts, build list owners can update any post in their build log,\nor admins can update any post.",
+        "description": "Update a build log post.\n\nUsers can update their own posts, build list owners can update any post in their build log,\nor admins can update any post.",
         "operationId": "update_build_log_post_api_build_logs_posts__post_id__put",
         "parameters": [
           {
@@ -9657,7 +9657,7 @@
     },
     "/api/images/admin/count-by-entity-type": {
       "get": {
-        "description": "Admin-only: one S3 list pass returning total keys, counts by standard upload prefix\n(entity_type segment), and keys that do not match the expected layout under ``other``.",
+        "description": "Admin-only: count bucket objects by entity type in one S3 list pass.\n\nReturns total keys, counts by standard upload prefix (entity_type segment), and keys that do not\nmatch the expected layout under ``other``.",
         "operationId": "get_bucket_object_count_by_entity_type_api_images_admin_count_by_entity_type_get",
         "responses": {
           "200": {
@@ -9696,7 +9696,7 @@
     },
     "/api/images/admin/orphaned": {
       "get": {
-        "description": "List bucket object keys that are not referenced by any entity (dry run).\nAdmin only. Use this to preview what would be deleted by purge-orphaned.\nNo objects are deleted.",
+        "description": "List bucket object keys that are not referenced by any entity (dry run).\n\nAdmin only. Use this to preview what would be deleted by purge-orphaned.\nNo objects are deleted.",
         "operationId": "list_orphaned_bucket_objects_api_images_admin_orphaned_get",
         "responses": {
           "200": {
@@ -9798,7 +9798,7 @@
     },
     "/api/images/by-source-url": {
       "get": {
-        "description": "Check if we've already stored an image from this source URL (deduplication).\nReturns the existing file_key if found, so clients can skip re-uploading.",
+        "description": "Check if we've already stored an image from this source URL (deduplication).\n\nReturns the existing file_key if found, so clients can skip re-uploading.",
         "operationId": "get_image_by_source_url_api_images_by_source_url_get",
         "parameters": [
           {
@@ -13252,7 +13252,7 @@
     },
     "/api/retailers/get-or-create": {
       "post": {
-        "description": "Get existing retailer by domain or create one. For use by scrapers when\nadding parts from a retailer not yet in the catalog. Any authenticated user.",
+        "description": "Get existing retailer by domain or create one.\n\nFor use by scrapers when adding parts from a retailer not yet in the catalog. Any authenticated\nuser.",
         "operationId": "get_or_create_retailer_by_domain_api_retailers_get_or_create_post",
         "requestBody": {
           "content": {
@@ -13464,7 +13464,7 @@
     },
     "/api/search": {
       "get": {
-        "description": "Search across build lists, user profiles, and global parts.\nReturns results separated by entity type, each as a cursor page.",
+        "description": "Search across build lists, user profiles, and global parts.\n\nReturns results separated by entity type, each as a cursor page.",
         "operationId": "search_all_api_search_get",
         "parameters": [
           {

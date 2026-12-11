@@ -1,7 +1,7 @@
 """User profile routes: reads, updates and deletion. Passwords live in identity."""
 
 import logging
-from typing import Any, Dict, Optional, Union
+from typing import Any, Union
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
@@ -98,28 +98,24 @@ async def read_users_me_route(
     current_user: DBUser = Depends(get_current_user),
     repos: Repositories = Depends(get_repositories),
 ) -> UserRead:
-    """
-    Fetch the current logged in user.
-    """
+    """Fetch the current logged in user."""
     return user_read(current_user, repos)
 
 
 @router.get(
     "/count",
-    response_model=Dict[str, int],
+    response_model=dict[str, int],
     responses={
         200: {"description": "Count of users"},
     },
 )
-async def count_users() -> Dict[str, int]:
-    """
-    Get total count of users.
-    """
+async def count_users() -> dict[str, int]:
+    """Get total count of users."""
     try:
         count = user_service.count_all(logger=logger)
         return {"count": count}
     except Exception as e:
-        logger.error(f"Error counting users: {str(e)}")
+        logger.error(f"Error counting users: {e!s}")
         raise
 
 
@@ -149,7 +145,7 @@ async def upload_profile_picture(
                 storage_service.delete_owned_image(old_key, current_user.id)
                 logger.info(f"Deleted old profile picture for user {current_user.id}: {old_key}")
             except Exception as e:
-                logger.warning(f"Failed to delete old profile picture for user {current_user.id}: {str(e)}")
+                logger.warning(f"Failed to delete old profile picture for user {current_user.id}: {e!s}")
 
         updated = repos.users.update(current_user.id, image_urls=[file_key])
 
@@ -159,7 +155,7 @@ async def upload_profile_picture(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Unexpected error during profile picture upload: {str(e)}")
+        logger.error(f"Unexpected error during profile picture upload: {e!s}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred during profile picture upload",
@@ -193,7 +189,7 @@ async def delete_profile_picture(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Unexpected error during profile picture deletion: {str(e)}")
+        logger.error(f"Unexpected error during profile picture deletion: {e!s}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred during profile picture deletion",
@@ -238,7 +234,7 @@ async def get_user(
     },
 )
 async def list_users(
-    search: Optional[str] = Query(None, description="Search in usernames, and in emails for admins"),
+    search: str | None = Query(None, description="Search in usernames, and in emails for admins"),
     params: CursorParams = Depends(get_cursor_params),
     repos: Repositories = Depends(get_repositories),
     current_user: Union[DBUser, None] = Depends(get_optional_current_user),
@@ -345,9 +341,7 @@ async def delete_user(
     repos: Repositories = Depends(get_repositories),
     current_user: DBUser = Depends(get_current_user),
 ) -> UserRead:
-    """
-    Delete a user account. Users can only delete their own account.
-    """
+    """Delete a user account. Users can only delete their own account."""
     if user_id != current_user.id:
         logger.warning(f"User {current_user.id} attempted to delete user {user_id} without authorization.")
         ResponsePatterns.raise_forbidden("Not authorized to delete this user")
@@ -369,14 +363,12 @@ async def delete_user(
     responses=crud_responses("user", "list", allow_public_read=False),
 )
 async def get_all_users(
-    search: Optional[str] = Query(None, description="Search in usernames and emails"),
+    search: str | None = Query(None, description="Search in usernames and emails"),
     params: CursorParams = Depends(get_cursor_params),
     repos: Repositories = Depends(get_repositories),
     current_user: DBUser = Depends(get_current_admin_user),
 ) -> CursorPage[UserRead]:
-    """
-    Get all users (admin only) with pagination and search.
-    """
+    """Get all users (admin only) with pagination and search."""
     users = user_service.get_all_users(search=search, logger=logger, include_email=True)
     page = _full_user_page(users, params, repos)
 
@@ -398,9 +390,7 @@ async def admin_update_user(
     repos: Repositories = Depends(get_repositories),
     current_user: DBUser = Depends(get_current_admin_user),
 ) -> UserRead:
-    """
-    Update a user with admin privileges (admin only).
-    """
+    """Update a user with admin privileges (admin only)."""
     db_user = repos.users.get(user_id)
     if db_user is None:
         ResponsePatterns.raise_not_found("User", user_id)
@@ -440,9 +430,7 @@ async def admin_delete_user(
     repos: Repositories = Depends(get_repositories),
     current_user: DBUser = Depends(get_current_admin_user),
 ) -> UserRead:
-    """
-    Delete a user with admin privileges (admin only).
-    """
+    """Delete a user with admin privileges (admin only)."""
     if user_id == current_user.id:
         ResponsePatterns.raise_bad_request("Cannot delete your own account")
 
