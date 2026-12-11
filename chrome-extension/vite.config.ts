@@ -261,7 +261,10 @@ export default defineConfig({
               return undefined;
             }
           }
-          if (id.includes('node_modules')) {
+          if (
+            id.includes('node_modules') &&
+            !id.includes('/node_modules/@webbpulse/')
+          ) {
             return 'vendor';
           }
         },

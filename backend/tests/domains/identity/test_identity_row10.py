@@ -1,6 +1,7 @@
 """Tests for the Chrome extension sign in handoff on the identity function.
 
-Covers who may ask for a code, which extension may receive one, and what may be spent.
+Covers who may ask for a code, which extension may receive one, and what may be spent:
+the shared `DesktopHandoffService` binds each code to a PKCE challenge and a redirect URI.
 """
 
 from __future__ import annotations
@@ -9,7 +10,9 @@ import time
 from typing import Any, Iterator
 
 import pytest
-from webbpulse.testing import FakeIdempotencyStore, FakeKms
+from webbpulse.identity import InMemoryIdentityTokenStore
+from webbpulse.identity.oauth import pkce_challenge
+from webbpulse.testing import FakeKms
 
 from tests.domains.identity.test_identity_row5 import AUDIENCE, ISSUER, KEY_ARN
 from tests.domains.identity.test_identity_row5 import identity_env as _identity_env
@@ -23,6 +26,10 @@ STAGING_EXTENSION_ID = "dbglgmnnfandmnacdpibkfggkadjikkg"
 
 OTHER_EXTENSION_ID = "aaaabbbbccccddddeeeeffffgggghhhh"
 
+VERIFIER = "v" * 20 + "-._~" + "0123456789abcdefghijk"
+
+CHALLENGE = pkce_challenge(VERIFIER)
+
 EXTENSION_PATHS = (
     ("POST", "/api/auth/extension/handoff"),
     ("POST", "/api/auth/extension/token"),
@@ -30,26 +37,26 @@ EXTENSION_PATHS = (
 
 
 @pytest.fixture
-def extension_env(identity_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The identity environment plus the extension allowlist variable."""
-    monkeypatch.setenv("CHROME_EXTENSION_IDS", STAGING_EXTENSION_ID)
-
-
-@pytest.fixture
-def claim_store(monkeypatch: pytest.MonkeyPatch) -> FakeIdempotencyStore:
-    """An in-process claim store standing in for the idempotency table."""
+def token_store(monkeypatch: pytest.MonkeyPatch) -> InMemoryIdentityTokenStore:
+    """An in-process `identity-tokens` store standing in for the table."""
     from app.domains.identity import extension
 
-    store = FakeIdempotencyStore()
-    monkeypatch.setattr(extension, "handoff_claim_store", lambda: store)
+    store = InMemoryIdentityTokenStore()
+    monkeypatch.setattr(extension, "handoff_token_store", lambda settings: store)
     return store
 
 
 @pytest.fixture
-def extension_app(
-    extension_env: None, private_key: Any, claim_store: FakeIdempotencyStore, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[Any]:
-    """The identity application with the extension allowlist set, boto3 faked and claims in memory."""
+def allowed_ids(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Allow-list the staging extension id on the settings the router reads."""
+    from app.common.core.config import settings as app_settings
+
+    monkeypatch.setattr(app_settings, "CHROME_EXTENSION_IDS", STAGING_EXTENSION_ID)
+
+
+@pytest.fixture
+def fake_aws(private_key: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fake boto3 so KMS signs in process and no other client is built."""
     import boto3
 
     def fake_client(service: str, *args: Any, **kwargs: Any) -> Any:
@@ -62,6 +69,12 @@ def extension_app(
 
     monkeypatch.setattr(boto3, "client", fake_client)
 
+
+@pytest.fixture
+def extension_app(
+    identity_env: None, allowed_ids: None, token_store: InMemoryIdentityTokenStore, fake_aws: None
+) -> Iterator[Any]:
+    """The identity application with the extension allowlist set, boto3 faked and codes in memory."""
     from app.domains.identity.entrypoint import build_app
 
     yield build_app()
@@ -76,32 +89,68 @@ def client(extension_app: Any) -> Iterator[Any]:
         yield test_client
 
 
-def _sign(private_key: Any, claims: dict[str, Any]) -> str:
-    """Sign claims through the router's own signer, so the token is indistinguishable from a minted one."""
+def _access_token(
+    private_key: Any,
+    subject: str = "user-1",
+    *,
+    audience: str = AUDIENCE,
+    extra: dict[str, Any] | None = None,
+) -> str:
+    """A valid browser session access token for `subject`, signed by the router's key."""
     from webbpulse.identity import KmsSigner
 
-    return KmsSigner(FakeKms(private_key), KEY_ARN).encode(claims)
-
-
-def _access_token(private_key: Any, subject: str = "user-1") -> str:
-    """A valid access token for `subject`, with this deployment's audience."""
     issued_at = int(time.time())
-    return _sign(
-        private_key,
-        {
-            "iss": ISSUER,
-            "sub": subject,
-            "aud": AUDIENCE,
-            "iat": issued_at,
-            "exp": issued_at + 600,
-            "typ": "access",
-        },
-    )
+    claims: dict[str, Any] = {
+        "iss": ISSUER,
+        "sub": subject,
+        "aud": audience,
+        "iat": issued_at,
+        "exp": issued_at + 600,
+        "typ": "access",
+        "sid": "family-1",
+        "amr": ["pwd", "otp", "mfa"],
+        "auth_time": issued_at - 30,
+    }
+    claims.update(extra or {})
+    return KmsSigner(FakeKms(private_key), KEY_ARN).encode(claims)
 
 
 def _redirect_uri(extension_id: str = STAGING_EXTENSION_ID) -> str:
     """Build a chrome-extension redirect URI for the given extension id."""
-    return f"chrome-extension://{extension_id}/handoff.html"
+    return f"chrome-extension://{extension_id}/auth-callback.html"
+
+
+def _mint(client: Any, private_key: Any, subject: str = "user-1", **overrides: str) -> Any:
+    """Ask for a code as a signed in browser, with any body field overridden."""
+    body = {
+        "code_challenge": CHALLENGE,
+        "code_challenge_method": "S256",
+        "redirect_uri": _redirect_uri(),
+    }
+    body.update(overrides)
+    return client.post(
+        "/api/auth/extension/handoff",
+        headers={"authorization": f"Bearer {_access_token(private_key, subject)}"},
+        json=body,
+    )
+
+
+def _exchange(client: Any, code: str, **overrides: str) -> Any:
+    """Spend a code with the matching verifier and redirect URI, any field overridden."""
+    body = {"code": code, "code_verifier": VERIFIER, "redirect_uri": _redirect_uri()}
+    body.update(overrides)
+    return client.post("/api/auth/extension/token", json=body)
+
+
+def _verify(private_key: Any, token: str) -> dict[str, Any]:
+    """The claims of an access token the router minted."""
+    from webbpulse.identity import TokenService
+
+    from app.common.core.config import settings as app_settings
+    from app.domains.identity.package_glue import build_identity_settings
+
+    tokens = TokenService(build_identity_settings(app_settings), FakeKms(private_key))
+    return dict(tokens.verify_access_token(token))
 
 
 def test_both_routes_mount_on_the_identity_function(extension_app: Any) -> None:
@@ -130,14 +179,26 @@ def test_the_routes_are_absent_without_an_issuer(monkeypatch: pytest.MonkeyPatch
     assert "/api/auth/extension/token" not in served
 
 
+def test_a_malformed_allowlist_fails_at_startup(
+    identity_env: None, token_store: InMemoryIdentityTokenStore, fake_aws: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An id that is not a Chrome extension id stops the router from building at all."""
+    from app.common.core.config import settings as app_settings
+    from app.domains.identity.extension import build_router
+
+    monkeypatch.setattr(app_settings, "CHROME_EXTENSION_IDS", "not-an-extension-id")
+    with pytest.raises(ValueError, match="extension handoff target"):
+        build_router(app_settings)
+
+
 def test_a_code_needs_a_signed_in_caller(client: Any) -> None:
     """Requesting a code without a session is refused."""
     response = client.post(
         "/api/auth/extension/handoff",
-        json={"redirect_uri": _redirect_uri(), "state": "nonce"},
+        json={"code_challenge": CHALLENGE, "code_challenge_method": "S256", "redirect_uri": _redirect_uri()},
     )
     assert response.status_code == 401
-    assert response.json()["detail"]["error_code"] == "NOT_AUTHENTICATED"
+    assert response.json()["error_code"] == "NOT_AUTHENTICATED"
 
 
 def test_an_unverifiable_bearer_token_is_simply_not_signed_in(client: Any) -> None:
@@ -145,267 +206,194 @@ def test_an_unverifiable_bearer_token_is_simply_not_signed_in(client: Any) -> No
     response = client.post(
         "/api/auth/extension/handoff",
         headers={"authorization": "Bearer not-a-token"},
-        json={"redirect_uri": _redirect_uri()},
+        json={"code_challenge": CHALLENGE, "code_challenge_method": "S256", "redirect_uri": _redirect_uri()},
     )
     assert response.status_code == 401
-    assert response.json()["detail"]["error_code"] == "NOT_AUTHENTICATED"
+    assert response.json()["error_code"] == "NOT_AUTHENTICATED"
 
 
-def test_a_signed_in_caller_gets_a_code(client: Any, private_key: Any) -> None:
-    """A signed in caller naming a trusted extension gets a handoff code."""
+def test_a_client_grant_is_not_a_browser_session(client: Any, private_key: Any) -> None:
+    """A token minted for an OAuth client cannot mint a handoff code."""
+    token = _access_token(private_key, extra={"client_id": "mcp-client"})
     response = client.post(
         "/api/auth/extension/handoff",
-        headers={"authorization": f"Bearer {_access_token(private_key)}"},
-        json={"redirect_uri": _redirect_uri(), "state": "nonce"},
+        headers={"authorization": f"Bearer {token}"},
+        json={"code_challenge": CHALLENGE, "code_challenge_method": "S256", "redirect_uri": _redirect_uri()},
     )
+    assert response.status_code == 401
+    assert response.json()["error_code"] == "NOT_AUTHENTICATED"
+
+
+def test_a_signed_in_caller_gets_a_code(client: Any, private_key: Any, token_store: InMemoryIdentityTokenStore) -> None:
+    """A signed in caller naming a trusted extension gets a code, and only its hash is stored."""
+    response = _mint(client, private_key)
     assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
     body = response.json()
-    assert isinstance(body.get("code"), str)
+    assert set(body) == {"code", "expires_in"}
+    assert isinstance(body["code"], str)
     assert body["code"]
-    assert set(body) == {"code"}
+    assert 0 < body["expires_in"] <= 120
 
 
 @pytest.mark.parametrize(
     "redirect_uri",
     [
-        pytest.param(f"https://{STAGING_EXTENSION_ID}/handoff.html", id="https-scheme"),
+        pytest.param(f"https://{STAGING_EXTENSION_ID}/handoff.html", id="https-not-chromiumapp"),
         pytest.param(f"chrome-extension://{OTHER_EXTENSION_ID}/x.html", id="unlisted-id"),
         pytest.param("chrome-extension:///handoff.html", id="no-host"),
         pytest.param("not a url at all", id="unparseable"),
         pytest.param(f"moz-extension://{STAGING_EXTENSION_ID}/x", id="other-extension-scheme"),
+        pytest.param(f"{_redirect_uri()}?next=evil", id="query"),
+        pytest.param("", id="missing"),
     ],
 )
 def test_a_redirect_target_we_do_not_trust_is_refused(client: Any, private_key: Any, redirect_uri: str) -> None:
-    """Every untrusted redirect target, scheme or id, is refused."""
-    response = client.post(
-        "/api/auth/extension/handoff",
-        headers={"authorization": f"Bearer {_access_token(private_key)}"},
-        json={"redirect_uri": redirect_uri},
-    )
+    """Every untrusted redirect target, scheme or id, is refused before anything is minted."""
+    response = _mint(client, private_key, redirect_uri=redirect_uri)
     assert response.status_code == 400
-    assert response.json()["detail"]["error_code"] == "EXTENSION_NOT_ALLOWED"
+    assert response.json()["error_code"] == "HANDOFF_SCHEME_NOT_ALLOWED"
 
 
-def test_an_unset_allowlist_still_serves_the_store_build(
-    client: Any, private_key: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """An unset allowlist means the published store id, matching what CORS allows."""
-    monkeypatch.delenv("CHROME_EXTENSION_IDS", raising=False)
-    response = client.post(
-        "/api/auth/extension/handoff",
-        headers={"authorization": f"Bearer {_access_token(private_key)}"},
-        json={"redirect_uri": _redirect_uri()},
-    )
+def test_a_chromiumapp_redirect_is_accepted(client: Any, private_key: Any) -> None:
+    """The `launchWebAuthFlow` form of an allow-listed extension's redirect URI is accepted."""
+    response = _mint(client, private_key, redirect_uri=f"https://{STAGING_EXTENSION_ID}.chromiumapp.org/")
     assert response.status_code == 200
 
 
-def test_an_explicitly_empty_allowlist_trusts_nothing(
-    client: Any, private_key: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """An explicitly empty allowlist trusts no extension, unlike an unset one."""
-    monkeypatch.setenv("CHROME_EXTENSION_IDS", "")
-    response = client.post(
-        "/api/auth/extension/handoff",
-        headers={"authorization": f"Bearer {_access_token(private_key)}"},
-        json={"redirect_uri": _redirect_uri()},
-    )
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        pytest.param("code_challenge", "", id="no-challenge"),
+        pytest.param("code_challenge", "short", id="malformed-challenge"),
+        pytest.param("code_challenge_method", "plain", id="plain-method"),
+        pytest.param("code_challenge_method", "", id="no-method"),
+    ],
+)
+def test_a_code_needs_an_s256_challenge(client: Any, private_key: Any, field: str, value: str) -> None:
+    """A mint without a well formed S256 challenge is refused, so every code is PKCE bound."""
+    response = _mint(client, private_key, **{field: value})
     assert response.status_code == 400
-    assert response.json()["detail"]["error_code"] == "EXTENSION_NOT_ALLOWED"
+    assert response.json()["error_code"] == "HANDOFF_INVALID_REQUEST"
 
 
-def test_the_allowlist_parses_the_comma_separated_form_terraform_renders() -> None:
-    """Several ids, whitespace and empty entries, the way a variable arrives."""
-    from app.domains.identity.extension import allowed_extension_ids
+def test_an_explicitly_empty_allowlist_trusts_nothing(
+    identity_env: None,
+    token_store: InMemoryIdentityTokenStore,
+    fake_aws: None,
+    private_key: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An explicitly empty allowlist trusts no extension."""
+    from fastapi.testclient import TestClient
 
-    parsed = allowed_extension_ids({"CHROME_EXTENSION_IDS": f" {STAGING_EXTENSION_ID} ,,{OTHER_EXTENSION_ID}"})
-    assert parsed == [STAGING_EXTENSION_ID, OTHER_EXTENSION_ID]
-    assert allowed_extension_ids({"CHROME_EXTENSION_IDS": ""}) == []
+    from app.common.core.config import settings as app_settings
+    from app.domains.identity.entrypoint import build_app
 
-    assert allowed_extension_ids({}) == [STAGING_EXTENSION_ID]
+    monkeypatch.setattr(app_settings, "CHROME_EXTENSION_IDS", "")
+    with TestClient(build_app()) as empty_client:
+        response = _mint(empty_client, private_key)
+    assert response.status_code == 400
+    assert response.json()["error_code"] == "HANDOFF_SCHEME_NOT_ALLOWED"
 
-    assert allowed_extension_ids({"CHROME_EXTENSION_IDS": f"chrome-extension://{STAGING_EXTENSION_ID}"}) == [
-        STAGING_EXTENSION_ID
-    ]
 
+def test_the_default_allowlist_is_the_store_extension() -> None:
+    """The settings default, which CORS also reads, is the published store id and a valid one."""
+    from webbpulse.identity import ChromeExtensionRedirectPolicy
 
-def test_the_default_matches_the_settings_field_it_shadows() -> None:
-    """The module's duplicated default store id matches the settings field."""
     from app.common.core.config import Settings
-    from app.domains.identity.extension import DEFAULT_EXTENSION_ID
 
-    field = Settings.model_fields["CHROME_EXTENSION_IDS"]
-    assert field.default == DEFAULT_EXTENSION_ID
-    assert DEFAULT_EXTENSION_ID == STAGING_EXTENSION_ID
+    default = Settings.model_fields["CHROME_EXTENSION_IDS"].default
+    assert ChromeExtensionRedirectPolicy(default).allowed_ids == frozenset({STAGING_EXTENSION_ID})
 
 
 def test_a_code_round_trips_to_an_access_token(client: Any, private_key: Any) -> None:
-    """A code round trips to an access token carrying the same subject."""
-    issued = client.post(
-        "/api/auth/extension/handoff",
-        headers={"authorization": f"Bearer {_access_token(private_key, 'user-42')}"},
-        json={"redirect_uri": _redirect_uri(), "state": "nonce"},
-    )
+    """A code and its verifier round trip to an access token at the browser session's level."""
+    issued = _mint(client, private_key, "user-42")
     assert issued.status_code == 200
 
-    exchanged = client.post(
-        "/api/auth/extension/token",
-        json={"code": issued.json()["code"]},
-    )
+    exchanged = _exchange(client, issued.json()["code"])
     assert exchanged.status_code == 200
+    assert exchanged.headers["cache-control"] == "no-store"
     body = exchanged.json()
     assert body["token_type"] == "bearer"
     assert body["expires_in"] > 0
 
-    from webbpulse.identity import TokenService
-
-    from app.common.core.config import settings as app_settings
-    from app.domains.identity.package_glue import build_identity_settings
-
-    tokens = TokenService(build_identity_settings(app_settings), FakeKms(private_key))
-    claims = tokens.verify_access_token(body["access_token"])
+    claims = _verify(private_key, body["access_token"])
     assert claims["sub"] == "user-42"
     assert claims["typ"] == "access"
+    assert claims["aud"] == AUDIENCE
+    assert set(claims["amr"]) == {"pwd", "otp", "mfa"}
+    assert claims["auth_time"] > 0
 
 
-def test_a_code_spends_once(client: Any, private_key: Any, claim_store: FakeIdempotencyStore) -> None:
+def test_a_redeem_without_the_matching_verifier_is_refused(client: Any, private_key: Any) -> None:
+    """A code redeemed with someone else's verifier is refused and burnt."""
+    code = _mint(client, private_key).json()["code"]
+
+    wrong = _exchange(client, code, code_verifier="w" * 43)
+    assert wrong.status_code == 400
+    assert wrong.json()["error_code"] == "HANDOFF_INVALID"
+    assert "access_token" not in wrong.json()
+
+    retried = _exchange(client, code)
+    assert retried.status_code == 400
+    assert retried.json()["error_code"] == "HANDOFF_INVALID"
+
+
+def test_a_redeem_without_any_verifier_is_refused(client: Any, private_key: Any) -> None:
+    """The old code-only exchange body is refused."""
+    code = _mint(client, private_key).json()["code"]
+    response = client.post("/api/auth/extension/token", json={"code": code})
+    assert response.status_code == 400
+    assert response.json()["error_code"] == "HANDOFF_INVALID"
+
+
+def test_a_redeem_for_another_redirect_uri_is_refused(client: Any, private_key: Any) -> None:
+    """A code is bound to the redirect URI it was minted for."""
+    code = _mint(client, private_key).json()["code"]
+    response = _exchange(client, code, redirect_uri=f"chrome-extension://{STAGING_EXTENSION_ID}/other.html")
+    assert response.status_code == 400
+    assert response.json()["error_code"] == "HANDOFF_INVALID"
+
+
+def test_a_code_spends_once(client: Any, private_key: Any) -> None:
     """A replayed code is refused inside its validity window, after the first exchange won."""
-    issued = client.post(
-        "/api/auth/extension/handoff",
-        headers={"authorization": f"Bearer {_access_token(private_key, 'user-7')}"},
-        json={"redirect_uri": _redirect_uri(), "state": "nonce"},
-    )
-    code = issued.json()["code"]
+    code = _mint(client, private_key, "user-7").json()["code"]
 
-    first = client.post("/api/auth/extension/token", json={"code": code})
-    assert first.status_code == 200
+    assert _exchange(client, code).status_code == 200
 
-    replay = client.post("/api/auth/extension/token", json={"code": code})
-    assert replay.status_code == 401
-    assert replay.json()["detail"]["error_code"] == "HANDOFF_CODE_INVALID"
+    replay = _exchange(client, code)
+    assert replay.status_code == 400
+    assert replay.json()["error_code"] == "HANDOFF_INVALID"
     assert "access_token" not in replay.json()
-    assert len(claim_store.claims) == 2
-    assert claim_store.claims[0] == claim_store.claims[1]
 
 
 def test_two_codes_each_spend_once(client: Any, private_key: Any) -> None:
     """Spending one code leaves a second, separately minted code redeemable."""
-    headers = {"authorization": f"Bearer {_access_token(private_key)}"}
-    payload = {"redirect_uri": _redirect_uri(), "state": "nonce"}
-    first = client.post("/api/auth/extension/handoff", headers=headers, json=payload).json()["code"]
-    second = client.post("/api/auth/extension/handoff", headers=headers, json=payload).json()["code"]
+    first = _mint(client, private_key).json()["code"]
+    second = _mint(client, private_key).json()["code"]
 
-    assert client.post("/api/auth/extension/token", json={"code": first}).status_code == 200
-    assert client.post("/api/auth/extension/token", json={"code": second}).status_code == 200
-
-
-def test_a_code_without_a_jti_is_refused(client: Any, private_key: Any, claim_store: FakeIdempotencyStore) -> None:
-    """A correctly signed handoff code with no `jti` cannot be spent, since it could not be claimed."""
-    issued_at = int(time.time())
-    unclaimable = _sign(
-        private_key,
-        {
-            "iss": ISSUER,
-            "sub": "user-1",
-            "aud": f"{ISSUER}/extension",
-            "iat": issued_at,
-            "exp": issued_at + 60,
-            "typ": "extension_handoff",
-        },
-    )
-    response = client.post("/api/auth/extension/token", json={"code": unclaimable})
-    assert response.status_code == 401
-    assert response.json()["detail"]["error_code"] == "HANDOFF_CODE_INVALID"
-    assert claim_store.claims == []
+    assert _exchange(client, first).status_code == 200
+    assert _exchange(client, second).status_code == 200
 
 
 def test_an_access_token_cannot_be_exchanged_for_another(client: Any, private_key: Any) -> None:
     """An access token cannot be spent at the exchange for a fresh one."""
-    response = client.post(
-        "/api/auth/extension/token",
-        json={"code": _access_token(private_key)},
-    )
-    assert response.status_code == 401
-    assert response.json()["detail"]["error_code"] == "HANDOFF_CODE_INVALID"
+    response = _exchange(client, _access_token(private_key))
+    assert response.status_code == 400
+    assert response.json()["error_code"] == "HANDOFF_INVALID"
 
 
-def test_a_code_with_the_wrong_typ_is_refused(client: Any, private_key: Any) -> None:
-    """A token with the right audience but the wrong typ is refused."""
-    issued_at = int(time.time())
-    forged = _sign(
-        private_key,
-        {
-            "iss": ISSUER,
-            "sub": "user-1",
-            "aud": f"{ISSUER}/extension",
-            "iat": issued_at,
-            "exp": issued_at + 60,
-            "typ": "something_else",
-        },
-    )
-    response = client.post("/api/auth/extension/token", json={"code": forged})
-    assert response.status_code == 401
-    assert response.json()["detail"]["error_code"] == "HANDOFF_CODE_INVALID"
-
-
-def test_an_expired_code_is_refused(client: Any, private_key: Any) -> None:
-    """A code minted outside the validity window is refused."""
-    issued_at = int(time.time()) - 3600
-    stale = _sign(
-        private_key,
-        {
-            "iss": ISSUER,
-            "sub": "user-1",
-            "aud": f"{ISSUER}/extension",
-            "iat": issued_at,
-            "exp": issued_at + 60,
-            "typ": "extension_handoff",
-        },
-    )
-    response = client.post("/api/auth/extension/token", json={"code": stale})
-    assert response.status_code == 401
-    assert response.json()["detail"]["error_code"] == "HANDOFF_CODE_INVALID"
-
-
-def test_a_code_signed_by_another_key_is_refused(client: Any) -> None:
-    """A correctly shaped code signed by an unknown key is refused."""
-    from cryptography.hazmat.primitives.asymmetric import rsa
-
-    other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    issued_at = int(time.time())
-    forged = _sign(
-        other_key,
-        {
-            "iss": ISSUER,
-            "sub": "user-1",
-            "aud": f"{ISSUER}/extension",
-            "iat": issued_at,
-            "exp": issued_at + 60,
-            "typ": "extension_handoff",
-        },
-    )
-    response = client.post("/api/auth/extension/token", json={"code": forged})
-    assert response.status_code == 401
-    assert response.json()["detail"]["error_code"] == "HANDOFF_CODE_INVALID"
+def test_an_unknown_code_is_refused(client: Any) -> None:
+    """A well formed code that was never minted is refused."""
+    response = _exchange(client, "x" * 43)
+    assert response.status_code == 400
+    assert response.json()["error_code"] == "HANDOFF_INVALID"
 
 
 def test_the_exchange_needs_no_bearer_token(client: Any, private_key: Any) -> None:
-    """The code is the credential, so the exchange requires no bearer token."""
-    issued = client.post(
-        "/api/auth/extension/handoff",
-        headers={"authorization": f"Bearer {_access_token(private_key)}"},
-        json={"redirect_uri": _redirect_uri()},
-    )
-    response = client.post("/api/auth/extension/token", json={"code": issued.json()["code"]})
+    """The code and verifier are the credential, so the exchange requires no bearer token."""
+    code = _mint(client, private_key).json()["code"]
+    response = _exchange(client, code)
     assert response.status_code == 200
-
-
-def test_the_parser_agrees_with_the_frontends_validation() -> None:
-    """The redirect parser accepts and refuses the same targets the frontend does."""
-    from app.domains.identity.extension import extension_id_for
-
-    allowed = [STAGING_EXTENSION_ID]
-    assert extension_id_for(_redirect_uri(), allowed) == STAGING_EXTENSION_ID
-    assert extension_id_for(f"chrome-extension://{OTHER_EXTENSION_ID}/x", allowed) is None
-    assert extension_id_for(f"https://{STAGING_EXTENSION_ID}/x", allowed) is None
-    assert extension_id_for("", allowed) is None
-    assert extension_id_for(_redirect_uri(), []) is None
