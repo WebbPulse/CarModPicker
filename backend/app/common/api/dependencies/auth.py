@@ -2,7 +2,7 @@
 
 import hmac
 from datetime import timedelta
-from typing import Any, Final
+from typing import Annotated, Any, Final
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
@@ -20,7 +20,7 @@ from app.common.api.dependencies.identity_claims import (
     identity_subject,
     verify_bearer_subject,
 )
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.core.config import settings
 from app.common.db.dynamo.users import User as DBUser
 
@@ -30,6 +30,11 @@ _REQUIRED_UNSUBSCRIBE_CLAIMS: Final = ("aud", "exp", "sub")
 
 __all__ = [
     "ALGORITHM",
+    "BearerToken",
+    "CurrentAdminUser",
+    "CurrentUser",
+    "OptionalBearerToken",
+    "OptionalCurrentUser",
     "PRICE_ALERT_UNSUBSCRIBE_AUDIENCE",
     "create_access_token",
     "decode_access_token",
@@ -60,6 +65,9 @@ class IdentityAwareOAuth2(OAuth2PasswordBearer):
 
 oauth2_scheme = IdentityAwareOAuth2(tokenUrl=f"{settings.API_STR}/auth/token", scheme_name="OAuth2PasswordBearer")
 oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl=f"{settings.API_STR}/auth/token", auto_error=False)
+
+BearerToken = Annotated[str, Depends(oauth2_scheme)]
+OptionalBearerToken = Annotated[str | None, Depends(oauth2_scheme_optional)]
 
 
 def get_password_hash(password: str) -> str:
@@ -174,8 +182,8 @@ def resolve_identity_user(request: Request | None, repos: Repositories) -> DBUse
 
 async def get_current_user(
     request: Request,
-    token: str = Depends(oauth2_scheme),
-    repos: Repositories = Depends(get_repositories),
+    token: BearerToken,
+    repos: RepositoriesDep,
 ) -> DBUser:
     """The user this request is for, or 401.
 
@@ -193,10 +201,13 @@ async def get_current_user(
     return user
 
 
+CurrentUser = Annotated[DBUser, Depends(get_current_user)]
+
+
 async def get_optional_current_user(
     request: Request,
-    token: str | None = Depends(oauth2_scheme_optional),
-    repos: Repositories = Depends(get_repositories),
+    token: OptionalBearerToken,
+    repos: RepositoriesDep,
 ) -> DBUser | None:
     """The user this request is for, or `None` for an anonymous caller.
 
@@ -206,10 +217,13 @@ async def get_optional_current_user(
     return resolve_identity_user(request, repos)
 
 
+OptionalCurrentUser = Annotated[DBUser | None, Depends(get_optional_current_user)]
+
+
 async def get_current_active_user_optional(
     request: Request,
-    token: str | None = Depends(oauth2_scheme_optional),
-    repos: Repositories = Depends(get_repositories),
+    token: OptionalBearerToken,
+    repos: RepositoriesDep,
 ) -> DBUser | None:
     """The current active user if one is authenticated, otherwise `None`.
 
@@ -221,7 +235,7 @@ async def get_current_active_user_optional(
 
 
 async def get_current_admin_user(
-    current_user: DBUser = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> DBUser:
     """Dependency that requires the current user to be an admin."""
     if not current_user.is_admin and not current_user.is_superuser:
@@ -232,8 +246,11 @@ async def get_current_admin_user(
     return current_user
 
 
+CurrentAdminUser = Annotated[DBUser, Depends(get_current_admin_user)]
+
+
 async def get_current_superuser(
-    current_user: DBUser = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> DBUser:
     """Dependency that requires the current user to be a superuser."""
     if not current_user.is_superuser:
@@ -265,9 +282,9 @@ def verify_api_key(presented: str | None) -> bool:
 
 async def require_api_key_or_admin(
     request: Request,
-    api_key: str | None = Depends(api_key_header_scheme),
-    token: str | None = Depends(oauth2_scheme_optional),
-    repos: Repositories = Depends(get_repositories),
+    api_key: Annotated[str | None, Depends(api_key_header_scheme)],
+    token: OptionalBearerToken,
+    repos: RepositoriesDep,
 ) -> DBUser | None:
     """Allow a valid `X-API-Key`, or an admin identity token, and nothing else.
 

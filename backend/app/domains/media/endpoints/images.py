@@ -6,17 +6,17 @@ Supports source URL tracking for deduplication (avoid re-downloading same images
 
 import logging
 from io import BytesIO
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 
 from app.common.api.dependencies.auth import (
-    get_current_admin_user,
-    get_current_user,
+    CurrentAdminUser,
+    CurrentUser,
 )
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.services.storage_service import storage_service
 from app.common.db.dynamo.users import User as DBUser
 from app.domains.media.utils.bucket_orphan_utils import get_all_referenced_file_keys
@@ -30,9 +30,9 @@ router = APIRouter()
 
 @router.get("/by-source-url")
 async def get_image_by_source_url(
-    source_url: str = Query(..., description="Original URL the image was downloaded from"),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
+    source_url: Annotated[str, Query(description="Original URL the image was downloaded from")],
 ) -> dict[str, str]:
     """Check if we've already stored an image from this source URL (deduplication).
 
@@ -118,11 +118,13 @@ def _authorize_image_target(
 @router.post("/upload")
 async def upload_image(
     entity_type: str,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
+    file: Annotated[UploadFile, File()],
     entity_id: UUID | None = None,
-    source_url: str | None = Form(None, description="Original URL (for deduplication; skips upload if already stored)"),
-    file: UploadFile = File(...),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    source_url: Annotated[
+        str | None, Form(description="Original URL (for deduplication; skips upload if already stored)")
+    ] = None,
 ) -> dict[str, str]:
     """Upload an image file to S3 bucket.
 
@@ -191,8 +193,8 @@ class FetchFromUrlRequest(BaseModel):
 @router.post("/fetch-from-url")
 async def fetch_image_from_url(
     body: FetchFromUrlRequest,
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> dict[str, str]:
     """Fetch an image from a public https URL server side and store it.
 
@@ -256,8 +258,8 @@ async def fetch_image_from_url(
 @router.get("/presigned-url")
 async def get_presigned_url(
     file_key: str,
+    current_user: CurrentUser,
     expiration: int | None = None,
-    current_user: DBUser = Depends(get_current_user),
 ) -> dict[str, str]:
     """Generate a presigned URL for accessing an image in S3 bucket.
 
@@ -294,7 +296,7 @@ async def get_presigned_url(
 @router.delete("/delete")
 async def delete_image(
     file_key: str,
-    current_user: DBUser = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> dict[str, str]:
     """Delete an image from S3 bucket.
 
@@ -336,7 +338,7 @@ async def delete_image(
 
 @router.get("/admin/count")
 async def get_bucket_object_count(
-    current_user: DBUser = Depends(get_current_admin_user),
+    current_user: CurrentAdminUser,
 ) -> dict[str, int]:
     """Get the total count of objects in the S3 bucket (admin only)."""
     try:
@@ -356,7 +358,7 @@ async def get_bucket_object_count(
 
 @router.get("/admin/count-by-entity-type")
 async def get_bucket_object_count_by_entity_type(
-    current_user: DBUser = Depends(get_current_admin_user),
+    current_user: CurrentAdminUser,
 ) -> dict[str, Any]:
     """Admin-only: count bucket objects by entity type in one S3 list pass.
 
@@ -380,7 +382,7 @@ async def get_bucket_object_count_by_entity_type(
 
 @router.get("/admin/orphaned")
 async def list_orphaned_bucket_objects(
-    current_user: DBUser = Depends(get_current_admin_user),
+    current_user: CurrentAdminUser,
 ) -> dict[str, int | list[str]]:
     """List bucket object keys that are not referenced by any entity (dry run).
 
@@ -413,7 +415,7 @@ async def list_orphaned_bucket_objects(
 
 @router.post("/admin/purge-orphaned")
 async def purge_orphaned_bucket_objects(
-    current_user: DBUser = Depends(get_current_admin_user),
+    current_user: CurrentAdminUser,
 ) -> dict[str, int | list[str]]:
     """Delete bucket objects that are not referenced by any entity (orphans).
 
