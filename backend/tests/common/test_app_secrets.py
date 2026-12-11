@@ -224,6 +224,7 @@ def test_an_empty_signing_key_refuses_on_a_deployment(clean_env: None, monkeypat
     from app.common.core.config import Settings
 
     monkeypatch.setenv("APP_ENVIRONMENT", "staging")
+    monkeypatch.setenv("DEBUG", "false")
     monkeypatch.setenv("APP_SECRETS_ARN", MISSING_SECRET_ARN)
     monkeypatch.setattr(config_module, "app_secrets", lambda arn, **kwargs: {})
 
@@ -246,6 +247,7 @@ def test_the_deployed_startup_check_reads_no_secret(clean_env: None, monkeypatch
 
     reads: list[str] = []
     monkeypatch.setenv("APP_ENVIRONMENT", "staging")
+    monkeypatch.setenv("DEBUG", "false")
     monkeypatch.setenv("APP_SECRETS_ARN", MISSING_SECRET_ARN)
     monkeypatch.setattr(config_module, "app_secrets", lambda arn, **kwargs: reads.append(arn) or {})
     monkeypatch.setattr(wiring, "settings", Settings())
