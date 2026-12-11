@@ -14,6 +14,7 @@ import type {
   ReportWithDetails,
 } from '../types/Api';
 import { objectContaining } from '../test/matchers';
+import { anyParser } from '../test/utils/parser';
 
 const makeReportRead = (overrides: Partial<ReportRead> = {}): ReportRead => ({
   id: '77777777-7777-7777-8777-777777777777',
@@ -70,7 +71,8 @@ describe('reportsApi (polymorphic)', () => {
 
     expect(apiClient.post).toHaveBeenCalledWith(
       `/reports/part/${mockPart.id}`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 
@@ -91,7 +93,8 @@ describe('reportsApi (polymorphic)', () => {
 
     expect(apiClient.post).toHaveBeenCalledWith(
       `/reports/build_list/${mockBuildList.id}`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 
@@ -102,6 +105,7 @@ describe('reportsApi (polymorphic)', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/reports/admin/list', {
       params: undefined,
+      parse: anyParser(),
     });
   });
 
@@ -124,6 +128,7 @@ describe('reportsApi (polymorphic)', () => {
         skip: 0,
         limit: 25,
       }),
+      parse: anyParser(),
     });
   });
 
@@ -134,6 +139,7 @@ describe('reportsApi (polymorphic)', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/reports/admin/list', {
       params: objectContaining({ entity_type: 'build_list' }),
+      parse: anyParser(),
     });
   });
 
@@ -156,6 +162,7 @@ describe('reportsApi (polymorphic)', () => {
           skip: 0,
           limit: 20,
         }),
+        parse: anyParser(),
       }
     );
     expect(result.data).toEqual(emptyPaginatedReports);
@@ -172,6 +179,7 @@ describe('reportsApi (polymorphic)', () => {
       '/reports/admin/list-with-details',
       {
         params: objectContaining({ entity_type: 'build_list' }),
+        parse: anyParser(),
       }
     );
   });
@@ -187,6 +195,7 @@ describe('reportsApi (polymorphic)', () => {
         skip: 0,
         limit: 10,
       }),
+      parse: anyParser(),
     });
   });
 
@@ -198,7 +207,9 @@ describe('reportsApi (polymorphic)', () => {
     const report = makeReportRead();
     const result = await reportsApi.getReport(report.id);
 
-    expect(apiClient.get).toHaveBeenCalledWith(`/reports/${report.id}`);
+    expect(apiClient.get).toHaveBeenCalledWith(`/reports/${report.id}`, {
+      parse: anyParser(),
+    });
     expect(result.data).toMatchObject({ id: report.id });
   });
 
@@ -214,7 +225,9 @@ describe('reportsApi (polymorphic)', () => {
 
     await reportsApi.updateReport(report.id, body);
 
-    expect(apiClient.put).toHaveBeenCalledWith(`/reports/${report.id}`, body);
+    expect(apiClient.put).toHaveBeenCalledWith(`/reports/${report.id}`, body, {
+      parse: anyParser(),
+    });
   });
 
   it('deleteReport DELETEs /reports/:id', async () => {
@@ -225,7 +238,9 @@ describe('reportsApi (polymorphic)', () => {
 
     await reportsApi.deleteReport(report.id);
 
-    expect(apiClient.delete).toHaveBeenCalledWith(`/reports/${report.id}`);
+    expect(apiClient.delete).toHaveBeenCalledWith(`/reports/${report.id}`, {
+      parse: anyParser(),
+    });
   });
 
   it('countReports GETs /reports/count', async () => {
@@ -233,7 +248,9 @@ describe('reportsApi (polymorphic)', () => {
 
     const result = await reportsApi.countReports();
 
-    expect(apiClient.get).toHaveBeenCalledWith('/reports/count');
+    expect(apiClient.get).toHaveBeenCalledWith('/reports/count', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual({ count: 9 });
   });
 });
@@ -255,7 +272,8 @@ describe('partReportsApi (legacy entity-scoped wrapper)', () => {
 
     expect(apiClient.post).toHaveBeenCalledWith(
       `/reports/part/${mockPart.id}`,
-      { reason: 'spam', description: 'Flooding the search' }
+      { reason: 'spam', description: 'Flooding the search' },
+      { parse: anyParser() }
     );
   });
 
@@ -268,7 +286,8 @@ describe('partReportsApi (legacy entity-scoped wrapper)', () => {
 
     expect(apiClient.post).toHaveBeenCalledWith(
       `/reports/part/${mockPart.id}`,
-      { reason: 'other', description: null }
+      { reason: 'other', description: null },
+      { parse: anyParser() }
     );
   });
 
@@ -283,6 +302,7 @@ describe('partReportsApi (legacy entity-scoped wrapper)', () => {
         limit: 5,
         entity_type: 'part',
       }),
+      parse: anyParser(),
     });
   });
 
@@ -297,9 +317,13 @@ describe('partReportsApi (legacy entity-scoped wrapper)', () => {
       admin_notes: null,
     });
 
-    expect(apiClient.put).toHaveBeenCalledWith(`/reports/${report.id}`, {
-      status: 'dismissed',
-      admin_notes: null,
-    });
+    expect(apiClient.put).toHaveBeenCalledWith(
+      `/reports/${report.id}`,
+      {
+        status: 'dismissed',
+        admin_notes: null,
+      },
+      { parse: anyParser() }
+    );
   });
 });

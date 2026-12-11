@@ -5,6 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from './client';
 import { retailersApi } from './retailers';
+import { anyParser } from '../test/utils/parser';
 
 describe('retailersApi', () => {
   beforeEach(() => {
@@ -16,7 +17,9 @@ describe('retailersApi', () => {
 
     const result = await retailersApi.countRetailers();
 
-    expect(apiClient.get).toHaveBeenCalledWith('/retailers/count');
+    expect(apiClient.get).toHaveBeenCalledWith('/retailers/count', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual({ count: 5 });
   });
 });

@@ -4,12 +4,14 @@
  */
 
 import { apiClient } from './client';
-import type {
-  FlaggedEntitySummary,
-  VoteCreate,
-  VoteMutationResult,
-  VoteSummary,
-} from '../types/Api';
+import type { VoteCreate } from '../types/Api';
+import { z } from 'zod';
+import {
+  CountSchema,
+  FlaggedEntitySummarySchema,
+  VoteMutationResultSchema,
+  VoteSummarySchema,
+} from './schemas';
 
 /** Voting and flagging across every votable entity type. */
 export const votesApi = {
@@ -18,27 +20,32 @@ export const votesApi = {
     entityId: string,
     data: VoteCreate
   ) =>
-    apiClient.post<VoteMutationResult>(
-      `/votes/${entityType}/${entityId}`,
-      data
-    ),
+    apiClient.post(`/votes/${entityType}/${entityId}`, data, {
+      parse: VoteMutationResultSchema,
+    }),
   removeVote: (
     entityType: 'car_generation' | 'build_list' | 'part',
     entityId: string
-  ) => apiClient.delete<VoteMutationResult>(`/votes/${entityType}/${entityId}`),
+  ) =>
+    apiClient.delete(`/votes/${entityType}/${entityId}`, {
+      parse: VoteMutationResultSchema,
+    }),
   getVoteSummary: (
     entityType: 'car_generation' | 'build_list' | 'part',
     entityId: string
-  ) => apiClient.get<VoteSummary>(`/votes/${entityType}/${entityId}/summary`),
+  ) =>
+    apiClient.get(`/votes/${entityType}/${entityId}/summary`, {
+      parse: VoteSummarySchema,
+    }),
   getFlaggedEntities: (
     entityType: 'car_generation' | 'build_list' | 'part',
     limit?: number
   ) =>
-    apiClient.get<FlaggedEntitySummary[]>(
-      `/votes/admin/flagged/${entityType}`,
-      { params: { limit } }
-    ),
-  countVotes: () => apiClient.get<{ count: number }>('/votes/count'),
+    apiClient.get(`/votes/admin/flagged/${entityType}`, {
+      params: { limit },
+      parse: z.array(FlaggedEntitySummarySchema),
+    }),
+  countVotes: () => apiClient.get('/votes/count', { parse: CountSchema }),
 };
 
 /** Vote endpoints scoped to parts. */

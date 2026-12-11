@@ -21,6 +21,7 @@ import Pagination from '../../components/ui/pagination';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { Textarea } from '../../components/ui/textarea';
 import { ADMIN_ITEMS_PER_PAGE } from '../../constants';
+import { ReportWithDetailsSchema } from '../../api/schemas';
 
 const fetchReportsRequestFn = (params?: {
   status?: string;
@@ -32,10 +33,9 @@ const updateReportRequestFn = (payload: {
   reportId: string;
   data: ReportUpdate;
 }): Promise<ApiClientResponse<ReportWithDetails>> =>
-  apiClient.put<ReportWithDetails>(
-    `/reports/${payload.reportId}`,
-    payload.data
-  );
+  apiClient.put(`/reports/${payload.reportId}`, payload.data, {
+    parse: ReportWithDetailsSchema,
+  });
 const getPendingReportsCountRequestFn = (): Promise<
   ApiClientResponse<PaginatedResponse<ReportWithDetails>>
 > => reportsApi.getReportsWithDetails({ status: 'pending', skip: 0, limit: 1 });

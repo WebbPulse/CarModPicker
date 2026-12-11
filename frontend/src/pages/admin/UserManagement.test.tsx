@@ -18,6 +18,7 @@ vi.mock('../../hooks/useAuth', () => ({
 
 import UserManagement from './UserManagement';
 import { objectContaining } from '../../test/matchers';
+import { anyParser } from '../../test/utils/parser';
 
 const makePaginatedUserList = (
   items: UserRead[] = makeUserList()
@@ -127,7 +128,8 @@ describe('UserManagement page', () => {
         objectContaining({
           username: 'adminuser',
           email: 'admin@example.com',
-        })
+        }),
+        { parse: anyParser() }
       )
     );
   });

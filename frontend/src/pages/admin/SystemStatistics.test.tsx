@@ -10,6 +10,7 @@ import { apiClient } from '../../api/client';
 import { mockUser } from '../../test/mocks/api';
 import { makeSystemStats } from '../../test/mocks/admin/stats';
 import SystemStatistics from './SystemStatistics';
+import { anyParser } from '../../test/utils/parser';
 
 const nonAdminAuthenticated = {
   initialAuthState: {
@@ -138,7 +139,8 @@ describe('SystemStatistics page', () => {
 
     await waitFor(() => {
       expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-        '/images/admin/count-by-entity-type'
+        '/images/admin/count-by-entity-type',
+        { parse: anyParser() }
       );
     });
     expect(vi.mocked(apiClient.get)).not.toHaveBeenCalledWith(

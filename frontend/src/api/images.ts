@@ -4,6 +4,12 @@
  */
 
 import { apiClient } from './client';
+import { z } from 'zod';
+import {
+  CountSchema,
+  OrphanedBucketObjectsSchema,
+  PurgedBucketObjectsSchema,
+} from './schemas';
 
 /** Presigned upload target plus the key the caller stores. */
 export interface ImageUploadResponse {
@@ -27,6 +33,38 @@ export interface BucketEntityTypeCountResponse {
   size_gb?: number;
 }
 
+/** Validates an upload response at the boundary. */
+const ImageUploadResponseSchema: z.ZodType<ImageUploadResponse> = z.looseObject(
+  {
+    file_key: z.string(),
+    presigned_url: z.string(),
+    message: z.string(),
+  }
+);
+
+/** Validates a presigned URL at the boundary. */
+const PresignedUrlResponseSchema: z.ZodType<PresignedUrlResponse> =
+  z.looseObject({
+    presigned_url: z.string(),
+    file_key: z.string(),
+  });
+
+/** Validates a delete acknowledgement at the boundary. */
+const DeletedImageSchema: z.ZodType<{ message: string; file_key: string }> =
+  z.looseObject({
+    message: z.string(),
+    file_key: z.string(),
+  });
+
+/** Validates the bucket usage report at the boundary. */
+const BucketEntityTypeCountResponseSchema: z.ZodType<BucketEntityTypeCountResponse> =
+  z.looseObject({
+    total: z.number(),
+    by_entity_type: z.record(z.string(), z.number()),
+    other: z.number(),
+    size_gb: z.number().exactOptional(),
+  });
+
 /** Presigned image upload and the admin bucket usage report. */
 export const imageApi = {
   uploadImage: async (
@@ -43,13 +81,14 @@ export const imageApi = {
       params.append('entity_id', entityId.toString());
     }
 
-    const response = await apiClient.post<ImageUploadResponse>(
+    const response = await apiClient.post(
       `/images/upload?${params.toString()}`,
       formData,
       {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
+        parse: ImageUploadResponseSchema,
       }
     );
     return response.data;
@@ -65,7 +104,9 @@ export const imageApi = {
       params.append('expiration', expiration.toString());
     }
     return apiClient
-      .get<PresignedUrlResponse>(`/images/presigned-url?${params.toString()}`)
+      .get(`/images/presigned-url?${params.toString()}`, {
+        parse: PresignedUrlResponseSchema,
+      })
       .then((response) => response.data);
   },
 
@@ -75,15 +116,14 @@ export const imageApi = {
     const params = new URLSearchParams();
     params.append('file_key', fileKey);
     return apiClient
-      .delete<{
-        message: string;
-        file_key: string;
-      }>(`/images/delete?${params.toString()}`)
+      .delete(`/images/delete?${params.toString()}`, {
+        parse: DeletedImageSchema,
+      })
       .then((response) => response.data);
   },
 
   countBucketObjects: () =>
-    apiClient.get<{ count: number }>('/images/admin/count'),
+    apiClient.get('/images/admin/count', { parse: CountSchema }),
 
   /**
    * Single S3 pass: total plus counts by standard key prefix (admin only).
@@ -91,9 +131,9 @@ export const imageApi = {
    * @returns The bucket total and the object count for each key prefix.
    */
   getBucketCountByEntityType: () =>
-    apiClient.get<BucketEntityTypeCountResponse>(
-      '/images/admin/count-by-entity-type'
-    ),
+    apiClient.get('/images/admin/count-by-entity-type', {
+      parse: BucketEntityTypeCountResponseSchema,
+    }),
 
   /**
    * Dry run: list bucket object keys not referenced by any entity (admin only).
@@ -101,12 +141,9 @@ export const imageApi = {
    * @returns The orphaned keys with bucket and reference totals.
    */
   getOrphanedBucketObjects: () =>
-    apiClient.get<{
-      orphaned_keys: string[];
-      count: number;
-      total_bucket: number;
-      total_referenced: number;
-    }>('/images/admin/orphaned'),
+    apiClient.get('/images/admin/orphaned', {
+      parse: OrphanedBucketObjectsSchema,
+    }),
 
   /**
    * Delete bucket objects not referenced by any entity (admin only). Non-destructive.
@@ -114,7 +151,7 @@ export const imageApi = {
    * @returns The number of objects deleted and their keys.
    */
   purgeOrphanedBucketObjects: () =>
-    apiClient.post<{ deleted: number; deleted_keys: string[] }>(
-      '/images/admin/purge-orphaned'
-    ),
+    apiClient.post('/images/admin/purge-orphaned', undefined, {
+      parse: PurgedBucketObjectsSchema,
+    }),
 };

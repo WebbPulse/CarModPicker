@@ -18,6 +18,7 @@ import {
   createPortalSession,
   redirectToBilling,
 } from './billing';
+import { anyParser } from '../test/utils/parser';
 
 const postMock = apiClient.post as MockedFunction<typeof apiClient.post>;
 
@@ -37,7 +38,11 @@ describe('billingApi', () => {
 
     const url = await createCheckoutSession();
 
-    expect(postMock).toHaveBeenCalledWith('/billing/checkout-session');
+    expect(postMock).toHaveBeenCalledWith(
+      '/billing/checkout-session',
+      undefined,
+      { parse: anyParser() }
+    );
     expect(postMock).toHaveBeenCalledTimes(1);
     expect(url).toBe('https://checkout.stripe.com/c/pay/cs_test_1');
   });
@@ -49,7 +54,11 @@ describe('billingApi', () => {
 
     const url = await createPortalSession();
 
-    expect(postMock).toHaveBeenCalledWith('/billing/portal-session');
+    expect(postMock).toHaveBeenCalledWith(
+      '/billing/portal-session',
+      undefined,
+      { parse: anyParser() }
+    );
     expect(url).toBe('https://billing.stripe.com/p/session/test_1');
   });
 

@@ -7,27 +7,7 @@ import {
   ApiError,
   getErrorCode,
   getWebbPulseError,
-  isWebbPulseErrorBody,
 } from '@webbpulse/api-client';
-
-/**
- * The message to show for a failed request. Guards on the body rather than the
- * accessor's output, so the package's synthesised status line never displaces
- * the caller's fallback, which knows what the user was doing.
- *
- * @param err - The value the failed request threw.
- * @param fallback - The message to use when the error carries none.
- * @returns The server's message, or `fallback`.
- */
-export const getApiErrorMessage = (err: unknown, fallback: string): string => {
-  if (err instanceof ApiError) {
-    if (!isWebbPulseErrorBody(err.body)) return fallback;
-    if (err.body.message.trim() === '') return fallback;
-    return getWebbPulseError(err).message;
-  }
-  if (err instanceof Error && err.message) return err.message;
-  return fallback;
-};
 
 /** The machine readable code, for branching on a specific failure. */
 export const getApiErrorCode = getErrorCode;

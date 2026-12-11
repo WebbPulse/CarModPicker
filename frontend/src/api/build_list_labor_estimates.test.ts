@@ -5,6 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from './client';
 import { buildListLaborEstimatesApi } from './build_list_labor_estimates';
+import { anyParser } from '../test/utils/parser';
 
 const mockId = 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';
 const mockBuildListId = '33333333-3333-7333-8333-333333333333';
@@ -35,7 +36,8 @@ describe('buildListLaborEstimatesApi', () => {
 
     expect(apiClient.put).toHaveBeenCalledWith(
       `/build-list-labor-estimates/${mockId}`,
-      body
+      body,
+      { parse: anyParser() }
     );
     expect(result.data.cost_cents).toBe(body.cost_cents);
   });
@@ -56,7 +58,8 @@ describe('buildListLaborEstimatesApi', () => {
     const result = await buildListLaborEstimatesApi.deleteLaborEstimate(mockId);
 
     expect(apiClient.delete).toHaveBeenCalledWith(
-      `/build-list-labor-estimates/${mockId}`
+      `/build-list-labor-estimates/${mockId}`,
+      { parse: anyParser() }
     );
     expect(result.data.id).toBe(mockId);
   });

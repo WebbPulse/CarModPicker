@@ -8,6 +8,7 @@ import { partsApi } from './parts';
 import { mockCar, mockCategory, mockPart } from '../test/mocks/api';
 import type { PartCreate, PartUpdate } from '../types/Api';
 import { objectContaining } from '../test/matchers';
+import { anyParser } from '../test/utils/parser';
 
 describe('partsApi', () => {
   beforeEach(() => {
@@ -22,6 +23,7 @@ describe('partsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/parts', {
       params: undefined,
+      parse: anyParser(),
     });
     expect(result.data).toEqual(page);
   });
@@ -43,6 +45,7 @@ describe('partsApi', () => {
         limit: 50,
         search: 'intake',
       }),
+      parse: anyParser(),
     });
   });
 
@@ -54,6 +57,7 @@ describe('partsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/parts/with-votes', {
       params: undefined,
+      parse: anyParser(),
     });
     expect(result.data).toEqual(paginated);
   });
@@ -84,6 +88,7 @@ describe('partsApi', () => {
         universal: false,
         search: 'coilover',
       }),
+      parse: anyParser(),
     });
   });
 
@@ -96,6 +101,7 @@ describe('partsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/parts/filter-options', {
       params: undefined,
+      parse: anyParser(),
     });
   });
 
@@ -126,6 +132,7 @@ describe('partsApi', () => {
         user_id: 'user-1',
         universal: true,
       }),
+      parse: anyParser(),
     });
   });
 
@@ -145,6 +152,7 @@ describe('partsApi', () => {
           cursor: 'cursor-5',
           limit: 20,
         }),
+        parse: anyParser(),
       }
     );
   });
@@ -158,6 +166,7 @@ describe('partsApi', () => {
       `/parts/category/${mockCategory.id}`,
       {
         params: objectContaining({ filter_id: mockCategory.id }),
+        parse: anyParser(),
       }
     );
   });
@@ -174,7 +183,9 @@ describe('partsApi', () => {
 
     const result = await partsApi.createPart(body);
 
-    expect(apiClient.post).toHaveBeenCalledWith('/parts/', body);
+    expect(apiClient.post).toHaveBeenCalledWith('/parts/', body, {
+      parse: anyParser(),
+    });
     expect(result.data).toMatchObject(body);
   });
 
@@ -183,7 +194,9 @@ describe('partsApi', () => {
 
     const result = await partsApi.getPart(mockPart.id);
 
-    expect(apiClient.get).toHaveBeenCalledWith(`/parts/${mockPart.id}`);
+    expect(apiClient.get).toHaveBeenCalledWith(`/parts/${mockPart.id}`, {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual(mockPart);
   });
 
@@ -193,7 +206,8 @@ describe('partsApi', () => {
     await partsApi.getPartListings(mockPart.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/parts/${mockPart.id}/listings`
+      `/parts/${mockPart.id}/listings`,
+      { parse: anyParser() }
     );
   });
 
@@ -219,7 +233,7 @@ describe('partsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/parts/${mockPart.id}/price-history`,
-      { params: objectContaining({ window: '90d' }) }
+      { params: objectContaining({ window: '90d' }), parse: anyParser() }
     );
     expect(result.data).toEqual(summary);
     expect(Array.isArray(result.data)).toBe(false);
@@ -254,6 +268,7 @@ describe('partsApi', () => {
           window: '30d',
           retailer_id: 'r-2',
         }),
+        parse: anyParser(),
       }
     );
   });
@@ -273,7 +288,9 @@ describe('partsApi', () => {
 
     const result = await partsApi.getBatchPriceHistorySummary(body);
 
-    expect(apiClient.post).toHaveBeenCalledWith('/parts/price-history', body);
+    expect(apiClient.post).toHaveBeenCalledWith('/parts/price-history', body, {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual(responseBody);
   });
 
@@ -288,7 +305,9 @@ describe('partsApi', () => {
 
     await partsApi.updatePart(mockPart.id, body);
 
-    expect(apiClient.put).toHaveBeenCalledWith(`/parts/${mockPart.id}`, body);
+    expect(apiClient.put).toHaveBeenCalledWith(`/parts/${mockPart.id}`, body, {
+      parse: anyParser(),
+    });
   });
 
   it('deletePart DELETEs /parts/:id', async () => {
@@ -296,7 +315,9 @@ describe('partsApi', () => {
 
     await partsApi.deletePart(mockPart.id);
 
-    expect(apiClient.delete).toHaveBeenCalledWith(`/parts/${mockPart.id}`);
+    expect(apiClient.delete).toHaveBeenCalledWith(`/parts/${mockPart.id}`, {
+      parse: anyParser(),
+    });
   });
 
   it('appendPartImages POSTs file_keys body to /parts/:id/append-images', async () => {
@@ -307,7 +328,8 @@ describe('partsApi', () => {
 
     expect(apiClient.post).toHaveBeenCalledWith(
       `/parts/${mockPart.id}/append-images`,
-      { file_keys: fileKeys }
+      { file_keys: fileKeys },
+      { parse: anyParser() }
     );
   });
 
@@ -317,7 +339,8 @@ describe('partsApi', () => {
     await partsApi.removePartImage(mockPart.id, 2);
 
     expect(apiClient.delete).toHaveBeenCalledWith(
-      `/parts/${mockPart.id}/images/2`
+      `/parts/${mockPart.id}/images/2`,
+      { parse: anyParser() }
     );
   });
 
@@ -328,7 +351,8 @@ describe('partsApi', () => {
 
     expect(apiClient.patch).toHaveBeenCalledWith(
       `/parts/${mockPart.id}/primary-image`,
-      { index: 3 }
+      { index: 3 },
+      { parse: anyParser() }
     );
   });
 
@@ -337,7 +361,9 @@ describe('partsApi', () => {
 
     const result = await partsApi.countParts();
 
-    expect(apiClient.get).toHaveBeenCalledWith('/parts/count');
+    expect(apiClient.get).toHaveBeenCalledWith('/parts/count', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual({ count: 42 });
   });
 
@@ -347,7 +373,8 @@ describe('partsApi', () => {
     await partsApi.countPartsByUser(mockPart.user_id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/parts/user/${mockPart.user_id}/count`
+      `/parts/user/${mockPart.user_id}/count`,
+      { parse: anyParser() }
     );
   });
 
@@ -364,6 +391,7 @@ describe('partsApi', () => {
       params: objectContaining({
         product_url: 'https://retailer.example/abc',
       }),
+      parse: anyParser(),
     });
     expect(result.data).toEqual({ existing_part_id: mockPart.id });
   });

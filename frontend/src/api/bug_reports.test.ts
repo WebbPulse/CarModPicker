@@ -13,6 +13,7 @@ import type {
   PaginatedResponse,
 } from '../types/Api';
 import { objectContaining } from '../test/matchers';
+import { anyParser } from '../test/utils/parser';
 
 const makeBugReport = (
   overrides: Partial<BugReportRead> = {}
@@ -78,7 +79,9 @@ describe('bugReportsApi', () => {
 
     await bugReportsApi.createBugReport(body);
 
-    expect(apiClient.post).toHaveBeenCalledWith('/bug-reports', body);
+    expect(apiClient.post).toHaveBeenCalledWith('/bug-reports', body, {
+      parse: anyParser(),
+    });
     const postCalls = vi.mocked(apiClient.post).mock.calls;
     expect(postCalls.length).toBeGreaterThan(0);
     const firstCall = postCalls[0];
@@ -104,6 +107,7 @@ describe('bugReportsApi', () => {
         skip: 0,
         limit: 25,
       }),
+      parse: anyParser(),
     });
   });
 
@@ -114,6 +118,7 @@ describe('bugReportsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/bug-reports/admin/list', {
       params: undefined,
+      parse: anyParser(),
     });
   });
 
@@ -136,6 +141,7 @@ describe('bugReportsApi', () => {
           skip: 0,
           limit: 20,
         }),
+        parse: anyParser(),
       }
     );
     expect(result.data).toEqual(emptyPaginatedBugs);
@@ -149,7 +155,9 @@ describe('bugReportsApi', () => {
     const bug = makeBugReport();
     const result = await bugReportsApi.getBugReport(bug.id);
 
-    expect(apiClient.get).toHaveBeenCalledWith(`/bug-reports/${bug.id}`);
+    expect(apiClient.get).toHaveBeenCalledWith(`/bug-reports/${bug.id}`, {
+      parse: anyParser(),
+    });
     expect(result.data.id).toBe(bug.id);
   });
 
@@ -167,7 +175,9 @@ describe('bugReportsApi', () => {
 
     await bugReportsApi.updateBugReport(bug.id, body);
 
-    expect(apiClient.put).toHaveBeenCalledWith(`/bug-reports/${bug.id}`, body);
+    expect(apiClient.put).toHaveBeenCalledWith(`/bug-reports/${bug.id}`, body, {
+      parse: anyParser(),
+    });
   });
 
   it('deleteBugReport DELETEs /bug-reports/:id', async () => {
@@ -178,7 +188,9 @@ describe('bugReportsApi', () => {
 
     await bugReportsApi.deleteBugReport(bug.id);
 
-    expect(apiClient.delete).toHaveBeenCalledWith(`/bug-reports/${bug.id}`);
+    expect(apiClient.delete).toHaveBeenCalledWith(`/bug-reports/${bug.id}`, {
+      parse: anyParser(),
+    });
   });
 
   it('countBugReports GETs /bug-reports/count', async () => {
@@ -186,7 +198,9 @@ describe('bugReportsApi', () => {
 
     const result = await bugReportsApi.countBugReports();
 
-    expect(apiClient.get).toHaveBeenCalledWith('/bug-reports/count');
+    expect(apiClient.get).toHaveBeenCalledWith('/bug-reports/count', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual({ count: 3 });
   });
 });

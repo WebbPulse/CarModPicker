@@ -16,6 +16,7 @@ import {
   type AppSettings,
   type AppSettingsUpdate,
 } from './app_settings';
+import { anyParser } from '../test/utils/parser';
 
 const getMock = apiClient.get as MockedFunction<typeof apiClient.get>;
 
@@ -36,7 +37,9 @@ describe('appSettingsApi', () => {
 
     const result = await appSettingsApi.get();
 
-    expect(getMock).toHaveBeenCalledWith('/app-settings/');
+    expect(getMock).toHaveBeenCalledWith('/app-settings/', {
+      parse: anyParser(),
+    });
     expect(getMock).toHaveBeenCalledTimes(1);
     expect(result.data).toEqual(baseSettings);
     expect(result.data.premium_disabled).toBe(false);
@@ -52,7 +55,9 @@ describe('appSettingsApi', () => {
 
     const result = await appSettingsApi.update(body);
 
-    expect(putMock).toHaveBeenCalledWith('/app-settings/', body);
+    expect(putMock).toHaveBeenCalledWith('/app-settings/', body, {
+      parse: anyParser(),
+    });
     expect(putMock).toHaveBeenCalledTimes(1);
     expect(result.data.premium_disabled).toBe(true);
     expect(result.data.updated_at).toBe('2026-04-24T00:05:00Z');
@@ -64,6 +69,10 @@ describe('appSettingsApi', () => {
 
     await appSettingsApi.update(body);
 
-    expect(putMock).toHaveBeenCalledWith('/app-settings/', {});
+    expect(putMock).toHaveBeenCalledWith(
+      '/app-settings/',
+      {},
+      { parse: anyParser() }
+    );
   });
 });

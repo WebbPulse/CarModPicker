@@ -26,6 +26,7 @@ import {
 } from '../../test/mocks/api';
 import { mockUseAuth } from '../../test/utils/test-mocks';
 import ViewPart from './ViewPart';
+import { anyParser } from '../../test/utils/parser';
 
 vi.mock('../../hooks/useAuth', () => ({
   useAuth: () => mockUseAuth(),
@@ -95,10 +96,12 @@ describe('ViewPart page', () => {
     );
 
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-      `/parts/${mockPart.id}`
+      `/parts/${mockPart.id}`,
+      { parse: anyParser() }
     );
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-      `/votes/part/${mockPart.id}/summary`
+      `/votes/part/${mockPart.id}/summary`,
+      { parse: anyParser() }
     );
   });
 
@@ -207,7 +210,8 @@ describe('ViewPart page', () => {
     await waitFor(() =>
       expect(vi.mocked(apiClient.post)).toHaveBeenCalledWith(
         `/votes/part/${mockPart.id}`,
-        expect.objectContaining({ vote_type: 'downvote' })
+        expect.objectContaining({ vote_type: 'downvote' }),
+        { parse: anyParser() }
       )
     );
   });

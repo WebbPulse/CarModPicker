@@ -12,6 +12,7 @@ import {
   mockVoteSummary,
 } from '../test/mocks/api';
 import type { VoteCreate, VoteRead } from '../types/Api';
+import { anyParser } from '../test/utils/parser';
 
 const makeVoteRead = (overrides: Partial<VoteRead> = {}): VoteRead => ({
   id: '66666666-6666-7666-8666-666666666666',
@@ -41,7 +42,8 @@ describe('votesApi (polymorphic)', () => {
 
     expect(apiClient.post).toHaveBeenCalledWith(
       `/votes/part/${mockPart.id}`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 
@@ -63,7 +65,8 @@ describe('votesApi (polymorphic)', () => {
 
     expect(apiClient.post).toHaveBeenCalledWith(
       `/votes/build_list/${mockBuildList.id}`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 
@@ -84,7 +87,8 @@ describe('votesApi (polymorphic)', () => {
 
     expect(apiClient.post).toHaveBeenCalledWith(
       `/votes/car_generation/${mockCar.id}`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 
@@ -95,7 +99,10 @@ describe('votesApi (polymorphic)', () => {
 
     await votesApi.removeVote('part', mockPart.id);
 
-    expect(apiClient.delete).toHaveBeenCalledWith(`/votes/part/${mockPart.id}`);
+    expect(apiClient.delete).toHaveBeenCalledWith(
+      `/votes/part/${mockPart.id}`,
+      { parse: anyParser() }
+    );
   });
 
   it('removeVote DELETEs /votes/:entityType/:entityId for build_list', async () => {
@@ -106,7 +113,8 @@ describe('votesApi (polymorphic)', () => {
     await votesApi.removeVote('build_list', mockBuildList.id);
 
     expect(apiClient.delete).toHaveBeenCalledWith(
-      `/votes/build_list/${mockBuildList.id}`
+      `/votes/build_list/${mockBuildList.id}`,
+      { parse: anyParser() }
     );
   });
 
@@ -118,7 +126,8 @@ describe('votesApi (polymorphic)', () => {
     const result = await votesApi.getVoteSummary('part', mockPart.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/votes/part/${mockPart.id}/summary`
+      `/votes/part/${mockPart.id}/summary`,
+      { parse: anyParser() }
     );
     expect(result.data).toEqual(mockVoteSummary);
   });
@@ -139,7 +148,8 @@ describe('votesApi (polymorphic)', () => {
     );
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/votes/build_list/${mockBuildList.id}/summary`
+      `/votes/build_list/${mockBuildList.id}/summary`,
+      { parse: anyParser() }
     );
     expect(result.data.entity_type).toBe('build_list');
   });
@@ -151,6 +161,7 @@ describe('votesApi (polymorphic)', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/votes/admin/flagged/part', {
       params: { limit: 10 },
+      parse: anyParser(),
     });
   });
 
@@ -161,7 +172,7 @@ describe('votesApi (polymorphic)', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       '/votes/admin/flagged/build_list',
-      { params: { limit: undefined } }
+      { params: { limit: undefined }, parse: anyParser() }
     );
   });
 
@@ -172,7 +183,7 @@ describe('votesApi (polymorphic)', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       '/votes/admin/flagged/car_generation',
-      { params: { limit: 5 } }
+      { params: { limit: 5 }, parse: anyParser() }
     );
   });
 
@@ -181,7 +192,9 @@ describe('votesApi (polymorphic)', () => {
 
     const result = await votesApi.countVotes();
 
-    expect(apiClient.get).toHaveBeenCalledWith('/votes/count');
+    expect(apiClient.get).toHaveBeenCalledWith('/votes/count', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual({ count: 42 });
   });
 });
@@ -196,11 +209,15 @@ describe('partVotesApi (legacy entity-scoped wrapper)', () => {
 
     await partVotesApi.voteOnPart(mockPart.id, { vote_type: 'upvote' });
 
-    expect(apiClient.post).toHaveBeenCalledWith(`/votes/part/${mockPart.id}`, {
-      vote_type: 'upvote',
-      entity_type: 'part',
-      entity_id: mockPart.id,
-    });
+    expect(apiClient.post).toHaveBeenCalledWith(
+      `/votes/part/${mockPart.id}`,
+      {
+        vote_type: 'upvote',
+        entity_type: 'part',
+        entity_id: mockPart.id,
+      },
+      { parse: anyParser() }
+    );
   });
 
   it('removeVote delegates to votesApi.removeVote with entity_type=part', async () => {
@@ -210,7 +227,10 @@ describe('partVotesApi (legacy entity-scoped wrapper)', () => {
 
     await partVotesApi.removeVote(mockPart.id);
 
-    expect(apiClient.delete).toHaveBeenCalledWith(`/votes/part/${mockPart.id}`);
+    expect(apiClient.delete).toHaveBeenCalledWith(
+      `/votes/part/${mockPart.id}`,
+      { parse: anyParser() }
+    );
   });
 
   it('getVoteSummary delegates to votesApi.getVoteSummary with entity_type=part', async () => {
@@ -219,7 +239,8 @@ describe('partVotesApi (legacy entity-scoped wrapper)', () => {
     await partVotesApi.getVoteSummary(mockPart.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/votes/part/${mockPart.id}/summary`
+      `/votes/part/${mockPart.id}/summary`,
+      { parse: anyParser() }
     );
   });
 
@@ -230,6 +251,7 @@ describe('partVotesApi (legacy entity-scoped wrapper)', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/votes/admin/flagged/part', {
       params: { limit: 3 },
+      parse: anyParser(),
     });
   });
 });
@@ -257,7 +279,8 @@ describe('buildListVotesApi (legacy entity-scoped wrapper)', () => {
         vote_type: 'downvote',
         entity_type: 'build_list',
         entity_id: mockBuildList.id,
-      }
+      },
+      { parse: anyParser() }
     );
   });
 
@@ -269,7 +292,8 @@ describe('buildListVotesApi (legacy entity-scoped wrapper)', () => {
     await buildListVotesApi.removeVote(mockBuildList.id);
 
     expect(apiClient.delete).toHaveBeenCalledWith(
-      `/votes/build_list/${mockBuildList.id}`
+      `/votes/build_list/${mockBuildList.id}`,
+      { parse: anyParser() }
     );
   });
 
@@ -280,7 +304,7 @@ describe('buildListVotesApi (legacy entity-scoped wrapper)', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       '/votes/admin/flagged/build_list',
-      { params: { limit: undefined } }
+      { params: { limit: undefined }, parse: anyParser() }
     );
   });
 });

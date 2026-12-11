@@ -18,13 +18,14 @@ import type {
 import ImageUpload from '../forms/ImageUpload';
 import { ConfirmationAlert, ErrorAlert } from '../ui/alert';
 import { Button, Input, Select } from '@webbpulse/ui';
+import { BuildListReadSchema } from '../../api/schemas';
 
 interface CreateBuildListFormProps {
   onBuildListCreated: (newBuildList: BuildListRead) => void;
 }
 
 const createBuildListRequestFn = (payload: BuildListCreate) =>
-  apiClient.post<BuildListRead>('/build-lists/', payload);
+  apiClient.post('/build-lists/', payload, { parse: BuildListReadSchema });
 
 /**
  * Creates a build list, picking the vehicle before its details.

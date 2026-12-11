@@ -1,4 +1,4 @@
-import { ApiError } from '@webbpulse/api-client';
+import { ApiError, errorMessage } from '@webbpulse/api-client';
 import { Link } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import useApiRequest from '../../hooks/UseApiRequest';
@@ -18,11 +18,8 @@ import SearchableSelect, {
 import { ErrorAlert } from '../ui/alert';
 import { Button, Input, Spinner } from '@webbpulse/ui';
 import { LARGE_FETCH_LIMIT } from '../../constants';
-import {
-  getApiErrorCode,
-  getApiErrorDetails,
-  getApiErrorMessage,
-} from '../../utils/apiError';
+import { getApiErrorCode, getApiErrorDetails } from '../../utils/apiError';
+import { PartReadSchema } from '../../api/schemas';
 
 /** Editable fields of the new-part form. */
 interface PartFormData {
@@ -41,7 +38,7 @@ interface CreatePartFormProps {
 }
 
 const createPartRequestFn = (partData: PartCreate) =>
-  apiClient.post<PartCreate>('/parts/', partData);
+  apiClient.post('/parts/', partData, { parse: PartReadSchema });
 const fetchCategoriesRequestFn = () => categoriesApi.getCategories();
 const fetchPartManufacturersRequestFn = () =>
   partManufacturersApi.getPartManufacturers(true);
@@ -312,7 +309,7 @@ function CreatePartForm({ onPartCreated }: CreatePartFormProps) {
             setValidationError(null);
             return;
           }
-          const message = getApiErrorMessage(err, '');
+          const message = errorMessage(err, '');
           const match = message.match(/Part ID: ([\w-]+)/);
           if (match && match[1]) {
             setConflict({
@@ -324,7 +321,7 @@ function CreatePartForm({ onPartCreated }: CreatePartFormProps) {
           }
         }
         setValidationError(
-          getApiErrorMessage(err, 'Failed to create part. Please try again.')
+          errorMessage(err, 'Failed to create part. Please try again.')
         );
       } else {
         setValidationError('Failed to create part. Please try again.');

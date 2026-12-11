@@ -11,6 +11,7 @@ import {
 } from '../../test/utils/test-utils';
 import { apiClient } from '../../api/client';
 import ReportDialog from './ReportDialog';
+import { anyParser } from '../../test/utils/parser';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -37,10 +38,14 @@ describe('ReportDialog', () => {
     await waitFor(() => {
       expect(onClose).toHaveBeenCalled();
     });
-    expect(apiClient.post).toHaveBeenCalledWith('/reports/part/part-1', {
-      reason: 'inappropriate_content',
-      description: null,
-    });
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/reports/part/part-1',
+      {
+        reason: 'inappropriate_content',
+        description: null,
+      },
+      { parse: anyParser() }
+    );
   });
 
   it('keeps submit disabled until a reason is chosen', () => {

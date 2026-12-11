@@ -9,9 +9,6 @@ import { buildListVotesApi } from '../../api/votes';
 import type {
   BuildListLaborEstimateRead,
   BuildListPartReadWithPart,
-  BuildListRead,
-  CarGenerationRead,
-  UserRead,
 } from '../../types/Api';
 
 import { Link } from 'react-router-dom';
@@ -31,21 +28,31 @@ import { Button, ConfirmDialog, Dialog, Spinner } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
 import CardInfoItem from '../../components/ui/card-info-item';
 import { carFullDisplayName, formatCarYearRange } from '../../utils/carUtils';
+import {
+  BuildListReadSchema,
+  CarGenerationReadSchema,
+  StringRecordSchema,
+  UserReadSchema,
+} from '../../api/schemas';
 
 const fetchBuildListRequestFn = (buildListId: string) =>
-  apiClient.get<BuildListRead>(`/build-lists/${buildListId}`);
+  apiClient.get(`/build-lists/${buildListId}`, { parse: BuildListReadSchema });
 
 const fetchCarRequestFn = (carId: string) =>
-  apiClient.get<CarGenerationRead>(`/car-generations/${carId}`);
+  apiClient.get(`/car-generations/${carId}`, {
+    parse: CarGenerationReadSchema,
+  });
 
 const fetchUserRequestFn = (userId: string) =>
-  apiClient.get<UserRead>(`/users/${userId}`);
+  apiClient.get(`/users/${userId}`, { parse: UserReadSchema });
 
 const fetchVoteSummaryRequestFn = (buildListId: string) =>
   buildListVotesApi.getVoteSummary(buildListId);
 
 const deleteBuildListRequestFn = (buildListId: string) =>
-  apiClient.delete<Record<string, string>>(`/build-lists/${buildListId}`);
+  apiClient.delete(`/build-lists/${buildListId}`, {
+    parse: StringRecordSchema,
+  });
 
 /**
  * Detail page for one build list, showing its parts and letting the owner edit
@@ -123,9 +130,13 @@ function ViewBuildList() {
   } = useApiRequest(deleteBuildListRequestFn);
 
   const copyBuildListRequestFn = (buildListId: string) =>
-    apiClient.post<BuildListRead>(`/build-lists/${buildListId}/copy`, {
-      new_name: null,
-    });
+    apiClient.post(
+      `/build-lists/${buildListId}/copy`,
+      {
+        new_name: null,
+      },
+      { parse: BuildListReadSchema }
+    );
 
   const {
     isLoading: isCopyingBuildList,

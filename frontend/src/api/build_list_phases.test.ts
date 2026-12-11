@@ -5,6 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from './client';
 import { buildListPhasesApi } from './build_list_phases';
+import { anyParser } from '../test/utils/parser';
 
 const mockPhaseId = 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';
 
@@ -28,7 +29,8 @@ describe('buildListPhasesApi', () => {
 
     expect(apiClient.put).toHaveBeenCalledWith(
       `/build-list-phases/${mockPhaseId}`,
-      body
+      body,
+      { parse: anyParser() }
     );
     expect(result.data.id).toBe(mockPhaseId);
   });
@@ -46,7 +48,8 @@ describe('buildListPhasesApi', () => {
     const result = await buildListPhasesApi.deletePhase(mockPhaseId);
 
     expect(apiClient.delete).toHaveBeenCalledWith(
-      `/build-list-phases/${mockPhaseId}`
+      `/build-list-phases/${mockPhaseId}`,
+      { parse: anyParser() }
     );
     expect(result.data.id).toBe(mockPhaseId);
   });

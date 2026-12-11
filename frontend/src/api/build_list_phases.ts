@@ -4,12 +4,17 @@
  */
 
 import { apiClient } from './client';
-import type { BuildListPhaseRead, BuildListPhaseUpdate } from '../types/Api';
+import type { BuildListPhaseUpdate } from '../types/Api';
+import { BuildListPhaseReadSchema } from './schemas';
 
 /** Update and delete for build list phases. */
 export const buildListPhasesApi = {
   updatePhase: (phaseId: string, data: BuildListPhaseUpdate) =>
-    apiClient.put<BuildListPhaseRead>(`/build-list-phases/${phaseId}`, data),
+    apiClient.put(`/build-list-phases/${phaseId}`, data, {
+      parse: BuildListPhaseReadSchema,
+    }),
   deletePhase: (phaseId: string) =>
-    apiClient.delete<BuildListPhaseRead>(`/build-list-phases/${phaseId}`),
+    apiClient.delete(`/build-list-phases/${phaseId}`, {
+      parse: BuildListPhaseReadSchema,
+    }),
 };

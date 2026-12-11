@@ -6,8 +6,10 @@
 import {
   ApiError,
   createApiClient,
+  type ParsedRequestOptions,
   type QueryParams,
   type RequestOptions,
+  type ResponseParser,
 } from '@webbpulse/api-client';
 import { getIdentityClient } from './identityClient';
 import { appConfig } from '../config/app';
@@ -159,50 +161,171 @@ const toRequestOptions = (
   return { options, body: encodedBody };
 };
 
+/** An axios-shaped request config whose `parse` types the response body. */
+export interface ParsedRequestConfig<T> extends ApiRequestConfig {
+  parse: ResponseParser<T>;
+}
+
 /**
- * Application-facing client. Each method resolves to `{ data }` and rejects
- * with `ApiError` on a non 2xx.
+ * Attaches the caller's parser to the translated options.
+ *
+ * @param options - The shared client options built from the config.
+ * @param parse - The parser that types the response body.
+ * @returns The options with `parse` attached.
  */
-export const apiClient = {
-  get: <T = unknown>(
-    path: string,
-    config?: ApiRequestConfig
-  ): Promise<ApiClientResponse<T>> => {
-    const { options } = toRequestOptions(config);
-    return sharedClient.get<T>(path, options);
-  },
-  post: <T = unknown>(
-    path: string,
-    data?: unknown,
-    config?: ApiRequestConfig
-  ): Promise<ApiClientResponse<T>> => {
-    const { options, body } = toRequestOptions(config, data);
-    return sharedClient.post<T>(path, body, options);
-  },
-  put: <T = unknown>(
-    path: string,
-    data?: unknown,
-    config?: ApiRequestConfig
-  ): Promise<ApiClientResponse<T>> => {
-    const { options, body } = toRequestOptions(config, data);
-    return sharedClient.put<T>(path, body, options);
-  },
-  patch: <T = unknown>(
-    path: string,
-    data?: unknown,
-    config?: ApiRequestConfig
-  ): Promise<ApiClientResponse<T>> => {
-    const { options, body } = toRequestOptions(config, data);
-    return sharedClient.patch<T>(path, body, options);
-  },
-  delete: <T = unknown>(
-    path: string,
-    config?: ApiRequestConfig
-  ): Promise<ApiClientResponse<T>> => {
-    const { options } = toRequestOptions(config);
-    return sharedClient.delete<T>(path, options);
-  },
-};
+const withParser = <T>(
+  options: RequestOptions,
+  parse: ResponseParser<T>
+): ParsedRequestOptions<T> => ({ ...options, parse });
+
+/**
+ * Sends a GET. With `parse` the body is validated and typed by it; without
+ * one it is `unknown`.
+ *
+ * @param path - The API path, relative to the base URL.
+ * @param config - Query, headers, signal and the response parser.
+ * @returns The response's `data`.
+ */
+function get<T>(
+  path: string,
+  config: ParsedRequestConfig<T>
+): Promise<ApiClientResponse<T>>;
+function get(
+  path: string,
+  config?: ApiRequestConfig
+): Promise<ApiClientResponse<unknown>>;
+function get<T>(
+  path: string,
+  config?: ApiRequestConfig | ParsedRequestConfig<T>
+): Promise<ApiClientResponse<unknown>> {
+  const { options } = toRequestOptions(config);
+  return config !== undefined && 'parse' in config
+    ? sharedClient.get(path, withParser(options, config.parse))
+    : sharedClient.get(path, options);
+}
+
+/**
+ * Sends a POST. With `parse` the body is validated and typed by it; without
+ * one it is `unknown`.
+ *
+ * @param path - The API path, relative to the base URL.
+ * @param data - The request body.
+ * @param config - Query, headers, signal and the response parser.
+ * @returns The response's `data`.
+ */
+function post<T>(
+  path: string,
+  data: unknown,
+  config: ParsedRequestConfig<T>
+): Promise<ApiClientResponse<T>>;
+function post(
+  path: string,
+  data?: unknown,
+  config?: ApiRequestConfig
+): Promise<ApiClientResponse<unknown>>;
+function post<T>(
+  path: string,
+  data?: unknown,
+  config?: ApiRequestConfig | ParsedRequestConfig<T>
+): Promise<ApiClientResponse<unknown>> {
+  const { options, body } = toRequestOptions(config, data);
+  return config !== undefined && 'parse' in config
+    ? sharedClient.post(path, body, withParser(options, config.parse))
+    : sharedClient.post(path, body, options);
+}
+
+/**
+ * Sends a PUT. With `parse` the body is validated and typed by it; without
+ * one it is `unknown`.
+ *
+ * @param path - The API path, relative to the base URL.
+ * @param data - The request body.
+ * @param config - Query, headers, signal and the response parser.
+ * @returns The response's `data`.
+ */
+function put<T>(
+  path: string,
+  data: unknown,
+  config: ParsedRequestConfig<T>
+): Promise<ApiClientResponse<T>>;
+function put(
+  path: string,
+  data?: unknown,
+  config?: ApiRequestConfig
+): Promise<ApiClientResponse<unknown>>;
+function put<T>(
+  path: string,
+  data?: unknown,
+  config?: ApiRequestConfig | ParsedRequestConfig<T>
+): Promise<ApiClientResponse<unknown>> {
+  const { options, body } = toRequestOptions(config, data);
+  return config !== undefined && 'parse' in config
+    ? sharedClient.put(path, body, withParser(options, config.parse))
+    : sharedClient.put(path, body, options);
+}
+
+/**
+ * Sends a PATCH. With `parse` the body is validated and typed by it; without
+ * one it is `unknown`.
+ *
+ * @param path - The API path, relative to the base URL.
+ * @param data - The request body.
+ * @param config - Query, headers, signal and the response parser.
+ * @returns The response's `data`.
+ */
+function patch<T>(
+  path: string,
+  data: unknown,
+  config: ParsedRequestConfig<T>
+): Promise<ApiClientResponse<T>>;
+function patch(
+  path: string,
+  data?: unknown,
+  config?: ApiRequestConfig
+): Promise<ApiClientResponse<unknown>>;
+function patch<T>(
+  path: string,
+  data?: unknown,
+  config?: ApiRequestConfig | ParsedRequestConfig<T>
+): Promise<ApiClientResponse<unknown>> {
+  const { options, body } = toRequestOptions(config, data);
+  return config !== undefined && 'parse' in config
+    ? sharedClient.patch(path, body, withParser(options, config.parse))
+    : sharedClient.patch(path, body, options);
+}
+
+/**
+ * Sends a DELETE. With `parse` the body is validated and typed by it; without
+ * one it is `unknown`.
+ *
+ * @param path - The API path, relative to the base URL.
+ * @param config - Query, headers, signal and the response parser.
+ * @returns The response's `data`.
+ */
+function del<T>(
+  path: string,
+  config: ParsedRequestConfig<T>
+): Promise<ApiClientResponse<T>>;
+function del(
+  path: string,
+  config?: ApiRequestConfig
+): Promise<ApiClientResponse<unknown>>;
+function del<T>(
+  path: string,
+  config?: ApiRequestConfig | ParsedRequestConfig<T>
+): Promise<ApiClientResponse<unknown>> {
+  const { options } = toRequestOptions(config);
+  return config !== undefined && 'parse' in config
+    ? sharedClient.delete(path, withParser(options, config.parse))
+    : sharedClient.delete(path, options);
+}
+
+/**
+ * Application-facing client. Each method resolves to `{ data }`, typed by the
+ * config's `parse` or `unknown` without one, and rejects with `ApiError` on a
+ * non 2xx or `ApiResponseValidationError` when the parser rejects the body.
+ */
+export const apiClient = { get, post, put, patch, delete: del };
 
 /**
  * True when the error came back from the API carrying an HTTP status.

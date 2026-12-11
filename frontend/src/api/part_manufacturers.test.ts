@@ -12,6 +12,7 @@ import type {
   PartManufacturerUpdate,
 } from '../types/Api';
 import { objectContaining } from '../test/matchers';
+import { anyParser } from '../test/utils/parser';
 
 const mockPartManufacturer: PartManufacturerResponse = {
   id: 'pm-1111-7111-8111-111111111111',
@@ -36,6 +37,7 @@ describe('partManufacturersApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/part-manufacturers/', {
       params: objectContaining({ active_only: true }),
+      parse: anyParser(),
     });
   });
 
@@ -48,6 +50,7 @@ describe('partManufacturersApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/part-manufacturers/', {
       params: objectContaining({ active_only: false }),
+      parse: anyParser(),
     });
   });
 
@@ -67,6 +70,7 @@ describe('partManufacturersApi', () => {
         cursor: 'cursor-0',
         limit: 10,
       }),
+      parse: anyParser(),
     });
   });
 
@@ -79,6 +83,7 @@ describe('partManufacturersApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith('/part-manufacturers/search', {
       params: objectContaining({ q: 'bilstein' }),
+      parse: anyParser(),
     });
   });
 
@@ -92,7 +97,8 @@ describe('partManufacturersApi', () => {
     );
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/part-manufacturers/${mockPartManufacturer.id}`
+      `/part-manufacturers/${mockPartManufacturer.id}`,
+      { parse: anyParser() }
     );
     expect(result.data).toEqual(mockPartManufacturer);
   });
@@ -108,7 +114,9 @@ describe('partManufacturersApi', () => {
 
     await partManufacturersApi.createPartManufacturer(body);
 
-    expect(apiClient.post).toHaveBeenCalledWith('/part-manufacturers/', body);
+    expect(apiClient.post).toHaveBeenCalledWith('/part-manufacturers/', body, {
+      parse: anyParser(),
+    });
   });
 
   it('updatePartManufacturer PUTs body to /part-manufacturers/:id', async () => {
@@ -124,7 +132,8 @@ describe('partManufacturersApi', () => {
 
     expect(apiClient.put).toHaveBeenCalledWith(
       `/part-manufacturers/${mockPartManufacturer.id}`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 
@@ -136,7 +145,8 @@ describe('partManufacturersApi', () => {
     await partManufacturersApi.deletePartManufacturer(mockPartManufacturer.id);
 
     expect(apiClient.delete).toHaveBeenCalledWith(
-      `/part-manufacturers/${mockPartManufacturer.id}`
+      `/part-manufacturers/${mockPartManufacturer.id}`,
+      { parse: anyParser() }
     );
   });
 
@@ -149,7 +159,7 @@ describe('partManufacturersApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/part-manufacturers/${mockPartManufacturer.id}/parts`,
-      { params: undefined }
+      { params: undefined, parse: anyParser() }
     );
   });
 
@@ -163,7 +173,10 @@ describe('partManufacturersApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/part-manufacturers/${mockPartManufacturer.id}/parts`,
-      { params: objectContaining({ cursor: 'cursor-5', limit: 15 }) }
+      {
+        params: objectContaining({ cursor: 'cursor-5', limit: 15 }),
+        parse: anyParser(),
+      }
     );
   });
 
@@ -177,7 +190,8 @@ describe('partManufacturersApi', () => {
     );
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/part-manufacturers/${mockPartManufacturer.id}/parts-count`
+      `/part-manufacturers/${mockPartManufacturer.id}/parts-count`,
+      { parse: anyParser() }
     );
     expect(result.data).toEqual({ parts_count: 42 });
   });
@@ -187,7 +201,9 @@ describe('partManufacturersApi', () => {
 
     const result = await partManufacturersApi.countPartManufacturers();
 
-    expect(apiClient.get).toHaveBeenCalledWith('/part-manufacturers/count');
+    expect(apiClient.get).toHaveBeenCalledWith('/part-manufacturers/count', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual({ count: 20 });
   });
 });

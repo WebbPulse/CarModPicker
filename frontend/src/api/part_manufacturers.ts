@@ -4,61 +4,68 @@
 
 import { apiClient } from './client';
 import type {
-  CursorPage,
   CursorParams,
   PartManufacturerCreate,
-  PartManufacturerResponse,
   PartManufacturerUpdate,
-  PartRead,
 } from '../types/Api';
+import { z } from 'zod';
+import {
+  CountSchema,
+  PartManufacturerResponseSchema,
+  PartReadSchema,
+  PartsCountSchema,
+  StringRecordSchema,
+  TotalSchema,
+  cursorPageSchema,
+} from './schemas';
 
 /** Part manufacturer lookup and editing. */
 export const partManufacturersApi = {
   getPartManufacturers: (activeOnly: boolean = true) =>
-    apiClient.get<PartManufacturerResponse[]>('/part-manufacturers/', {
+    apiClient.get('/part-manufacturers/', {
       params: { active_only: activeOnly },
+      parse: z.array(PartManufacturerResponseSchema),
     }),
   searchPartManufacturers: (q: string, params?: CursorParams) =>
-    apiClient.get<CursorPage<PartManufacturerResponse>>(
-      '/part-manufacturers/search',
-      {
-        params: { q, ...params },
-      }
-    ),
+    apiClient.get('/part-manufacturers/search', {
+      params: { q, ...params },
+      parse: cursorPageSchema(PartManufacturerResponseSchema),
+    }),
   getPartManufacturer: (part_manufacturerId: string) =>
-    apiClient.get<PartManufacturerResponse>(
-      `/part-manufacturers/${part_manufacturerId}`
-    ),
+    apiClient.get(`/part-manufacturers/${part_manufacturerId}`, {
+      parse: PartManufacturerResponseSchema,
+    }),
   createPartManufacturer: (data: PartManufacturerCreate) =>
-    apiClient.post<PartManufacturerResponse>('/part-manufacturers/', data),
+    apiClient.post('/part-manufacturers/', data, {
+      parse: PartManufacturerResponseSchema,
+    }),
   updatePartManufacturer: (
     part_manufacturerId: string,
     data: PartManufacturerUpdate
   ) =>
-    apiClient.put<PartManufacturerResponse>(
-      `/part-manufacturers/${part_manufacturerId}`,
-      data
-    ),
+    apiClient.put(`/part-manufacturers/${part_manufacturerId}`, data, {
+      parse: PartManufacturerResponseSchema,
+    }),
   deletePartManufacturer: (part_manufacturerId: string) =>
-    apiClient.delete<Record<string, string>>(
-      `/part-manufacturers/${part_manufacturerId}`
-    ),
+    apiClient.delete(`/part-manufacturers/${part_manufacturerId}`, {
+      parse: StringRecordSchema,
+    }),
   getPartsByPartManufacturer: (
     part_manufacturerId: string,
     params?: CursorParams
   ) =>
-    apiClient.get<CursorPage<PartRead>>(
-      `/part-manufacturers/${part_manufacturerId}/parts`,
-      {
-        params,
-      }
-    ),
+    apiClient.get(`/part-manufacturers/${part_manufacturerId}/parts`, {
+      params,
+      parse: cursorPageSchema(PartReadSchema),
+    }),
   getPartManufacturerPartsCount: (part_manufacturerId: string) =>
-    apiClient.get<{ parts_count: number }>(
-      `/part-manufacturers/${part_manufacturerId}/parts-count`
-    ),
+    apiClient.get(`/part-manufacturers/${part_manufacturerId}/parts-count`, {
+      parse: PartsCountSchema,
+    }),
   countPartManufacturers: () =>
-    apiClient.get<{ count: number }>('/part-manufacturers/count'),
+    apiClient.get('/part-manufacturers/count', { parse: CountSchema }),
   countPartManufacturersBySource: () =>
-    apiClient.get<{ total: number }>('/part-manufacturers/counts/by-source'),
+    apiClient.get('/part-manufacturers/counts/by-source', {
+      parse: TotalSchema,
+    }),
 };

@@ -26,6 +26,7 @@ import {
 } from '../../test/mocks/api';
 import { mockUseAuth } from '../../test/utils/test-mocks';
 import ViewBuildList from './ViewBuildlist';
+import { anyParser } from '../../test/utils/parser';
 
 vi.mock('../../hooks/useAuth', () => ({
   useAuth: () => mockUseAuth(),
@@ -132,10 +133,12 @@ describe('ViewBuildList page', () => {
     );
 
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-      `/build-lists/${mockBuildList.id}`
+      `/build-lists/${mockBuildList.id}`,
+      { parse: anyParser() }
     );
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-      `/car-generations/${mockCar.id}`
+      `/car-generations/${mockCar.id}`,
+      { parse: anyParser() }
     );
   });
 

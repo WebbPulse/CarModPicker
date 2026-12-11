@@ -56,7 +56,12 @@ describe('RouteGroupBoundary', () => {
     expect(
       screen.getByText(/something went wrong in the builder section/i)
     ).toBeInTheDocument();
-    expect(screen.getByText(/kaboom/)).toBeInTheDocument();
+    expect(screen.queryByText(/kaboom/)).toBeNull();
+    expect(
+      screen.getByText(
+        'This page failed to load. Try again, or go to another page.'
+      )
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /go home/i })
@@ -113,9 +118,9 @@ describe('RouteGroupBoundary', () => {
       <MemoryRouter>
         <RouteGroupFallback
           groupName="builder"
-          error={new Error('Failed to fetch dynamically imported module')}
+          kind="chunk"
+          status={undefined}
           retry={vi.fn()}
-          isChunkError
           reloading
         />
       </MemoryRouter>

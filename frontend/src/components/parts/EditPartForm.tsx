@@ -19,6 +19,7 @@ import SearchableSelect, {
 } from '../forms/SearchableSelect';
 import { ErrorAlert } from '../ui/alert';
 import { Button, Input, Spinner } from '@webbpulse/ui';
+import { PartReadSchema } from '../../api/schemas';
 
 interface EditPartFormProps {
   part: PartRead;
@@ -29,7 +30,10 @@ interface EditPartFormProps {
 const updatePartRequestFn = (payload: {
   partId: string;
   partData: PartUpdate;
-}) => apiClient.put<PartUpdate>(`/parts/${payload.partId}`, payload.partData);
+}) =>
+  apiClient.put(`/parts/${payload.partId}`, payload.partData, {
+    parse: PartReadSchema,
+  });
 
 const fetchCategoriesRequestFn = () => categoriesApi.getCategories();
 const fetchCarsRequestFn = () =>

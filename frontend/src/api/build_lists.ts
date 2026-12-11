@@ -6,30 +6,43 @@ import { apiClient } from './client';
 import type {
   BuildListCreate,
   BuildListLaborEstimateCreate,
-  BuildListLaborEstimateRead,
   BuildListPhaseCreate,
-  BuildListPhaseRead,
-  BuildListRead,
-  BuildListReadWithVotes,
   BuildListUpdate,
-  CursorPage,
   CursorParams,
-  PaginatedResponse,
 } from '../types/Api';
+import { z } from 'zod';
+import {
+  BuildListLaborEstimateReadSchema,
+  BuildListPhaseReadSchema,
+  BuildListReadSchema,
+  BuildListReadWithVotesSchema,
+  CountSchema,
+  cursorPageSchema,
+  paginatedSchema,
+} from './schemas';
 
 /** Build list lookup, creation, and editing. */
 export const buildListsApi = {
   createBuildList: (data: BuildListCreate) =>
-    apiClient.post<BuildListRead>('/build-lists/', data),
+    apiClient.post('/build-lists/', data, { parse: BuildListReadSchema }),
   getBuildList: (buildListId: string) =>
-    apiClient.get<BuildListRead>(`/build-lists/${buildListId}`),
+    apiClient.get(`/build-lists/${buildListId}`, {
+      parse: BuildListReadSchema,
+    }),
   updateBuildList: (buildListId: string, data: BuildListUpdate) =>
-    apiClient.put<BuildListRead>(`/build-lists/${buildListId}`, data),
+    apiClient.put(`/build-lists/${buildListId}`, data, {
+      parse: BuildListReadSchema,
+    }),
   deleteBuildList: (buildListId: string) =>
-    apiClient.delete<BuildListRead>(`/build-lists/${buildListId}`),
+    apiClient.delete(`/build-lists/${buildListId}`, {
+      parse: BuildListReadSchema,
+    }),
 
   listBuildLists: (params?: CursorParams) =>
-    apiClient.get<CursorPage<BuildListRead>>('/build-lists', { params }),
+    apiClient.get('/build-lists', {
+      params,
+      parse: cursorPageSchema(BuildListReadSchema),
+    }),
   getBuildListsWithVotes: (params?: {
     skip?: number;
     limit?: number;
@@ -41,65 +54,76 @@ export const buildListsApi = {
     max_cost_cents?: number;
     sort?: 'votes' | 'votes_asc' | 'price_asc' | 'price_desc';
   }) =>
-    apiClient.get<PaginatedResponse<BuildListReadWithVotes>>(
-      '/build-lists/with-votes',
-      {
-        params,
-      }
-    ),
+    apiClient.get('/build-lists/with-votes', {
+      params,
+      parse: paginatedSchema(BuildListReadWithVotesSchema),
+    }),
   getBuildListsByCar: (
     carId: string,
     params?: { skip?: number; limit?: number; search?: string }
   ) =>
-    apiClient.get<PaginatedResponse<BuildListRead>>(
-      `/build-lists/car/${carId}`,
-      { params }
-    ),
+    apiClient.get(`/build-lists/car/${carId}`, {
+      params,
+      parse: paginatedSchema(BuildListReadSchema),
+    }),
   getBuildListsByUser: (
     userId: string,
     params?: { skip?: number; limit?: number }
   ) =>
-    apiClient.get<BuildListRead[]>(`/build-lists/user/${userId}`, { params }),
-
-  countBuildLists: () => apiClient.get<{ count: number }>('/build-lists/count'),
-
-  copyBuildList: (buildListId: string, newName?: string) =>
-    apiClient.post<BuildListRead>(`/build-lists/${buildListId}/copy`, {
-      new_name: newName || null,
+    apiClient.get(`/build-lists/user/${userId}`, {
+      params,
+      parse: z.array(BuildListReadSchema),
     }),
 
-  getPhases: (buildListId: string) =>
-    apiClient.get<BuildListPhaseRead[]>(`/build-lists/${buildListId}/phases`),
-  createPhase: (buildListId: string, data: BuildListPhaseCreate) =>
-    apiClient.post<BuildListPhaseRead>(
-      `/build-lists/${buildListId}/phases`,
-      data
+  countBuildLists: () =>
+    apiClient.get('/build-lists/count', { parse: CountSchema }),
+
+  copyBuildList: (buildListId: string, newName?: string) =>
+    apiClient.post(
+      `/build-lists/${buildListId}/copy`,
+      {
+        new_name: newName || null,
+      },
+      { parse: BuildListReadSchema }
     ),
 
+  getPhases: (buildListId: string) =>
+    apiClient.get(`/build-lists/${buildListId}/phases`, {
+      parse: z.array(BuildListPhaseReadSchema),
+    }),
+  createPhase: (buildListId: string, data: BuildListPhaseCreate) =>
+    apiClient.post(`/build-lists/${buildListId}/phases`, data, {
+      parse: BuildListPhaseReadSchema,
+    }),
+
   getLaborEstimates: (buildListId: string) =>
-    apiClient.get<BuildListLaborEstimateRead[]>(
-      `/build-lists/${buildListId}/labor-estimates`
-    ),
+    apiClient.get(`/build-lists/${buildListId}/labor-estimates`, {
+      parse: z.array(BuildListLaborEstimateReadSchema),
+    }),
   createLaborEstimate: (
     buildListId: string,
     data: BuildListLaborEstimateCreate
   ) =>
-    apiClient.post<BuildListLaborEstimateRead>(
-      `/build-lists/${buildListId}/labor-estimates`,
-      data
-    ),
+    apiClient.post(`/build-lists/${buildListId}/labor-estimates`, data, {
+      parse: BuildListLaborEstimateReadSchema,
+    }),
 
   appendBuildListImages: (buildListId: string, fileKeys: string[]) =>
-    apiClient.post<BuildListRead>(`/build-lists/${buildListId}/append-images`, {
-      file_keys: fileKeys,
-    }),
-  removeBuildListImage: (buildListId: string, imageIndex: number) =>
-    apiClient.delete<BuildListRead>(
-      `/build-lists/${buildListId}/images/${imageIndex}`
+    apiClient.post(
+      `/build-lists/${buildListId}/append-images`,
+      {
+        file_keys: fileKeys,
+      },
+      { parse: BuildListReadSchema }
     ),
+  removeBuildListImage: (buildListId: string, imageIndex: number) =>
+    apiClient.delete(`/build-lists/${buildListId}/images/${imageIndex}`, {
+      parse: BuildListReadSchema,
+    }),
   setBuildListPrimaryImage: (buildListId: string, index: number) =>
-    apiClient.patch<BuildListRead>(
+    apiClient.patch(
       `/build-lists/${buildListId}/primary-image`,
-      { index }
+      { index },
+      { parse: BuildListReadSchema }
     ),
 };

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockUseAuth } from '../../test/utils/test-mocks';
 import { mockCategory, mockPart, mockUser } from '../../test/mocks/api';
+import { anyParser } from '../../test/utils/parser';
 import type { UserRead } from '../../types/Api';
 import EditPart from './EditPart';
 
@@ -93,7 +94,9 @@ describe('EditPart page', () => {
       expect(screen.getByDisplayValue(mockPart.name)).toBeInTheDocument();
     });
 
-    expect(apiClient.get).toHaveBeenCalledWith(`/parts/${mockPart.id}`);
+    expect(apiClient.get).toHaveBeenCalledWith(`/parts/${mockPart.id}`, {
+      parse: anyParser(),
+    });
   });
 
   it('submits edits via apiClient.put(/parts/:partId, ...)', async () => {
@@ -115,7 +118,8 @@ describe('EditPart page', () => {
     await waitFor(() => {
       expect(apiClient.put).toHaveBeenCalledWith(
         `/parts/${mockFullPart.id}`,
-        expect.objectContaining({ name: 'Updated Part' })
+        expect.objectContaining({ name: 'Updated Part' }),
+        { parse: anyParser() }
       );
     });
 

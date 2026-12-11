@@ -4,11 +4,17 @@
  */
 
 import { apiClient } from './client';
+import { z } from 'zod';
 
 /** A Stripe-hosted page the browser is sent to. */
 export interface BillingRedirect {
   url: string;
 }
+
+/** Validates a billing redirect at the boundary. */
+const BillingRedirectSchema: z.ZodType<BillingRedirect> = z.looseObject({
+  url: z.string(),
+});
 
 /** Starts Stripe Checkout and opens the Customer Portal. */
 export const billingApi = {
@@ -18,14 +24,18 @@ export const billingApi = {
    * @returns The Checkout session's redirect URL.
    */
   createCheckoutSession: () =>
-    apiClient.post<BillingRedirect>('/billing/checkout-session'),
+    apiClient.post('/billing/checkout-session', undefined, {
+      parse: BillingRedirectSchema,
+    }),
   /**
    * Creates a Customer Portal session for the signed in subscriber.
    *
    * @returns The Customer Portal session's redirect URL.
    */
   createPortalSession: () =>
-    apiClient.post<BillingRedirect>('/billing/portal-session'),
+    apiClient.post('/billing/portal-session', undefined, {
+      parse: BillingRedirectSchema,
+    }),
 };
 
 /**

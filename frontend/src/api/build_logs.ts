@@ -3,12 +3,13 @@
  */
 
 import { apiClient } from './client';
-import type {
-  BuildLogPostCreate,
-  BuildLogPostRead,
-  BuildLogPostUpdate,
-  BuildLogReadPaginated,
-} from '../types/Api';
+import type { BuildLogPostCreate, BuildLogPostUpdate } from '../types/Api';
+import {
+  BuildLogPostReadSchema,
+  BuildLogReadPaginatedSchema,
+  CountSchema,
+  MessageSchema,
+} from './schemas';
 
 /** Build log and build log post endpoints. */
 export const buildLogsApi = {
@@ -21,19 +22,21 @@ export const buildLogsApi = {
     if (skip !== undefined) params.append('skip', skip.toString());
     if (limit !== undefined) params.append('limit', limit.toString());
     const queryString = params.toString();
-    return apiClient.get<BuildLogReadPaginated>(
-      `/build-logs/build-list/${buildListId}${queryString ? `?${queryString}` : ''}`
+    return apiClient.get(
+      `/build-logs/build-list/${buildListId}${queryString ? `?${queryString}` : ''}`,
+      { parse: BuildLogReadPaginatedSchema }
     );
   },
   createBuildLogPost: (buildListId: string, data: BuildLogPostCreate) =>
-    apiClient.post<BuildLogPostRead>(
-      `/build-logs/build-list/${buildListId}/posts`,
-      data
-    ),
+    apiClient.post(`/build-logs/build-list/${buildListId}/posts`, data, {
+      parse: BuildLogPostReadSchema,
+    }),
   updateBuildLogPost: (postId: string, data: BuildLogPostUpdate) =>
-    apiClient.put<BuildLogPostRead>(`/build-logs/posts/${postId}`, data),
+    apiClient.put(`/build-logs/posts/${postId}`, data, {
+      parse: BuildLogPostReadSchema,
+    }),
   deleteBuildLogPost: (postId: string) =>
-    apiClient.delete<{ message: string }>(`/build-logs/posts/${postId}`),
+    apiClient.delete(`/build-logs/posts/${postId}`, { parse: MessageSchema }),
   countBuildLogPosts: () =>
-    apiClient.get<{ count: number }>('/build-logs/posts/count'),
+    apiClient.get('/build-logs/posts/count', { parse: CountSchema }),
 };

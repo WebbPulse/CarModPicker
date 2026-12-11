@@ -19,6 +19,7 @@ import { mockBuildList, mockUser } from '../../test/mocks/api';
 import type { BuildLogPostRead } from '../../types/Api';
 import ViewBuildLog from './ViewBuildLog';
 import { objectContaining } from '../../test/matchers';
+import { anyParser } from '../../test/utils/parser';
 
 const _EMULATES = 'testScenarios.authenticated';
 void _EMULATES;
@@ -144,7 +145,8 @@ describe('ViewBuildLog page', () => {
     await waitFor(() =>
       expect(apiClient.post).toHaveBeenCalledWith(
         `/build-logs/build-list/${mockBuildList.id}/posts`,
-        objectContaining({ content: 'Swapped in new headers today' })
+        objectContaining({ content: 'Swapped in new headers today' }),
+        { parse: anyParser() }
       )
     );
   });
