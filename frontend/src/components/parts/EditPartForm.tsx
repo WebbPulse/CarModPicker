@@ -18,9 +18,7 @@ import SearchableSelect, {
   type SearchableSelectOption,
 } from '../forms/SearchableSelect';
 import { ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import Spinner from '../ui/spinner';
+import { Button, Input, Spinner } from '@webbpulse/ui';
 
 interface EditPartFormProps {
   part: PartRead;
@@ -458,7 +456,7 @@ function EditPartForm({ part, onPartUpdated, onCancel }: EditPartFormProps) {
           Cancel
         </Button>
         <Button type="submit" disabled={isLoading}>
-          {isLoading ? <Spinner inline size="xs" /> : 'Update Part'}
+          {isLoading ? <Spinner size="sm" /> : 'Update Part'}
         </Button>
       </div>
     </form>

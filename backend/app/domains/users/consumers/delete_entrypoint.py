@@ -57,9 +57,9 @@ def repositories() -> Any:
     """
     global _repos
     if _repos is None:
-        from app.common.api.dependencies.repositories import build_bundle
+        from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY
 
-        _repos = build_bundle(REPOSITORIES, name=SERVICE_NAME)
+        _repos = REPOSITORY_REGISTRY.bundle(REPOSITORIES, name=SERVICE_NAME)
     return _repos
 
 

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import Spinner from '../ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 
 /**
  * Guards routes that need a signed-in user, redirecting to login otherwise.
@@ -16,7 +16,7 @@ const ProtectedRoute: React.FC = () => {
   const location = useLocation();
 
   if (isLoading) {
-    return <Spinner />;
+    return <Spinner className="flex justify-center" />;
   }
 
   if (!isAuthenticated) {

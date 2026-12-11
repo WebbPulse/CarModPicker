@@ -10,8 +10,7 @@ import { GITHUB_PROVIDER, GOOGLE_PROVIDER } from '@webbpulse/auth';
 import { useConnectedAccountsPanel } from '@webbpulse/auth/panels';
 import { useOAuthProviders } from '@webbpulse/discovery/react';
 import { ConfirmationAlert, ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
-import Spinner from '../ui/spinner';
+import { Button, Spinner } from '@webbpulse/ui';
 import {
   getIdentityClient,
   identityOrigin,
@@ -66,7 +65,7 @@ const ConnectedAccountsBody: React.FC<{ client: IdentityClient }> = ({
   if (panel.loading) {
     return (
       <div className="flex justify-center py-8">
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </div>
     );
   }

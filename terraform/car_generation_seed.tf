@@ -12,10 +12,13 @@ locals {
   ]))
 }
 
-resource "aws_lambda_invocation" "car_generation_seed" {
-  count = local.lambda_api_count
+moved {
+  from = aws_lambda_invocation.car_generation_seed[0]
+  to   = aws_lambda_invocation.car_generation_seed
+}
 
-  function_name = one([for api in module.lambda_api : api.workers[local.lambda_api_worker_key].function_name])
+resource "aws_lambda_invocation" "car_generation_seed" {
+  function_name = module.lambda_api.workers[local.lambda_api_worker_key].function_name
   qualifier     = local.lambda_api_alias
 
   input = jsonencode({

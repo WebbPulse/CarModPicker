@@ -5,9 +5,8 @@ import { GiCarWheel, GiRaceCar } from 'react-icons/gi';
 import { Link } from 'react-router-dom';
 import BuildListCard from '../components/buildLists/BuildListCard';
 import { ErrorAlert } from '../components/ui/alert';
-import { Button } from '../components/ui/button';
+import { Button, Spinner } from '@webbpulse/ui';
 import { Card } from '../components/ui/card';
-import Spinner from '../components/ui/spinner';
 import { HOME_FEATURED_ITEMS_LIMIT } from '../constants';
 import useApiRequest from '../hooks/UseApiRequest';
 import { useAuth } from '../hooks/useAuth';
@@ -174,7 +173,7 @@ export default function HomePage() {
 
             {isLoadingBuildLists ? (
               <div className="flex justify-center py-12">
-                <Spinner />
+                <Spinner className="flex justify-center" />
               </div>
             ) : featuredBuildListsError ? (
               <Card>

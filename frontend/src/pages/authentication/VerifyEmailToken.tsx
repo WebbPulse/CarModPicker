@@ -14,7 +14,7 @@ import { useEmailVerificationLink } from '@webbpulse/auth/react';
 import AuthCard from '../../components/auth/AuthCard';
 import AuthRedirectLink from '../../components/auth/AuthRedirectLink';
 import { ConfirmationAlert, ErrorAlert } from '../../components/ui/alert';
-import Spinner from '../../components/ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 import { getIdentityClient } from '../../api/identityClient';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -45,7 +45,7 @@ const VerifyEmailTokenBody: React.FC<{ client: AuthClient<unknown> }> = ({
   if (state.kind === 'confirming') {
     return (
       <AuthCard title="Verifying your email">
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </AuthCard>
     );
   }

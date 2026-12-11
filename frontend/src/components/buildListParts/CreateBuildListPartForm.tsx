@@ -23,9 +23,7 @@ import SearchableSelect, {
 } from '../forms/SearchableSelect';
 import ImageWithPlaceholder from '../images/ImageWithPlaceholder';
 import { ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import Spinner from '../ui/spinner';
+import { Button, Input, Spinner } from '@webbpulse/ui';
 
 /** Editable fields of the new-part form. */
 interface PartFormData {
@@ -659,7 +657,7 @@ function CreateBuildListPartForm({
             />
             {isCheckingUrl && formData.product_url.trim() && (
               <p className="mt-1 text-xs text-gray-400 flex items-center gap-1">
-                <Spinner inline size="xs" />
+                <Spinner size="sm" />
                 <span>Checking if URL already exists...</span>
               </p>
             )}
@@ -781,7 +779,7 @@ function CreateBuildListPartForm({
 
           {isLoadingParts ? (
             <div className="flex justify-center py-8">
-              <Spinner />
+              <Spinner className="flex justify-center" />
             </div>
           ) : partsError ? (
             <ErrorAlert message="Failed to load parts" />
@@ -994,7 +992,7 @@ function CreateBuildListPartForm({
         </Button>
         <Button type="submit" disabled={isLoading}>
           {isLoading ? (
-            <Spinner inline size="xs" />
+            <Spinner size="sm" />
           ) : mode === 'create' ? (
             'Create & Add to Build List'
           ) : (

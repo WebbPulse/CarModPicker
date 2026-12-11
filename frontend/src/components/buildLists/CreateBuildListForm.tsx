@@ -17,15 +17,7 @@ import type {
 } from '../../types/Api';
 import ImageUpload from '../forms/ImageUpload';
 import { ConfirmationAlert, ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../ui/select';
+import { Button, Input, Select } from '@webbpulse/ui';
 
 interface CreateBuildListFormProps {
   onBuildListCreated: (newBuildList: BuildListRead) => void;
@@ -211,62 +203,58 @@ const CreateBuildListForm: React.FC<CreateBuildListFormProps> = ({
           <h3 className="text-lg font-semibold text-gray-200">Select Car</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
+              <label
+                htmlFor="build-list-make"
+                className="block text-sm font-medium text-gray-300 mb-2"
+              >
                 Make
               </label>
               <Select
+                id="build-list-make"
                 value={selectedMake || ''}
                 onValueChange={selectMake}
                 disabled={isLoadingMakes}
-              >
-                <SelectTrigger>
-                  <SelectValue
-                    placeholder={isLoadingMakes ? 'Loading…' : 'Select make'}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableMakes.map((make) => (
-                    <SelectItem key={make} value={make}>
-                      {make}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder={isLoadingMakes ? 'Loading…' : 'Select make'}
+                options={availableMakes.map((make) => ({
+                  value: make,
+                  label: make,
+                }))}
+              />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
+              <label
+                htmlFor="build-list-model"
+                className="block text-sm font-medium text-gray-300 mb-2"
+              >
                 Model
               </label>
               <Select
+                id="build-list-model"
                 value={selectedModel || ''}
                 onValueChange={selectModel}
                 disabled={!selectedMake || isLoadingCars}
-              >
-                <SelectTrigger>
-                  <SelectValue
-                    placeholder={
-                      !selectedMake
-                        ? 'Select make first'
-                        : isLoadingCars
-                          ? 'Loading…'
-                          : 'Select model'
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {uniqueModels.map((model) => (
-                    <SelectItem key={model} value={model}>
-                      {model}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder={
+                  !selectedMake
+                    ? 'Select make first'
+                    : isLoadingCars
+                      ? 'Loading…'
+                      : 'Select model'
+                }
+                options={uniqueModels.map((model) => ({
+                  value: model,
+                  label: model,
+                }))}
+              />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
+              <label
+                htmlFor="build-list-generation"
+                className="block text-sm font-medium text-gray-300 mb-2"
+              >
                 Generation
               </label>
               <Select
+                id="build-list-generation"
                 value={selectedGeneration ? String(selectedGeneration.id) : ''}
                 onValueChange={(v) => {
                   const gen =
@@ -274,25 +262,14 @@ const CreateBuildListForm: React.FC<CreateBuildListFormProps> = ({
                   setSelectedGeneration(gen);
                 }}
                 disabled={!selectedModel}
-              >
-                <SelectTrigger>
-                  <SelectValue
-                    placeholder={
-                      !selectedModel
-                        ? 'Select model first'
-                        : 'Select generation'
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {generations.map((car) => (
-                    <SelectItem key={car.id} value={String(car.id)}>
-                      {carGenerationDisplayName(car)} (
-                      {formatCarYearRange(car.start_year, car.end_year)})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder={
+                  !selectedModel ? 'Select model first' : 'Select generation'
+                }
+                options={generations.map((car) => ({
+                  value: String(car.id),
+                  label: `${carGenerationDisplayName(car)} (${formatCarYearRange(car.start_year, car.end_year)})`,
+                }))}
+              />
             </div>
           </div>
           {selectedGeneration && (

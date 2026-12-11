@@ -1,23 +1,5 @@
-
-variable "lambda_api_route_domains" {
-  description = "The per-domain function groups whose gateway routes are served by the lambda-api function's live alias instead of their old image function. Each listed domain's route keys keep their key, authorizer and authorization type and only their target moves, in place, onto one shared integration; the domain's old integration and its invoke permission stay, unrouted, until the image functions are torn down, because API Gateway refuses to delete an integration a route still references and Terraform destroys the integration before it updates the route. Removing a name moves that group's routes back onto its image function in one apply, which is the rollback while the image functions still exist. Ignored, and every route stays on its image function, while lambda_api_bootstrap_artifact is null."
-  type        = set(string)
-  default     = ["admin", "build-lists", "build-logs", "catalog", "identity", "media", "moderation", "users", "vehicles"]
-  nullable    = false
-
-  validation {
-    condition     = alltrue([for name in var.lambda_api_route_domains : contains(["media", "build-logs", "moderation", "vehicles", "admin", "build-lists", "identity", "catalog", "users"], name)])
-    error_message = "lambda_api_route_domains may name only routed domains: media, build-logs, moderation, vehicles, admin, build-lists, identity, catalog and users."
-  }
-}
-
 locals {
-  routed_lambda_domains_declared = ["media", "build-logs", "moderation", "vehicles", "admin", "build-lists", "identity", "catalog", "users"]
-
-  routed_lambda_domains = [
-    for name in local.routed_lambda_domains_declared : name
-    if contains(keys(local.lambda_domains), name)
-  ]
+  routed_lambda_domains = ["media", "build-logs", "moderation", "vehicles", "admin", "build-lists", "identity", "catalog", "users"]
 
   lambda_domain_path_prefixes = {
     media       = ["/api/images"]
@@ -222,14 +204,9 @@ locals {
 
   lambda_api_integration_key = "api"
 
-  lambda_api_routed_domains = local.lambda_api_enabled ? [
-    for name in local.routed_lambda_domains : name
-    if contains(var.lambda_api_route_domains, name)
-  ] : []
-
   api_route_keys = {
     for key, route in local.lambda_domain_route_keys : key => merge(route, {
-      integration = contains(local.lambda_api_routed_domains, route.integration) ? local.lambda_api_integration_key : route.integration
+      integration = local.lambda_api_integration_key
     })
   }
 }
@@ -237,26 +214,16 @@ locals {
 module "api" {
   source = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/http-api"
 
-  version = "2.57.0"
+  version = "2.69.0"
 
   name        = "${local.prefix}-api"
   description = "CarModPicker ${var.environment} API (Lambda proxy)"
 
-  integrations = merge(
-    {
-      for name in local.routed_lambda_domains : name => {
-        lambda_function_name = module.lambda_domain[name].function_name
-        lambda_invoke_arn    = module.lambda_domain[name].invoke_arn
-        timeout_milliseconds = 29000
-      }
-    },
-    {
-      for lambda_api in module.lambda_api : local.lambda_api_integration_key => merge(lambda_api.http_api_integration, {
-        timeout_milliseconds = 29000
-      })
-      if length(local.lambda_api_routed_domains) > 0
-    },
-  )
+  integrations = {
+    (local.lambda_api_integration_key) = merge(module.lambda_api.http_api_integration, {
+      timeout_milliseconds = 29000
+    })
+  }
 
   default_integration = null
 
@@ -297,7 +264,7 @@ module "api" {
     audience = local.identity_audience
   } : null
 
-  identity_jwt_depends_on = local.identity_jwt_native_enforced ? [module.lambda_api] : []
+  identity_jwt_depends_on = local.identity_jwt_native_enforced ? [module.lambda_api.alias_arn] : []
 
   domain_name      = local.custom_domain ? "api.${local.domain_name}" : null
   certificate_arn  = module.api_certificate.certificate_arn

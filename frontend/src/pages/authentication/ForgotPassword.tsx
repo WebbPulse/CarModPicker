@@ -3,9 +3,8 @@ import { useState } from 'react';
 import AuthCard from '../../components/auth/AuthCard';
 import AuthForm from '../../components/auth/AuthForm';
 import AuthRedirectLink from '../../components/auth/AuthRedirectLink';
-import { Button } from '../../components/ui/button';
+import { Button, Input } from '@webbpulse/ui';
 import { ConfirmationAlert, ErrorAlert } from '../../components/ui/alert';
-import { Input } from '../../components/ui/input';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { requestPasswordReset } from '../../api/identityAuth';
 

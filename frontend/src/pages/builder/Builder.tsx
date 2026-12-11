@@ -5,14 +5,8 @@ import CreateBuildListForm from '../../components/buildLists/CreateBuildListForm
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog';
+import { Dialog, Spinner } from '@webbpulse/ui';
 import Pagination from '../../components/ui/pagination';
-import Spinner from '../../components/ui/spinner';
 import {
   BUILDER_FIRST_PAGE_BUILD_LISTS,
   BUILDER_ITEMS_PER_PAGE,
@@ -114,21 +108,18 @@ function Builder() {
       <Dialog
         open={isCreateBuildListFormOpen}
         onOpenChange={setIsCreateBuildListFormOpen}
+        title="Create New Build List"
+        size="xl"
       >
-        <DialogContent className="sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>Create New Build List</DialogTitle>
-          </DialogHeader>
-          <CreateBuildListForm
-            key={formKey}
-            onBuildListCreated={handleBuildListCreated}
-          />
-        </DialogContent>
+        <CreateBuildListForm
+          key={formKey}
+          onBuildListCreated={handleBuildListCreated}
+        />
       </Dialog>
 
       {isLoading ? (
         <div className="mt-8">
-          <Spinner />
+          <Spinner className="flex justify-center" />
         </div>
       ) : error ? (
         <div className="mt-8">

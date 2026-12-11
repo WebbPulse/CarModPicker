@@ -11,9 +11,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { createCheckoutSession, redirectToBilling } from '../api/billing';
 import ManageSubscriptionButton from '../components/billing/ManageSubscriptionButton';
 import { ErrorAlert } from '../components/ui/alert';
-import { Button } from '../components/ui/button';
+import { Button, Spinner } from '@webbpulse/ui';
 import { Card } from '../components/ui/card';
-import Spinner from '../components/ui/spinner';
 import { PREMIUM_MONTHLY_PRICE_USD } from '../constants';
 import { useAuth } from '../hooks/useAuth';
 import { getCheckoutErrorMessage } from '../utils/billingErrors';
@@ -109,7 +108,7 @@ function CheckoutSuccessState({
       role="status"
     >
       <div className="flex items-start gap-3">
-        <Spinner inline />
+        <Spinner aria-hidden />
         <div>
           <h3 className="text-lg font-semibold text-white mb-1">
             Payment received, activating Premium

@@ -1,7 +1,7 @@
 import { FaCoffee, FaCrown, FaHeart } from 'react-icons/fa';
 import { GiRaceCar } from 'react-icons/gi';
 import { Link } from 'react-router-dom';
-import { Button } from '../components/ui/button';
+import { Button } from '@webbpulse/ui';
 import { Card } from '../components/ui/card';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { useIsPremiumSystemDisabled } from '../hooks/useIsPremium';

@@ -905,3 +905,50 @@ def test_building_the_router_opens_no_network_connection(identity_app: Any) -> N
     refusing every unexpected client.
     """
     assert identity_app is not None
+
+
+@pytest.fixture
+def identity_tables(dynamo_tables: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """Every table the identity package's stores use, alongside this product's own,
+    in the region the stores resolve from the environment.
+
+    Args:
+        dynamo_tables: The moto resource holding this product's tables.
+        monkeypatch: Pins the default region to the one the tables live in.
+
+    Returns:
+        The same moto resource.
+    """
+    from webbpulse.dynamodb import create_tables
+    from webbpulse.identity.storage import TABLES as IDENTITY_TABLES
+
+    from app.common.core.config import settings as app_settings
+
+    monkeypatch.setenv("AWS_DEFAULT_REGION", app_settings.AWS_REGION)
+    existing = set(dynamo_tables.meta.client.list_tables()["TableNames"])
+    prefix = app_settings.dynamodb_table_prefix
+    missing = tuple(spec for spec in IDENTITY_TABLES if spec.table_name(prefix) not in existing)
+    create_tables(dynamo_tables.meta.client, missing, prefix, wait=False, allow_aws=True)
+    return dynamo_tables
+
+
+def test_registering_a_taken_email_answers_exactly_as_a_new_one(identity_tables: Any, identity_app: Any) -> None:
+    """With verification required, a taken address gets the same 403 as a new one,
+    so registration cannot be used to probe which addresses have an account (SEC-52).
+    """
+    from fastapi.testclient import TestClient
+
+    client = TestClient(identity_app)
+    taken = f"taken-{uuid4().hex[:8]}@example.com"
+    body = {"password": "a-long-enough-password-1"}
+
+    first = client.post("/api/auth/register", json={**body, "email": taken})
+    fresh = client.post("/api/auth/register", json={**body, "email": f"fresh-{uuid4().hex[:8]}@example.com"})
+    again = client.post("/api/auth/register", json={**body, "email": taken})
+
+    assert first.status_code == fresh.status_code == again.status_code == 403
+    fresh_body = {key: value for key, value in fresh.json().items() if key != "request_id"}
+    again_body = {key: value for key, value in again.json().items() if key != "request_id"}
+    assert fresh_body == again_body
+    assert again_body["error_code"] == "EMAIL_VERIFICATION_REQUIRED"
+    assert "registered" not in again.text

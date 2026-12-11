@@ -7,18 +7,9 @@ import type {
   BuildListLaborEstimateRead,
   BuildListPhaseRead,
 } from '../../types/Api';
-import { Button } from '../ui/button';
+import { Button, ConfirmDialog, Dialog, Input, Select } from '@webbpulse/ui';
 import { Card } from '../ui/card';
-import { ConfirmDialog } from '../ui/confirm-dialog';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Input } from '../ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../ui/select';
+import { ErrorAlert } from '../ui/alert';
 import { Textarea } from '../ui/textarea';
 
 interface Props {
@@ -94,7 +85,6 @@ const LaborEstimatesSection: React.FC<Props> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     void fetchEstimates(buildListId);
@@ -173,7 +163,6 @@ const LaborEstimatesSection: React.FC<Props> = ({
 
   const handleConfirmDelete = async () => {
     if (!deletingId) return;
-    setIsDeleting(true);
     setDeleteError(null);
     try {
       await buildListLaborEstimatesApi.deleteLaborEstimate(deletingId);
@@ -183,8 +172,7 @@ const LaborEstimatesSection: React.FC<Props> = ({
       setDeleteError(
         err instanceof Error ? err.message : 'Failed to delete labor estimate'
       );
-    } finally {
-      setIsDeleting(false);
+      throw err;
     }
   };
 
@@ -334,122 +322,120 @@ const LaborEstimatesSection: React.FC<Props> = ({
       </div>
 
       {canManage && (
-        <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>
-                {editingId ? 'Edit labor estimate' : 'Add labor estimate'}
-              </DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm text-gray-300 mb-1">Name</label>
-                <Input
-                  value={form.name}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, name: e.target.value }))
-                  }
-                  placeholder="e.g. Paint - bumper respray"
-                  data-testid="labor-estimate-name-input"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-gray-300 mb-1">
-                  Cost (USD)
-                </label>
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  value={form.costDollars}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, costDollars: e.target.value }))
-                  }
-                  placeholder="0.00"
-                  data-testid="labor-estimate-cost-input"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-gray-300 mb-1">
-                  Phase (optional)
-                </label>
-                <Select
-                  value={form.phaseId || NO_PHASE}
-                  onValueChange={(v) =>
-                    setForm((f) => ({
-                      ...f,
-                      phaseId: v === NO_PHASE ? '' : v,
-                    }))
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="No phase" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NO_PHASE}>No phase</SelectItem>
-                    {phases.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="block text-sm text-gray-300 mb-1">
-                  Description (optional)
-                </label>
-                <Textarea
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, description: e.target.value }))
-                  }
-                  rows={3}
-                  placeholder="Notes, scope, vendor..."
-                />
-              </div>
-              {formError && <p className="text-sm text-red-400">{formError}</p>}
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setIsFormOpen(false)}
-                  disabled={submitting}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => void handleSubmit()}
-                  loading={submitting}
-                  data-testid="labor-estimate-submit"
-                >
-                  {editingId ? 'Save' : 'Add'}
-                </Button>
-              </div>
+        <Dialog
+          open={isFormOpen}
+          onOpenChange={setIsFormOpen}
+          title={editingId ? 'Edit labor estimate' : 'Add labor estimate'}
+        >
+          <div className="space-y-3">
+            <div>
+              <label className="block text-sm text-gray-300 mb-1">Name</label>
+              <Input
+                value={form.name}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, name: e.target.value }))
+                }
+                placeholder="e.g. Paint - bumper respray"
+                data-testid="labor-estimate-name-input"
+              />
             </div>
-          </DialogContent>
+            <div>
+              <label className="block text-sm text-gray-300 mb-1">
+                Cost (USD)
+              </label>
+              <Input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                value={form.costDollars}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, costDollars: e.target.value }))
+                }
+                placeholder="0.00"
+                data-testid="labor-estimate-cost-input"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="labor-estimate-phase"
+                className="block text-sm text-gray-300 mb-1"
+              >
+                Phase (optional)
+              </label>
+              <Select
+                id="labor-estimate-phase"
+                value={form.phaseId || NO_PHASE}
+                onValueChange={(v) =>
+                  setForm((f) => ({
+                    ...f,
+                    phaseId: v === NO_PHASE ? '' : v,
+                  }))
+                }
+                placeholder="No phase"
+                options={[
+                  { value: NO_PHASE, label: 'No phase' },
+                  ...phases.map((p) => ({ value: p.id, label: p.name })),
+                ]}
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-gray-300 mb-1">
+                Description (optional)
+              </label>
+              <Textarea
+                value={form.description}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, description: e.target.value }))
+                }
+                rows={3}
+                placeholder="Notes, scope, vendor..."
+              />
+            </div>
+            {formError && <p className="text-sm text-red-400">{formError}</p>}
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setIsFormOpen(false)}
+                disabled={submitting}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void handleSubmit()}
+                loading={submitting}
+                data-testid="labor-estimate-submit"
+              >
+                {editingId ? 'Save' : 'Add'}
+              </Button>
+            </div>
+          </div>
         </Dialog>
       )}
 
       <ConfirmDialog
         open={deletingId !== null}
         onOpenChange={(open) => {
-          if (!open && !isDeleting) {
+          if (!open) {
             setDeletingId(null);
             setDeleteError(null);
           }
         }}
-        onConfirm={() => void handleConfirmDelete()}
+        onConfirm={handleConfirmDelete}
         title="Delete labor estimate"
-        description="Are you sure you want to delete this labor estimate? This action cannot be undone."
         confirmLabel="Delete"
         variant="destructive"
-        loading={isDeleting}
-        error={deleteError}
-        dataTestid="labor-estimate-delete-confirm"
-      />
+      >
+        <div className="space-y-3">
+          <p>
+            Are you sure you want to delete this labor estimate? This action
+            cannot be undone.
+          </p>
+          {deleteError && <ErrorAlert message={deleteError} />}
+        </div>
+      </ConfirmDialog>
     </>
   );
 };

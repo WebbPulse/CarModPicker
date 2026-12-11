@@ -10,9 +10,8 @@ import VehicleFilterSection from '../../components/filters/VehicleFilterSection'
 import PageHeader from '../../components/layout/PageHeader';
 import { ErrorAlert } from '../../components/ui/alert';
 import { Card } from '../../components/ui/card';
-import { Input } from '../../components/ui/input';
+import { Input, Spinner } from '@webbpulse/ui';
 import Pagination from '../../components/ui/pagination';
-import Spinner from '../../components/ui/spinner';
 import {
   BUILD_LISTS_ALL_PAGE_SIZE,
   BUILD_LISTS_CATALOG_ITEMS_PER_PAGE,
@@ -618,7 +617,7 @@ const BuildListsCatalog: React.FC = () => {
               </div>
               {isLoadingAllBuildLists ? (
                 <div className="flex justify-center py-12">
-                  <Spinner />
+                  <Spinner className="flex justify-center" />
                 </div>
               ) : allBuildListsError ? (
                 <ErrorAlert

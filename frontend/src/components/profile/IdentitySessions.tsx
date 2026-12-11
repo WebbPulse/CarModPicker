@@ -13,8 +13,7 @@ import {
   type IdentityClient,
 } from '../../api/identityClient';
 import { ConfirmationAlert, ErrorAlert } from '../ui/alert';
-import { Button } from '../ui/button';
-import Spinner from '../ui/spinner';
+import { Button, Spinner } from '@webbpulse/ui';
 
 /** The readable name of a coarse device class. */
 const DEVICE_LABELS: Record<string, string> = {
@@ -92,7 +91,7 @@ const SessionsBody: React.FC<{ client: IdentityClient }> = ({ client }) => {
   if (panel.loading) {
     return (
       <div className="flex justify-center py-8">
-        <Spinner />
+        <Spinner className="flex justify-center" />
       </div>
     );
   }

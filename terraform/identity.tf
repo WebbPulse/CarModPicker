@@ -16,31 +16,30 @@ locals {
 module "identity" {
   source = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/identity"
 
-  version = "2.57.0"
+  version = "2.69.0"
 
   name_prefix        = local.prefix
   issuer             = local.identity_issuer
   audience           = local.identity_audience
   registrable_domain = local.identity_registrable_domain
 
-  identity_role_name = module.lambda_domain["identity"].role_id
-  identity_role_arn  = module.lambda_domain["identity"].role_arn
+  identity_role_name = null
+  identity_role_arn  = null
 
   enable_mfa_encryption_key = false
 
-  attach_role_policies = true
+  attach_role_policies          = true
+  attach_identity_role_policies = false
 
   users_stream_enabled   = true
   users_table_stream_arn = module.dynamodb.stream_arns["users"]
-  identity_function_name = var.lambda_api_event_sources_enabled ? local.lambda_api_worker_identity_purge_alias_arn : module.lambda_domain["identity"].function_name
+  identity_function_name = local.lambda_api_worker_identity_purge_alias_arn
   users_key_attribute    = "id"
 
-  users_stream_lwa_pass_through_enabled = !var.lambda_api_event_sources_enabled
+  users_stream_lwa_pass_through_enabled = false
 
   additional_identity_roles = {
-    for key, role in {
-      worker = { role_name = local.lambda_api_worker_role_name, users_stream = true, grants = toset([]) }
-    } : key => role if var.lambda_api_event_sources_enabled
+    worker = { role_name = local.lambda_api_worker_role_name, users_stream = true, grants = toset([]) }
   }
 
   point_in_time_recovery = true

@@ -6,10 +6,8 @@ import PageHeader from '../components/layout/PageHeader';
 import SectionHeader from '../components/layout/SectionHeader';
 import PartListItem from '../components/parts/PartListItem';
 import { ErrorAlert } from '../components/ui/alert';
-import { Button } from '../components/ui/button';
+import { Button, Input, Spinner } from '@webbpulse/ui';
 import { Card } from '../components/ui/card';
-import { Input } from '../components/ui/input';
-import Spinner from '../components/ui/spinner';
 import UserCard from '../components/users/UserCard';
 import { SEARCH_INITIAL_LIMITS, SEARCH_RESULTS_LIMIT } from '../constants';
 import useApiRequest from '../hooks/UseApiRequest';
@@ -324,7 +322,7 @@ function Search() {
       {isLoading && (
         <Card>
           <div className="flex justify-center py-8">
-            <Spinner />
+            <Spinner className="flex justify-center" />
           </div>
         </Card>
       )}

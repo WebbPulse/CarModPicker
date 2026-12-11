@@ -1,6 +1,6 @@
 module "user_images_bucket" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/s3-bucket"
-  version = "2.57.0"
+  version = "2.69.0"
 
   bucket = "${local.prefix}-user-images"
 
@@ -14,7 +14,7 @@ module "user_images_bucket" {
 
 module "crawl_data_bucket" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/s3-bucket"
-  version = "2.57.0"
+  version = "2.69.0"
 
   bucket = "${local.prefix}-crawl-data"
 

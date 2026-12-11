@@ -12,7 +12,7 @@ import {
 import { Check, ChevronsUpDown } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
-import { Button } from './button';
+import { Button } from '@webbpulse/ui';
 
 /** One selectable entry in a Combobox: its value and its display label. */
 export interface ComboboxOption {
@@ -58,7 +58,7 @@ export function Combobox({
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Trigger asChild>
         <Button
-          ref={ref}
+          ref={ref ?? null}
           variant="outline"
           role="combobox"
           aria-expanded={open}

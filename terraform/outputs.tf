@@ -113,21 +113,6 @@ output "dynamodb_table_names" {
   value       = module.dynamodb.table_names
 }
 
-output "domain_lambda_function_names" {
-  description = "Per-domain Lambda function name keyed by domain. This is the key deploy-backend.yml builds its function-image map on, and the name its existing-functions job probes with get-function-configuration before handing the map to UpdateFunctionCode."
-  value       = { for name, fn in module.lambda_domain : name => fn.function_name }
-}
-
-output "domain_lambda_function_arns" {
-  description = "Per-domain Lambda function ARN keyed by domain. Row 14's API Gateway integrations and the alarm module's function list in row 15 both read this rather than rebuilding the ARN from the account id and the region."
-  value       = { for name, fn in module.lambda_domain : name => fn.function_arn }
-}
-
-output "domain_lambda_log_group_names" {
-  description = "Per-domain CloudWatch log group name keyed by domain. Row 15 merges these into the alarm module's error_log_groups, and a responder tailing one domain does not have to guess the group from the function name."
-  value       = { for name, fn in module.lambda_domain : name => fn.log_group_name }
-}
-
 output "dynamodb_stream_arns" {
   description = "Latest stream ARN keyed by table, for the four streamed tables only. This is what an event source mapping's event_source_arn takes in rows 24 and 25. A table without a stream is absent rather than null, so a consumer indexing this map fails at plan time on a table that was never streamed rather than passing null to the mapping."
   value       = { for name in keys(local.dynamodb_stream_view_types) : name => module.dynamodb.stream_arns[name] }
@@ -153,39 +138,19 @@ output "work_queue_dlq_arns" {
   value       = { for key, q in module.work_queue : key => q.dead_letter_queue_arn }
 }
 
-output "stream_consumer_function_names" {
-  description = "Stream consumer Lambda function name keyed by consumer. deploy-backend.yml adds these to the function-image map it hands to UpdateFunctionCode, pointing each at the image of the domain it runs, and its existing-functions job probes them the same way it probes a domain function."
-  value       = { for name, fn in module.lambda_stream_consumer : name => fn.function_name }
-}
-
-output "stream_consumer_function_arns" {
-  description = "Stream consumer Lambda function ARN keyed by consumer. The event source mappings read this in-module; it is exported so an operator can find the function behind a stalled shard without a console lookup."
-  value       = { for name, fn in module.lambda_stream_consumer : name => fn.function_arn }
-}
-
-output "stream_consumer_log_group_names" {
-  description = "Stream consumer CloudWatch log group name keyed by consumer. Folded into the alarm module's error_log_groups in monitoring.tf, and the group to tail when the votes stream DLQ is not empty."
-  value       = { for name, fn in module.lambda_stream_consumer : name => fn.log_group_name }
-}
-
-output "stream_consumer_event_source_mapping_uuids" {
-  description = "Event source mapping UUID keyed by consumer. This is the id `aws lambda get-event-source-mapping` takes, which is how you read the mapping's LastProcessingResult and its state when records are not being consumed."
-  value       = { for name, fn in module.lambda_stream_consumer : name => one(values(fn.dynamodb_stream_event_source_mapping_uuids)) }
-}
-
 output "lambda_api_function_name" {
-  description = "Name of the consolidated API function, null until lambda_api_bootstrap_artifact is set."
-  value       = one(module.lambda_api[*].function_name)
+  description = "Name of the consolidated API function."
+  value       = module.lambda_api.function_name
 }
 
 output "lambda_api_worker_function_names" {
-  description = "Worker key to function name of the lambda-api workers, empty until lambda_api_bootstrap_artifact is set."
-  value       = { for k, w in try(module.lambda_api[0].workers, {}) : k => w.function_name }
+  description = "Worker key to function name of the lambda-api workers."
+  value       = { for k, w in module.lambda_api.workers : k => w.function_name }
 }
 
 output "lambda_deploy_targets" {
-  description = "Function name to the aliases the deploy job moves after publishing it. Set the GitHub Environment variable LAMBDA_DEPLOY_TARGETS to its JSON. Empty until lambda_api_bootstrap_artifact is set."
-  value       = try(module.lambda_api[0].deploy_targets, {})
+  description = "Function name to the aliases the deploy job moves after publishing it. Set the GitHub Environment variable LAMBDA_DEPLOY_TARGETS to its JSON."
+  value       = module.lambda_api.deploy_targets
 }
 
 output "lambda_api_worker_routes" {

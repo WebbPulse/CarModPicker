@@ -13,17 +13,12 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Set
 
 import pytest
+from webbpulse.dynamodb.bundle import RepositoryNotInBundle, RepositoryNotReadOnly, bound_repositories
 
-from app.common.api.dependencies.repositories import (
-    ALL_REPOSITORY_NAMES,
-    RepositoryBundle,
-    RepositoryNotInBundle,
-    build_bundle,
-    get_repositories,
-)
+from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY, Repositories, get_repositories
 from app.common.composition.domains import DOMAIN_NAMES, DOMAINS, ENTRYPOINT_MODULES
 from app.common.composition.wiring import tables_for_domain
-from app.common.db.dynamo.registry import REPOSITORY_SPECS
+from app.common.db.dynamo.registry import ALL_REPOSITORY_NAMES, REPOSITORY_SPECS
 
 BACKEND = Path(__file__).resolve().parents[2]
 
@@ -264,43 +259,32 @@ def test_media_is_the_narrowest_bundle() -> None:
     assert min(len(DOMAINS[d].repositories) for d in DOMAIN_NAMES) == 3
 
 
-def test_a_bundle_refuses_a_repository_it_does_not_carry() -> None:
-    """And the message names the table, because that is the next question."""
-    bundle = build_bundle(DOMAINS["media"].repositories, name="media")
+def test_a_refusal_names_the_table_and_where_to_declare_it() -> None:
+    """The registry's hint points at this product's domains file and its IAM grant."""
+    bundle = REPOSITORY_REGISTRY.bundle(DOMAINS["media"].repositories, name="media")
     with pytest.raises(RepositoryNotInBundle) as raised:
         bundle.app_settings
-    assert raised.value.repository == "app_settings"
     assert raised.value.table == "app_settings"
-    assert "app_settings" in str(raised.value)
-    assert "media" in str(raised.value)
+    assert "app/common/composition/domains.py" in str(raised.value)
+    assert "IAM grant" in str(raised.value)
 
 
-def test_the_refusal_is_an_attribute_error() -> None:
-    """An undeclared repository raises an attribute error, so hasattr still works."""
-    bundle = build_bundle(DOMAINS["media"].repositories, name="media")
-    assert issubclass(RepositoryNotInBundle, AttributeError)
-    assert getattr(bundle, "app_settings", None) is None
-    assert not hasattr(bundle, "app_settings")
+def test_registry_bundles_are_typed_as_this_products_repositories() -> None:
+    """Every bundle the registry builds carries the annotated `Repositories` type."""
+    assert isinstance(REPOSITORY_REGISTRY.bundle(("users",), name="users"), Repositories)
+    assert isinstance(get_repositories(), Repositories)
 
 
-def test_a_bundle_builds_nothing_until_a_repository_is_asked_for() -> None:
-    """Laziness is the property that makes a cold start proportional."""
-    bundle = build_bundle(DOMAINS["media"].repositories, name="media")
-    assert "built=[]" in repr(bundle)
-    first = bundle.image_source_mappings
-    assert "image_source_mappings" in repr(bundle)
-    assert bundle.image_source_mappings is first
-
-
-def test_an_unknown_repository_name_is_rejected_when_the_bundle_is_built() -> None:
-    """A typo in a domain's tuple fails at build rather than on one route."""
-    with pytest.raises(ValueError, match="typo_repository"):
-        build_bundle(("users", "typo_repository"), name="broken")
+def test_a_repository_asked_for_read_only_fails_loudly() -> None:
+    """No repository here can refuse writes yet, so a read-only request raises instead of writing."""
+    bundle = REPOSITORY_REGISTRY.bundle(("users",), name="users", read_only=("users",))
+    with pytest.raises(RepositoryNotReadOnly):
+        bundle.users
 
 
 def test_the_bundle_reports_the_tables_it_can_reach() -> None:
     """What a Terraform IAM policy for the domain has to cover."""
-    bundle = build_bundle(DOMAINS["build-logs"].repositories, name="build-logs")
+    bundle = REPOSITORY_REGISTRY.bundle(DOMAINS["build-logs"].repositories, name="build-logs")
     assert bundle.tables == ("build_lists", "build_log_posts", "build_logs", "users")
     assert bundle.repository_names == DOMAINS["build-logs"].repositories
 
@@ -316,13 +300,13 @@ def test_the_union_of_the_nine_bundles_is_all_twenty_five() -> None:
 
 def test_root_a_binds_a_bundle_carrying_all_twenty_five() -> None:
     """The monolith binds a bundle carrying every repository."""
-    from app.common.api.dependencies.repositories import get_repositories as dependency
+    from webbpulse.dynamodb.bundle import repositories_for
+
     from app.main import app
 
-    override = app.dependency_overrides.get(dependency)
-    assert override is not None, "Root A did not bind a repository bundle"
-    bundle = override()
-    assert isinstance(bundle, RepositoryBundle)
+    assert app.dependency_overrides.get(get_repositories) is repositories_for
+    bundle = bound_repositories(app)
+    assert isinstance(bundle, Repositories)
     assert set(bundle.repository_names) == set(ALL_REPOSITORY_NAMES)
 
 
@@ -338,10 +322,8 @@ def test_building_one_domain_does_not_disturb_another() -> None:
     media = importlib.import_module("app.domains.media.entrypoint").build_app()
     users = importlib.import_module("app.domains.users.entrypoint").build_app()
 
-    from app.common.api.dependencies.repositories import get_repositories as dependency
-
-    media_bundle = media.dependency_overrides[dependency]()
-    users_bundle = users.dependency_overrides[dependency]()
+    media_bundle = bound_repositories(media)
+    users_bundle = bound_repositories(users)
     assert set(media_bundle.repository_names) == set(DOMAINS["media"].repositories)
     assert set(users_bundle.repository_names) == set(DOMAINS["users"].repositories)
     assert "app_settings" in users_bundle.repository_names
@@ -371,14 +353,14 @@ def _run(code: str, env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
 BUNDLE_PROBE = """
 import json, sys
 import app.domains.{module}.entrypoint as entrypoint
-from app.common.api.dependencies.repositories import get_repositories
+from webbpulse.dynamodb.bundle import bound_repositories
 
 app = entrypoint.build_app()
-bundle = app.dependency_overrides[get_repositories]()
+bundle = bound_repositories(app)
 print(json.dumps({{
     "declared": sorted(bundle.repository_names),
     "tables": sorted(bundle.tables),
-    "built": sorted(bundle._built),
+    "built": list(bundle.built_names),
     "dynamo_modules": sorted(
         name for name in sys.modules
         if name.startswith("app.common.db.dynamo.") and name.count(".") == 3

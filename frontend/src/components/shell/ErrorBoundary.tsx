@@ -1,7 +1,7 @@
 import { ErrorBoundary, type ErrorFallbackProps } from '@webbpulse/app-shell';
 import type { ErrorInfo, ReactNode } from 'react';
 
-import Spinner from '../ui/spinner';
+import { Spinner } from '@webbpulse/ui';
 
 interface Props {
   children: ReactNode;
@@ -21,7 +21,12 @@ export function AppErrorFallback({
   if (reloading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
-        <Spinner size="lg" text="Loading the latest version..." />
+        <Spinner
+          size="lg"
+          label="Loading the latest version..."
+          showLabel
+          className="flex flex-col justify-center"
+        />
       </div>
     );
   }
