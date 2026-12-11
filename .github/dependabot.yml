@@ -28,7 +28,7 @@ updates:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 5
+      default-days: 7
       semver-major-days: 14
     open-pull-requests-limit: 10
     groups:
@@ -46,7 +46,7 @@ updates:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 5
+      default-days: 7
       semver-major-days: 14
     open-pull-requests-limit: 10
     ignore:
@@ -67,7 +67,7 @@ updates:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 5
+      default-days: 7
       semver-major-days: 14
     open-pull-requests-limit: 10
     ignore:
@@ -86,7 +86,7 @@ updates:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 5
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       minor-patch:
@@ -101,7 +101,7 @@ updates:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 5
+      default-days: 7
       semver-major-days: 14
     open-pull-requests-limit: 5
     groups:
@@ -117,7 +117,7 @@ updates:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 5
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       minor-patch:
@@ -132,7 +132,7 @@ updates:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 5
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       minor-patch:
