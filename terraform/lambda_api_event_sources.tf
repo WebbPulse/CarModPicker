@@ -46,8 +46,6 @@ module "lambda_api_event_sources" {
   function_timeout_seconds = local.lambda_api_worker_timeout
 
   event_sources = local.lambda_api_event_sources
-
-  depends_on = [module.lambda_stream_consumer]
 }
 
 output "lambda_api_event_source_mapping_uuids" {
