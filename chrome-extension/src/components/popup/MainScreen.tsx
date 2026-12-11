@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import type { User } from '../../types';
 
 interface MainScreenProps {
@@ -8,8 +8,16 @@ interface MainScreenProps {
   statusMessage: { message: string; type: 'info' | 'success' | 'error' } | null;
 }
 
-/** Signed in view: pulls in the current page and shows the result status. */
-const MainScreen: React.FC<MainScreenProps> = ({ user, onLogout, onScrape, statusMessage }) => {
+/**
+ * Signed in view: pulls in the current page and shows the result status.
+ * @returns The signed in home screen.
+ */
+const MainScreen: React.FC<MainScreenProps> = ({
+  user,
+  onLogout,
+  onScrape,
+  statusMessage,
+}) => {
   const statusClasses = {
     success: 'bg-green-500/20 border border-green-500/50 text-green-200',
     error: 'bg-red-500/20 border border-red-500/50 text-red-200',
@@ -18,7 +26,7 @@ const MainScreen: React.FC<MainScreenProps> = ({ user, onLogout, onScrape, statu
 
   const handleSettingsClick = (e: React.MouseEvent) => {
     e.preventDefault();
-    chrome.runtime.openOptionsPage();
+    void chrome.runtime.openOptionsPage();
   };
 
   return (

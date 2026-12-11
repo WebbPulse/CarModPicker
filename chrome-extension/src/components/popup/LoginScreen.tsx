@@ -1,18 +1,20 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import type { ApiResponse, User } from "../../types";
+import type React from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SendMessage, User } from '../../types';
 
 interface LoginScreenProps {
   onLogin: (user: User) => void;
-  sendMessage: (message: { action: string }) => Promise<unknown>;
+  sendMessage: SendMessage;
 }
 
-type InitiateResponse = ApiResponse<{ authUrl: string }>;
-type PendingResponse = ApiResponse<{ pending: boolean }>;
-type UserResponse = ApiResponse<User>;
+type PendingData = { pending: boolean };
 
 const POLL_INTERVAL_MS = 1500;
 
-/** Signed out view: starts a web sign in and polls until it completes. */
+/**
+ * Signed out view: starts a web sign in and polls until it completes.
+ * @returns The sign in screen.
+ */
 const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, sendMessage }) => {
   const [isWaiting, setIsWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,40 +29,48 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, sendMessage }) => {
 
   const pollForLogin = useCallback(() => {
     stopPolling();
-    pollRef.current = window.setInterval(async () => {
-      try {
-        const [userResp, pendingResp] = (await Promise.all([
-          sendMessage({ action: "getCurrentUser" }),
-          sendMessage({ action: "getPendingWebAuth" }),
-        ])) as [UserResponse, PendingResponse];
+    /**
+     * Check once whether the sign in finished or was abandoned.
+     * @returns Resolves when the check is done.
+     */
+    const pollOnce = async (): Promise<void> => {
+      const [userResp, pendingResp] = await Promise.all([
+        sendMessage<User>({ action: 'getCurrentUser' }),
+        sendMessage<PendingData>({ action: 'getPendingWebAuth' }),
+      ]);
 
-        if (userResp.success && userResp.data) {
-          stopPolling();
-          setIsWaiting(false);
-          onLogin(userResp.data);
-          return;
-        }
+      if (userResp.success && userResp.data) {
+        stopPolling();
+        setIsWaiting(false);
+        onLogin(userResp.data);
+        return;
+      }
 
-        if (pendingResp.success && !pendingResp.data?.pending) {
-          stopPolling();
-          setIsWaiting(false);
-        }
-      } catch {}
+      if (pendingResp.success && !pendingResp.data?.pending) {
+        stopPolling();
+        setIsWaiting(false);
+      }
+    };
+    pollRef.current = window.setInterval(() => {
+      void pollOnce().catch(() => undefined);
     }, POLL_INTERVAL_MS);
   }, [sendMessage, onLogin, stopPolling]);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const resp = (await sendMessage({
-          action: "getPendingWebAuth",
-        })) as PendingResponse;
-        if (resp.success && resp.data?.pending) {
-          setIsWaiting(true);
-          pollForLogin();
-        }
-      } catch {}
-    })();
+    /**
+     * Resume polling when a sign in is already in flight.
+     * @returns Resolves when the check is done.
+     */
+    const resumePending = async (): Promise<void> => {
+      const resp = await sendMessage<PendingData>({
+        action: 'getPendingWebAuth',
+      });
+      if (resp.success && resp.data?.pending) {
+        setIsWaiting(true);
+        pollForLogin();
+      }
+    };
+    void resumePending().catch(() => undefined);
     return () => stopPolling();
   }, [sendMessage, pollForLogin, stopPolling]);
 
@@ -68,33 +78,31 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, sendMessage }) => {
     setError(null);
     setIsWaiting(true);
     try {
-      const resp = (await sendMessage({
-        action: "initiateWebAuth",
-      })) as InitiateResponse;
+      const resp = await sendMessage<{ authUrl: string }>({
+        action: 'initiateWebAuth',
+      });
 
       if (!resp.success) {
         setIsWaiting(false);
-        setError(resp.error || "Failed to start sign-in.");
+        setError(resp.error || 'Failed to start sign-in.');
         return;
       }
       pollForLogin();
     } catch (e) {
       setIsWaiting(false);
-      setError(e instanceof Error ? e.message : "Failed to start sign-in.");
+      setError(e instanceof Error ? e.message : 'Failed to start sign-in.');
     }
   };
 
   const handleCancel = async () => {
     stopPolling();
-    try {
-      await sendMessage({ action: "cancelWebAuth" });
-    } catch {}
+    await sendMessage({ action: 'cancelWebAuth' }).catch(() => undefined);
     setIsWaiting(false);
   };
 
   const handleSettingsClick = (e: React.MouseEvent) => {
     e.preventDefault();
-    chrome.runtime.openOptionsPage();
+    void chrome.runtime.openOptionsPage();
   };
 
   return (

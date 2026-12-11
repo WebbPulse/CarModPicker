@@ -1,10 +1,14 @@
-import { useEffect, useState } from "react";
-import LoginScreen from "../components/popup/LoginScreen";
-import MainScreen from "../components/popup/MainScreen";
-import PartDialog from "../components/popup/PartDialog";
-import type { ScrapedProductData, User } from "../types";
+import { useEffect, useState } from 'react';
+import LoginScreen from '../components/popup/LoginScreen';
+import MainScreen from '../components/popup/MainScreen';
+import PartDialog from '../components/popup/PartDialog';
+import type { ScrapedProductData, User } from '../types';
+import { sendMessage } from '../utils/messaging';
 
-/** Extension popup: signs the user in, then pulls in the current page. */
+/**
+ * Extension popup: signs the user in, then pulls in the current page.
+ * @returns The popup page.
+ */
 function Popup() {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -14,47 +18,42 @@ function Popup() {
   );
   const [statusMessage, setStatusMessage] = useState<{
     message: string;
-    type: "info" | "success" | "error";
+    type: 'info' | 'success' | 'error';
   } | null>(null);
 
   useEffect(() => {
-    checkAuthStatus();
+    /**
+     * Load the signed in user, leaving the user null when there is none.
+     * @returns Resolves once the loading state has cleared.
+     */
+    const checkAuthStatus = async (): Promise<void> => {
+      try {
+        const response = await sendMessage<User>({ action: 'getCurrentUser' });
+        setUser(response.success && response.data ? response.data : null);
+      } catch {
+        setUser(null);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    void checkAuthStatus();
   }, []);
 
   useEffect(() => {
     const body = document.body;
     if (showPartDialog) {
-      body.style.width = "800px";
+      body.style.width = '800px';
     } else {
-      body.style.width = "400px";
+      body.style.width = '400px';
     }
   }, [showPartDialog]);
-
-  /** Load the signed in user, leaving the user null when there is none. */
-  const checkAuthStatus = async () => {
-    try {
-      const response = (await sendMessage({
-        action: "getCurrentUser",
-      })) as { success: boolean; data?: User };
-
-      if (response.success && response.data) {
-        setUser(response.data);
-      } else {
-        setUser(null);
-      }
-    } catch {
-      setUser(null);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleLogin = (userData: User) => {
     setUser(userData);
   };
 
   const handleLogout = async () => {
-    await sendMessage({ action: "logout" });
+    await sendMessage({ action: 'logout' });
     setUser(null);
   };
 
@@ -66,11 +65,11 @@ function Popup() {
         currentWindow: true,
       });
       if (!tab?.id || !tab.url) {
-        showStatus("No active tab found", "error");
+        showStatus('No active tab found', 'error');
         return;
       }
 
-      showStatus("Analyzing page...", "info");
+      showStatus('Analyzing page...', 'info');
 
       let pageHtml: string;
       try {
@@ -79,10 +78,10 @@ function Popup() {
           func: () => document.documentElement.outerHTML,
         });
         const firstResult = results?.[0]?.result;
-        if (typeof firstResult !== "string" || !firstResult) {
+        if (typeof firstResult !== 'string' || !firstResult) {
           showStatus(
-            "Failed to capture page HTML. Try refreshing the page.",
-            "error"
+            'Failed to capture page HTML. Try refreshing the page.',
+            'error'
           );
           return;
         }
@@ -92,22 +91,22 @@ function Popup() {
           injectError instanceof Error
             ? injectError.message
             : String(injectError);
-        if (msg.includes("Cannot access") || msg.includes("restricted")) {
+        if (msg.includes('Cannot access') || msg.includes('restricted')) {
           showStatus(
             "Can't pull from this page. Try a product page on a regular website.",
-            "error"
+            'error'
           );
         } else {
           showStatus(
             `Failed to capture page: ${msg}. Try refreshing the page.`,
-            "error"
+            'error'
           );
         }
         return;
       }
 
       chrome.runtime.sendMessage(
-        { action: "scrapeAndParse", url: tab.url, html: pageHtml },
+        { action: 'scrapeAndParse', url: tab.url, html: pageHtml },
         (
           serverResponse:
             | {
@@ -121,8 +120,8 @@ function Popup() {
           if (!serverResponse?.success || !serverResponse.data) {
             showStatus(
               serverResponse?.error ||
-                "Server failed to parse page. Check your connection and try again.",
-              "error"
+                'Server failed to parse page. Check your connection and try again.',
+              'error'
             );
             return;
           }
@@ -133,17 +132,21 @@ function Popup() {
       );
     } catch (error) {
       showStatus(
-        "Error pulling from page: " +
-          (error instanceof Error ? error.message : "Unknown error"),
-        "error"
+        'Error pulling from page: ' +
+          (error instanceof Error ? error.message : 'Unknown error'),
+        'error'
       );
     }
   };
 
-  /** Show a status banner, clearing a success one after a few seconds. */
-  const showStatus = (message: string, type: "info" | "success" | "error") => {
+  /**
+   * Show a status banner, clearing a success one after a few seconds.
+   * @param message
+   * @param type
+   */
+  const showStatus = (message: string, type: 'info' | 'success' | 'error') => {
     setStatusMessage({ message, type });
-    if (type === "success") {
+    if (type === 'success') {
       setTimeout(() => {
         setStatusMessage(null);
       }, 3000);
@@ -153,28 +156,7 @@ function Popup() {
   const handlePartCreated = () => {
     setShowPartDialog(false);
     setScrapedData(null);
-    showStatus("Part created successfully!", "success");
-  };
-
-  type SendMessageParams = {
-    action: string;
-    partData?: unknown;
-    imageUrl?: string;
-    limit?: number;
-    searchTerm?: string;
-  };
-
-  /** Send one message to the service worker and resolve with its reply. */
-  const sendMessage = (message: SendMessageParams): Promise<unknown> => {
-    return new Promise((resolve, reject) => {
-      chrome.runtime.sendMessage(message, (response: unknown) => {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-        } else {
-          resolve(response);
-        }
-      });
-    });
+    showStatus('Part created successfully!', 'success');
   };
 
   if (isLoading) {
@@ -186,8 +168,8 @@ function Popup() {
   }
 
   const containerClasses = showPartDialog
-    ? "w-full min-h-[600px] max-h-[600px] overflow-y-auto"
-    : "w-full overflow-y-auto";
+    ? 'w-full min-h-[600px] max-h-[600px] overflow-y-auto'
+    : 'w-full overflow-y-auto';
 
   return (
     <div className={containerClasses}>
@@ -202,8 +184,8 @@ function Popup() {
       ) : (
         <MainScreen
           user={user}
-          onLogout={handleLogout}
-          onScrape={handleScrape}
+          onLogout={() => void handleLogout()}
+          onScrape={() => void handleScrape()}
           statusMessage={statusMessage}
         />
       )}
