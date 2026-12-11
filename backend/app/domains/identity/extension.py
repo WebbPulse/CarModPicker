@@ -27,6 +27,15 @@ HANDOFF_PATH = "/extension/handoff"
 
 HANDOFF_EXCHANGE_PATH = "/extension/token"
 
+HANDOFF_RESPONSES: dict[int | str, dict[str, Any]] = {
+    400: {"description": "The redirect URI is not an allow-listed extension's, or the challenge is not S256"},
+    401: {"description": "No browser session bearer token was presented"},
+}
+
+HANDOFF_EXCHANGE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    400: {"description": "The code is unknown, spent, expired, or does not match the verifier or redirect URI"},
+}
+
 
 def handoff_token_store(settings: "Settings") -> "IdentityTokenStore":
     """The `identity-tokens` store handoff codes are written to and spent from.
@@ -206,7 +215,7 @@ def build_router(settings: "Settings") -> "APIRouter":
             headers={"Cache-Control": "no-store"},
         )
 
-    @router.post(f"{prefix}{HANDOFF_PATH}")
+    @router.post(f"{prefix}{HANDOFF_PATH}", responses=HANDOFF_RESPONSES, response_model=None)
     async def issue_handoff_code(body: HandoffRequest, request: Request) -> JSONResponse:
         """Mint a single use code for a signed in browser and an allow-listed extension.
 
@@ -233,7 +242,7 @@ def build_router(settings: "Settings") -> "APIRouter":
             headers={"Cache-Control": "no-store"},
         )
 
-    @router.post(f"{prefix}{HANDOFF_EXCHANGE_PATH}")
+    @router.post(f"{prefix}{HANDOFF_EXCHANGE_PATH}", responses=HANDOFF_EXCHANGE_RESPONSES, response_model=None)
     async def exchange_handoff_code(body: TokenRequest, request: Request) -> JSONResponse:
         """Exchange a code and its PKCE verifier for an access token, unauthenticated by design.
 

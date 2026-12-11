@@ -397,3 +397,10 @@ def test_the_exchange_needs_no_bearer_token(client: Any, private_key: Any) -> No
     code = _mint(client, private_key).json()["code"]
     response = _exchange(client, code)
     assert response.status_code == 200
+
+
+def test_the_spec_declares_every_refusal_status(extension_app: Any) -> None:
+    """The published document declares the statuses the routes answer, so the e2e reachability check holds."""
+    paths = extension_app.openapi()["paths"]
+    assert {"200", "400", "401"} <= set(paths["/api/auth/extension/handoff"]["post"]["responses"])
+    assert {"200", "400"} <= set(paths["/api/auth/extension/token"]["post"]["responses"])
