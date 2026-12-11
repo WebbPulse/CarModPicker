@@ -27,9 +27,13 @@ class AppSettings(DynamoModel):
 class AppSettingsRepository(DynamoRepository[AppSettings]):
     """The singleton app settings item."""
 
-    def __init__(self) -> None:
-        """Bind to the app settings table."""
-        super().__init__(AppSettings, APP_SETTINGS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the app settings table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(AppSettings, APP_SETTINGS, read_only=read_only)
 
     def get_or_create(self) -> AppSettings:
         """Return the singleton settings item, creating it with defaults on first access."""
