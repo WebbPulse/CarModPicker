@@ -2,7 +2,7 @@
 variable "lambda_api_route_domains" {
   description = "The per-domain function groups whose gateway routes are served by the lambda-api function's live alias instead of their old image function. Each listed domain's route keys keep their key, authorizer and authorization type and only their target moves, in place, onto one shared integration; the domain's old integration and its invoke permission stay, unrouted, until the image functions are torn down, because API Gateway refuses to delete an integration a route still references and Terraform destroys the integration before it updates the route. Removing a name moves that group's routes back onto its image function in one apply, which is the rollback while the image functions still exist. Ignored, and every route stays on its image function, while lambda_api_bootstrap_artifact is null."
   type        = set(string)
-  default     = ["build-logs", "media", "moderation", "vehicles"]
+  default     = ["admin", "build-lists", "build-logs", "catalog", "media", "moderation", "users", "vehicles"]
   nullable    = false
 
   validation {
