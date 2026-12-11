@@ -1,260 +1,275 @@
-"""The Chrome extension's sign in handoff: two routes under `/api/auth`.
+"""The Chrome extension's sign in handoff: two thin routes under `/api/auth` over the shared service.
 
-The web page trades a signed in session for a single use sixty second code, which
-the extension exchanges for a token. The code is a KMS signed JWT carrying a `jti`,
-and the exchange claims that `jti` in the idempotency table, so a code spends once.
+The web page trades a signed in session for a single use code bound to the extension's
+PKCE challenge and redirect URI, and the extension redeems that code with its verifier for
+an access token. `webbpulse.identity.DesktopHandoffService` under a
+`ChromeExtensionRedirectPolicy` does the minting, the allowlist, the one-shot spend and the
+verifier check; these routes only read the caller and shape the responses.
 """
 
 from __future__ import annotations
 
 import logging
-import os
-import secrets
-import time
-from typing import TYPE_CHECKING
-from urllib.parse import urlsplit
+from typing import TYPE_CHECKING, Any
 
 from fastapi import Request
 from pydantic import BaseModel, Field
 
 if TYPE_CHECKING:  # pragma: no cover
     from fastapi import APIRouter
-    from webbpulse.dynamodb import IdempotencyStore
+    from webbpulse.identity import DesktopHandoffService, HandoffRejected, IdentityTokenStore, TokenService
 
     from app.common.core.config import Settings
 
 _log = logging.getLogger(__name__)
 
-HANDOFF_TOKEN_TYPE = "extension_handoff"
+HANDOFF_PATH = "/extension/handoff"
 
-HANDOFF_TTL_SECONDS = 60
+HANDOFF_EXCHANGE_PATH = "/extension/token"
 
-HANDOFF_CLAIM_TTL_SECONDS = 2 * HANDOFF_TTL_SECONDS
+HANDOFF_RESPONSES: dict[int | str, dict[str, Any]] = {
+    400: {"description": "The redirect URI is not an allow-listed extension's, or the challenge is not S256"},
+    401: {"description": "No browser session bearer token was presented"},
+}
 
-HANDOFF_CLAIM_PREFIX = "extension-handoff#"
-
-EXTENSION_IDS_ENV = "CHROME_EXTENSION_IDS"
-
-DEFAULT_EXTENSION_ID = "dbglgmnnfandmnacdpibkfggkadjikkg"
+HANDOFF_EXCHANGE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    400: {"description": "The code is unknown, spent, expired, or does not match the verifier or redirect URI"},
+}
 
 
-def allowed_extension_ids(env: dict[str, str] | None = None) -> list[str]:
-    """The extension ids this deployment will issue a handoff code for.
+def handoff_token_store(settings: "Settings") -> "IdentityTokenStore":
+    """The `identity-tokens` store handoff codes are written to and spent from.
 
-    An unset variable means the shipped store extension; an explicitly empty one
-    means none, which turns handoff off. The `chrome-extension://` scheme is tolerated.
+    Args:
+        settings: The application settings naming the table prefix and endpoint.
+
+    Returns:
+        The package's identity token store over this deployment's table.
+
+    Raises:
+        RuntimeError: The package built no identity token store.
     """
-    source = os.environ if env is None else env
-    raw = source.get(EXTENSION_IDS_ENV)
-    if raw is None:
-        raw = DEFAULT_EXTENSION_ID
-    ids: list[str] = []
-    for candidate in raw.split(","):
-        cleaned = candidate.strip()
-        if not cleaned:
-            continue
-        if cleaned.startswith("chrome-extension://"):
-            cleaned = cleaned[len("chrome-extension://") :].strip("/")
-        if cleaned:
-            ids.append(cleaned)
-    return ids
+    from app.domains.identity.package_glue import build_identity_stores
+
+    store = build_identity_stores(settings).identity_tokens
+    if store is None:
+        msg = "The identity stores carry no identity-tokens store for the extension handoff."
+        raise RuntimeError(msg)
+    return store
 
 
-def extension_id_for(redirect_uri: str, allowed: list[str]) -> str | None:
-    """The extension id `redirect_uri` names, or `None` if it names none we trust.
+def build_handoff_service(settings: "Settings") -> "DesktopHandoffService":
+    """The shared handoff service, bound to the extension ids in `CHROME_EXTENSION_IDS`.
 
-    Scheme, non-empty host and allowlist membership are all checked, because a
-    `chrome-extension://` URL is by itself evidence of nothing.
+    Args:
+        settings: The application settings.
+
+    Returns:
+        A service that binds codes to an allow-listed extension's redirect URI.
+
+    Raises:
+        ValueError: An entry of `CHROME_EXTENSION_IDS` is not a Chrome extension id.
     """
-    parts = urlsplit(redirect_uri)
-    if parts.scheme != "chrome-extension":
-        return None
-    host = parts.hostname or ""
-    if host == "" or host not in allowed:
-        return None
-    return host
+    from webbpulse.identity import ChromeExtensionRedirectPolicy, DesktopHandoffService
 
+    from app.domains.identity.package_glue import build_identity_settings
 
-def handoff_claim_store() -> "IdempotencyStore":
-    """The one-shot claim store a handoff code's `jti` is spent in."""
-    from webbpulse.dynamodb import IdempotencyStore
-    from webbpulse.dynamodb import Repository as SharedRepository
-
-    from app.common.db.dynamo.client import resource_kwargs, table_name
-    from app.common.db.dynamo.tables import IDEMPOTENCY
-
-    kwargs = resource_kwargs()
-    repository = SharedRepository(
-        IDEMPOTENCY.logical_name,
-        region_name=kwargs.get("region_name"),
-        endpoint_url=kwargs.get("endpoint_url"),
+    return DesktopHandoffService(
+        build_identity_settings(settings),
+        handoff_token_store(settings),
+        redirect_policy=ChromeExtensionRedirectPolicy(settings.CHROME_EXTENSION_IDS),
     )
-    repository.table_name = table_name(IDEMPOTENCY)
-    return IdempotencyStore(repository)
 
 
 class HandoffRequest(BaseModel):
-    """What the handoff page posts. `state` is the extension's nonce, echoed back.
+    """What the handoff page posts: the extension's PKCE challenge and redirect URI.
 
     Defined at module scope because `from __future__ import annotations` makes
     FastAPI resolve the body annotation against module globals, not local scope.
     """
 
-    redirect_uri: str = Field(min_length=1, max_length=2048)
-    state: str = Field(default="", max_length=512)
+    code_challenge: str = Field(default="", max_length=128)
+    code_challenge_method: str = Field(default="", max_length=16)
+    redirect_uri: str = Field(default="", max_length=2048)
 
 
 class TokenRequest(BaseModel):
     """What the extension posts to spend a code. See `HandoffRequest` on scope."""
 
-    code: str = Field(min_length=1, max_length=4096)
+    code: str = Field(default="", max_length=4096)
+    code_verifier: str = Field(default="", max_length=4096)
+    redirect_uri: str = Field(default="", max_length=2048)
+
+
+def _amr_of(claims: dict[str, Any]) -> tuple[str, ...]:
+    """The `amr` of verified claims, whether it arrived as a list or the gateway's string.
+
+    Args:
+        claims: The caller's verified claims.
+
+    Returns:
+        The authentication methods, or an empty tuple when none were carried.
+    """
+    from webbpulse.identity.claims import coerce_claims
+
+    value = coerce_claims(claims).get("amr")
+    if isinstance(value, list):
+        return tuple(str(method) for method in value if str(method) != "mfa")
+    return ()
+
+
+def _int_of(value: object) -> int:
+    """An integer claim, or 0 when absent or malformed.
+
+    Args:
+        value: The raw claim.
+
+    Returns:
+        The claim as an integer.
+    """
+    try:
+        return int(float(str(value)))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def _caller_claims(request: Request, tokens: "TokenService") -> dict[str, Any]:
+    """The verified claims of a browser session making the request, or `{}` for nobody.
+
+    Prefers the gateway authorizer's already-checked claims, falling back to verifying
+    the bearer locally. A token minted for a client grant or another audience is not a
+    browser session, so it is nobody here too. Never raises.
+
+    Args:
+        request: The incoming request.
+        tokens: The service that verifies a bearer token.
+
+    Returns:
+        The claims, or an empty mapping.
+    """
+    from webbpulse.identity.claims import ClaimsUnavailable, is_browser_session, read_authorizer_claims
+
+    claims: dict[str, Any] | None
+    try:
+        claims = dict(read_authorizer_claims(request).raw)
+    except ClaimsUnavailable:
+        claims = None
+    if claims is None:
+        scheme, _, presented = request.headers.get("authorization", "").partition(" ")
+        if scheme.lower() != "bearer" or not presented:
+            return {}
+        try:
+            claims = dict(tokens.verify_access_token(presented))
+        except Exception:
+            return {}
+    if not str(claims.get("sub", "")) or not is_browser_session(claims, tokens.settings.audience):
+        return {}
+    return claims
 
 
 def build_router(settings: "Settings") -> "APIRouter":
     """The two extension routes, mounted by the caller with no prefix of its own.
 
     Paths come from `identity_prefix(settings)`, the one source of truth for where
-    these live. The signing client and `TokenService` are built once per router, and
-    the KMS client behind them on the first signature.
+    these live. The handoff service is built once per router, and the KMS client
+    behind the token service on the first signature.
 
-    The client follows the package's `IDENTITY_SIGNER` switch, so a local stack signs
-    handoff codes with the same in process key the identity router signs access tokens
-    with and the two verify each other's output.
+    Args:
+        settings: The application settings.
+
+    Returns:
+        A router with the mint and exchange routes.
+
+    Raises:
+        ValueError: `CHROME_EXTENSION_IDS` names something that is not an extension id.
     """
     from fastapi import APIRouter
     from fastapi.responses import JSONResponse
-    from webbpulse.identity import KmsSigner, TokenService, identity_prefix
+    from webbpulse.http import error_body
+    from webbpulse.identity import HandoffRejected, TokenService, identity_prefix
+    from webbpulse.identity.mfa import access_token_amr
 
     from app.domains.identity.lazy_clients import lazy_signing_client
     from app.domains.identity.package_glue import build_identity_settings
 
     identity_settings = build_identity_settings(settings)
-    kms_client = lazy_signing_client(identity_settings)
-    tokens = TokenService(identity_settings, kms_client)
-    signer = KmsSigner(kms_client, identity_settings.signing_key_arns[0])
+    tokens = TokenService(identity_settings, lazy_signing_client(identity_settings))
+    handoff = build_handoff_service(settings)
     prefix = identity_prefix(identity_settings)
-
-    handoff_audience = f"{identity_settings.issuer.rstrip('/')}/extension"
 
     router = APIRouter()
 
-    def caller_subject(request: Request) -> str:
-        """The verified `sub` of whoever is asking, or `""` for nobody.
+    def refused(request: Request, rejection: "HandoffRejected") -> JSONResponse:
+        """Render a refusal in the shared error envelope the auth client classifies.
 
-        Prefers the gateway authorizer's already-checked claims, falling back to
-        verifying the header locally. Never raises: every failure is "not signed in".
+        Args:
+            request: The incoming request.
+            rejection: The service's refusal.
+
+        Returns:
+            The error response, never cached.
         """
-        from webbpulse.identity.claims import ClaimsUnavailable, read_authorizer_claims
+        return JSONResponse(
+            error_body(rejection.status_code, rejection.message, request, error_code=rejection.error_code),
+            status_code=rejection.status_code,
+            headers={"Cache-Control": "no-store"},
+        )
 
-        try:
-            claims = read_authorizer_claims(request)
-        except ClaimsUnavailable:
-            claims = None
-        if claims is not None:
-            subject = str(claims.get("sub", ""))
-            if subject:
-                return subject
-
-        authorization = request.headers.get("authorization", "")
-        scheme, _, presented = authorization.partition(" ")
-        if scheme.lower() != "bearer" or not presented:
-            return ""
-        try:
-            verified = tokens.verify_access_token(presented)
-        except Exception:
-            return ""
-        return str(verified.get("sub", ""))
-
-    @router.post(f"{prefix}/extension/handoff")
+    @router.post(f"{prefix}{HANDOFF_PATH}", responses=HANDOFF_RESPONSES, response_model=None)
     async def issue_handoff_code(body: HandoffRequest, request: Request) -> JSONResponse:
-        """Mint a sixty second code for a signed in user and a trusted extension.
+        """Mint a single use code for a signed in browser and an allow-listed extension.
 
-        Answers `{"code": "..."}`, the shape the handoff page already reads.
+        Answers `{"code", "expires_in"}`. The code carries the browser session's `amr`
+        and `auth_time`, so the extension signs in at no higher level than the browser.
         """
-        subject = caller_subject(request)
-        if not subject:
-            return JSONResponse(
-                {"detail": {"error_code": "NOT_AUTHENTICATED", "message": "Sign in first."}},
-                status_code=401,
-            )
-
-        extension_id = extension_id_for(body.redirect_uri, allowed_extension_ids())
-        if extension_id is None:
-            _log.warning("extension handoff refused for redirect_uri %r", body.redirect_uri)
-            return JSONResponse(
-                {
-                    "detail": {
-                        "error_code": "EXTENSION_NOT_ALLOWED",
-                        "message": "That extension is not recognised.",
-                    }
-                },
-                status_code=400,
-            )
-
-        issued_at = int(time.time())
-        code = signer.encode(
-            {
-                "iss": identity_settings.issuer,
-                "sub": subject,
-                "aud": handoff_audience,
-                "iat": issued_at,
-                "exp": issued_at + HANDOFF_TTL_SECONDS,
-                "typ": HANDOFF_TOKEN_TYPE,
-                "ext": extension_id,
-                "jti": secrets.token_urlsafe(16),
-            }
-        )
-        _log.info("extension.handoff issued for %s to %s", subject, extension_id)
-        return JSONResponse({"code": code})
-
-    @router.post(f"{prefix}/extension/token")
-    async def exchange_handoff_code(body: TokenRequest) -> JSONResponse:
-        """Exchange a handoff code for an access token, unauthenticated by design.
-
-        `typ` is asserted only after the signature and audience check, so an access
-        token cannot be presented here and traded for one with a reset expiry. The
-        `jti` is then claimed with a conditional put, so a replayed code is refused.
-        """
-        from webbpulse.identity.service import InvalidToken
-
-        invalid = JSONResponse(
-            {
-                "detail": {
-                    "error_code": "HANDOFF_CODE_INVALID",
-                    "message": "That sign in has expired. Start again from the extension.",
-                }
-            },
-            status_code=401,
-        )
-
+        claims = _caller_claims(request, tokens)
         try:
-            claims = tokens.verify_access_token(body.code, audience=handoff_audience)
-        except InvalidToken as exc:
-            _log.info("extension handoff code rejected: %s", exc.reason)
-            return invalid
+            minted = handoff.mint(
+                str(claims.get("sub", "")),
+                code_challenge=body.code_challenge,
+                code_challenge_method=body.code_challenge_method,
+                redirect_uri=body.redirect_uri,
+                amr=_amr_of(claims) or ("pwd",),
+                auth_time=_int_of(claims.get("auth_time", 0)),
+                family_id=str(claims.get("sid", "")),
+            )
+        except HandoffRejected as rejection:
+            _log.info("extension handoff mint refused: %s", rejection.error_code)
+            return refused(request, rejection)
+        _log.info("extension.handoff issued for %s", claims.get("sub"))
+        return JSONResponse(
+            {"code": minted.code, "expires_in": minted.expires_in},
+            headers={"Cache-Control": "no-store"},
+        )
 
-        if claims.get("typ") != HANDOFF_TOKEN_TYPE:
-            _log.warning("extension token exchange refused typ %r", claims.get("typ"))
-            return invalid
+    @router.post(f"{prefix}{HANDOFF_EXCHANGE_PATH}", responses=HANDOFF_EXCHANGE_RESPONSES, response_model=None)
+    async def exchange_handoff_code(body: TokenRequest, request: Request) -> JSONResponse:
+        """Exchange a code and its PKCE verifier for an access token, unauthenticated by design.
 
-        jti = str(claims.get("jti", ""))
-        if not jti:
-            _log.warning("extension token exchange refused a code without a jti")
-            return invalid
+        The code is spent before the verifier and redirect URI are checked, so a wrong
+        guess burns it. Every failure is the same `HANDOFF_INVALID` refusal.
+        """
+        try:
+            redeemed = handoff.redeem(body.code, code_verifier=body.code_verifier, redirect_uri=body.redirect_uri)
+        except HandoffRejected as rejection:
+            _log.info("extension handoff exchange refused: %s", rejection.error_code)
+            return refused(request, rejection)
 
-        if not handoff_claim_store().claim(f"{HANDOFF_CLAIM_PREFIX}{jti}", HANDOFF_CLAIM_TTL_SECONDS):
-            _log.warning("extension token exchange refused a replayed code for %s", claims.get("sub"))
-            return invalid
-
-        subject = str(claims.get("sub", ""))
-        access_token = tokens.mint_access_token(subject)
-        _log.info("extension.token issued for %s", subject)
+        access_token = tokens.mint_access_token(
+            redeemed.user_id,
+            claims={
+                "amr": list(access_token_amr(redeemed.amr or ("pwd",))),
+                "auth_time": redeemed.auth_time,
+            },
+        )
+        _log.info("extension.token issued for %s", redeemed.user_id)
         return JSONResponse(
             {
                 "access_token": access_token,
                 "token_type": "bearer",
                 "expires_in": int(identity_settings.access_token_ttl.total_seconds()),
-            }
+            },
+            headers={"Cache-Control": "no-store"},
         )
 
     return router
