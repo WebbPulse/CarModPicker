@@ -2,7 +2,8 @@
 
 import os
 import uuid
-from typing import TYPE_CHECKING, Any, Dict, Generator, Optional
+from collections.abc import Generator
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import pytest
@@ -155,7 +156,7 @@ def test_superuser_user(db_session: TestDatabase, dynamo_tables: Any) -> User:
     return UserRepository().create_user(user)
 
 
-_CATALOG_REPOSITORIES: Dict[type, type] = {
+_CATALOG_REPOSITORIES: dict[type, type] = {
     CarMake: CarMakeRepository,
     CarModel: CarModelRepository,
     CarGeneration: CarGenerationRepository,
@@ -174,7 +175,7 @@ def catalog_repository(model: type) -> Any:
     return _CATALOG_REPOSITORIES[model]()
 
 
-def save_catalog(entity: Any, car_ids: Optional[list[UUID]] = None) -> Any:
+def save_catalog(entity: Any, car_ids: list[UUID] | None = None) -> Any:
     """Persist a catalog model through its repository and return the stored copy."""
     repository = catalog_repository(type(entity))
     if isinstance(entity, Part):
@@ -238,7 +239,7 @@ def identity_context(subject: str) -> str:
     return json.dumps({"authorizer": {"jwt": {"claims": claims}}})
 
 
-def auth_headers_for(user_id: Any) -> Dict[str, str]:
+def auth_headers_for(user_id: Any) -> dict[str, str]:
     """Request headers that authenticate as `user_id`.
 
     The one place the suite builds a credential. `REQUEST_CONTEXT_HEADER` is the
@@ -252,7 +253,7 @@ def auth_headers_for(user_id: Any) -> Dict[str, str]:
     return {REQUEST_CONTEXT_HEADER: identity_context(str(user_id))}
 
 
-def auth_headers(credential: str) -> Dict[str, str]:
+def auth_headers(credential: str) -> dict[str, str]:
     """Turn a credential from `login_user` into request headers.
 
     The counterpart to `login_user`, and the replacement for the
@@ -285,7 +286,7 @@ def create_and_login_user(
     client: TestClient,
     username: str,
     password_override: str = "testpassword",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Create a user row and return it in the shape `UserRead` serialises to.
 
     A direct repository write since the users domain follow up deleted
@@ -329,8 +330,8 @@ def _create_car_generation(
     model: str,
     generation_name: str,
     start_year: int,
-    end_year: Optional[int],
-    description: Optional[str],
+    end_year: int | None,
+    description: str | None,
 ) -> CarGeneration:
     """Create the make, model and generation rows for one car, reusing any that exist."""
     makes = CarMakeRepository()
@@ -362,9 +363,9 @@ def create_car_in_db(
     model: str = "Civic",
     generation_name: str = "10th Gen",
     start_year: int = 2016,
-    end_year: Optional[int] = 2021,
-    description: Optional[str] = None,
-) -> Dict[str, Any]:
+    end_year: int | None = 2021,
+    description: str | None = None,
+) -> dict[str, Any]:
     """Create a car directly and return it in the API shape, for tests needing a specific car."""
     car = _create_car_generation(make, model, generation_name, start_year, end_year, description)
     return {
@@ -386,10 +387,11 @@ def create_car_orm_in_db(
     model: str = "Civic",
     generation_name: str = "10th Gen",
     start_year: int = 2016,
-    end_year: Optional[int] = 2021,
-    description: Optional[str] = None,
+    end_year: int | None = 2021,
+    description: str | None = None,
 ) -> CarGenerationRead:
     """Create a car and return its hydrated read model (car_make_name, car_model_name, id, ...).
+
     Use when tests need the car object rather than the API dict.
     """
     car = _create_car_generation(make, model, generation_name, start_year, end_year, description)
@@ -409,7 +411,7 @@ def caplog_with_context(caplog: pytest.LogCaptureFixture) -> pytest.LogCaptureFi
 
 
 @pytest.fixture
-def mock_s3(monkeypatch: pytest.MonkeyPatch) -> Generator[Dict[str, Any], None, None]:
+def mock_s3(monkeypatch: pytest.MonkeyPatch) -> Generator[dict[str, Any], None, None]:
     """An in-memory S3 through moto, with the storage service pointed at it."""
     from moto import mock_aws
 
@@ -535,7 +537,7 @@ def create_and_login_admin_user(client: TestClient, username: str) -> User:
     }
     response = client.post(f"{settings.API_STR}/auth/register", json=user_data)
     assert response.status_code == 200
-    admin_user_data: Dict[str, Any] = response.json()
+    admin_user_data: dict[str, Any] = response.json()
     assert isinstance(admin_user_data, dict)
 
     login_user(client, username)

@@ -1,13 +1,12 @@
-"""
-Common endpoint decorators for standardizing API responses and reducing redundancy.
+"""Common endpoint decorators for standardizing API responses and reducing redundancy.
 
 This module provides decorators that automatically add consistent response documentation
 and error handling patterns to FastAPI endpoints.
 """
 
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from functools import wraps
-from typing import Annotated, Any, Callable, Dict, Optional, ParamSpec, TypeVar, cast
+from typing import Annotated, Any, ParamSpec, TypeVar, cast
 
 from fastapi import Query
 
@@ -24,10 +23,10 @@ def standard_responses(
     forbidden: bool = False,
     validation_error: bool = False,
     conflict: bool = False,
-    custom_responses: Optional[Dict[int | str, Dict[str, Any]]] = None,
-) -> Dict[int | str, Dict[str, Any]]:
+    custom_responses: dict[int | str, dict[str, Any]] | None = None,
+) -> dict[int | str, dict[str, Any]]:
     """Generate standardized response documentation for endpoints."""
-    responses: Dict[int | str, Dict[str, Any]] = {
+    responses: dict[int | str, dict[str, Any]] = {
         200: {"description": success_description},
     }
 
@@ -57,10 +56,10 @@ def crud_responses(
     entity_name: str,
     operation: str,
     allow_public_read: bool = False,
-    custom_responses: Optional[Dict[int | str, Dict[str, Any]]] = None,
-) -> Dict[int | str, Dict[str, Any]]:
+    custom_responses: dict[int | str, dict[str, Any]] | None = None,
+) -> dict[int | str, dict[str, Any]]:
     """Generate standardized CRUD operation response documentation."""
-    base_responses: Dict[int | str, Dict[str, Any]] = {}
+    base_responses: dict[int | str, dict[str, Any]] = {}
 
     if operation == "create":
         base_responses = {
@@ -121,10 +120,10 @@ def crud_responses(
 def pagination_responses(
     entity_name: str,
     allow_public_read: bool = False,
-    custom_responses: Optional[Dict[int | str, Dict[str, Any]]] = None,
-) -> Dict[int | str, Dict[str, Any]]:
+    custom_responses: dict[int | str, dict[str, Any]] | None = None,
+) -> dict[int | str, dict[str, Any]]:
     """Generate standardized pagination response documentation."""
-    base_responses: Dict[int | str, Dict[str, Any]] = {
+    base_responses: dict[int | str, dict[str, Any]] = {
         200: {"description": f"List of {entity_name}s retrieved successfully"},
     }
 
@@ -142,10 +141,10 @@ def pagination_responses(
 def search_responses(
     entity_name: str,
     allow_public_read: bool = False,
-    custom_responses: Optional[Dict[int | str, Dict[str, Any]]] = None,
-) -> Dict[int | str, Dict[str, Any]]:
+    custom_responses: dict[int | str, dict[str, Any]] | None = None,
+) -> dict[int | str, dict[str, Any]]:
     """Generate standardized search response documentation."""
-    base_responses: Dict[int | str, Dict[str, Any]] = {
+    base_responses: dict[int | str, dict[str, Any]] = {
         200: {"description": f"Search results for {entity_name}s retrieved successfully"},
         400: {"description": "Invalid search parameters"},
     }
@@ -186,9 +185,7 @@ def validate_pagination_params(skip: int, limit: int) -> tuple[int, int]:
 
 
 def admin_only(func: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
-    """
-    Decorator to ensure only admin users can access an endpoint.
-    """
+    """Decorator to ensure only admin users can access an endpoint."""
 
     @wraps(func)
     async def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
@@ -207,9 +204,7 @@ def admin_only(func: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
 
 
 def public_read_optional(func: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
-    """
-    Decorator to make an endpoint optionally public readable.
-    """
+    """Decorator to make an endpoint optionally public readable."""
 
     @wraps(func)
     async def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:

@@ -43,9 +43,5 @@ export const AppSettingsProvider: React.FC<{ children: ReactNode }> = ({
     [settings, isLoading, refresh]
   );
 
-  return (
-    <AppSettingsContext.Provider value={value}>
-      {children}
-    </AppSettingsContext.Provider>
-  );
+  return <AppSettingsContext value={value}>{children}</AppSettingsContext>;
 };

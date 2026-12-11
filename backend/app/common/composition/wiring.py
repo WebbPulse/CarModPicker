@@ -13,8 +13,9 @@ is `include_router` and never `mount`, which would empty the OpenAPI document.
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any, AsyncIterator, Callable, Dict, Sequence, Tuple
+from typing import TYPE_CHECKING, Any
 
 from fastapi import FastAPI, Query, Response
 from fastapi.responses import JSONResponse
@@ -54,7 +55,7 @@ __all__ = [
 API_PREFIX = settings.API_STR
 
 
-def configure_logging(service: "str | None" = None) -> None:
+def configure_logging(service: str | None = None) -> None:
     """The application's log format, applied to the root and uvicorn loggers.
 
     A thin call into `app.common.core.logging.configure_app_logging`, which routes the
@@ -70,7 +71,7 @@ def configure_logging(service: "str | None" = None) -> None:
     )
 
 
-def configure_tracing(domain: "Domain") -> bool:
+def configure_tracing(domain: Domain) -> bool:
     """Wire OpenTelemetry for one domain, but only when an OTLP endpoint is set.
 
     The package's gate, bound to this product's settings so the consumer
@@ -79,7 +80,7 @@ def configure_tracing(domain: "Domain") -> bool:
     return _configure_tracing(domain, settings)
 
 
-def check_signing_key(domains: "Sequence[Domain]") -> None:
+def check_signing_key(domains: Sequence[Domain]) -> None:
     """Fail fast on a secret with no source, once at startup, per the domains served.
 
     The package's `check_secrets` under this product's own name, kept because the
@@ -91,7 +92,7 @@ def check_signing_key(domains: "Sequence[Domain]") -> None:
     check_secrets(domains, settings, require=settings.require_secret_sources, strict=settings.is_deployed)
 
 
-def tables_for_domain(domain: "Domain") -> "Tuple[str, ...]":
+def tables_for_domain(domain: Domain) -> tuple[str, ...]:
     """The DynamoDB tables one domain's repositories reach, sorted.
 
     A function rather than the property the product's own `Domain` carried, because
@@ -104,7 +105,7 @@ def tables_for_domain(domain: "Domain") -> "Tuple[str, ...]":
     return tables_for(domain.repositories)
 
 
-def start_domain(domain: "Domain", _settings: "Any" = None) -> None:
+def start_domain(domain: Domain, _settings: Any = None) -> None:
     """Configure logging, then tracing, then verify the secrets one domain needs.
 
     The `check` hook `domain_entrypoint` runs, and the reason each entrypoint binds
@@ -122,7 +123,7 @@ def start_domain(domain: "Domain", _settings: "Any" = None) -> None:
     check_signing_key([domain])
 
 
-def bundle_for(domains: "Sequence[Domain]") -> "Repositories":
+def bundle_for(domains: Sequence[Domain]) -> Repositories:
     """The bundle carrying exactly the repositories these domains declare.
 
     Reads the package's `scope_for` for the names rather than recomputing the
@@ -150,7 +151,7 @@ def run_startup_tasks() -> None:
         logger.exception("Failed to initialize car generations on startup")
 
 
-CORS_ALLOW_HEADERS: Tuple[str, ...] = (
+CORS_ALLOW_HEADERS: tuple[str, ...] = (
     *DEFAULT_CORS_ALLOW_HEADERS,
     "X-Requested-With",
     "X-Admin-Cron-Key",
@@ -158,7 +159,7 @@ CORS_ALLOW_HEADERS: Tuple[str, ...] = (
 """The package default set, plus the two headers `terraform/apigateway.tf` also allows."""
 
 
-def add_shared_middleware(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
+def add_shared_middleware(app: FastAPI, domains: Sequence[Domain] = ()) -> None:
     """Rate limiting and the local authorizer, then this product's repository bundle.
 
     The order is load-bearing: `build_domain_app` runs this after `create_app` and
@@ -190,7 +191,7 @@ def add_local_authorizer(app: FastAPI) -> bool:
 _SITEMAP_CACHE = "public, max-age=3600"
 
 
-def add_root_routes(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
+def add_root_routes(app: FastAPI, domains: Sequence[Domain] = ()) -> None:
     """`/`, `/health`, `/ready` and the two sitemap routes.
 
     None of the five is published in the OpenAPI document. The gateway declares a route
@@ -204,7 +205,7 @@ def add_root_routes(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
     from app.common.db.dynamo.client import check_db_ready
 
     @app.get("/", include_in_schema=False)
-    def read_root() -> Dict[str, str]:
+    def read_root() -> dict[str, str]:
         """Name, version and the two probe paths, for a bare hit on the root."""
         return {
             "name": "CarModPicker API",
@@ -215,7 +216,7 @@ def add_root_routes(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
         }
 
     @app.get("/health", include_in_schema=False)
-    def health_check() -> Dict[str, Any]:
+    def health_check() -> dict[str, Any]:
         """Health check endpoint for monitoring (liveness: app is running)."""
         return {"status": "healthy", "service": "CarModPicker API", "version": "1.0.0"}
 
@@ -230,7 +231,7 @@ def add_root_routes(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
             "/ready until 200, then call other endpoints."
         ),
     )
-    def readiness_check() -> "Dict[str, Any] | JSONResponse":
+    def readiness_check() -> dict[str, Any] | JSONResponse:
         """Return 200 when DynamoDB is reachable and 503 otherwise.
 
         Lets a load balancer or the frontend hold traffic back until the backend
@@ -277,7 +278,7 @@ def add_root_routes(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
         )
 
 
-def _instrument(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
+def _instrument(app: FastAPI, domains: Sequence[Domain] = ()) -> None:
     """Instrument the finished application, after this product's middleware is on.
 
     Last rather than through `build_domain_app(instrument=True)`, so the server span
@@ -291,11 +292,11 @@ def _instrument(app: FastAPI, domains: "Sequence[Domain]" = ()) -> None:
 
 
 def build_domain_app(
-    domains: "Domain | str | Sequence[Domain | str]",
+    domains: Domain | str | Sequence[Domain | str],
     *,
-    title: "str | None" = None,
+    title: str | None = None,
     include_root_routes: bool = True,
-    startup_tasks: "Callable[[], None] | None" = None,
+    startup_tasks: Callable[[], None] | None = None,
 ) -> FastAPI:
     """Build one application from one domain or many: Root B's whole job.
 

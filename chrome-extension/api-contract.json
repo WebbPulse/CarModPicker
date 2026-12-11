@@ -402,7 +402,7 @@
       "summary": "Get Retailers"
     },
     {
-      "description": "Get existing retailer by domain or create one. For use by scrapers when\nadding parts from a retailer not yet in the catalog. Any authenticated user.",
+      "description": "Get existing retailer by domain or create one.\n\nFor use by scrapers when adding parts from a retailer not yet in the catalog. Any authenticated\nuser.",
       "method": "POST",
       "parameters": [],
       "path": "/api/retailers/get-or-create",
@@ -2391,7 +2391,7 @@
       "summary": "List Entities"
     },
     {
-      "description": "Check if we've already stored an image from this source URL (deduplication).\nReturns the existing file_key if found, so clients can skip re-uploading.",
+      "description": "Check if we've already stored an image from this source URL (deduplication).\n\nReturns the existing file_key if found, so clients can skip re-uploading.",
       "method": "GET",
       "parameters": [
         {

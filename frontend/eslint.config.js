@@ -20,9 +20,6 @@ export default [
     rules: {
       ...reactX.configs['recommended-typescript'].rules,
       ...reactDom.configs.recommended.rules,
-      'react-x/no-use-context': 'off',
-      'react-x/no-context-provider': 'off',
-      'react-x/unsupported-syntax': 'off',
       'no-restricted-imports': [
         'error',
         {

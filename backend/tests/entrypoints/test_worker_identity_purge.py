@@ -9,7 +9,8 @@ users stream batch through the `identity-purge` alias and check it reaches `User
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, Iterator, List
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -32,7 +33,7 @@ PART_LISTINGS_STREAM = (
 PARTS_STREAM = "arn:aws:dynamodb:us-west-2:748861776298:table/carmodpicker-staging-parts/stream/2026-01-01T00:00:00.000"
 USER_DELETE_QUEUE = "arn:aws:sqs:us-west-2:748861776298:carmodpicker-staging-user-delete"
 
-STAGING_ROUTES: List[Dict[str, Any]] = [
+STAGING_ROUTES: list[dict[str, Any]] = [
     {"source_arn": VOTES_STREAM, "consumer": "catalog-votes-consumer", "alias": None},
     {"source_arn": PART_LISTINGS_STREAM, "consumer": "admin-price-alerts-consumer", "alias": None},
     {"source_arn": PARTS_STREAM, "consumer": "catalog-part-purge-consumer", "alias": None},
@@ -95,13 +96,13 @@ def staging_worker(staging_worker_env: None) -> Iterator[FastAPI]:
     Yields:
         The served application.
     """
-    served: List[FastAPI] = []
+    served: list[FastAPI] = []
     worker.main(serve=served.append)
     assert len(served) == 1
     yield served[0]
 
 
-def _removed_user(sequence_number: str, user_id: str) -> Dict[str, Any]:
+def _removed_user(sequence_number: str, user_id: str) -> dict[str, Any]:
     """A users stream `REMOVE` record for `user_id`.
 
     Args:
@@ -120,7 +121,7 @@ def _removed_user(sequence_number: str, user_id: str) -> Dict[str, Any]:
     }
 
 
-def _post_on_alias(app: FastAPI, event: Dict[str, Any], alias: str) -> Any:
+def _post_on_alias(app: FastAPI, event: dict[str, Any], alias: str) -> Any:
     """Post a batch to the worker's events route as the adapter does for `alias`.
 
     Args:
@@ -147,13 +148,13 @@ def test_an_identity_purge_batch_reaches_user_purge(staging_worker_env: None, mo
     import webbpulse.identity as identity_package
     from webbpulse.identity import IdentityFlows, UserPurge
 
-    purged: List[str] = []
-    handled: List[Any] = []
+    purged: list[str] = []
+    handled: list[Any] = []
 
     class RecordingPurge(UserPurge):
         """`UserPurge`, recording each batch it handles."""
 
-        def handle(self, event: Any) -> Dict[str, List[Dict[str, str]]]:
+        def handle(self, event: Any) -> dict[str, list[dict[str, str]]]:
             """Record the batch, then purge it.
 
             Args:
@@ -167,7 +168,7 @@ def test_an_identity_purge_batch_reaches_user_purge(staging_worker_env: None, mo
 
     monkeypatch.setattr(identity_package, "UserPurge", RecordingPurge)
     monkeypatch.setattr(IdentityFlows, "purge_user", lambda self, user_id: purged.append(user_id))
-    served: List[FastAPI] = []
+    served: list[FastAPI] = []
     worker.main(serve=served.append)
     event = {"Records": [_removed_user("101", "user-1")]}
 

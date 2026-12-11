@@ -1,7 +1,7 @@
 """Request and response schemas for user accounts and profiles."""
 
 from datetime import datetime
-from typing import Any, List, Optional
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, field_serializer, field_validator, model_validator
@@ -20,7 +20,7 @@ SOCIAL_PLATFORM_HOSTS = {
 }
 
 
-def _validate_social_url(value: Any, platform: str, allowed_host_substrings: list[str]) -> Optional[str]:
+def _validate_social_url(value: Any, platform: str, allowed_host_substrings: list[str]) -> str | None:
     """Validate optional URL: allow None/empty; otherwise require HTTP(S) and platform domain."""
     if value is None or not (isinstance(value, str) and value.strip()):
         return None
@@ -46,15 +46,15 @@ class UserUpdate(BaseModel):
     which mails a link to the new address before swapping it in.
     """
 
-    username: Optional[str] = None
-    disabled: Optional[bool] = None
-    image_urls: Optional[List[str]] = None
-    instagram_url: Optional[str] = None
-    facebook_url: Optional[str] = None
-    reddit_url: Optional[str] = None
-    youtube_url: Optional[str] = None
-    tiktok_url: Optional[str] = None
-    session_expire_minutes: Optional[int] = None
+    username: str | None = None
+    disabled: bool | None = None
+    image_urls: list[str] | None = None
+    instagram_url: str | None = None
+    facebook_url: str | None = None
+    reddit_url: str | None = None
+    youtube_url: str | None = None
+    tiktok_url: str | None = None
+    session_expire_minutes: int | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -66,31 +66,31 @@ class UserUpdate(BaseModel):
 
     @field_validator("instagram_url", mode="before")
     @classmethod
-    def validate_instagram_url(cls, v: Optional[str]) -> Optional[str]:
+    def validate_instagram_url(cls, v: str | None) -> str | None:
         """Normalise and require an Instagram profile URL."""
         return _validate_social_url(v, "Instagram", SOCIAL_PLATFORM_HOSTS["instagram"])
 
     @field_validator("facebook_url", mode="before")
     @classmethod
-    def validate_facebook_url(cls, v: Optional[str]) -> Optional[str]:
+    def validate_facebook_url(cls, v: str | None) -> str | None:
         """Normalise and require a Facebook profile URL."""
         return _validate_social_url(v, "Facebook", SOCIAL_PLATFORM_HOSTS["facebook"])
 
     @field_validator("reddit_url", mode="before")
     @classmethod
-    def validate_reddit_url(cls, v: Optional[str]) -> Optional[str]:
+    def validate_reddit_url(cls, v: str | None) -> str | None:
         """Normalise and require a Reddit profile URL."""
         return _validate_social_url(v, "Reddit", SOCIAL_PLATFORM_HOSTS["reddit"])
 
     @field_validator("youtube_url", mode="before")
     @classmethod
-    def validate_youtube_url(cls, v: Optional[str]) -> Optional[str]:
+    def validate_youtube_url(cls, v: str | None) -> str | None:
         """Normalise and require a YouTube profile URL."""
         return _validate_social_url(v, "YouTube", SOCIAL_PLATFORM_HOSTS["youtube"])
 
     @field_validator("tiktok_url", mode="before")
     @classmethod
-    def validate_tiktok_url(cls, v: Optional[str]) -> Optional[str]:
+    def validate_tiktok_url(cls, v: str | None) -> str | None:
         """Normalise and require a TikTok profile URL."""
         return _validate_social_url(v, "TikTok", SOCIAL_PLATFORM_HOSTS["tiktok"])
 
@@ -98,19 +98,19 @@ class UserUpdate(BaseModel):
 class AdminUserUpdate(BaseModel):
     """Request body for an admin editing any account."""
 
-    username: Optional[str] = None
-    email: Optional[EmailStr] = None
-    disabled: Optional[bool] = None
-    image_urls: Optional[List[str]] = None
-    is_admin: Optional[bool] = None
-    email_verified: Optional[bool] = None
-    subscription_tier: Optional[str] = None
-    subscription_status: Optional[str] = None
-    subscription_expires_at: Optional[datetime] = None
+    username: str | None = None
+    email: EmailStr | None = None
+    disabled: bool | None = None
+    image_urls: list[str] | None = None
+    is_admin: bool | None = None
+    email_verified: bool | None = None
+    subscription_tier: str | None = None
+    subscription_status: str | None = None
+    subscription_expires_at: datetime | None = None
 
     @field_validator("subscription_tier", mode="before")
     @classmethod
-    def validate_subscription_tier(cls, v: Any) -> Optional[str]:
+    def validate_subscription_tier(cls, v: Any) -> str | None:
         """Accept only a known subscription tier."""
         if v is None:
             return None
@@ -121,7 +121,7 @@ class AdminUserUpdate(BaseModel):
 
     @field_validator("subscription_status", mode="before")
     @classmethod
-    def validate_subscription_status(cls, v: Any) -> Optional[str]:
+    def validate_subscription_status(cls, v: Any) -> str | None:
         """Accept only a known subscription status."""
         if v is None:
             return None
@@ -137,23 +137,23 @@ class PublicUserRead(BaseModel):
     id: UUID
     username: str
     disabled: bool
-    image_urls: Optional[List[str]] = None
+    image_urls: list[str] | None = None
     is_superuser: bool
     is_admin: bool
     is_service_account: bool = False
     subscription_tier: str
     subscription_status: str
-    subscription_expires_at: Optional[datetime] = None
-    instagram_url: Optional[str] = None
-    facebook_url: Optional[str] = None
-    reddit_url: Optional[str] = None
-    youtube_url: Optional[str] = None
-    tiktok_url: Optional[str] = None
+    subscription_expires_at: datetime | None = None
+    instagram_url: str | None = None
+    facebook_url: str | None = None
+    reddit_url: str | None = None
+    youtube_url: str | None = None
+    tiktok_url: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
     @field_serializer("image_urls")
-    def serialize_image_urls(self, value: Optional[List[str]]) -> Optional[List[str]]:
+    def serialize_image_urls(self, value: list[str] | None) -> list[str] | None:
         """Convert file keys to presigned URLs when serializing response."""
         return apply_image_url_presigning(value)
 
@@ -166,25 +166,25 @@ class UserRead(BaseModel):
     email: str
     disabled: bool
     email_verified: bool
-    image_urls: Optional[List[str]] = None
+    image_urls: list[str] | None = None
     is_superuser: bool
     is_admin: bool
     is_service_account: bool = False
     subscription_tier: str
     subscription_status: str
-    subscription_expires_at: Optional[datetime] = None
+    subscription_expires_at: datetime | None = None
     totp_enabled: bool = False
-    instagram_url: Optional[str] = None
-    facebook_url: Optional[str] = None
-    reddit_url: Optional[str] = None
-    youtube_url: Optional[str] = None
-    tiktok_url: Optional[str] = None
-    session_expire_minutes: Optional[int] = None
-    oauth_accounts: List[OAuthAccountRead] = []
+    instagram_url: str | None = None
+    facebook_url: str | None = None
+    reddit_url: str | None = None
+    youtube_url: str | None = None
+    tiktok_url: str | None = None
+    session_expire_minutes: int | None = None
+    oauth_accounts: list[OAuthAccountRead] = []
 
     model_config = ConfigDict(from_attributes=True)
 
     @field_serializer("image_urls")
-    def serialize_image_urls(self, value: Optional[List[str]]) -> Optional[List[str]]:
+    def serialize_image_urls(self, value: list[str] | None) -> list[str] | None:
         """Convert file keys to presigned URLs when serializing response."""
         return apply_image_url_presigning(value)

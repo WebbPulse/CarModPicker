@@ -2,7 +2,7 @@
  * Accessor for the app settings context that fails loudly outside its provider.
  */
 
-import { useContext } from 'react';
+import { use } from 'react';
 import {
   AppSettingsContext,
   type AppSettingsContextType,
@@ -15,7 +15,7 @@ import {
  * @throws Error when called outside an `AppSettingsProvider`.
  */
 export const useAppSettings = (): AppSettingsContextType => {
-  const context = useContext(AppSettingsContext);
+  const context = use(AppSettingsContext);
   if (context === undefined) {
     throw new Error(
       'useAppSettings must be used within an AppSettingsProvider'

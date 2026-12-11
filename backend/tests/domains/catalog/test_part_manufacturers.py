@@ -444,8 +444,9 @@ class TestPartManufacturers:
         assert first["id"] == second["id"]
 
     def test_two_users_same_name_dedup_to_one_row(self, client: TestClient, db_session: Any) -> None:
-        """Manufacturers are globally unique by case-insensitive name: two
-        users POSTing the same name resolve to a single shared row."""
+        """Manufacturers are globally unique by case-insensitive name.
+
+        Two users POSTing the same name resolve to a single shared row."""
         name = get_unique_name("BarCo")
         _, token_a = create_and_login_user(client, "same_name_a")
         _, token_b = create_and_login_user(client, "same_name_b")

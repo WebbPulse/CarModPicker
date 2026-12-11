@@ -1,8 +1,6 @@
-"""
-Build list parts endpoint on DynamoDB.
-"""
+"""Build list parts endpoint on DynamoDB."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -75,7 +73,7 @@ def _require_build_list_part(repos: Repositories, build_list_part_id: UUID) -> B
     return build_list_part
 
 
-def _find_part_in_build_list(repos: Repositories, build_list_id: UUID, part_id: UUID) -> Optional[BuildListPart]:
+def _find_part_in_build_list(repos: Repositories, build_list_id: UUID, part_id: UUID) -> BuildListPart | None:
     """Return the build list row holding that part, or None."""
     return next(
         (blp for blp in repos.build_list_parts.all_for_build_list(build_list_id) if blp.part_id == part_id),
@@ -123,7 +121,7 @@ def _build_list_part_with_part(
     )
 
 
-def _validate_phase_belongs_to_build_list(repos: Repositories, phase_id: Optional[UUID], build_list_id: UUID) -> None:
+def _validate_phase_belongs_to_build_list(repos: Repositories, phase_id: UUID | None, build_list_id: UUID) -> None:
     """If phase_id is set, verify the phase exists and belongs to the build list."""
     if phase_id is None:
         return
@@ -142,8 +140,8 @@ def _add_part_to_build_list(
     current_user: DBUser,
     *,
     quantity: int,
-    notes: Optional[str],
-    build_list_phase_id: Optional[UUID],
+    notes: str | None,
+    build_list_phase_id: UUID | None,
 ) -> BuildListPart:
     """Attach a part to a build list, or bump the quantity if it is already there."""
     return repos.build_list_parts.create(
@@ -160,13 +158,13 @@ def _add_part_to_build_list(
 
 @router.get(
     "/count",
-    response_model=Dict[str, int],
+    response_model=dict[str, int],
     responses=standard_responses(success_description="Count of build list parts"),
 )
 async def count_build_list_parts(
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
     repos: Repositories = Depends(get_repositories),
-) -> Dict[str, int]:
+) -> dict[str, int]:
     """Get total count of build list parts."""
     logger = deps["logger"]
     count = len(repos.build_list_parts.scan_all())
@@ -224,15 +222,15 @@ async def add_part_to_build_list(
 
 @router.get(
     "/{build_list_id}",
-    response_model=List[BuildListPartRead],
+    response_model=list[BuildListPartRead],
     responses=standard_responses(success_description="Build list parts retrieved successfully", not_found=True),
 )
 async def get_build_list_parts(
     build_list_id: UUID,
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: Optional[DBUser] = Depends(get_optional_current_user),
+    current_user: DBUser | None = Depends(get_optional_current_user),
     repos: Repositories = Depends(get_repositories),
-) -> List[BuildListPartRead]:
+) -> list[BuildListPartRead]:
     """Get all build list parts in a build list. Public read access."""
     logger = deps["logger"]
 
@@ -332,9 +330,9 @@ async def create_part_and_add_to_build_list(
     phase_id = getattr(request, "build_list_phase_id", None)
     _validate_phase_belongs_to_build_list(repos, phase_id, build_list_id)
 
-    part_by_url: Optional[Part] = None
-    part_by_part_manufacturer: Optional[Part] = None
-    part_by_gtin: Optional[Part] = None
+    part_by_url: Part | None = None
+    part_by_part_manufacturer: Part | None = None
+    part_by_gtin: Part | None = None
     if request.product_url and request.product_url.strip():
         part_by_url = find_part_by_product_url(request.product_url)
     if request.part_manufacturer_id and request.part_number and request.part_number.strip():
@@ -422,15 +420,15 @@ async def create_part_and_add_to_build_list(
 
 @router.get(
     "/{build_list_id}/parts",
-    response_model=List[BuildListPartReadWithPart],
+    response_model=list[BuildListPartReadWithPart],
     responses=standard_responses(success_description="Parts in build list retrieved successfully", not_found=True),
 )
 async def get_parts_in_build_list(
     build_list_id: UUID,
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: Optional[DBUser] = Depends(get_optional_current_user),
+    current_user: DBUser | None = Depends(get_optional_current_user),
     repos: Repositories = Depends(get_repositories),
-) -> List[BuildListPartReadWithPart]:
+) -> list[BuildListPartReadWithPart]:
     """Get all build list parts in a build list. Public read access."""
     logger = deps["logger"]
 
@@ -443,7 +441,7 @@ async def get_parts_in_build_list(
     canonical_ids_to_load = {
         part.canonical_part_id for part in stored_parts.values() if part.canonical_part_id is not None
     }
-    canonicals: Dict[UUID, Part] = (
+    canonicals: dict[UUID, Part] = (
         drop_tombstoned_values(repos.parts.get_many(canonical_ids_to_load)) if canonical_ids_to_load else {}
     )
 
@@ -453,7 +451,7 @@ async def get_parts_in_build_list(
             return canonicals[stored.canonical_part_id]
         return stored
 
-    best_price_cents_dict: Dict[UUID, Optional[int]] = {}
+    best_price_cents_dict: dict[UUID, int | None] = {}
 
     def part_read_with_best_price(part: Part) -> PartRead:
         """Read a part with the cheapest price across its link group attached."""
@@ -463,7 +461,7 @@ async def get_parts_in_build_list(
         part_dict["best_price_cents"] = best_price_cents_dict[part.id]
         return PartRead(**part_dict)
 
-    def phase_name(part: BuildListPart) -> Optional[str]:
+    def phase_name(part: BuildListPart) -> str | None:
         """Return the name of the phase a build list part sits in, if any."""
         phase = phases.get(part.build_list_phase_id) if part.build_list_phase_id else None
         return phase.name if phase else None
@@ -554,20 +552,20 @@ async def remove_part_from_build_list(
 
 @router.get(
     "/parts/{part_id}/build-lists/count",
-    response_model=Dict[str, int],
+    response_model=dict[str, int],
     responses=standard_responses(success_description="Count of build lists containing the part", not_found=True),
 )
 async def count_build_lists_containing_part(
     part_id: UUID,
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
     repos: Repositories = Depends(get_repositories),
-) -> Dict[str, int]:
+) -> dict[str, int]:
     """Count the number of build lists that contain a specific part."""
     logger = deps["logger"]
 
     _require_part(repos, part_id)
 
-    usages: List[Any] = repos.build_list_parts.query_all("part_id-index", part_id)
+    usages: list[Any] = repos.build_list_parts.query_all("part_id-index", part_id)
     count = len({usage.build_list_id for usage in usages})
 
     logger.info(f"Part {part_id} is contained in {count} build list(s)")

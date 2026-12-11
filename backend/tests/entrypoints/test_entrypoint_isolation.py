@@ -9,7 +9,7 @@ import json
 import subprocess  # nosec B404
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import pytest
 
@@ -40,7 +40,7 @@ print(json.dumps({{
 """
 
 
-def _run(code: str, env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+def _run(code: str, env: dict[str, str] | None = None) -> dict[str, Any]:
     """Run one snippet in a fresh interpreter with an all but empty environment.
 
     The stripped environment is the point, so only PATH and PYTHONPATH are set.
@@ -64,7 +64,7 @@ def _run(code: str, env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
 
 
 @pytest.fixture(scope="module")
-def probes() -> Dict[str, Dict[str, Any]]:
+def probes() -> dict[str, dict[str, Any]]:
     """One subprocess per domain, reused across the tests in this module."""
     return {
         domain: _run(
@@ -76,14 +76,14 @@ def probes() -> Dict[str, Dict[str, Any]]:
 
 
 @pytest.mark.parametrize("domain", sorted(DOMAIN_NAMES))
-def test_an_entrypoint_builds_with_no_credentials(domain: str, probes: Dict[str, Dict[str, Any]]) -> None:
+def test_an_entrypoint_builds_with_no_credentials(domain: str, probes: dict[str, dict[str, Any]]) -> None:
     """Every entrypoint builds its application with no AWS credentials available."""
     assert probes[domain]["routes"] > 0
     assert probes[domain]["domain"] == domain
 
 
 @pytest.mark.parametrize("domain", sorted(DOMAIN_NAMES))
-def test_an_entrypoint_imports_only_its_own_endpoint_modules(domain: str, probes: Dict[str, Dict[str, Any]]) -> None:
+def test_an_entrypoint_imports_only_its_own_endpoint_modules(domain: str, probes: dict[str, dict[str, Any]]) -> None:
     """The claim that makes nine images smaller than nine copies of one image."""
     from app.common.composition.domains import DOMAINS
 
@@ -107,13 +107,13 @@ def test_an_entrypoint_imports_only_its_own_endpoint_modules(domain: str, probes
 
 
 @pytest.mark.parametrize("domain", sorted(DOMAIN_NAMES))
-def test_an_entrypoint_reports_its_own_service_name(domain: str, probes: Dict[str, Dict[str, Any]]) -> None:
+def test_an_entrypoint_reports_its_own_service_name(domain: str, probes: dict[str, dict[str, Any]]) -> None:
     """Each entrypoint reports the service name of its own domain."""
     assert probes[domain]["service_name"] == f"carmodpicker-{domain}"
 
 
 def test_only_the_domains_that_verify_a_legacy_token_need_the_secret(
-    probes: Dict[str, Dict[str, Any]],
+    probes: dict[str, dict[str, Any]],
 ) -> None:
     """The least-privilege claim the split rests on, asserted rather than assumed.
 
@@ -197,7 +197,7 @@ def test_an_entrypoint_exposes_the_runtime_wiring(domain: str, monkeypatch: pyte
     assert callable(module.build_app)
     assert callable(module.main)
 
-    called: List[str] = []
+    called: list[str] = []
     monkeypatch.setattr(wiring, "configure_logging", lambda **_: called.append("configure_logging"))
     monkeypatch.setattr(wiring, "configure_tracing", lambda *_: called.append("configure_tracing"))
     monkeypatch.setattr(wiring, "check_signing_key", lambda *_: called.append("check_signing_key"))

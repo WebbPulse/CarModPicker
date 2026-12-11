@@ -1,11 +1,13 @@
-"""Covers the user delete cascade: the users stream producer, the queue drainer,
-idempotency under retry and bisect, and the same cascade against real repositories.
+"""Covers the user delete cascade.
+
+The users stream producer, the queue drainer, idempotency under retry and bisect, and the same
+cascade against real repositories.
 """
 
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List, Optional
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -43,7 +45,7 @@ def stream_record(
     deleted: bool = True,
     previously_deleted: bool = False,
     include_new_image: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """One users stream record in the low level wire shape an event source mapping delivers."""
     user_id = user_id or str(uuid4())
     new_image = {
@@ -58,7 +60,7 @@ def stream_record(
         "deleted": {"BOOL": previously_deleted},
     }
 
-    dynamodb: Dict[str, Any] = {
+    dynamodb: dict[str, Any] = {
         "Keys": {"id": {"S": user_id}},
         "OldImage": old_image,
         "SequenceNumber": sequence_number,
@@ -76,7 +78,7 @@ def stream_record(
     }
 
 
-def queue_record(user_id: str | None = None, message_id: str = "m1") -> Dict[str, Any]:
+def queue_record(user_id: str | None = None, message_id: str = "m1") -> dict[str, Any]:
     """One SQS record in the shape an SQS event source mapping delivers."""
     return {
         "messageId": message_id,
@@ -92,10 +94,10 @@ class FakeSqs:
 
     def __init__(self) -> None:
         """Start with nothing sent and no user configured to fail."""
-        self.sent: List[Dict[str, str]] = []
+        self.sent: list[dict[str, str]] = []
         self.fail_for: set[str] = set()
 
-    def send_message(self, QueueUrl: str, MessageBody: str) -> Dict[str, str]:  # noqa: N803
+    def send_message(self, QueueUrl: str, MessageBody: str) -> dict[str, str]:  # noqa: N803
         """Record the send, or raise for a user marked as failing."""
         payload = json.loads(MessageBody)
         if payload["user_id"] in self.fail_for:
@@ -104,7 +106,7 @@ class FakeSqs:
         return {"MessageId": "sent"}
 
     @property
-    def sent_user_ids(self) -> List[str]:
+    def sent_user_ids(self) -> list[str]:
         """The user ids carried by every message sent so far."""
         return [json.loads(entry["MessageBody"])["user_id"] for entry in self.sent]
 
@@ -112,7 +114,7 @@ class FakeSqs:
 class FakeRow:
     """Anything the cascade only needs an id and an owner from."""
 
-    def __init__(self, row_id: str, user_id: Optional[UUID] = None) -> None:
+    def __init__(self, row_id: str, user_id: UUID | None = None) -> None:
         """Hold an id and the owner the cascade keys on."""
         self.id = row_id
         self.user_id = user_id
@@ -122,10 +124,10 @@ class FakeRow:
 class FakeDeleteForUser:
     """A votes, reports or part_price_alerts repository: a second delete_for_user finds nothing."""
 
-    def __init__(self, rows: Dict[str, int]) -> None:
+    def __init__(self, rows: dict[str, int]) -> None:
         """Start from a per user row count with no user configured to fail."""
         self.rows = dict(rows)
-        self.calls: List[UUID] = []
+        self.calls: list[UUID] = []
         self.fail_for: set[str] = set()
 
     def delete_for_user(self, user_id: UUID) -> int:
@@ -139,12 +141,12 @@ class FakeDeleteForUser:
 class FakeParts:
     """Owns part listing and bookkeeping; PartService.purge is stubbed separately."""
 
-    def __init__(self, rows: Dict[str, List[str]]) -> None:
+    def __init__(self, rows: dict[str, list[str]]) -> None:
         """Start from a per user list of part ids."""
         self.rows = {key: list(value) for key, value in rows.items()}
         self.fail_for: set[str] = set()
 
-    def list_by_user(self, user_id: UUID) -> List[FakeRow]:
+    def list_by_user(self, user_id: UUID) -> list[FakeRow]:
         """The user's remaining parts, or raise for a user marked as failing."""
         if str(user_id) in self.fail_for:
             raise RuntimeError("DynamoDB throttled")
@@ -159,13 +161,13 @@ class FakeParts:
 class FakeBuildLists:
     """A build_lists repository queried through the user index."""
 
-    def __init__(self, rows: Dict[str, List[str]]) -> None:
+    def __init__(self, rows: dict[str, list[str]]) -> None:
         """Start from a per user list of build list ids."""
         self.rows = {key: list(value) for key, value in rows.items()}
-        self.cascaded: List[str] = []
+        self.cascaded: list[str] = []
         self.fail_for: set[str] = set()
 
-    def query_all(self, index: str, key_value: Any) -> List[FakeRow]:
+    def query_all(self, index: str, key_value: Any) -> list[FakeRow]:
         """The user's build lists off the user index, or raise for a user marked as failing."""
         assert index == "user_id-created_at-index"
         if str(key_value) in self.fail_for:
@@ -181,16 +183,16 @@ class FakeBuildLists:
 class FakeBuildListParts:
     """The second pass: rows this user added to somebody else's list."""
 
-    def __init__(self, rows: Dict[str, UUID]) -> None:
+    def __init__(self, rows: dict[str, UUID]) -> None:
         """Start from a mapping of usage row id to the user who added it."""
         self.rows = dict(rows)
-        self.deleted: List[List[str]] = []
+        self.deleted: list[list[str]] = []
 
-    def scan_all(self) -> List[FakeRow]:
+    def scan_all(self) -> list[FakeRow]:
         """Every build list part usage row still present."""
         return [FakeRow(usage_id, user_id) for usage_id, user_id in self.rows.items()]
 
-    def batch_delete(self, keys: List[str]) -> None:
+    def batch_delete(self, keys: list[str]) -> None:
         """Record and apply one batch delete of usage rows."""
         self.deleted.append(list(keys))
         for key in keys:
@@ -200,12 +202,12 @@ class FakeBuildListParts:
 class FakeIdentityRows:
     """An oauth_accounts or webauthn_credentials repository, which lists then deletes."""
 
-    def __init__(self, rows: Dict[str, int]) -> None:
+    def __init__(self, rows: dict[str, int]) -> None:
         """Start from a per user row count."""
         self.rows = dict(rows)
         self.fail_for: set[str] = set()
 
-    def list_by_user(self, user_id: UUID) -> List[FakeRow]:
+    def list_by_user(self, user_id: UUID) -> list[FakeRow]:
         """The user's identity rows, or raise for a user marked as failing."""
         if str(user_id) in self.fail_for:
             raise RuntimeError("DynamoDB throttled")
@@ -221,17 +223,17 @@ class FakeBuildLogs:
 
     def __init__(self) -> None:
         """Start with no logs attached to any build list."""
-        self.rows: Dict[str, List[str]] = {}
+        self.rows: dict[str, list[str]] = {}
 
-    def all_for_build_list(self, build_list_id: Any) -> List[FakeRow]:
+    def all_for_build_list(self, build_list_id: Any) -> list[FakeRow]:
         """The log ids attached to a build list."""
         return [FakeRow(log_id) for log_id in self.rows.get(str(build_list_id), [])]
 
-    def all_for_build_log(self, build_log_id: Any) -> List[FakeRow]:
+    def all_for_build_log(self, build_log_id: Any) -> list[FakeRow]:
         """No posts, which is enough for the helper under test."""
         return []
 
-    def delete_action(self, key: str) -> Dict[str, Any]:
+    def delete_action(self, key: str) -> dict[str, Any]:
         """A transaction delete action for one key."""
         return {"Delete": {"Key": {"id": key}}}
 
@@ -294,12 +296,13 @@ def build_world(user_id: str) -> FakeRepos:
 
 @pytest.fixture(autouse=True)
 def stub_the_two_borrowed_helpers(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Stand in for PartService.purge and delete_build_list_cascade so layer one
-    tests the cascade control flow rather than the helpers it reuses.
+    """Stand in for PartService.purge and delete_build_list_cascade.
+
+    So layer one tests the cascade control flow rather than the helpers it reuses.
     """
     from webbpulse.dynamodb import ItemNotFound
 
-    state: Dict[str, Any] = {"purge_failures": set(), "cascade_failures": set()}
+    state: dict[str, Any] = {"purge_failures": set(), "cascade_failures": set()}
 
     if "dynamo_tables" in request.fixturenames:
         return state
@@ -350,7 +353,7 @@ class TestRecordParsing:
         [{"N": "0"}, {"S": ""}, {"M": {}}, {"L": []}, {"NULL": True}],
         ids=["N-zero", "S-empty", "M-empty", "L-empty", "NULL"],
     )
-    def test_a_falsy_deleted_of_any_type_is_not_a_tombstone(self, falsy_flag: Dict[str, Any]) -> None:
+    def test_a_falsy_deleted_of_any_type_is_not_a_tombstone(self, falsy_flag: dict[str, Any]) -> None:
         """A `deleted` flag decodes to its value whatever its type, so a falsy one never starts a cascade."""
         record = stream_record(deleted=False)
         record["dynamodb"]["NewImage"]["deleted"] = falsy_flag
@@ -738,15 +741,16 @@ class TestIdempotency:
         assert len(repos.build_list_parts.deleted) == deletes_after_first
 
     def test_a_part_that_is_already_purged_is_counted_rather_than_failing(self) -> None:
-        """An already purged part is counted separately rather than failing the cascade,
-        which is what lets a mid cascade retry get past the parts step.
+        """An already purged part is counted separately rather than failing the cascade.
+
+        That is what lets a mid cascade retry get past the parts step.
         """
         user_id = str(uuid4())
         repos = build_world(user_id)
         repos.parts.rows[user_id] = ["part-a"]
         listed = repos.parts.list_by_user
 
-        def list_with_a_ghost(user: UUID) -> List[FakeRow]:
+        def list_with_a_ghost(user: UUID) -> list[FakeRow]:
             """List the user's parts plus one that purge will find already gone."""
             return list(listed(user)) + [FakeRow("ghost", user)]
 
@@ -774,8 +778,9 @@ class TestIdempotency:
         assert repos.is_empty_for(user_id)
 
     def test_a_bisected_batch_reruns_the_successful_half_safely(self) -> None:
-        """A bisected batch re-delivers the records that already succeeded, and rerunning
-        them must neither fail nor remove anything else.
+        """A bisected batch re-delivers the records that already succeeded.
+
+        Rerunning them must neither fail nor remove anything else.
         """
         good_a, good_b, bad = str(uuid4()), str(uuid4()), str(uuid4())
         repos = FakeRepos(
@@ -823,7 +828,7 @@ class TestAgainstRealRepositories:
     """The same cascade against moto, so the fakes are checked against reality."""
 
     @staticmethod
-    def _bundle(names: List[str]) -> Any:
+    def _bundle(names: list[str]) -> Any:
         """A real repository bundle over the named tables."""
         from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY
 
@@ -872,8 +877,9 @@ class TestAgainstRealRepositories:
         assert [usage for usage in repos.build_list_parts.scan_all() if usage.added_by == user_id] == []
 
     def test_the_replay_against_real_repositories_writes_nothing(self, dynamo_tables: Any) -> None:
-        """A replay against real DynamoDB semantics removes nothing the second time,
-        including the parts the first run tombstoned.
+        """A replay against real DynamoDB semantics removes nothing the second time.
+
+        That includes the parts the first run tombstoned.
         """
         from app.common.db.dynamo.moderation import Report, Vote
         from app.domains.users.consumers.delete_entrypoint import REPOSITORIES
@@ -893,8 +899,9 @@ class TestAgainstRealRepositories:
 
 
 class TestTheSynchronousHalfStayedBehind:
-    """The user row and its two unique reservations stay on the request thread,
-    so this consumer must not be able to reach the users table.
+    """The user row and its two unique reservations stay on the request thread.
+
+    So this consumer must not be able to reach the users table.
     """
 
     def test_the_bundle_cannot_reach_the_users_table(self) -> None:
@@ -933,7 +940,7 @@ class TestTheSynchronousHalfStayedBehind:
 
         from app.domains.users.consumers import user_delete
 
-        lines: List[str] = []
+        lines: list[str] = []
         for step in (
             user_delete.cascade_user_delete,
             user_delete.purge_owned_parts,
@@ -1013,7 +1020,7 @@ class TestEntrypoint:
 
         from app.domains.users.consumers import delete_entrypoint as entrypoint
 
-        calls: List[int] = []
+        calls: list[int] = []
 
         def missing() -> Any:
             """Count the attempt and report the keys missing."""
@@ -1092,7 +1099,7 @@ class TestEntrypoint:
         from app.domains.users.consumers import delete_entrypoint as entrypoint
 
         monkeypatch.setattr(entrypoint, "_repos", None)
-        built: List[int] = []
+        built: list[int] = []
 
         class FakeRegistry:
             """Counts bundle builds and returns a placeholder."""
@@ -1108,8 +1115,9 @@ class TestEntrypoint:
         monkeypatch.setattr(entrypoint, "_repos", None)
 
     def test_the_bundle_carries_the_eighteen_cascade_tables_and_nothing_else(self) -> None:
-        """The consumer declares exactly the eighteen cascade repositories, which is the
-        narrowing this split was for.
+        """The consumer declares exactly the eighteen cascade repositories.
+
+        That is the narrowing this split was for.
         """
         from app.domains.users.consumers.delete_entrypoint import REPOSITORIES
 

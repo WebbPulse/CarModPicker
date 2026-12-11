@@ -8,7 +8,6 @@ from __future__ import annotations
 import statistics
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
-from typing import Optional
 from uuid import UUID
 
 from app.common.api.dependencies.repositories import get_repositories
@@ -26,7 +25,7 @@ _VALID_WINDOWS = {"7d", "30d", "90d", "180d", "1y", "all"}
 ALLOWED_WINDOWS: list[str] = sorted(_VALID_WINDOWS)
 
 
-def parse_window(window: str) -> Optional[datetime]:
+def parse_window(window: str) -> datetime | None:
     """Translate a window literal to the lower-bound `since` timestamp.
 
     Returns None for `all` (no lower bound). Raises ValueError on anything
@@ -106,7 +105,7 @@ def _compute_trend(prices_chronological: list[int]) -> PriceTrend:
 def _history_rows(
     part_ids: Iterable[UUID],
     *,
-    since: Optional[datetime],
+    since: datetime | None,
 ) -> tuple[list[tuple[PartPriceHistory, UUID]], dict[UUID, Retailer]]:
     """Load price observations for these parts with their retailers, newest first."""
     repos = get_repositories()

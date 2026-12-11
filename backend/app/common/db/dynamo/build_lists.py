@@ -1,7 +1,8 @@
 """Build lists and their parts, phases and labor estimates on DynamoDB."""
 
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Iterable, TypeVar
+from typing import Any, TypeVar
 from uuid import UUID
 
 from pydantic import Field
@@ -201,8 +202,7 @@ class BuildListPartRepository(BuildListChildRepository[BuildListPart]):
         return self.query("part_id-index", part_id, limit=limit, cursor=cursor)
 
     def clear_phase(self, phase_id: UUID, build_list_id: UUID) -> list[dict[str, Any]]:
-        """
-        Actions detaching every part from a phase being deleted.
+        """Actions detaching every part from a phase being deleted.
 
         Mirrors the ``ON DELETE SET NULL`` the SQL schema used: parts survive
         the phase, they just fall back to ungrouped.

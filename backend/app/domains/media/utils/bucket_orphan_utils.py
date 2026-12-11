@@ -1,5 +1,5 @@
-"""
-Utilities for admin bucket orphan cleanup.
+"""Utilities for admin bucket orphan cleanup.
+
 Collects all file keys referenced by entities so we can safely delete only unreferenced objects.
 """
 

@@ -33,7 +33,7 @@ jobs:
           CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
         run: |
           set -euo pipefail
-          if [ "${{ github.ref_name }}" = "main" ]; then
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
             echo "environment=production" >> "$GITHUB_OUTPUT"
           else
             echo "environment=staging" >> "$GITHUB_OUTPUT"

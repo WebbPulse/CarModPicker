@@ -70,9 +70,10 @@ def test_passing_fixture_returns_zero_and_writes_passed_evidence(tmp_path: Path)
 def test_failing_fixture_returns_one_and_writes_failed_evidence_with_remediation(
     tmp_path: Path,
 ) -> None:
-    """The core gate-on-the-gate assertion: when p95 misses, the script MUST
-    exit non-zero AND write a FAILED.json that names R036 in the remediation
-    field. If this regresses we ship a silent perf gate."""
+    """The core gate-on-the-gate assertion.
+
+    When p95 misses, the script MUST exit non-zero AND write a FAILED.json that names R036 in the
+    remediation field. If this regresses we ship a silent perf gate."""
     result = _run_gate(FAILING_FIXTURE, tmp_path)
     assert result.returncode == 1, (
         f"expected exit 1 on failing CSV, got {result.returncode}\nstdout: {result.stdout}\nstderr: {result.stderr}"

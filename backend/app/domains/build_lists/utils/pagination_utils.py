@@ -1,11 +1,10 @@
-"""
-Standardized pagination utilities to reduce redundancy.
+"""Standardized pagination utilities to reduce redundancy.
 
 This module provides common pagination parameter handling and the
 pagination response envelope used across endpoints.
 """
 
-from typing import Any, List, Tuple, TypeVar
+from typing import Any, TypeVar
 
 from fastapi import Query
 
@@ -30,13 +29,13 @@ class PaginationParams:
 def get_pagination_params(
     skip: int = Query(0, ge=0, description="Number of items to skip"),
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of items to return"),
-) -> Tuple[int, int]:
+) -> tuple[int, int]:
     """Get validated pagination parameters."""
     return validate_pagination_params(skip=skip, limit=limit)
 
 
 def create_paginated_response(
-    data: List[ModelType],
+    data: list[ModelType],
     total: int,
     skip: int,
     limit: int,

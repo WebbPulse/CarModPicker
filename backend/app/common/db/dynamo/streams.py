@@ -6,12 +6,13 @@ type arrives the way a boto3 resource read of the same item would return it.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping, Tuple
+from collections.abc import Mapping
+from typing import Any
 
 from webbpulse.events import deserialize_image
 
 
-def stream_images(record: Mapping[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+def stream_images(record: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """Decode the new and old images of one stream record.
 
     Args:

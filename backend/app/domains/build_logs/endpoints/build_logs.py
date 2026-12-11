@@ -1,9 +1,8 @@
-"""
-Build logs endpoint for forum-style build log threads.
+"""Build logs endpoint for forum-style build log threads.
+
 Each build list automatically gets a build log thread.
 """
 
-from typing import Dict, List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
@@ -61,7 +60,7 @@ def _require_post(repos: Repositories, post_id: UUID) -> BuildLogPost:
     return post
 
 
-def _post_with_author(post: BuildLogPost, author: Optional[DBUser]) -> BuildLogPostRead:
+def _post_with_author(post: BuildLogPost, author: DBUser | None) -> BuildLogPostRead:
     """Read a post with its author's username and avatar attached."""
     author = live_or_none(author)
     post_data = BuildLogPostRead.model_validate(post)
@@ -73,9 +72,10 @@ def _post_with_author(post: BuildLogPost, author: Optional[DBUser]) -> BuildLogP
 
 
 def _authorize_post_change(repos: Repositories, post: BuildLogPost, current_user: DBUser, action: str, logger) -> None:
-    """
-    A post may be changed by its author, by the owner of the build list the
-    thread belongs to, or by an admin.
+    """Refuse a change to a post unless the caller may make it.
+
+    A post may be changed by its author, by the owner of the build list the thread belongs to, or
+    by an admin.
     """
     build_log = repos.build_logs.get(post.build_log_id)
     if build_log is None:
@@ -100,7 +100,7 @@ def _authorize_post_change(repos: Repositories, post: BuildLogPost, current_user
 
 @router.get(
     "/posts/count",
-    response_model=Dict[str, int],
+    response_model=dict[str, int],
     responses={
         200: {"description": "Count of build log posts"},
     },
@@ -108,9 +108,9 @@ def _authorize_post_change(repos: Repositories, post: BuildLogPost, current_user
 async def count_build_log_posts(
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
     repos: Repositories = Depends(get_repositories),
-) -> Dict[str, int]:
-    """
-    Get total count of build log posts.
+) -> dict[str, int]:
+    """Get total count of build log posts.
+
     Public access - anyone can view the count.
     """
     logger = deps["logger"]
@@ -130,10 +130,10 @@ async def get_build_log_by_build_list(
     limit: int = Query(10, ge=1, le=100, description="Maximum number of posts to return"),
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
     repos: Repositories = Depends(get_repositories),
-    current_user: Optional[DBUser] = Depends(get_optional_current_user),
+    current_user: DBUser | None = Depends(get_optional_current_user),
 ) -> BuildLogReadPaginated:
-    """
-    Get the build log thread for a specific build list.
+    """Get the build log thread for a specific build list.
+
     Public read access - anyone can view build logs.
     """
     logger = deps["logger"]
@@ -148,7 +148,7 @@ async def get_build_log_by_build_list(
     posts = all_posts[skip : skip + limit]
 
     authors = repos.users.get_many([post.user_id for post in posts if post.user_id is not None])
-    posts_with_authors: List[BuildLogPostRead] = [
+    posts_with_authors: list[BuildLogPostRead] = [
         _post_with_author(post, authors.get(post.user_id) if post.user_id is not None else None) for post in posts
     ]
 
@@ -201,8 +201,8 @@ async def create_build_log_post(
     current_user: DBUser = Depends(get_current_user),
     repos: Repositories = Depends(get_repositories),
 ) -> BuildLogPostRead:
-    """
-    Create a new post in a build log thread.
+    """Create a new post in a build log thread.
+
     Requires authentication.
     """
     logger = deps["logger"]
@@ -231,8 +231,8 @@ async def update_build_log_post(
     repos: Repositories = Depends(get_repositories),
     current_user: DBUser = Depends(get_current_user),
 ) -> BuildLogPostRead:
-    """
-    Update a build log post.
+    """Update a build log post.
+
     Users can update their own posts, build list owners can update any post in their build log,
     or admins can update any post.
     """
@@ -260,9 +260,9 @@ async def delete_build_log_post(
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
     current_user: DBUser = Depends(get_current_user),
     repos: Repositories = Depends(get_repositories),
-) -> Dict[str, str]:
-    """
-    Delete a build log post.
+) -> dict[str, str]:
+    """Delete a build log post.
+
     Users can delete their own posts, build list owners can delete any post in their build log,
     or admins can delete any post.
     """

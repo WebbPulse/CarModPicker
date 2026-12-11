@@ -11,7 +11,8 @@ from __future__ import annotations
 import io
 import json
 import logging
-from typing import Any, Mapping, Optional
+from collections.abc import Mapping
+from typing import Any
 
 import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError
@@ -42,10 +43,10 @@ class FakeTable:
     Matches DynamoDB's conditional write semantics.
     """
 
-    def __init__(self, *, clock: Optional[list[int]] = None) -> None:
+    def __init__(self, *, clock: list[int] | None = None) -> None:
         """Start empty, with no configured failure and an optional shared clock."""
         self.items: dict[str, dict[str, Any]] = {}
-        self.raises: Optional[BaseException] = None
+        self.raises: BaseException | None = None
         self.calls: list[str] = []
         self._clock = clock
 
@@ -129,7 +130,7 @@ def check(
     identity: str,
     *,
     limit: int = 3,
-    now: Optional[int] = None,
+    now: int | None = None,
 ) -> Any:
     """Count one request at `limit`, against the shared window."""
     return limiter.check(identity, limit=limit, window_seconds=WINDOW_SECONDS, now=now)
@@ -439,7 +440,7 @@ class TestConfiguredClasses:
 class FakeRequest:
     """Minimal stand-in carrying only what `client_identity` reads."""
 
-    def __init__(self, headers: Optional[dict[str, str]] = None, scope: Optional[dict[str, Any]] = None) -> None:
+    def __init__(self, headers: dict[str, str] | None = None, scope: dict[str, Any] | None = None) -> None:
         """Hold the headers and scope this stand-in exposes."""
         self.headers = headers or {}
         self.scope = scope or {}

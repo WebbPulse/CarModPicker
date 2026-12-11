@@ -2,7 +2,7 @@
 
 import hmac
 from datetime import timedelta
-from typing import Any, Final, Optional
+from typing import Any, Final
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
@@ -49,7 +49,7 @@ __all__ = [
 class IdentityAwareOAuth2(OAuth2PasswordBearer):
     """`OAuth2PasswordBearer` that does not refuse a request an authorizer vouched for."""
 
-    async def __call__(self, request: HTTPConnection) -> Optional[str]:
+    async def __call__(self, request: HTTPConnection) -> str | None:
         """Return the bearer token, treating an authorizer vouched request as authenticated."""
         if request.headers.get("authorization"):
             return await super().__call__(request)
@@ -67,7 +67,7 @@ def get_password_hash(password: str) -> str:
     return hash_password(password)
 
 
-def verify_password(plain_password: str, hashed_password_str: Optional[str]) -> bool:
+def verify_password(plain_password: str, hashed_password_str: str | None) -> bool:
     """Verifies a plain password against a hashed password.
 
     Returns False if the user has no password set (OAuth-only account), which is
@@ -76,7 +76,7 @@ def verify_password(plain_password: str, hashed_password_str: Optional[str]) -> 
     return _verify_password(plain_password, hashed_password_str)
 
 
-def create_access_token(data: dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
+def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = None) -> str:
     """Sign a legacy price alert unsubscribe token with `SECRET_KEY`.
 
     Not a session token since row 13, and minted by no application path since
@@ -137,7 +137,7 @@ def decode_access_token(token: str) -> dict[str, Any]:
     )
 
 
-def _subject_from_request(request: Optional[Request]) -> str:
+def _subject_from_request(request: Request | None) -> str:
     """The identity `sub` for this request, from the authorizer or from the header.
 
     Two sources in order, which is the order `app/composition/identity_extension.
@@ -151,7 +151,7 @@ def _subject_from_request(request: Optional[Request]) -> str:
     return verify_bearer_subject(request)
 
 
-def resolve_identity_user(request: Optional[Request], repos: Repositories) -> Optional[DBUser]:
+def resolve_identity_user(request: Request | None, repos: Repositories) -> DBUser | None:
     """The CarModPicker user an identity access token names, or `None`.
 
     **The mapping is the id and nothing else.** `CarModPickerIdentityHooks.
@@ -195,9 +195,9 @@ async def get_current_user(
 
 async def get_optional_current_user(
     request: Request,
-    token: Optional[str] = Depends(oauth2_scheme_optional),
+    token: str | None = Depends(oauth2_scheme_optional),
     repos: Repositories = Depends(get_repositories),
-) -> Optional[DBUser]:
+) -> DBUser | None:
     """The user this request is for, or `None` for an anonymous caller.
 
     Identity only since row 13, and `None` rather than a raise for every way
@@ -208,9 +208,9 @@ async def get_optional_current_user(
 
 async def get_current_active_user_optional(
     request: Request,
-    token: Optional[str] = Depends(oauth2_scheme_optional),
+    token: str | None = Depends(oauth2_scheme_optional),
     repos: Repositories = Depends(get_repositories),
-) -> Optional[DBUser]:
+) -> DBUser | None:
     """The current active user if one is authenticated, otherwise `None`.
 
     Identity only since row 13, which collapsed its behaviour into
@@ -223,9 +223,7 @@ async def get_current_active_user_optional(
 async def get_current_admin_user(
     current_user: DBUser = Depends(get_current_user),
 ) -> DBUser:
-    """
-    Dependency that requires the current user to be an admin.
-    """
+    """Dependency that requires the current user to be an admin."""
     if not current_user.is_admin and not current_user.is_superuser:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -237,9 +235,7 @@ async def get_current_admin_user(
 async def get_current_superuser(
     current_user: DBUser = Depends(get_current_user),
 ) -> DBUser:
-    """
-    Dependency that requires the current user to be a superuser.
-    """
+    """Dependency that requires the current user to be a superuser."""
     if not current_user.is_superuser:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -253,7 +249,7 @@ API_KEY_HEADER = "X-API-Key"
 api_key_header_scheme = APIKeyHeader(name=API_KEY_HEADER, auto_error=False)
 
 
-def verify_api_key(presented: Optional[str]) -> bool:
+def verify_api_key(presented: str | None) -> bool:
     """True when `presented` matches the configured `EXTENSION_API_KEY`.
 
     Compared with `hmac.compare_digest` so the check does not leak the key
@@ -269,10 +265,10 @@ def verify_api_key(presented: Optional[str]) -> bool:
 
 async def require_api_key_or_admin(
     request: Request,
-    api_key: Optional[str] = Depends(api_key_header_scheme),
-    token: Optional[str] = Depends(oauth2_scheme_optional),
+    api_key: str | None = Depends(api_key_header_scheme),
+    token: str | None = Depends(oauth2_scheme_optional),
     repos: Repositories = Depends(get_repositories),
-) -> Optional[DBUser]:
+) -> DBUser | None:
     """Allow a valid `X-API-Key`, or an admin identity token, and nothing else.
 
     Returns the authenticated admin user, or `None` when the caller got in on

@@ -10,7 +10,8 @@ from __future__ import annotations
 import json
 import logging
 import os
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
 from uuid import UUID
 
 from webbpulse.events import batch_item_failures, event_records, record_id
@@ -37,7 +38,7 @@ def _tombstoned(image: Mapping[str, Any]) -> bool:
     return bool(image.get(DELETED_ATTRIBUTE))
 
 
-def user_id_from_record(record: Mapping[str, Any]) -> Optional[UUID]:
+def user_id_from_record(record: Mapping[str, Any]) -> UUID | None:
     """The user this record tombstones, or `None` when it does not tombstone one.
 
     An ordinary edit, an already-tombstoned row, a REMOVE and an unreadable id
@@ -64,13 +65,13 @@ def user_id_from_record(record: Mapping[str, Any]) -> Optional[UUID]:
         return None
 
 
-def group_records_by_user(records: Iterable[Mapping[str, Any]]) -> Dict[UUID, List[str]]:
+def group_records_by_user(records: Iterable[Mapping[str, Any]]) -> dict[UUID, list[str]]:
     """Map each tombstoned user to the sequence numbers of the records that asked.
 
     Collapses a batch to one message per user, and lets a failed enqueue report
     every contributing record rather than only the last.
     """
-    grouped: Dict[UUID, List[str]] = {}
+    grouped: dict[UUID, list[str]] = {}
     for record in records:
         user_id = user_id_from_record(record)
         if user_id is None:
@@ -92,7 +93,7 @@ def message_body(user_id: UUID) -> str:
     return json.dumps({"version": MESSAGE_VERSION, "kind": MESSAGE_KIND, "user_id": str(user_id)})
 
 
-def user_id_from_message(body: str) -> Optional[UUID]:
+def user_id_from_message(body: str) -> UUID | None:
     """The user id out of a queue message body, or `None` when it is unreadable.
 
     `None` is terminal, not retryable: the message is dropped with a warning
@@ -134,12 +135,12 @@ def process_stream_records(
     client: Any,
     queue_url: str,
     records: Iterable[Mapping[str, Any]],
-) -> List[str]:
+) -> list[str]:
     """Enqueue a cascade for every user this batch tombstoned; return the failures.
 
     Users are independent, so one failed enqueue does not abandon the rest.
     """
-    failures: List[str] = []
+    failures: list[str] = []
     for user_id, sequence_numbers in group_records_by_user(records).items():
         try:
             enqueue_user_deletes(client, queue_url, [user_id])
@@ -157,7 +158,7 @@ def process_stream_records(
     return failures
 
 
-def purge_owned_parts(repos: Any, user_id: UUID) -> Dict[str, int]:
+def purge_owned_parts(repos: Any, user_id: UUID) -> dict[str, int]:
     """Purge the user's parts, and the price alerts the user subscribed to.
 
     Each part goes through `PartService.purge`, whose tombstone the part purge
@@ -181,7 +182,7 @@ def purge_owned_parts(repos: Any, user_id: UUID) -> Dict[str, int]:
     return {"parts": purged, "parts_already_purged": already_purged, "part_price_alerts": alerts}
 
 
-def purge_owned_build_lists(repos: Any, user_id: UUID) -> Dict[str, int]:
+def purge_owned_build_lists(repos: Any, user_id: UUID) -> dict[str, int]:
     """Delete the user's build lists with their children, and their build logs.
 
     Also the rows the user added to somebody else's list. Every branch deletes
@@ -211,7 +212,7 @@ def purge_owned_build_lists(repos: Any, user_id: UUID) -> Dict[str, int]:
     }
 
 
-def purge_owned_moderation(repos: Any, user_id: UUID) -> Dict[str, int]:
+def purge_owned_moderation(repos: Any, user_id: UUID) -> dict[str, int]:
     """Delete the user's votes and reports."""
     return {
         "votes": repos.votes.delete_for_user(user_id),
@@ -219,7 +220,7 @@ def purge_owned_moderation(repos: Any, user_id: UUID) -> Dict[str, int]:
     }
 
 
-def purge_identity(repos: Any, user_id: UUID) -> Dict[str, int]:
+def purge_identity(repos: Any, user_id: UUID) -> dict[str, int]:
     """Delete the user's OAuth links and WebAuthn credentials.
 
     Each row is removed in a transaction that also releases its own unique
@@ -232,7 +233,7 @@ def purge_identity(repos: Any, user_id: UUID) -> Dict[str, int]:
     return {"oauth_accounts": accounts, "webauthn_credentials": credentials}
 
 
-def cancel_billing(billing: Any, user_id: UUID) -> Dict[str, int]:
+def cancel_billing(billing: Any, user_id: UUID) -> dict[str, int]:
     """Cancel every live Stripe subscription the user holds, immediately.
 
     Customers are found by their `user_id` metadata, since the user row is
@@ -245,7 +246,7 @@ def cancel_billing(billing: Any, user_id: UUID) -> Dict[str, int]:
     return {"stripe_subscriptions_cancelled": len(cancelled)}
 
 
-def cascade_user_delete(repos: Any, user_id: UUID, billing: Any = None) -> Dict[str, int]:
+def cascade_user_delete(repos: Any, user_id: UUID, billing: Any = None) -> dict[str, int]:
     """Cancel the deleted user's billing, then delete every row they owned.
 
     Billing runs first so a deleted account stops being charged even if a later
@@ -253,7 +254,7 @@ def cascade_user_delete(repos: Any, user_id: UUID, billing: Any = None) -> Dict[
     draining their tombstones. This must never write `users`, whose row is
     already gone.
     """
-    counts: Dict[str, int] = {}
+    counts: dict[str, int] = {}
     counts.update(cancel_billing(billing, user_id))
     counts.update(purge_owned_parts(repos, user_id))
     counts.update(purge_owned_build_lists(repos, user_id))
@@ -262,13 +263,13 @@ def cascade_user_delete(repos: Any, user_id: UUID, billing: Any = None) -> Dict[
     return counts
 
 
-def process_queue_records(repos: Any, records: Iterable[Mapping[str, Any]], billing: Any = None) -> List[str]:
+def process_queue_records(repos: Any, records: Iterable[Mapping[str, Any]], billing: Any = None) -> list[str]:
     """Drain a batch of queue messages and return the ids of the ones that failed.
 
     One cascade per message, isolated, so a throttle on one user does not re-run
     the cascade for every other user in the batch.
     """
-    failures: List[str] = []
+    failures: list[str] = []
     for record in records:
         message_id = record_id(record)
         body = record.get("body")
@@ -312,7 +313,7 @@ def queue_url() -> str:
     return url
 
 
-def handle_stream(event: Mapping[str, Any], client: Any) -> Dict[str, List[Dict[str, str]]]:
+def handle_stream(event: Mapping[str, Any], client: Any) -> dict[str, list[dict[str, str]]]:
     """The stream half, with the SQS client passed in.
 
     Separate from the entrypoint so a test can drive it with a fake client and
@@ -328,7 +329,7 @@ def handle_stream(event: Mapping[str, Any], client: Any) -> Dict[str, List[Dict[
     return batch_item_failures(failures)
 
 
-def handle_queue(event: Mapping[str, Any], repos: Any, billing: Any = None) -> Dict[str, List[Dict[str, str]]]:
+def handle_queue(event: Mapping[str, Any], repos: Any, billing: Any = None) -> dict[str, list[dict[str, str]]]:
     """The queue half, with the repository bundle and billing gateway passed in so tests need no AWS.
 
     Returns the `batchItemFailures` shape keyed by `messageId`; an empty list is

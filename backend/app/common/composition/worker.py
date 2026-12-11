@@ -24,7 +24,7 @@ import json
 import logging
 import os
 from collections.abc import Awaitable, Callable, Collection, Mapping
-from typing import TYPE_CHECKING, Any, Dict, Final, List, Literal, Optional, TypedDict, get_args
+from typing import TYPE_CHECKING, Any, Final, Literal, TypedDict, get_args
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -130,14 +130,14 @@ class WorkerRoute(BaseModel):
 
     source_arn: str = Field(pattern=SOURCE_ARN_PATTERN)
     consumer: ConsumerName
-    alias: Optional[str] = Field(default=None, max_length=128, pattern=ALIAS_PATTERN)
+    alias: str | None = Field(default=None, max_length=128, pattern=ALIAS_PATTERN)
 
 
-class WorkerRoutes(RootModel[List[WorkerRoute]]):
+class WorkerRoutes(RootModel[list[WorkerRoute]]):
     """The whole routing table, checked so every batch resolves to at most one consumer."""
 
     @model_validator(mode="after")
-    def _unambiguous(self) -> "WorkerRoutes":
+    def _unambiguous(self) -> WorkerRoutes:
         """Refuse an empty table, a repeated route, and a shared source without aliases.
 
         Returns:
@@ -148,8 +148,8 @@ class WorkerRoutes(RootModel[List[WorkerRoute]]):
         """
         if not self.root:
             raise ValueError("WORKER_ROUTES lists no route, so the worker would refuse every batch.")
-        seen: set[tuple[str, Optional[str]]] = set()
-        per_source: Dict[str, List[WorkerRoute]] = {}
+        seen: set[tuple[str, str | None]] = set()
+        per_source: dict[str, list[WorkerRoute]] = {}
         for route in self.root:
             key = (route.source_arn, route.alias)
             if key in seen:
@@ -172,7 +172,7 @@ class WorkerRoutes(RootModel[List[WorkerRoute]]):
         """
         return frozenset(route.consumer for route in self.root)
 
-    def resolve(self, source_arn: str, alias: Optional[str]) -> ConsumerName:
+    def resolve(self, source_arn: str, alias: str | None) -> ConsumerName:
         """The consumer a batch from `source_arn`, invoked through `alias`, belongs to.
 
         A route without an alias claims its source on any alias. A route with one claims
@@ -263,7 +263,7 @@ def require_error_passthrough(environ: Mapping[str, str]) -> None:
         )
 
 
-def invoked_alias(lambda_context: Optional[str]) -> Optional[str]:
+def invoked_alias(lambda_context: str | None) -> str | None:
     """The alias in the invoked function ARN the adapter forwards in `x-amzn-lambda-context`.
 
     Args:
@@ -287,7 +287,7 @@ def invoked_alias(lambda_context: Optional[str]) -> Optional[str]:
     return parts[7] if len(parts) == 8 and parts[7] else None
 
 
-def batch_source(event: Mapping[str, Any]) -> Optional[str]:
+def batch_source(event: Mapping[str, Any]) -> str | None:
     """The one `eventSourceARN` every record of a batch shares.
 
     Args:
@@ -333,7 +333,7 @@ class Dispatcher:
         self._routes = routes
         self._targets = dict(targets)
 
-    async def dispatch(self, event: Mapping[str, Any], alias: Optional[str]) -> BatchEnvelope:
+    async def dispatch(self, event: Mapping[str, Any], alias: str | None) -> BatchEnvelope:
         """Run one batch through its consumer and return the consumer's envelope as is.
 
         Args:
@@ -461,7 +461,7 @@ def build_target(consumer: ConsumerName) -> BatchTarget:
     return _identity_purge_target()
 
 
-def build_targets(consumers: Collection[ConsumerName]) -> Dict[ConsumerName, BatchTarget]:
+def build_targets(consumers: Collection[ConsumerName]) -> dict[ConsumerName, BatchTarget]:
     """The callables for every routed consumer, and for no other.
 
     Args:
@@ -473,7 +473,7 @@ def build_targets(consumers: Collection[ConsumerName]) -> Dict[ConsumerName, Bat
     return {consumer: build_target(consumer) for consumer in sorted(consumers)}
 
 
-def build_app(dispatcher: Dispatcher) -> "FastAPI":
+def build_app(dispatcher: Dispatcher) -> FastAPI:
     """The worker's application: `GET /health` and the events route for batches and tasks.
 
     Args:
@@ -513,7 +513,7 @@ def build_app(dispatcher: Dispatcher) -> "FastAPI":
     return app
 
 
-def main(serve: Optional[Callable[["FastAPI"], None]] = None) -> None:
+def main(serve: Callable[[FastAPI], None] | None = None) -> None:
     """Validate the routing contract, build only the routed consumers, then serve.
 
     Args:

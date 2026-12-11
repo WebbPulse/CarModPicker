@@ -1,7 +1,8 @@
 """A typed repository over one DynamoDB table: reads, writes, pagination and transactions."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Iterable, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast
 
 from boto3.dynamodb.conditions import Attr, ConditionBase, Key
 from webbpulse.dynamodb import ConditionFailed, IndexSpec, ItemNotFound, decode_start_key, encode_start_key
@@ -253,7 +254,6 @@ class DynamoRepository(Generic[TModel]):
     def update(self, partition_value: Any, sort_value: Any = None, /, **changes: Any) -> TModel:
         """Apply `changes` to an existing item and return it as stored.
 
-
         Refreshes `updated_at` when the model has one. Raises ValueError on an attempt
         to change a key attribute, and ItemNotFound when the item does not exist.
         """
@@ -324,7 +324,6 @@ class DynamoRepository(Generic[TModel]):
 
     def _derived_changes(self, changes: dict[str, Any]) -> dict[str, Any]:
         """The derived attributes `changes` implies, for the mirrors that can be updated.
-
 
         Raises ValueError for composite and coalesced keys, which cannot be recomputed
         from a partial update and need a full put. A tombstone removes every sparse
@@ -551,7 +550,6 @@ class DynamoRepository(Generic[TModel]):
 
     def unique_lookup_item(self, attribute: str, value: str, owner_id: str | None = None) -> dict[str, Any]:
         """The reservation row for a unique attribute value, optionally owned.
-
 
         Raises ValueError on a composite table, where a single-attribute reservation
         key has no meaning.
