@@ -29,10 +29,3 @@ path = "frontend/eslint.config.js"
 contains = "react-x/"
 ticket = "CAR-91"
 expires = 2027-03-09
-
-[[allow]]
-rule = "floor"
-path = "frontend/package.json"
-contains = "--max-warnings 0"
-ticket = "CAR-69"
-expires = 2027-03-09
