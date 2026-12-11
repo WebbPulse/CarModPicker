@@ -416,8 +416,22 @@ class Settings(BaseServiceSettings):
 
     @property
     def SECRET_KEY(self) -> str:
-        """The JWT signing key, resolved on access."""
-        return self._resolve_secret("SECRET_KEY")
+        """The JWT signing key, resolved on access.
+
+        On a deployment an empty key raises instead of signing with it, because the
+        startup check only confirms the key has a source and the read is deferred to here.
+
+        Raises:
+            ValueError: On a deployment, when neither the environment nor the app secret
+                supplies the key.
+        """
+        value = self._resolve_secret("SECRET_KEY")
+        if not value and self.is_deployed:
+            raise ValueError(
+                "Missing required secret(s) (set them as environment variables or "
+                "as keys of the APP_SECRETS_ARN secret): SECRET_KEY"
+            )
+        return value
 
     @property
     def EXTENSION_API_KEY(self) -> str:
@@ -433,6 +447,32 @@ class Settings(BaseServiceSettings):
         unknown = [name for name in names if name not in SECRET_FIELDS]
         if unknown:
             raise ValueError(f"Unknown secret(s): {', '.join(sorted(unknown))}")
+        missing = [name for name in names if not self._resolve_secret(name)]
+        if missing:
+            raise ValueError(
+                "Missing required secret(s) (set them as environment variables or "
+                f"as keys of the APP_SECRETS_ARN secret): {', '.join(missing)}"
+            )
+
+    def require_secret_sources(self, *names: str) -> None:
+        """Raise unless every named secret has a source, without reading Secrets Manager.
+
+        A secret set in the environment is checked for a value; one left to the
+        `APP_SECRETS_ARN` blob passes on the ARN alone, so a cold start makes no network
+        call and the blob is read on the first request that needs it.
+
+        Args:
+            names: The secrets the served domains require.
+
+        Raises:
+            ValueError: When a name is unknown, or a secret has neither an environment
+                value nor an `APP_SECRETS_ARN` to come from.
+        """
+        unknown = [name for name in names if name not in SECRET_FIELDS]
+        if unknown:
+            raise ValueError(f"Unknown secret(s): {', '.join(sorted(unknown))}")
+        if os.environ.get("APP_SECRETS_ARN", "") or self.APP_SECRETS_ARN:
+            return
         missing = [name for name in names if not self._resolve_secret(name)]
         if missing:
             raise ValueError(

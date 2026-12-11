@@ -14,6 +14,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:  # pragma: no cover
+    from collections.abc import Mapping
+
     from fastapi import APIRouter
     from webbpulse.identity import IdentityFlows, IdentityStores
 
@@ -40,10 +42,13 @@ def build_router(settings: "Settings") -> "APIRouter":
     flow routes, an email sender and token store the email routes, and so on.
 
     The package declares the statuses every mounted route answers, so the document
-    this router publishes needs no amendment here.
+    this router publishes needs no amendment here. The KMS and SES clients are built on
+    first use, so building the router creates no boto3 client.
     """
     from webbpulse.identity import build_dynamo_router
     from webbpulse.identity.email import build_email_sender
+
+    from app.domains.identity.lazy_clients import lazy_sesv2_client, lazy_signing_client
 
     prefix = settings.dynamodb_table_prefix
     endpoint_url = settings.DYNAMODB_ENDPOINT_URL or None
@@ -59,7 +64,8 @@ def build_router(settings: "Settings") -> "APIRouter":
         service="carmodpicker-identity",
         version=IDENTITY_ROUTER_VERSION,
         stores=stores,
-        email_sender=build_email_sender(identity_settings),
+        kms_client=lazy_signing_client(identity_settings),
+        email_sender=build_email_sender(identity_settings, client=lazy_sesv2_client()),
         oauth_client_secrets=build_oauth_client_secrets(settings),
     )
 
@@ -131,7 +137,7 @@ OAUTH_SECRET_KEYS = {
 }
 
 
-def build_oauth_client_secrets(settings: "Settings") -> dict[str, str]:
+def build_oauth_client_secrets(settings: "Settings") -> "Mapping[str, str]":
     """The OAuth client secrets from the single app secret, possibly empty.
 
     An empty result is correct: with no client id the package declares no OAuth
@@ -139,10 +145,19 @@ def build_oauth_client_secrets(settings: "Settings") -> dict[str, str]:
     row 13 this is the only reason the identity function holds a Secrets Manager
     grant, so `terraform/lambda_domains.tf` keeps `secrets = true` on it even
     though the domain's `requires_secrets` is empty.
+
+    When the app secret is needed the result is a `LazySecrets`, so building the
+    router reads nothing and the first OAuth request pays for the one read.
+
+    Args:
+        settings: The application settings naming the app secret.
+
+    Returns:
+        The client secrets by provider, read from the app secret on first access.
     """
     import os
 
-    from webbpulse.security import app_secrets
+    from webbpulse.security import LazySecrets
 
     arn = os.environ.get("APP_SECRETS_ARN", "") or settings.APP_SECRETS_ARN
 
@@ -150,12 +165,22 @@ def build_oauth_client_secrets(settings: "Settings") -> dict[str, str]:
     if len(from_env) == len(OAUTH_SECRET_KEYS) or not arn:
         return from_env
 
-    loaded = app_secrets(arn)
-    return {
-        provider: from_env.get(provider) or loaded[key]
-        for provider, key in OAUTH_SECRET_KEYS.items()
-        if from_env.get(provider) or loaded.get(key)
-    }
+    def load() -> dict[str, str]:
+        """Pick the client secrets out of the app secret, the environment first.
+
+        Returns:
+            The client secrets by provider, omitting any with no value.
+        """
+        from webbpulse.security import app_secrets
+
+        loaded = app_secrets(arn)
+        return {
+            provider: from_env.get(provider) or loaded[key]
+            for provider, key in OAUTH_SECRET_KEYS.items()
+            if from_env.get(provider) or loaded.get(key)
+        }
+
+    return LazySecrets(load)
 
 
 IDENTITY_ROUTER_VERSION = "1.0.0"
