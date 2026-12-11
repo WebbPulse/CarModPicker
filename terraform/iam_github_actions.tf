@@ -35,7 +35,6 @@ locals {
 
 locals {
   github_subject_prefixes = [
-    "repo:WebbPulse/CarModPicker",
     "repo:WebbPulse@185014056/CarModPicker@1034793334",
   ]
 

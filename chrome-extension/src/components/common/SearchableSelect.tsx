@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import type React from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 
 export interface SearchableSelectOption {
   id: string;
@@ -28,7 +29,10 @@ interface SearchableSelectProps {
   displayValue?: string | null;
 }
 
-/** Text input with a filtered dropdown, keyboard navigation and optional create. */
+/**
+ * Text input with a filtered dropdown, keyboard navigation and optional create.
+ * @returns The select input with its dropdown.
+ */
 const SearchableSelect: React.FC<SearchableSelectProps> = ({
   options,
   value,
@@ -48,7 +52,8 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const [filteredOptions, setFilteredOptions] = useState<SearchableSelectOption[]>(options);
+  const [filteredOptions, setFilteredOptions] =
+    useState<SearchableSelectOption[]>(options);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -64,7 +69,10 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
   const totalOptions = filteredOptions.length + (shouldShowCreateNew ? 1 : 0);
 
   const defaultFilterOptions = useCallback(
-    (opts: SearchableSelectOption[], text: string): SearchableSelectOption[] => {
+    (
+      opts: SearchableSelectOption[],
+      text: string
+    ): SearchableSelectOption[] => {
       if (!text.trim()) return opts;
       const lowerText = text.toLowerCase();
       return opts.filter((opt) => opt.label.toLowerCase().includes(lowerText));
@@ -83,7 +91,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
         setFilteredOptions(result);
       }
     };
-    filter();
+    void filter();
   }, [searchText, options, customFilterOptions, defaultFilterOptions]);
 
   const handleSelect = useCallback(
@@ -107,10 +115,8 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
       setSearchText(displayValue);
     } else if (value === null || value === '') {
       setSearchText('');
-    } else if (selectedOption && searchText !== selectedOption.label) {
-      if (!isOpen) {
-        setSearchText(selectedOption.label);
-      }
+    } else if (selectedOption && !isOpen) {
+      setSearchText(selectedOption.label);
     }
   }, [value, selectedOption, isOpen, displayValue]);
 
@@ -127,7 +133,8 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
     const handleClickOutside = (event: MouseEvent) => {
       if (
         containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
+        event.target instanceof Node &&
+        !containerRef.current.contains(event.target)
       ) {
         setIsOpen(false);
         setHighlightedIndex(-1);
@@ -162,7 +169,10 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
       } else if (e.key === 'Enter') {
         e.preventDefault();
         if (highlightedIndex >= 0) {
-          if (shouldShowCreateNew && highlightedIndex === filteredOptions.length) {
+          if (
+            shouldShowCreateNew &&
+            highlightedIndex === filteredOptions.length
+          ) {
             handleCreateNew();
           } else if (filteredOptions[highlightedIndex]) {
             const opt = filteredOptions[highlightedIndex];
@@ -181,23 +191,24 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, filteredOptions, highlightedIndex, handleSelect, shouldShowCreateNew, searchText, handleCreateNew, totalOptions]);
+  }, [
+    isOpen,
+    filteredOptions,
+    highlightedIndex,
+    handleSelect,
+    shouldShowCreateNew,
+    searchText,
+    handleCreateNew,
+    totalOptions,
+  ]);
 
   useEffect(() => {
-    if (
-        highlightedIndex >= 0 &&
-        dropdownRef.current &&
-        dropdownRef.current.children[highlightedIndex] &&
-        highlightedIndex < totalOptions
-    ) {
-      const optionElement = dropdownRef.current.children[
-        highlightedIndex
-      ] as HTMLElement;
-      if (optionElement) {
-        optionElement.scrollIntoView({ block: 'nearest' });
-      }
+    if (highlightedIndex < 0 || highlightedIndex >= totalOptions) return;
+    const optionElement = dropdownRef.current?.children[highlightedIndex];
+    if (optionElement instanceof HTMLElement) {
+      optionElement.scrollIntoView({ block: 'nearest' });
     }
-  }, [highlightedIndex]);
+  }, [highlightedIndex, totalOptions]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newText = e.target.value;
@@ -300,9 +311,13 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
           className="absolute z-50 w-full mt-1 bg-gray-800 border border-white/20 rounded-xl shadow-lg max-h-60 overflow-auto"
         >
           {isLoading ? (
-            <div className="px-4 py-3 text-white/60 text-center">Loading...</div>
+            <div className="px-4 py-3 text-white/60 text-center">
+              Loading...
+            </div>
           ) : filteredOptions.length === 0 && !shouldShowCreateNew ? (
-            <div className="px-4 py-3 text-white/60 text-center">{emptyMessage}</div>
+            <div className="px-4 py-3 text-white/60 text-center">
+              {emptyMessage}
+            </div>
           ) : (
             <>
               {filteredOptions.map((option, index) => (
@@ -325,9 +340,13 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
                   type="button"
                   onClick={handleCreateNew}
                   className={`w-full text-left px-4 py-3 hover:bg-gray-700 transition-colors text-primary-400 ${
-                    filteredOptions.length === highlightedIndex ? 'bg-gray-700' : ''
+                    filteredOptions.length === highlightedIndex
+                      ? 'bg-gray-700'
+                      : ''
                   }`}
-                  onMouseEnter={() => setHighlightedIndex(filteredOptions.length)}
+                  onMouseEnter={() =>
+                    setHighlightedIndex(filteredOptions.length)
+                  }
                 >
                   {createNewLabel} &quot;{searchText.trim()}&quot;
                 </button>
