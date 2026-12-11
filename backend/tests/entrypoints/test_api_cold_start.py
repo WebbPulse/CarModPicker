@@ -175,7 +175,7 @@ def deployed_init() -> Dict[str, object]:
     Returns:
         The AWS clients built, the hosts resolved, the probe's status and the route order.
     """
-    result = subprocess.run(  # nosec B603
+    result = subprocess.run(
         [sys.executable, "-c", INIT_PROBE],
         cwd=str(BACKEND),
         env={
