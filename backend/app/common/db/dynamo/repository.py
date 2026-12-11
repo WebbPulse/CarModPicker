@@ -5,7 +5,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast
 
 from boto3.dynamodb.conditions import Attr, ConditionBase, Key
-from webbpulse.dynamodb import ConditionFailed, IndexSpec, ItemNotFound, decode_start_key, encode_start_key
+from webbpulse.dynamodb import (
+    ConditionFailed,
+    IndexSpec,
+    ItemNotFound,
+    ReadOnlyTable,
+    decode_start_key,
+    encode_start_key,
+)
 from webbpulse.dynamodb import Repository as SharedRepository
 from webbpulse.dynamodb import transact_write as shared_transact_write
 
@@ -130,42 +137,63 @@ class ForbiddenAttribute(ValueError):
         super().__init__(f"refusing to write {', '.join(self.attributes)} to {table}")
 
 
+READ_ONLY_HINT = (
+    "This function's domains declare the repository in read_repositories, matching a read-only IAM grant; "
+    "to write it, move it to the domain's repositories and widen the Terraform grant in the same change."
+)
+
+
 class DynamoRepository(Generic[TModel]):
     """Typed access to one table: reads, writes, pagination and transaction actions.
 
     `forbidden_attributes` names attributes no write through this repository may
     carry. Every put, create, update and transaction action is checked against it
     before any request is built, and a match raises `ForbiddenAttribute`.
+
+    Built with `read_only=True`, every write goes through a package repository built
+    read only, so it raises the package's `ReadOnlyTable` before any request is sent,
+    and the raw `table` is withheld. Reads are unaffected.
     """
 
     forbidden_attributes: ClassVar[frozenset[str]] = frozenset()
 
-    def __init__(self, model_cls: type[TModel], spec: CarTableSpec) -> None:
-        """Bind this repository to a model class and the table spec it is stored in."""
+    def __init__(self, model_cls: type[TModel], spec: CarTableSpec, *, read_only: bool = False) -> None:
+        """Bind this repository to a model class and the table spec it is stored in.
+
+        Args:
+            model_cls: The model each stored item deserializes into.
+            spec: The table the items are stored in.
+            read_only: Refuse every write with `ReadOnlyTable`, as a function holding
+                only a read grant on the table would.
+        """
         self.model_cls = model_cls
         self.spec = spec
+        self._read_only = read_only
 
     @property
     def read_only(self) -> bool:
-        """Whether this repository refuses writes, which none of CarModPicker's do yet.
+        """Whether this repository refuses writes.
 
         The shared bundle reads this after building a repository it asked for read only,
         and raises `RepositoryNotReadOnly` when it is False.
         """
-        return False
+        return self._read_only
 
     @property
     def shared(self) -> SharedRepository:
         """A package repository over this same table, for the mechanics it already owns.
 
         Built per call, carrying this environment's region, endpoint and resolved table
-        name, so DynamoDB Local and moto both reach the right service.
+        name, so DynamoDB Local and moto both reach the right service, and carrying this
+        repository's `read_only`, so the package's write guards refuse every write.
         """
         kwargs = resource_kwargs()
         delegate = SharedRepository(
             self.spec.logical_name,
             region_name=kwargs.get("region_name"),
             endpoint_url=kwargs.get("endpoint_url"),
+            read_only=self._read_only,
+            read_only_hint=READ_ONLY_HINT,
         )
         delegate.table_name = self.table_name
         return delegate
@@ -177,7 +205,14 @@ class DynamoRepository(Generic[TModel]):
 
     @property
     def table(self) -> "Table":
-        """The boto3 Table this repository reads and writes."""
+        """The boto3 Table this repository reads and writes.
+
+        Raises:
+            ReadOnlyTable: The repository is read only, and the raw Table can write
+                past the package's guards.
+        """
+        if self._read_only:
+            raise ReadOnlyTable(self.table_name, "table", READ_ONLY_HINT)
         return get_table(self.spec)
 
     def key(self, partition_value: Any, sort_value: Any = None) -> dict[str, Any]:

@@ -32,9 +32,13 @@ class ImageSourceMapping(DynamoModel):
 class ImageSourceMappingRepository(DynamoRepository[ImageSourceMapping]):
     """The source URL to stored file key mapping."""
 
-    def __init__(self) -> None:
-        """Bind to the image source mappings table."""
-        super().__init__(ImageSourceMapping, IMAGE_SOURCE_MAPPINGS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the image source mappings table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(ImageSourceMapping, IMAGE_SOURCE_MAPPINGS, read_only=read_only)
 
     def get_by_source_url(self, source_url: str, user_id: UUID) -> ImageSourceMapping | None:
         """This user's mapping for the source URL, or None when they have not stored it yet."""

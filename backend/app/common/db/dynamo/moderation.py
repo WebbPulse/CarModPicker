@@ -60,9 +60,13 @@ def _entity_key(entity_type: str, entity_id: UUID) -> str:
 class VoteRepository(DynamoRepository[Vote]):
     """Votes on any entity type, with one vote per user and entity."""
 
-    def __init__(self) -> None:
-        """Bind to the votes table."""
-        super().__init__(Vote, VOTES)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the votes table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(Vote, VOTES, read_only=read_only)
 
     def for_entity(self, entity_type: str, entity_id: UUID) -> list[Vote]:
         """Every vote on one entity."""
@@ -152,9 +156,13 @@ class VoteRepository(DynamoRepository[Vote]):
 class ReportRepository(DynamoRepository[Report]):
     """Reports on any entity type, queryable by entity, user and triage status."""
 
-    def __init__(self) -> None:
-        """Bind to the reports table."""
-        super().__init__(Report, REPORTS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the reports table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(Report, REPORTS, read_only=read_only)
 
     def for_entity(self, entity_type: str, entity_id: UUID) -> list[Report]:
         """Every report on one entity."""
