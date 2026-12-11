@@ -7,6 +7,8 @@ const BETA_BANNER_DISMISSAL_KEY = 'beta-banner';
 /**
  * A banner noting the site is under active development. A dismissal lasts until
  * the next sign-in, so every new session sees it once.
+ *
+ * @returns The banner, or null once dismissed.
  */
 function BetaBanner() {
   const { dismissed, dismiss } = useDismissedUntilSignIn(

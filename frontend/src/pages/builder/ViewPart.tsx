@@ -78,6 +78,9 @@ const fetchListingsRequestFn = (partId: string) =>
  * Map the chart's calendar anchored picker option to the closest API rolling
  * window. The window may be larger than the picker range, which the chart's
  * own client side filter then narrows.
+ *
+ * @param range - The option selected in the chart's date picker.
+ * @returns The smallest API window that covers the range.
  */
 function dateRangeToApiWindow(
   range: DateRangeOption
@@ -105,11 +108,23 @@ const fetchPriceSummaryRequestFn = ({
     window: dateRangeToApiWindow(range),
   });
 
+/**
+ * Cents as a dollar amount with two decimal places.
+ *
+ * @param cents - The amount in cents, or null when unknown.
+ * @returns The formatted amount, or "-" when unknown.
+ */
 function formatCents(cents: number | null): string {
   if (cents == null) return '-';
   return `$${(cents / 100).toFixed(2)}`;
 }
 
+/**
+ * The arrow glyph for a price trend.
+ *
+ * @param trend - The direction the price moved.
+ * @returns An up or down arrow, or a dot when flat.
+ */
 function trendArrow(trend: 'up' | 'down' | 'flat'): string {
   if (trend === 'up') return '↑';
   if (trend === 'down') return '↓';
@@ -119,6 +134,8 @@ function trendArrow(trend: 'up' | 'down' | 'flat'): string {
 /**
  * Detail page for one part, including its price history chart over a
  * selectable window.
+ *
+ * @returns The part detail page.
  */
 function ViewPart() {
   const { partId } = useParams<{ partId: string }>();

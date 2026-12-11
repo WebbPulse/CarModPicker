@@ -8,7 +8,11 @@ import { ErrorAlert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 
-/** Admin landing page linking to each administrative area. */
+/**
+ * Admin landing page linking to each administrative area.
+ *
+ * @returns The admin dashboard.
+ */
 function AdminDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();

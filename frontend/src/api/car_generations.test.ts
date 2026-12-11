@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /**
  * Tests for carGenerationsApi.
  */
@@ -7,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from './client';
 import { carGenerationsApi } from './car_generations';
 import { mockCar } from '../test/mocks/api';
+import { objectContaining } from '../test/matchers';
 
 describe('carGenerationsApi', () => {
   beforeEach(() => {
@@ -42,7 +42,7 @@ describe('carGenerationsApi', () => {
     await carGenerationsApi.listCars({ cursor: 'cursor-10', limit: 25 });
 
     expect(apiClient.get).toHaveBeenCalledWith('/car-generations', {
-      params: expect.objectContaining({
+      params: objectContaining({
         cursor: 'cursor-10',
         limit: 25,
       }),
@@ -55,7 +55,7 @@ describe('carGenerationsApi', () => {
     await carGenerationsApi.searchCars('Camry');
 
     expect(apiClient.get).toHaveBeenCalledWith('/car-generations/search', {
-      params: expect.objectContaining({ q: 'Camry' }),
+      params: objectContaining({ q: 'Camry' }),
     });
   });
 
@@ -68,7 +68,7 @@ describe('carGenerationsApi', () => {
     });
 
     expect(apiClient.get).toHaveBeenCalledWith('/car-generations/search', {
-      params: expect.objectContaining({
+      params: objectContaining({
         q: 'Camry',
         cursor: 'cursor-5',
         limit: 10,
@@ -87,7 +87,7 @@ describe('carGenerationsApi', () => {
     expect(apiClient.get).toHaveBeenCalledWith(
       '/car-generations/car-makes/Alfa%20Romeo',
       {
-        params: expect.objectContaining({ cursor: 'cursor-0', limit: 20 }),
+        params: objectContaining({ cursor: 'cursor-0', limit: 20 }),
       }
     );
   });
@@ -113,7 +113,7 @@ describe('carGenerationsApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       '/car-generations/car-makes/Alfa%20Romeo/car-models/Giulia%20GTA',
-      { params: expect.objectContaining({ cursor: 'cursor-0', limit: 20 }) }
+      { params: objectContaining({ cursor: 'cursor-0', limit: 20 }) }
     );
   });
 
@@ -123,7 +123,7 @@ describe('carGenerationsApi', () => {
     await carGenerationsApi.getCarsByIds([mockCar.id, 'another-id']);
 
     expect(apiClient.get).toHaveBeenCalledWith('/car-generations/by-ids', {
-      params: expect.objectContaining({
+      params: objectContaining({
         ids: [mockCar.id, 'another-id'],
       }),
     });

@@ -9,7 +9,11 @@ interface PartListItemProps {
   part: PartRead;
 }
 
-/** A part as a compact row with its price. */
+/**
+ * A part as a compact row with its price.
+ *
+ * @returns The part row.
+ */
 const PartListItem: React.FC<PartListItemProps> = ({ part }) => {
   return (
     <Link to={`/parts/${part.id}`} className="block hover:no-underline">

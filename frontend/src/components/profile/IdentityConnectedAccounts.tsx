@@ -18,7 +18,12 @@ import {
   type IdentityClient,
 } from '../../api/identityClient';
 
-/** A date for display, falling back to the raw value rather than throwing. */
+/**
+ * A date for display, falling back to the raw value rather than throwing.
+ *
+ * @param value - The ISO 8601 timestamp, if any.
+ * @returns The local date, or `value` unchanged when it cannot be parsed.
+ */
 const formatDate = (value: string | undefined): string => {
   if (!value) return 'Unknown';
   try {
@@ -28,14 +33,22 @@ const formatDate = (value: string | undefined): string => {
   }
 };
 
-/** The provider's mark, where this build has one. */
+/**
+ * The provider's mark, where this build has one.
+ *
+ * @returns The provider's icon.
+ */
 const ProviderIcon: React.FC<{ provider: string }> = ({ provider }) => {
   if (provider === GOOGLE_PROVIDER) return <FaGoogle />;
   if (provider === GITHUB_PROVIDER) return <FaGithub />;
   return <FaLink />;
 };
 
-/** The panel body, mounted only once the identity client could be built. */
+/**
+ * The panel body, mounted only once the identity client could be built.
+ *
+ * @returns The connected accounts list with its link and unlink actions.
+ */
 const ConnectedAccountsBody: React.FC<{ client: IdentityClient }> = ({
   client,
 }) => {
@@ -148,7 +161,11 @@ const ConnectedAccountsBody: React.FC<{ client: IdentityClient }> = ({
   );
 };
 
-/** The connected accounts panel, or the unavailable notice in bearer mode. */
+/**
+ * The connected accounts panel, or the unavailable notice in bearer mode.
+ *
+ * @returns The connected accounts panel or the unavailable notice.
+ */
 function IdentityConnectedAccounts() {
   const client = getIdentityClient();
   if (client === null) {

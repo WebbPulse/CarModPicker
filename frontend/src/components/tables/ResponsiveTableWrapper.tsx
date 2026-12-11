@@ -10,6 +10,8 @@ interface ResponsiveTableWrapperProps {
  * Wrapper that provides the measurement div (forwarded ref), horizontal-scroll
  * container, and a <colgroup> with proportional widths derived from columnMinWidths.
  * Pair with useContainerWidth + useResponsiveColumns.
+ *
+ * @returns The measured, scrollable table wrapper.
  */
 const ResponsiveTableWrapper = ({
   ref,

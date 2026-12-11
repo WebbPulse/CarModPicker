@@ -8,7 +8,12 @@ import {
   type AppSettingsContextType,
 } from '../contexts/AppSettingsContextDefinition';
 
-/** Returns global app settings, throwing outside an AppSettingsProvider. */
+/**
+ * Returns global app settings, throwing outside an AppSettingsProvider.
+ *
+ * @returns The app settings context value.
+ * @throws Error when called outside an `AppSettingsProvider`.
+ */
 export const useAppSettings = (): AppSettingsContextType => {
   const context = useContext(AppSettingsContext);
   if (context === undefined) {

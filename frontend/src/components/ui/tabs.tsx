@@ -6,7 +6,11 @@ import { cn } from '../../lib/utils';
 /** The tabs root; controls which panel is shown. */
 export const Tabs = TabsPrimitive.Root;
 
-/** The row of TabsTriggers. */
+/**
+ * The row of TabsTriggers.
+ *
+ * @returns The tab list.
+ */
 export function TabsList({
   className,
   ...props
@@ -22,7 +26,11 @@ export function TabsList({
   );
 }
 
-/** One tab button, which reveals its matching TabsContent. */
+/**
+ * One tab button, which reveals its matching TabsContent.
+ *
+ * @returns The tab trigger button.
+ */
 export function TabsTrigger({
   className,
   ...props
@@ -38,7 +46,11 @@ export function TabsTrigger({
   );
 }
 
-/** The panel shown when its matching TabsTrigger is active. */
+/**
+ * The panel shown when its matching TabsTrigger is active.
+ *
+ * @returns The tab panel.
+ */
 export function TabsContent({
   className,
   ...props

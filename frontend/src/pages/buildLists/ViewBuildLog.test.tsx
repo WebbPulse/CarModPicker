@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../hooks/useAuth', () => ({
@@ -20,6 +18,7 @@ import { apiClient } from '../../api/client';
 import { mockBuildList, mockUser } from '../../test/mocks/api';
 import type { BuildLogPostRead } from '../../types/Api';
 import ViewBuildLog from './ViewBuildLog';
+import { objectContaining } from '../../test/matchers';
 
 const _EMULATES = 'testScenarios.authenticated';
 void _EMULATES;
@@ -145,7 +144,7 @@ describe('ViewBuildLog page', () => {
     await waitFor(() =>
       expect(apiClient.post).toHaveBeenCalledWith(
         `/build-logs/build-list/${mockBuildList.id}/posts`,
-        expect.objectContaining({ content: 'Swapped in new headers today' })
+        objectContaining({ content: 'Swapped in new headers today' })
       )
     );
   });
@@ -190,8 +189,8 @@ describe('ViewBuildLog page', () => {
       expect(imageCall).toBeDefined();
       expect(imageCall?.[1]).toBeInstanceOf(FormData);
       expect(imageCall?.[2]).toEqual(
-        expect.objectContaining({
-          headers: expect.objectContaining({
+        objectContaining({
+          headers: objectContaining({
             'Content-Type': 'multipart/form-data',
           }),
         })

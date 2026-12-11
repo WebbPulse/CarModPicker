@@ -33,7 +33,11 @@ export interface ConfirmDialogProps {
   dataTestid?: string;
 }
 
-/** A modal that asks the user to confirm before running an action. */
+/**
+ * A modal that asks the user to confirm before running an action.
+ *
+ * @returns The confirmation dialog.
+ */
 export function ConfirmDialog({
   open,
   onOpenChange,

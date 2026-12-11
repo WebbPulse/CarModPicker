@@ -8,7 +8,11 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { register } from '../../api/identityAuth';
 
-/** Account registration form. */
+/**
+ * Account registration form.
+ *
+ * @returns The registration page.
+ */
 function Register() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');

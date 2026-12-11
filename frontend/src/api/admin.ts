@@ -36,11 +36,19 @@ export const adminApi = {
   initPartCategories: () =>
     apiClient.post<InitDataResult>('/admin/db-ops/init/part-categories'),
 
-  /** Delete all global parts (admin only). Cascades to listings, votes, reports, build list parts. */
+  /**
+   * Delete all global parts (admin only). Cascades to listings, votes, reports, build list parts.
+   *
+   * @returns The number of parts deleted.
+   */
   deleteAllParts: () =>
     apiClient.post<{ deleted_count: number }>('/admin/db-ops/parts/delete-all'),
 
-  /** Delete all cars / car generations (admin only). Also deletes car models and makes for a clean init. */
+  /**
+   * Delete all cars / car generations (admin only). Also deletes car models and makes for a clean init.
+   *
+   * @returns The number of car generations, car models and makes deleted.
+   */
   deleteAllCars: () =>
     apiClient.post<{
       deleted_count: number;
@@ -48,13 +56,21 @@ export const adminApi = {
       deleted_makes_count: number;
     }>('/admin/db-ops/cars/delete-all'),
 
-  /** Delete all part_manufacturers (admin only). Nullifies part_manufacturer on parts first, then deletes all part_manufacturers. */
+  /**
+   * Delete all part_manufacturers (admin only). Nullifies part_manufacturer on parts first, then deletes all part_manufacturers.
+   *
+   * @returns The number of part manufacturers deleted.
+   */
   deleteAllPartManufacturers: () =>
     apiClient.post<{ deleted_count: number }>(
       '/admin/db-ops/part-manufacturers/delete-all'
     ),
 
-  /** Supplemental table counts and polymorphic vote/report breakdown (admin only). */
+  /**
+   * Supplemental table counts and polymorphic vote/report breakdown (admin only).
+   *
+   * @returns Per-table row counts and the vote and report breakdown.
+   */
   getTableCounts: () =>
     apiClient.get<AdminTableCountsResponse>('/admin/stats/table-counts'),
 };

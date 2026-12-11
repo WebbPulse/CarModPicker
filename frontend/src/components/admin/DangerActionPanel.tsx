@@ -33,6 +33,8 @@ export interface DangerActionPanelProps {
 /**
  * Panel chrome for an admin destructive-action section: heading, description,
  * and tone container. Consumers slot buttons and confirm dialogs via children.
+ *
+ * @returns The action panel.
  */
 export function DangerActionPanel({
   title,

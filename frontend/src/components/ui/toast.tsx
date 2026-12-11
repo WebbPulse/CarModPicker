@@ -2,7 +2,11 @@ import { Toaster as SonnerToaster, type ToasterProps } from 'sonner';
 
 export type { ToasterProps };
 
-/** Mounts the app's toast host, themed to match the app surface. */
+/**
+ * Mounts the app's toast host, themed to match the app surface.
+ *
+ * @returns The toast host.
+ */
 export const Toaster = ({ className, ...props }: ToasterProps) => (
   <SonnerToaster
     theme="dark"

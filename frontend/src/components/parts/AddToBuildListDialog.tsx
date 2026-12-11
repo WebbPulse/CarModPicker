@@ -25,6 +25,8 @@ interface AddToBuildListDialogProps {
 
 /**
  * Adds a part to one or more of the user's build lists, with quantity and optional phase.
+ *
+ * @returns The add-to-build-list dialog.
  */
 function AddToBuildListDialog({
   isOpen,

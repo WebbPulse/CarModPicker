@@ -31,6 +31,11 @@ import { useIsPremium, useIsPremiumSystemDisabled } from './hooks/useIsPremium';
 
 const ADSENSE_SCRIPT_ATTR = 'data-adsense-loader';
 
+/**
+ * Appends the AdSense loader script to the document head, once.
+ *
+ * @param clientId - The AdSense publisher client id.
+ */
 function loadAdSenseScript(clientId: string) {
   if (document.querySelector(`script[${ADSENSE_SCRIPT_ATTR}="1"]`)) return;
   const script = document.createElement('script');
@@ -128,6 +133,11 @@ const NO_ADS_PATHS = new Set([
 
 /** Side margin on landing page (lg+): 180px = AdBanner 20px outer + 160px ad. Keep in sync with lg:pl-[180px] lg:pr-[180px] in main-content. */
 
+/**
+ * The application shell: header, routes, ad columns, promos and footer.
+ *
+ * @returns The routed application.
+ */
 function App() {
   const location = useLocation();
   const isPremiumNow = useIsPremium();

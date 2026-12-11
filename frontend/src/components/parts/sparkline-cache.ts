@@ -11,7 +11,12 @@ const historyCache = new Map<string, CacheEntry>();
 
 const inflight = new Map<string, Promise<PartPriceHistoryReadWithRetailer[]>>();
 
-/** Returns a part's cached price history, or null when absent or stale. */
+/**
+ * Returns a part's cached price history, or null when absent or stale.
+ *
+ * @param partId - The part to look up.
+ * @returns The cached observations, or null when absent or stale.
+ */
 export function getCachedHistory(
   partId: string
 ): PartPriceHistoryReadWithRetailer[] | null {
@@ -27,6 +32,9 @@ export function getCachedHistory(
 /**
  * Fetches a part's 90 day price history and caches it, sharing one request
  * per part id so a table of sparklines does not refetch the same part.
+ *
+ * @param partId - The part to fetch.
+ * @returns The part's price observations over the last 90 days.
  */
 export function fetchHistory(
   partId: string

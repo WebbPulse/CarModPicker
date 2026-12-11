@@ -17,7 +17,11 @@ export const DropdownMenuSub = DropdownMenuPrimitive.Sub;
 /** Groups DropdownMenuRadioItems into one exclusive choice. */
 export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
-/** The item that opens a nested submenu. */
+/**
+ * The item that opens a nested submenu.
+ *
+ * @returns The submenu trigger item.
+ */
 export function DropdownMenuSubTrigger({
   className,
   inset,
@@ -41,7 +45,11 @@ export function DropdownMenuSubTrigger({
   );
 }
 
-/** The popup for a nested submenu. */
+/**
+ * The popup for a nested submenu.
+ *
+ * @returns The submenu popup.
+ */
 export function DropdownMenuSubContent({
   className,
   ...props
@@ -57,7 +65,11 @@ export function DropdownMenuSubContent({
   );
 }
 
-/** The popup listing a DropdownMenu's items. */
+/**
+ * The popup listing a DropdownMenu's items.
+ *
+ * @returns The menu popup, portalled.
+ */
 export function DropdownMenuContent({
   className,
   sideOffset = 4,
@@ -77,7 +89,11 @@ export function DropdownMenuContent({
   );
 }
 
-/** One activatable entry in a dropdown menu. */
+/**
+ * One activatable entry in a dropdown menu.
+ *
+ * @returns The menu item.
+ */
 export function DropdownMenuItem({
   className,
   inset,
@@ -97,7 +113,11 @@ export function DropdownMenuItem({
   );
 }
 
-/** A menu entry that toggles a boolean, showing a check when set. */
+/**
+ * A menu entry that toggles a boolean, showing a check when set.
+ *
+ * @returns The checkbox menu item.
+ */
 export function DropdownMenuCheckboxItem({
   className,
   children,
@@ -123,7 +143,11 @@ export function DropdownMenuCheckboxItem({
   );
 }
 
-/** A menu entry that selects one value within a radio group. */
+/**
+ * A menu entry that selects one value within a radio group.
+ *
+ * @returns The radio menu item.
+ */
 export function DropdownMenuRadioItem({
   className,
   children,
@@ -147,7 +171,11 @@ export function DropdownMenuRadioItem({
   );
 }
 
-/** The heading for a group of menu items. */
+/**
+ * The heading for a group of menu items.
+ *
+ * @returns The menu group label.
+ */
 export function DropdownMenuLabel({
   className,
   inset,
@@ -167,7 +195,11 @@ export function DropdownMenuLabel({
   );
 }
 
-/** A dividing rule between groups of menu items. */
+/**
+ * A dividing rule between groups of menu items.
+ *
+ * @returns The menu separator.
+ */
 export function DropdownMenuSeparator({
   className,
   ...props
@@ -180,7 +212,11 @@ export function DropdownMenuSeparator({
   );
 }
 
-/** The right-aligned keyboard hint on a menu item. */
+/**
+ * The right-aligned keyboard hint on a menu item.
+ *
+ * @returns The shortcut hint element.
+ */
 export const DropdownMenuShortcut = ({
   className,
   ...props

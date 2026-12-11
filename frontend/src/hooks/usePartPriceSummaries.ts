@@ -16,6 +16,12 @@ interface UsePartPriceSummariesResult {
   error: string | null;
 }
 
+/**
+ * The message to show for a failed summaries request.
+ *
+ * @param err - The value the request threw.
+ * @returns The error's message, or a generic fallback.
+ */
 function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   if (typeof err === 'string') return err;
@@ -24,7 +30,13 @@ function errorMessage(err: unknown): string {
 
 const EMPTY_SUMMARIES: Record<string, PriceHistorySummary> = Object.freeze({});
 
-/** Batch loads price summaries for the given parts over a time window. */
+/**
+ * Batch loads price summaries for the given parts over a time window.
+ *
+ * @param partIds - The ids of the parts to load summaries for.
+ * @param window - The price history window to summarize.
+ * @returns The summaries keyed by part id, with loading and error state.
+ */
 export function usePartPriceSummaries(
   partIds: string[],
   window: PriceHistoryBatchRequest['window'] = '90d'

@@ -11,7 +11,11 @@ export const SelectGroup = SelectPrimitive.Group;
 /** Renders the currently selected value inside a SelectTrigger. */
 export const SelectValue = SelectPrimitive.Value;
 
-/** The control that opens a Select and shows its current value. */
+/**
+ * The control that opens a Select and shows its current value.
+ *
+ * @returns The select trigger.
+ */
 export function SelectTrigger({
   className,
   children,
@@ -33,7 +37,11 @@ export function SelectTrigger({
   );
 }
 
-/** The affordance that scrolls a long SelectContent upward. */
+/**
+ * The affordance that scrolls a long SelectContent upward.
+ *
+ * @returns The scroll-up button.
+ */
 export function SelectScrollUpButton({
   className,
   ...props
@@ -51,7 +59,11 @@ export function SelectScrollUpButton({
   );
 }
 
-/** The affordance that scrolls a long SelectContent downward. */
+/**
+ * The affordance that scrolls a long SelectContent downward.
+ *
+ * @returns The scroll-down button.
+ */
 export function SelectScrollDownButton({
   className,
   ...props
@@ -69,7 +81,11 @@ export function SelectScrollDownButton({
   );
 }
 
-/** The popup listing a Select's options. */
+/**
+ * The popup listing a Select's options.
+ *
+ * @returns The options popup, portalled.
+ */
 export function SelectContent({
   className,
   children,
@@ -104,7 +120,11 @@ export function SelectContent({
   );
 }
 
-/** The heading for a SelectGroup. */
+/**
+ * The heading for a SelectGroup.
+ *
+ * @returns The group label.
+ */
 export function SelectLabel({
   className,
   ...props
@@ -117,7 +137,11 @@ export function SelectLabel({
   );
 }
 
-/** One selectable option inside a SelectContent. */
+/**
+ * One selectable option inside a SelectContent.
+ *
+ * @returns The option element.
+ */
 export function SelectItem({
   className,
   children,
@@ -141,7 +165,11 @@ export function SelectItem({
   );
 }
 
-/** A dividing rule between groups of SelectItems. */
+/**
+ * A dividing rule between groups of SelectItems.
+ *
+ * @returns The separator.
+ */
 export function SelectSeparator({
   className,
   ...props

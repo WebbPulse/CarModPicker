@@ -20,7 +20,11 @@ const fetchUserRequestFn = (userId: string) =>
 const fetchBuildListsByUserRequestFn = (userId: string) =>
   buildListsApi.getBuildListsByUser(userId);
 
-/** Public profile page for another user, showing their details and build lists. */
+/**
+ * Public profile page for another user, showing their details and build lists.
+ *
+ * @returns The public profile page.
+ */
 function ViewUser() {
   const { userId: userIdParam } = useParams<{ userId: string }>();
 

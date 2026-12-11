@@ -35,7 +35,11 @@ interface SearchableSelectProps {
   onInputChange?: (text: string) => void;
 }
 
-/** A single-select dropdown with type-to-filter and an optional clear button. */
+/**
+ * A single-select dropdown with type-to-filter and an optional clear button.
+ *
+ * @returns The select trigger and its filterable popup.
+ */
 function SearchableSelect({
   options,
   value,
@@ -135,7 +139,8 @@ function SearchableSelect({
     const handleClickOutside = (event: MouseEvent) => {
       if (
         containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
+        (!(event.target instanceof Node) ||
+          !containerRef.current.contains(event.target))
       ) {
         setIsOpen(false);
         setHighlightedIndex(-1);
@@ -156,18 +161,11 @@ function SearchableSelect({
   }, [selectedOption, displayValue]);
 
   useEffect(() => {
-    if (
-      highlightedIndex >= 0 &&
-      dropdownRef.current &&
-      dropdownRef.current.children[highlightedIndex]
-    ) {
-      const optionElement = dropdownRef.current.children[
-        highlightedIndex
-      ] as HTMLElement;
-      if (optionElement) {
-        optionElement.scrollIntoView({ block: 'nearest' });
-      }
-    }
+    const optionElement =
+      highlightedIndex >= 0
+        ? dropdownRef.current?.children[highlightedIndex]
+        : undefined;
+    optionElement?.scrollIntoView({ block: 'nearest' });
   }, [highlightedIndex]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {

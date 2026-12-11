@@ -23,7 +23,11 @@ interface CarListProps {
   limit?: number;
 }
 
-/** Renders a collection of cars, with an empty state. */
+/**
+ * Renders a collection of cars, with an empty state.
+ *
+ * @returns The car list, or the empty state.
+ */
 const CarList: React.FC<CarListProps> = ({
   searchQuery,
   make,

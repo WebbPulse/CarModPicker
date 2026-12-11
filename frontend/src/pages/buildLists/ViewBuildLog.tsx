@@ -5,7 +5,7 @@ import useApiRequest from '../../hooks/UseApiRequest';
 import { useAuth } from '../../hooks/useAuth';
 import { buildListsApi } from '../../api/build_lists';
 import { buildLogsApi } from '../../api/build_logs';
-import type { BuildLogPostRead, BuildLogReadPaginated } from '../../types/Api';
+import type { BuildLogPostRead } from '../../types/Api';
 
 import ImageUpload from '../../components/forms/ImageUpload';
 import PageHeader from '../../components/layout/PageHeader';
@@ -40,6 +40,8 @@ const fetchBuildListRequestFn = (buildListId: string) =>
 /**
  * Build log for one build list, showing its posts and letting the owner add to
  * them.
+ *
+ * @returns The build log page.
  */
 function ViewBuildLog() {
   const { buildListId } = useParams<{ buildListId: string }>();
@@ -66,7 +68,7 @@ function ViewBuildLog() {
   );
 
   const buildLogResponse = useApiRequest(fetchBuildLogWithPage);
-  const buildLog = buildLogResponse.data as BuildLogReadPaginated | undefined;
+  const buildLog = buildLogResponse.data;
   const isLoadingBuildLog = buildLogResponse.isLoading;
   const buildLogError = buildLogResponse.error;
   const fetchBuildLog = buildLogResponse.executeRequest;

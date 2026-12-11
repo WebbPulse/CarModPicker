@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +6,7 @@ import { apiClient } from '../../api/client';
 import { mockBuildList, mockUser } from '../../test/mocks/api';
 import { mockUseAuth } from '../../test/utils/test-mocks';
 import Builder from './Builder';
+import { objectContaining } from '../../test/matchers';
 
 const authenticatedAuthState = {
   isAuthenticated: true,
@@ -66,8 +65,8 @@ describe('Builder page', () => {
 
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
       '/build-lists/with-votes',
-      expect.objectContaining({
-        params: expect.objectContaining({ owner_id: mockUser.id }),
+      objectContaining({
+        params: objectContaining({ owner_id: mockUser.id }),
       })
     );
   });

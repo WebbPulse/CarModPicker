@@ -11,14 +11,21 @@ interface UseApiRequestReturn<TData, TPayload> {
   data: TData | null;
   error: string | null;
   isLoading: boolean;
-  executeRequest: (payload?: TPayload) => Promise<TData | null>;
+  executeRequest: (payload: TPayload) => Promise<TData | null>;
   setError: (message: string | null) => void;
 }
 
 const parseApiError = (err: unknown): string =>
   getApiErrorMessage(err, 'An unexpected error occurred.');
 
-function useApiRequest<TData, TPayload = unknown>(
+/**
+ * Wraps one API call with data, error and loading state.
+ *
+ * @param requestFn - The API call to run, given the request payload.
+ * @returns The latest data, error and loading state, the function that runs
+ *   the request, and a setter for the error message.
+ */
+function useApiRequest<TData, TPayload = void>(
   requestFn: (payload: TPayload) => Promise<ApiClientResponse<TData>>
 ): UseApiRequestReturn<TData, TPayload> {
   const [data, setData] = useState<TData | null>(null);
@@ -26,12 +33,11 @@ function useApiRequest<TData, TPayload = unknown>(
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
   const executeRequest = useCallback(
-    async (payload?: TPayload): Promise<TData | null> => {
+    async (payload: TPayload): Promise<TData | null> => {
       setIsLoading(true);
       setErrorMessage(null);
       try {
-        const actualPayload = (payload ?? {}) as TPayload;
-        const response = await requestFn(actualPayload);
+        const response = await requestFn(payload);
         setData(response.data);
         setIsLoading(false);
         return response.data;

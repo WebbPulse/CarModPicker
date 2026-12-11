@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /**
  * Tests for categoriesApi.
  */
@@ -7,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from './client';
 import { categoriesApi } from './categories';
 import { mockCategory, mockPart } from '../test/mocks/api';
+import { objectContaining } from '../test/matchers';
 
 describe('categoriesApi', () => {
   beforeEach(() => {
@@ -54,7 +54,7 @@ describe('categoriesApi', () => {
 
     expect(apiClient.get).toHaveBeenCalledWith(
       `/categories/${mockCategory.id}/parts`,
-      { params: expect.objectContaining({ cursor: 'cursor-10', limit: 25 }) }
+      { params: objectContaining({ cursor: 'cursor-10', limit: 25 }) }
     );
   });
 

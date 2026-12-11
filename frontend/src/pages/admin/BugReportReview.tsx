@@ -6,6 +6,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { bugReportsApi } from '../../api/bug_reports';
 import { apiClient } from '../../api/client';
 import type {
+  BugReportRead,
   BugReportUpdate,
   BugReportWithDetails,
   PaginatedResponse,
@@ -28,6 +29,16 @@ import Spinner from '../../components/ui/spinner';
 import { PriorityBadge, StatusBadge } from '../../components/ui/status-badge';
 import { Textarea } from '../../components/ui/textarea';
 import { ADMIN_ITEMS_PER_PAGE } from '../../constants';
+import { findOption } from '../../utils/options';
+
+type BugReportPriority = BugReportRead['priority'];
+
+const BUG_REPORT_PRIORITIES: readonly BugReportPriority[] = [
+  'low',
+  'medium',
+  'high',
+  'critical',
+];
 
 const fetchBugReportsRequestFn = (params?: {
   status?: string;
@@ -53,7 +64,11 @@ const getPendingBugReportsCountRequestFn = (): Promise<
     limit: 1,
   });
 
-/** Admin queue for triaging submitted bug reports. */
+/**
+ * Admin queue for triaging submitted bug reports.
+ *
+ * @returns The bug report review page.
+ */
 function BugReportReview() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -65,7 +80,7 @@ function BugReportReview() {
   const [selectedBugReport, setSelectedBugReport] =
     useState<BugReportWithDetails | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
-  const [priority, setPriority] = useState<string>('medium');
+  const [priority, setPriority] = useState<BugReportPriority>('medium');
 
   const {
     data: bugReportsData,
@@ -91,7 +106,7 @@ function BugReportReview() {
 
   const { data: countData, executeRequest: fetchPendingCount } = useApiRequest<
     PaginatedResponse<BugReportWithDetails>,
-    never
+    void
   >(getPendingBugReportsCountRequestFn);
 
   useEffect(() => {
@@ -170,7 +185,7 @@ function BugReportReview() {
       bugReportId: selectedBugReport.id,
       data: {
         status: newStatus,
-        priority: priority as 'low' | 'medium' | 'high' | 'critical',
+        priority,
         admin_notes: adminNotes,
       },
     });
@@ -533,7 +548,12 @@ function BugReportReview() {
               <select
                 id="priority"
                 value={priority}
-                onChange={(e) => setPriority(e.target.value)}
+                onChange={(e) =>
+                  setPriority(
+                    findOption(BUG_REPORT_PRIORITIES, e.target.value) ??
+                      'medium'
+                  )
+                }
                 className="w-full rounded border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
               >
                 <option value="low">Low</option>

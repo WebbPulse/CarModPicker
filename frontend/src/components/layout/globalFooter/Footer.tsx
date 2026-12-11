@@ -6,7 +6,11 @@ import { useCookieConsent } from '../../../hooks/useCookieConsent';
 
 const COPYRIGHT_YEAR = new Date().getFullYear();
 
-/** The site footer: quick links, social links, and the copyright bar. */
+/**
+ * The site footer: quick links, social links, and the copyright bar.
+ *
+ * @returns The site footer.
+ */
 function Footer() {
   const { reset: resetCookieConsent } = useCookieConsent();
 

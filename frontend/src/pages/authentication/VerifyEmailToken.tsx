@@ -25,7 +25,11 @@ const FAILED =
 /** The sentence shown when the link arrived without its token. */
 const MISSING = 'This link is missing its token. Request a new one.';
 
-/** Spends a mailed verification token once on mount and reports the outcome. */
+/**
+ * Spends a mailed verification token once on mount and reports the outcome.
+ *
+ * @returns The verification status card.
+ */
 const VerifyEmailTokenBody: React.FC<{ client: AuthClient<unknown> }> = ({
   client,
 }) => {
@@ -70,7 +74,11 @@ const VerifyEmailTokenBody: React.FC<{ client: AuthClient<unknown> }> = ({
   );
 };
 
-/** The verification landing page, or the unavailable notice in bearer mode. */
+/**
+ * The verification landing page, or the unavailable notice in bearer mode.
+ *
+ * @returns The verification landing page or the unavailable notice.
+ */
 function VerifyEmailToken() {
   const client = getIdentityClient();
   if (client === null) {

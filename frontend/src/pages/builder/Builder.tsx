@@ -26,6 +26,8 @@ import type { BuildListRead } from '../../types/Api';
 /**
  * The signed in user's build lists, with creation and management of their cars
  * and parts.
+ *
+ * @returns The builder page.
  */
 function Builder() {
   const { user } = useAuth();

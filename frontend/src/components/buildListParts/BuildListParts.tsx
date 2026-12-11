@@ -27,6 +27,11 @@ import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 import BuildListPartList from './BuildListPartList';
 import EditBuildListPartForm from './EditBuildListPartForm';
 import LaborEstimatesSection from './LaborEstimatesSection';
+import { findOption } from '../../utils/options';
+
+const PARTS_VIEW_MODES = ['category', 'phase', 'purchased'] as const;
+
+type PartsViewMode = (typeof PARTS_VIEW_MODES)[number];
 
 interface BuildListPartsProps {
   buildListId: string;
@@ -56,7 +61,11 @@ const fetchCarsRequestFn = () =>
 const fetchPhasesRequestFn = (buildListId: string) =>
   buildListsApi.getPhases(buildListId);
 
-/** The parts section of a build list, with view mode, add, edit, and delete. */
+/**
+ * The parts section of a build list, with view mode, add, edit, and delete.
+ *
+ * @returns The build list parts section.
+ */
 const BuildListParts: React.FC<BuildListPartsProps> = ({
   buildListId,
   buildListCarId,
@@ -76,9 +85,7 @@ const BuildListParts: React.FC<BuildListPartsProps> = ({
   const [deletingPartId, setDeletingPartId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'category' | 'phase' | 'purchased'>(
-    'category'
-  );
+  const [viewMode, setViewMode] = useState<PartsViewMode>('category');
   const [newPhaseName, setNewPhaseName] = useState('');
   const [isAddingPhase, setIsAddingPhase] = useState(false);
   const [editingPhaseId, setEditingPhaseId] = useState<string | null>(null);
@@ -463,7 +470,7 @@ const BuildListParts: React.FC<BuildListPartsProps> = ({
           <Tabs
             value={viewMode}
             onValueChange={(v) =>
-              setViewMode(v as 'category' | 'phase' | 'purchased')
+              setViewMode(findOption(PARTS_VIEW_MODES, v) ?? 'category')
             }
           >
             <TabsList data-testid="build-list-view-mode-tabs">

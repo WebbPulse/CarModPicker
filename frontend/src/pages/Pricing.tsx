@@ -31,6 +31,8 @@ type Tier = {
 /**
  * Public pricing page. Tier calls to action route to checkout when signed in
  * and to registration otherwise.
+ *
+ * @returns The pricing page.
  */
 function Pricing() {
   useDocumentMeta({

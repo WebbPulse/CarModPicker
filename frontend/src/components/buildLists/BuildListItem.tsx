@@ -23,7 +23,11 @@ interface BuildListItemProps {
   ) => void;
 }
 
-/** A build list as a compact row, with its net vote score. */
+/**
+ * A build list as a compact row, with its net vote score.
+ *
+ * @returns The build list row.
+ */
 const BuildListItem: React.FC<BuildListItemProps> = ({
   buildList,
   showVoteButtons = false,

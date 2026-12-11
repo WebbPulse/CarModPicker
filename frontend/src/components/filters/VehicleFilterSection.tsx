@@ -40,6 +40,10 @@ const inputClass =
 
 /**
  * Picks a vehicle by make, model, and generation, or opts into universal parts.
+ *
+ * @param props - The vehicle selection, its options, and the setters that
+ *   change it.
+ * @returns The vehicle filter section.
  */
 const VehicleFilterSection: React.FC<VehicleFilterSectionProps> = (props) => {
   const {

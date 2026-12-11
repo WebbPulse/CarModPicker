@@ -9,14 +9,24 @@ interface BuildListCardProps {
   buildList: BuildListRead | BuildListReadWithVotes;
 }
 
-/** Narrows a build list to the variant that carries vote tallies. */
+/**
+ * Narrows a build list to the variant that carries vote tallies.
+ *
+ * @param bl - The build list to check.
+ * @returns True when the build list carries vote tallies.
+ */
 function hasVoteData(
   bl: BuildListRead | BuildListReadWithVotes
 ): bl is BuildListReadWithVotes {
   return 'total_votes' in bl && typeof bl.total_votes === 'number';
 }
 
-/** Cents as a dollar amount with two decimal places. */
+/**
+ * Cents as a dollar amount with two decimal places.
+ *
+ * @param cents - The amount in cents.
+ * @returns The amount formatted as US dollars and cents.
+ */
 function formatTotalCost(cents: number): string {
   return `$${(cents / 100).toLocaleString(undefined, {
     minimumFractionDigits: 2,
@@ -24,7 +34,11 @@ function formatTotalCost(cents: number): string {
   })}`;
 }
 
-/** A build list as an image-led card, with its vote badge and total cost. */
+/**
+ * A build list as an image-led card, with its vote badge and total cost.
+ *
+ * @returns The build list card.
+ */
 const BuildListCard: React.FC<BuildListCardProps> = ({ buildList }) => {
   const showVoteBadge = hasVoteData(buildList);
   const totalVotes = showVoteBadge ? buildList.total_votes : 0;

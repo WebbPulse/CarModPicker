@@ -34,6 +34,8 @@ const REFUSAL_FALLBACKS: Record<string, string> = {
 /**
  * Reads the token from the link, takes a new password, and spends the token
  * on submit.
+ *
+ * @returns The reset password page.
  */
 function ResetPassword() {
   const [newPassword, setNewPassword] = useState('');

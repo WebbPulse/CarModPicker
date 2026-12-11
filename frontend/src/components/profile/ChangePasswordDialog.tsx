@@ -12,7 +12,11 @@ interface ChangePasswordDialogProps {
   onPasswordChanged: () => void;
 }
 
-/** Changes the account password through identity, taking the current one as proof. */
+/**
+ * Changes the account password through identity, taking the current one as proof.
+ *
+ * @returns The change password dialog.
+ */
 const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({
   isOpen,
   onClose,

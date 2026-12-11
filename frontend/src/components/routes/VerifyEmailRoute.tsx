@@ -8,7 +8,12 @@ import { Outlet, useSearchParams } from 'react-router-dom';
 import { LINK_TOKEN_PARAM } from '@webbpulse/auth';
 import ProtectedRoute from './ProtectedRoute';
 
-/** Picks the gate for /verify-email on the presence of a `?token=`. */
+/**
+ * Picks the gate for /verify-email on the presence of a `?token=`.
+ *
+ * @returns The child routes when a token is present, otherwise the protected
+ *   route gate.
+ */
 const VerifyEmailRoute: React.FC = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get(LINK_TOKEN_PARAM);

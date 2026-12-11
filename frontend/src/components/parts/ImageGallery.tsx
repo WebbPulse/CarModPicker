@@ -19,6 +19,8 @@ interface ImageGalleryProps {
 
 /**
  * Displays part images: carousel (default) or hero (large primary + carousel of others).
+ *
+ * @returns The image gallery.
  */
 function ImageGallery({
   imageUrls,
