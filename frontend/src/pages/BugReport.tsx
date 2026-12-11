@@ -4,9 +4,8 @@ import { bugReportsApi } from '../api/bug_reports';
 import type { BugReportCreate } from '../types/Api';
 
 import { ErrorAlert, SuccessAlert } from '../components/ui/alert';
-import { Button, Input } from '@webbpulse/ui';
+import { Button, Input, Textarea } from '@webbpulse/ui';
 import { Card } from '../components/ui/card';
-import { Textarea } from '../components/ui/textarea';
 import PageHeader from '../components/layout/PageHeader';
 
 const detectBrowserInfo = (): string => {

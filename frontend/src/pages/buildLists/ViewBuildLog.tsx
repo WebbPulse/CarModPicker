@@ -11,10 +11,15 @@ import ImageUpload from '../../components/forms/ImageUpload';
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import { Button, ConfirmDialog, Dialog, Spinner } from '@webbpulse/ui';
+import {
+  Button,
+  ConfirmDialog,
+  Dialog,
+  Spinner,
+  Textarea,
+} from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
 import Pagination from '../../components/ui/pagination';
-import { Textarea } from '../../components/ui/textarea';
 import { BUILD_LOG_POSTS_PER_PAGE } from '../../constants';
 
 const fetchBuildLogRequestFn = (buildListId: string, page: number = 1) => {
