@@ -3,6 +3,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseResponse, type ResponseParser } from '@webbpulse/api-client';
 import { apiClient } from './client';
 import { partManufacturersApi } from './part_manufacturers';
 import { mockPart } from '../test/mocks/api';
@@ -22,6 +23,34 @@ const mockPartManufacturer: PartManufacturerResponse = {
   created_at: '2024-01-01T00:00:00Z',
   updated_at: '2024-01-01T00:00:00Z',
 };
+
+/**
+ * Reads the response parser out of the config an api call passed.
+ *
+ * @param config - The request config the mocked client received.
+ * @returns The parser the call passed.
+ * @throws Error when the config carries no parser.
+ */
+function parserOf(config: unknown): ResponseParser<unknown> {
+  if (typeof config !== 'object' || config === null || !('parse' in config)) {
+    throw new Error('The call passed no response parser');
+  }
+  const { parse } = config;
+  if (typeof parse === 'function') {
+    return (value: unknown): unknown =>
+      Reflect.apply(parse, undefined, [value]);
+  }
+  if (
+    typeof parse === 'object' &&
+    parse !== null &&
+    'parse' in parse &&
+    typeof parse.parse === 'function'
+  ) {
+    const method = parse.parse;
+    return (value: unknown): unknown => Reflect.apply(method, parse, [value]);
+  }
+  throw new Error('The response parser is neither a function nor a schema');
+}
 
 describe('partManufacturersApi', () => {
   beforeEach(() => {
@@ -148,6 +177,20 @@ describe('partManufacturersApi', () => {
       `/part-manufacturers/${mockPartManufacturer.id}`,
       { parse: anyParser() }
     );
+  });
+
+  it('deletePartManufacturer parses the deleted manufacturer the endpoint returns', async () => {
+    const deleted: PartManufacturerResponse = {
+      ...mockPartManufacturer,
+      description: null,
+      is_active: false,
+    };
+    vi.mocked(apiClient.delete).mockResolvedValueOnce({ data: deleted });
+
+    await partManufacturersApi.deletePartManufacturer(mockPartManufacturer.id);
+
+    const parser = parserOf(vi.mocked(apiClient.delete).mock.calls[0]?.[1]);
+    expect(parseResponse(parser, deleted)).toEqual(deleted);
   });
 
   it('getPartsByPartManufacturer GETs /part-manufacturers/:id/parts with undefined params', async () => {
