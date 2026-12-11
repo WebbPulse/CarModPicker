@@ -2,15 +2,11 @@
  * Shared class name helper for Tailwind.
  */
 
-import { clsx, type ClassValue } from 'clsx';
+import { createCn } from '@webbpulse/ui';
 import { twMerge } from 'tailwind-merge';
 
 /**
- * Joins class names and resolves conflicting Tailwind utilities.
- *
- * @param inputs - Class names, arrays and conditional class objects.
- * @returns The merged class string.
+ * Joins class names and resolves conflicting Tailwind utilities, so a caller's
+ * className overrides a component's defaults.
  */
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+export const cn = createCn(twMerge);
