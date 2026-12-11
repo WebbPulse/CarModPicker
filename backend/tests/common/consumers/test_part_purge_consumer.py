@@ -746,12 +746,15 @@ class TestEntrypoint:
         monkeypatch.setattr(entrypoint, "_repos", None)
         built: List[int] = []
 
-        def fake_build_bundle(names: Any, *, name: str = "all") -> Any:
-            """Count bundle builds and return a placeholder."""
-            built.append(1)
-            return object()
+        class FakeRegistry:
+            """Counts bundle builds and returns a placeholder."""
 
-        monkeypatch.setattr("app.common.api.dependencies.repositories.build_bundle", fake_build_bundle)
+            def bundle(self, names: Any, *, name: str = "all") -> Any:
+                """Count one build and return a placeholder."""
+                built.append(1)
+                return object()
+
+        monkeypatch.setattr("app.common.api.dependencies.repositories.REPOSITORY_REGISTRY", FakeRegistry())
         assert entrypoint.repositories() is entrypoint.repositories()
         assert len(built) == 1
         monkeypatch.setattr(entrypoint, "_repos", None)

@@ -27,8 +27,21 @@ class RepositorySpec:
     class_name: str
     table: str
 
-    def build(self) -> "DynamoRepository[Any]":
-        """Import the defining module and construct the repository."""
+    def build(self, *, read_only: bool = False) -> "DynamoRepository[Any]":
+        """Import the defining module and construct the repository.
+
+        CarModPicker's repositories cannot refuse writes yet, so `read_only` is not
+        honoured here. Each one reports `read_only` as False, which makes the shared
+        bundle raise `RepositoryNotReadOnly` rather than hand out a writable repository
+        where a read-only one was asked for.
+
+        Args:
+            read_only: Whether the bundle asked for a repository that refuses writes.
+
+        Returns:
+            The repository instance.
+        """
+        del read_only
         module = importlib.import_module(f"app.common.db.dynamo.{self.module}")
         return getattr(module, self.class_name)()
 
