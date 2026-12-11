@@ -7,6 +7,7 @@ import { buildApiError } from '../../test/apiResponse';
 import { mockBuildList, mockCar, mockUser } from '../../test/mocks/api';
 import { mockUseAuth } from '../../test/utils/test-mocks';
 import ViewCar from './ViewCar';
+import { anyParser } from '../../test/utils/parser';
 
 vi.mock('../../hooks/useAuth', () => ({
   useAuth: () => mockUseAuth(),
@@ -80,7 +81,8 @@ describe('ViewCar page', () => {
     expect(screen.getByText('Year Range:')).toBeInTheDocument();
 
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-      `/car-generations/${mockCar.id}`
+      `/car-generations/${mockCar.id}`,
+      { parse: anyParser() }
     );
   });
 

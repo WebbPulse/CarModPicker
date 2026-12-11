@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ApiError } from '@webbpulse/api-client';
+import type { LoginOutcome } from '@webbpulse/auth';
+import { authHarness } from '../../test/utils/authHarness';
+import type { UserRead } from '../../types/Api';
 
 const navigate = vi.fn();
 const authLogin = vi.fn();
@@ -16,10 +20,60 @@ let passkeyResult: unknown = {
   reason: 'cancelled',
   message: 'Cancelled.',
 };
+/** A finished sign in, as either leg answers one. */
+const SIGNED_IN: LoginOutcome<UserRead> = {
+  mfaRequired: false,
+  user: null,
+  expiresIn: undefined,
+};
+/** A first leg that stops for a second factor. */
+const OWES_TOTP: LoginOutcome<UserRead> = {
+  mfaRequired: true,
+  ticket: 'tick-1',
+  factors: [],
+};
 /** Whatever the password first leg should produce for one test. */
-let signInResult: unknown = { status: 'failed', error: 'nope' };
-/** Whatever the second leg should produce for one test. */
-let mfaResult: unknown = { status: 'authenticated', user: null };
+let loginOutcome: LoginOutcome<UserRead> | ApiError = SIGNED_IN;
+
+/**
+ * An identity refusal carrying `code`, built through the real constructor so
+ * the flow reads its code the way it reads a server answer.
+ *
+ * @param code - The identity error code.
+ * @returns The error the login call rejects with.
+ */
+const identityRefusal = (code: string) =>
+  new ApiError({
+    status: 401,
+    statusText: '',
+    url: 'https://api.test/api/auth/login',
+    method: 'POST',
+    body: {
+      success: false,
+      status: 401,
+      message: 'Refused.',
+      request_id: 'req-1',
+      error_code: code,
+    },
+  });
+
+/**
+ * Types a username and password into the form and submits it.
+ */
+const submitPassword = () => {
+  fireEvent.change(
+    screen.getByPlaceholderText(/enter your username or email/i),
+    { target: { value: 'me' } }
+  );
+  fireEvent.change(screen.getByPlaceholderText(/enter your password/i), {
+    target: { value: 'pw' },
+  });
+  fireEvent.submit(
+    screen
+      .getByPlaceholderText(/enter your username or email/i)
+      .closest('form')!
+  );
+};
 
 /**
  * `passkeyResult` is what a pressed sign in produces. The conditional request
@@ -36,31 +90,32 @@ const signInWithPasskey = vi.fn((options?: { mediation?: string }) => {
   }
   return Promise.resolve(passkeyResult);
 });
-const signIn = vi.fn(() => Promise.resolve(signInResult));
-const completeMfa = vi.fn(() => Promise.resolve(mfaResult));
+const completeTotp = vi.fn(() => Promise.resolve(SIGNED_IN));
 
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router-dom')>();
   return { ...actual, useNavigate: () => navigate };
 });
 
-vi.mock('../../hooks/useAuth', () => ({
-  useAuth: () => ({
-    setUser: authLogin,
-    reloadUser,
-    isAuthenticated: false,
-    isLoading: false,
-    user: null,
-  }),
-}));
+vi.mock('../../hooks/useAuth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../hooks/useAuth')>();
+  return {
+    ...actual,
+    useAuth: () => ({
+      setUser: authLogin,
+      reloadUser,
+      isAuthenticated: false,
+      isLoading: false,
+      user: null,
+    }),
+  };
+});
 
 vi.mock('../../api/identityAuth', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('../../api/identityAuth')>();
   return {
     ...actual,
-    signIn: (...args: unknown[]) => signIn(...(args as [])),
-    completeMfa: (...args: unknown[]) => completeMfa(...(args as [])),
     acceptsRecoveryCodes: () => true,
   };
 });
@@ -92,12 +147,27 @@ vi.mock('../../api/identityClient', async (importOriginal) => {
   };
 });
 
+/**
+ * Mounts the page under the real auth provider, whose sign-in legs answer with
+ * `loginOutcome` and the `completeTotp` spy.
+ *
+ * @returns The render result.
+ */
 const renderLogin = async () => {
   const { default: Login } = await import('./Login');
+  const { Wrapper, stub } = authHarness({ status: 'anonymous' });
+  stub.login.mockImplementation(() =>
+    loginOutcome instanceof ApiError
+      ? Promise.reject(loginOutcome)
+      : Promise.resolve(loginOutcome)
+  );
+  stub.completeTotp.mockImplementation(completeTotp);
   return render(
-    <MemoryRouter>
-      <Login />
-    </MemoryRouter>
+    <Wrapper>
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>
+    </Wrapper>
   );
 };
 
@@ -119,8 +189,7 @@ beforeEach(() => {
   providerList = [];
   passkeyResult = { ok: false, reason: 'cancelled', message: 'Cancelled.' };
   conditionalResult = undefined;
-  signInResult = { status: 'failed', error: 'nope' };
-  mfaResult = { status: 'authenticated', user: null };
+  loginOutcome = SIGNED_IN;
   setUrl('');
 });
 
@@ -249,12 +318,51 @@ describe('the provider buttons', () => {
   });
 });
 
+describe('the password step', () => {
+  it('finishes a sign in and goes to the return path', async () => {
+    await renderLogin();
+    submitPassword();
+    await waitFor(() => {
+      expect(reloadUser).toHaveBeenCalled();
+    });
+    expect(navigate).toHaveBeenCalledWith('/');
+  });
+
+  it("shows this product's copy for bad credentials", async () => {
+    loginOutcome = identityRefusal('INVALID_CREDENTIALS');
+    await renderLogin();
+    submitPassword();
+    expect(
+      await screen.findByText('Incorrect email or password.')
+    ).toBeTruthy();
+    expect(reloadUser).not.toHaveBeenCalled();
+  });
+
+  it('names email verification when that is the refusal', async () => {
+    loginOutcome = identityRefusal('EMAIL_NOT_VERIFIED');
+    await renderLogin();
+    submitPassword();
+    expect(
+      await screen.findByText('Verify your email address before signing in.')
+    ).toBeTruthy();
+  });
+
+  it('refuses an empty form without calling the server', async () => {
+    await renderLogin();
+    fireEvent.submit(
+      screen
+        .getByPlaceholderText(/enter your username or email/i)
+        .closest('form')!
+    );
+    expect(
+      await screen.findByText('Username and password cannot be empty.')
+    ).toBeTruthy();
+  });
+});
+
 describe('the TOTP step', () => {
   it('appears after the first leg and completes on a code', async () => {
-    signInResult = {
-      status: 'mfa-required',
-      challenge: { kind: 'identity-ticket', ticket: 'tick-1', factors: [] },
-    };
+    loginOutcome = OWES_TOTP;
     await renderLogin();
     fireEvent.change(
       screen.getByPlaceholderText(/enter your username or email/i),
@@ -280,18 +388,15 @@ describe('the TOTP step', () => {
     fireEvent.submit(code.closest('form')!);
 
     await waitFor(() => {
-      expect(completeMfa).toHaveBeenCalledWith(
-        { kind: 'identity-ticket', ticket: 'tick-1', factors: [] },
-        '123456'
-      );
+      expect(completeTotp).toHaveBeenCalledWith({
+        ticket: 'tick-1',
+        code: '123456',
+      });
     });
   });
 
   it('accepts a recovery code, which is not six digits', async () => {
-    signInResult = {
-      status: 'mfa-required',
-      challenge: { kind: 'identity-ticket', ticket: 'tick-1', factors: [] },
-    };
+    loginOutcome = OWES_TOTP;
     await renderLogin();
     fireEvent.change(
       screen.getByPlaceholderText(/enter your username or email/i),
@@ -317,10 +422,7 @@ describe('the TOTP step', () => {
   });
 
   it('exposes the code field the way a password manager looks for it', async () => {
-    signInResult = {
-      status: 'mfa-required',
-      challenge: { kind: 'identity-ticket', ticket: 'tick-1', factors: [] },
-    };
+    loginOutcome = OWES_TOTP;
     await renderLogin();
     fireEvent.change(
       screen.getByPlaceholderText(/enter your username or email/i),
@@ -348,10 +450,7 @@ describe('the TOTP step', () => {
   });
 
   it('keeps the username in the form so the manager knows the account', async () => {
-    signInResult = {
-      status: 'mfa-required',
-      challenge: { kind: 'identity-ticket', ticket: 'tick-1', factors: [] },
-    };
+    loginOutcome = OWES_TOTP;
     await renderLogin();
     fireEvent.change(
       screen.getByPlaceholderText(/enter your username or email/i),
@@ -390,10 +489,10 @@ describe('the TOTP step', () => {
     fireEvent.submit(code.closest('form')!);
 
     await waitFor(() => {
-      expect(completeMfa).toHaveBeenCalledWith(
-        { kind: 'identity-ticket', ticket: 'tick-9', factors: [] },
-        '123456'
-      );
+      expect(completeTotp).toHaveBeenCalledWith({
+        ticket: 'tick-9',
+        code: '123456',
+      });
     });
   });
 });

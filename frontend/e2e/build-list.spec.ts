@@ -28,6 +28,7 @@ const MOCK_BUILD_LIST = {
   car_id: CAR_ID,
   user_id: USER_ID,
   image_urls: null,
+  base_price_cents: 0,
   created_at: FIXED_NOW_ISO,
   updated_at: FIXED_NOW_ISO,
 };

@@ -9,15 +9,14 @@ interface Props {
 
 /**
  * The app-root fallback: a full-screen message with a reload button, or a
- * spinner while a reload for a stale chunk is already on its way.
+ * spinner while a reload for a stale chunk is already on its way. It sits
+ * above the router, so it uses the plain boundary rather than the route one,
+ * and like the route fallback it never shows the thrown value's text.
  *
- * @param props - The caught error and whether a chunk reload is in flight.
+ * @param props - Whether a chunk reload is in flight.
  * @returns The fallback screen.
  */
-export function AppErrorFallback({
-  error,
-  reloading,
-}: ErrorFallbackProps): ReactNode {
+export function AppErrorFallback({ reloading }: ErrorFallbackProps): ReactNode {
   if (reloading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -36,11 +35,7 @@ export function AppErrorFallback({
         <h1 className="text-4xl font-bold text-red-400 mb-4">
           Something went wrong
         </h1>
-        <p className="text-foreground mb-4">
-          {error instanceof Error && error.message
-            ? error.message
-            : 'An unexpected error occurred'}
-        </p>
+        <p className="text-foreground mb-4">An unexpected error occurred</p>
         <button
           type="button"
           onClick={() => window.location.reload()}

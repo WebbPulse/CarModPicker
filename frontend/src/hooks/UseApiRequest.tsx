@@ -5,7 +5,7 @@
 
 import { type ApiClientResponse } from '../api/client';
 import { useCallback, useState } from 'react';
-import { getApiErrorMessage } from '../utils/apiError';
+import { errorMessage } from '@webbpulse/api-client';
 
 interface UseApiRequestReturn<TData, TPayload> {
   data: TData | null;
@@ -16,7 +16,7 @@ interface UseApiRequestReturn<TData, TPayload> {
 }
 
 const parseApiError = (err: unknown): string =>
-  getApiErrorMessage(err, 'An unexpected error occurred.');
+  errorMessage(err, 'An unexpected error occurred.');
 
 /**
  * Wraps one API call with data, error and loading state.

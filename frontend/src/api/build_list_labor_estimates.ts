@@ -4,10 +4,8 @@
  */
 
 import { apiClient } from './client';
-import type {
-  BuildListLaborEstimateRead,
-  BuildListLaborEstimateUpdate,
-} from '../types/Api';
+import type { BuildListLaborEstimateUpdate } from '../types/Api';
+import { BuildListLaborEstimateReadSchema } from './schemas';
 
 /** Update and delete for build list labor estimates. */
 export const buildListLaborEstimatesApi = {
@@ -15,12 +13,11 @@ export const buildListLaborEstimatesApi = {
     laborEstimateId: string,
     data: BuildListLaborEstimateUpdate
   ) =>
-    apiClient.put<BuildListLaborEstimateRead>(
-      `/build-list-labor-estimates/${laborEstimateId}`,
-      data
-    ),
+    apiClient.put(`/build-list-labor-estimates/${laborEstimateId}`, data, {
+      parse: BuildListLaborEstimateReadSchema,
+    }),
   deleteLaborEstimate: (laborEstimateId: string) =>
-    apiClient.delete<BuildListLaborEstimateRead>(
-      `/build-list-labor-estimates/${laborEstimateId}`
-    ),
+    apiClient.delete(`/build-list-labor-estimates/${laborEstimateId}`, {
+      parse: BuildListLaborEstimateReadSchema,
+    }),
 };

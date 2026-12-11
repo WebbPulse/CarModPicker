@@ -10,6 +10,13 @@ import type {
   PartRead,
   PublicUserRead,
 } from '../types/Api';
+import { z } from 'zod';
+import {
+  BuildListReadSchema,
+  PartReadSchema,
+  PublicUserReadSchema,
+  cursorPageSchema,
+} from './schemas';
 
 /** Search hits grouped by entity type, each a cursor page, echoing the query. */
 export interface SearchResults {
@@ -18,6 +25,14 @@ export interface SearchResults {
   parts: CursorPage<PartRead>;
   query: string;
 }
+
+/** Validates a search response at the boundary. */
+const SearchResultsSchema: z.ZodType<SearchResults> = z.looseObject({
+  build_lists: cursorPageSchema(BuildListReadSchema),
+  users: cursorPageSchema(PublicUserReadSchema),
+  parts: cursorPageSchema(PartReadSchema),
+  query: z.string(),
+});
 
 /** A searchable entity type, keyed as in `SearchResults`. */
 export type SearchCategory = 'build_lists' | 'users' | 'parts';
@@ -34,5 +49,5 @@ export type SearchParams = {
 /** Cross entity search in a single request. */
 export const searchApi = {
   search: (params: SearchParams) =>
-    apiClient.get<SearchResults>('/search', { params }),
+    apiClient.get('/search', { params, parse: SearchResultsSchema }),
 };

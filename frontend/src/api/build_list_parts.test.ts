@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from './client';
 import { buildListPartsApi } from './build_list_parts';
 import { mockBuildList, mockPart } from '../test/mocks/api';
+import { anyParser } from '../test/utils/parser';
 
 describe('buildListPartsApi', () => {
   beforeEach(() => {
@@ -51,7 +52,8 @@ describe('buildListPartsApi', () => {
         quantity: 2,
         notes: 'extra notes',
         is_universal: false,
-      })
+      }),
+      { parse: anyParser() }
     );
   });
 
@@ -76,7 +78,8 @@ describe('buildListPartsApi', () => {
         part_id: mockPart.id,
         quantity: 1,
         notes: 'hello',
-      })
+      }),
+      { parse: anyParser() }
     );
   });
 
@@ -92,7 +95,8 @@ describe('buildListPartsApi', () => {
 
     expect(apiClient.put).toHaveBeenCalledWith(
       `/build-list-parts/${mockBuildList.id}/parts/${mockPart.id}`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 
@@ -105,7 +109,8 @@ describe('buildListPartsApi', () => {
 
     expect(apiClient.put).toHaveBeenCalledWith(
       `/build-list-parts/${blpId}`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 
@@ -115,7 +120,8 @@ describe('buildListPartsApi', () => {
     await buildListPartsApi.removeBuildListPart(mockBuildList.id, mockPart.id);
 
     expect(apiClient.delete).toHaveBeenCalledWith(
-      `/build-list-parts/${mockBuildList.id}/parts/${mockPart.id}`
+      `/build-list-parts/${mockBuildList.id}/parts/${mockPart.id}`,
+      { parse: anyParser() }
     );
   });
 
@@ -125,7 +131,10 @@ describe('buildListPartsApi', () => {
 
     await buildListPartsApi.deleteBuildListPartById(blpId);
 
-    expect(apiClient.delete).toHaveBeenCalledWith(`/build-list-parts/${blpId}`);
+    expect(apiClient.delete).toHaveBeenCalledWith(
+      `/build-list-parts/${blpId}`,
+      { parse: anyParser() }
+    );
   });
 
   it('getBuildListPartsBasic GETs /build-list-parts/:id', async () => {
@@ -134,7 +143,8 @@ describe('buildListPartsApi', () => {
     await buildListPartsApi.getBuildListPartsBasic(mockBuildList.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/build-list-parts/${mockBuildList.id}`
+      `/build-list-parts/${mockBuildList.id}`,
+      { parse: anyParser() }
     );
   });
 
@@ -144,7 +154,8 @@ describe('buildListPartsApi', () => {
     await buildListPartsApi.getBuildListParts(mockBuildList.id);
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/build-list-parts/${mockBuildList.id}/parts`
+      `/build-list-parts/${mockBuildList.id}/parts`,
+      { parse: anyParser() }
     );
   });
 
@@ -156,7 +167,8 @@ describe('buildListPartsApi', () => {
     );
 
     expect(apiClient.get).toHaveBeenCalledWith(
-      `/build-list-parts/parts/${mockPart.id}/build-lists/count`
+      `/build-list-parts/parts/${mockPart.id}/build-lists/count`,
+      { parse: anyParser() }
     );
     expect(result.data).toEqual({ count: 7 });
   });
@@ -166,7 +178,9 @@ describe('buildListPartsApi', () => {
 
     const result = await buildListPartsApi.countBuildListParts();
 
-    expect(apiClient.get).toHaveBeenCalledWith('/build-list-parts/count');
+    expect(apiClient.get).toHaveBeenCalledWith('/build-list-parts/count', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual({ count: 99 });
   });
 });

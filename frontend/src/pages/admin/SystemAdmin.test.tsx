@@ -29,6 +29,7 @@ vi.mock('../../hooks/useAppSettings', () => ({
 }));
 
 import SystemAdmin from './SystemAdmin';
+import { anyParser } from '../../test/utils/parser';
 
 describe('SystemAdmin page', () => {
   beforeEach(() => {
@@ -103,7 +104,8 @@ describe('SystemAdmin page', () => {
     await waitFor(() =>
       expect(vi.mocked(apiClient.put)).toHaveBeenCalledWith(
         '/app-settings/',
-        expect.objectContaining({ premium_disabled: true })
+        expect.objectContaining({ premium_disabled: true }),
+        { parse: anyParser() }
       )
     );
     expect(mockSetAppSettings).toHaveBeenCalled();
@@ -128,7 +130,9 @@ describe('SystemAdmin page', () => {
 
     await waitFor(() =>
       expect(vi.mocked(apiClient.post)).toHaveBeenCalledWith(
-        '/admin/db-ops/init/car-generations'
+        '/admin/db-ops/init/car-generations',
+        undefined,
+        { parse: anyParser() }
       )
     );
     await waitFor(() =>
@@ -170,7 +174,8 @@ describe('SystemAdmin page', () => {
 
     await waitFor(() =>
       expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-        '/images/admin/orphaned'
+        '/images/admin/orphaned',
+        { parse: anyParser() }
       )
     );
     await waitFor(() =>

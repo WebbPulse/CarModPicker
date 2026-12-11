@@ -11,6 +11,7 @@ import {
 } from '@webbpulse/auth/browser';
 import type { UserRead } from '../types/Api';
 import { appConfig } from '../config/app';
+import { UserReadSchema } from './schemas';
 
 export {
   OAUTH_PROVIDERS_PATH,
@@ -36,9 +37,10 @@ export const CURRENT_USER_PATH = DEFAULT_CURRENT_USER_PATH;
 /** The identity client as the panels take it, with the user type applied. */
 export type IdentityClient = AuthClient<UserRead>;
 
-const identity = createIdentityClientSingleton<UserRead>({
+const identity = createIdentityClientSingleton({
   apiBaseUrl: () => appConfig.apiBaseUrl,
   currentUserPath: CURRENT_USER_PATH,
+  parseUser: UserReadSchema,
 });
 
 /**

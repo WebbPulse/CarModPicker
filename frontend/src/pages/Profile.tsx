@@ -18,6 +18,7 @@ import { useAuth } from '../hooks/useAuth';
 import { apiClient } from '../api/client';
 import type { UserRead, UserUpdate } from '../types/Api';
 import { isPremium } from '../utils/subscription';
+import { UserReadSchema } from '../api/schemas';
 
 /**
  * Builds the editable social link fields from a user.
@@ -67,7 +68,9 @@ function Profile() {
   }
 
   const updateUserRequestFn = (payload: { userId: string; data: UserUpdate }) =>
-    apiClient.put<UserRead>(`/users/${payload.userId}`, payload.data);
+    apiClient.put(`/users/${payload.userId}`, payload.data, {
+      parse: UserReadSchema,
+    });
 
   const {
     error: updateApiError,

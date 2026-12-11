@@ -6,12 +6,18 @@ const USER_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const BUILD_LIST_ID = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 const PART_ID = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 const SECOND_PART_ID = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
+const CATEGORY_ID = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
 
 const MOCK_USER = {
   id: USER_ID,
   username: 'supradriver',
+  disabled: false,
   image_urls: null,
-  created_at: FIXED_NOW_ISO,
+  is_superuser: false,
+  is_admin: false,
+  is_service_account: false,
+  subscription_tier: 'free',
+  subscription_status: 'inactive',
 };
 
 const MOCK_BUILD_LIST = {
@@ -21,6 +27,7 @@ const MOCK_BUILD_LIST = {
   car_id: null,
   user_id: USER_ID,
   image_urls: null,
+  base_price_cents: 0,
   created_at: FIXED_NOW_ISO,
   updated_at: FIXED_NOW_ISO,
 };
@@ -35,7 +42,7 @@ function makePart(id: string, name: string) {
     description: 'Fixture part for the search spec.',
     best_price_cents: 12999,
     image_urls: null,
-    category_id: null,
+    category_id: CATEGORY_ID,
     user_id: USER_ID,
     car_ids: [],
     is_universal: true,

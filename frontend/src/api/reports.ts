@@ -3,13 +3,15 @@
  */
 
 import { apiClient } from './client';
-import type {
-  PaginatedResponse,
-  ReportCreate,
-  ReportRead,
-  ReportUpdate,
-  ReportWithDetails,
-} from '../types/Api';
+import type { ReportCreate, ReportUpdate } from '../types/Api';
+import { z } from 'zod';
+import {
+  CountSchema,
+  ReportReadSchema,
+  ReportWithDetailsSchema,
+  StringRecordSchema,
+  paginatedSchema,
+} from './schemas';
 
 /** Content report submission and the admin moderation queue. */
 export const reportsApi = {
@@ -17,15 +19,19 @@ export const reportsApi = {
     entityType: 'build_list' | 'part',
     entityId: string,
     data: ReportCreate
-  ) => apiClient.post<ReportRead>(`/reports/${entityType}/${entityId}`, data),
+  ) =>
+    apiClient.post(`/reports/${entityType}/${entityId}`, data, {
+      parse: ReportReadSchema,
+    }),
   getReports: (params?: {
     entity_type?: 'build_list' | 'part';
     status?: string;
     skip?: number;
     limit?: number;
   }) =>
-    apiClient.get<ReportRead[]>('/reports/admin/list', {
+    apiClient.get('/reports/admin/list', {
       params,
+      parse: z.array(ReportReadSchema),
     }),
   getReportsWithDetails: (params?: {
     entity_type?: 'build_list' | 'part';
@@ -33,21 +39,22 @@ export const reportsApi = {
     skip?: number;
     limit?: number;
   }) =>
-    apiClient.get<PaginatedResponse<ReportWithDetails>>(
-      '/reports/admin/list-with-details',
-      {
-        params,
-      }
-    ),
+    apiClient.get('/reports/admin/list-with-details', {
+      params,
+      parse: paginatedSchema(ReportWithDetailsSchema),
+    }),
   getMyReports: (params?: { status?: string; skip?: number; limit?: number }) =>
-    apiClient.get<ReportRead[]>('/reports/my-reports', { params }),
+    apiClient.get('/reports/my-reports', {
+      params,
+      parse: z.array(ReportReadSchema),
+    }),
   getReport: (reportId: string) =>
-    apiClient.get<ReportWithDetails>(`/reports/${reportId}`),
+    apiClient.get(`/reports/${reportId}`, { parse: ReportWithDetailsSchema }),
   updateReport: (reportId: string, data: ReportUpdate) =>
-    apiClient.put<ReportRead>(`/reports/${reportId}`, data),
+    apiClient.put(`/reports/${reportId}`, data, { parse: ReportReadSchema }),
   deleteReport: (reportId: string) =>
-    apiClient.delete<Record<string, string>>(`/reports/${reportId}`),
-  countReports: () => apiClient.get<{ count: number }>('/reports/count'),
+    apiClient.delete(`/reports/${reportId}`, { parse: StringRecordSchema }),
+  countReports: () => apiClient.get('/reports/count', { parse: CountSchema }),
 };
 
 /** Report endpoints scoped to parts. */

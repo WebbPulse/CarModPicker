@@ -5,18 +5,15 @@
  */
 
 import type { ReactNode } from 'react';
-import {
-  AuthProvider as PackageAuthProvider,
-  type AnyAuthClient,
-} from '@webbpulse/auth/react';
-import type { AuthState, AuthStatus } from '@webbpulse/auth';
-import { vi } from 'vitest';
+import type { AuthClient, AuthState, AuthStatus } from '@webbpulse/auth';
+import { vi, type Mock } from 'vitest';
+import { TypedAuthProvider } from '../../hooks/useAuth';
 import type { UserRead } from '../../types/Api';
 
 /** A stub auth client whose state a test drives directly. */
 export interface StubAuthClient {
-  /** Passed to the package provider in place of a real client. */
-  client: AnyAuthClient;
+  /** Passed to the typed provider in place of a real client. */
+  client: AuthClient<UserRead>;
   /**
    * Replaces the state and notifies every subscriber, as the real store does,
    * latching `settled` on the first settled status the way `AuthClient` does.
@@ -24,12 +21,17 @@ export interface StubAuthClient {
   setState: (patch: Partial<AuthState<UserRead>>) => void;
   /** Moves the store to `anonymous`, as a failed refresh or a logout does. */
   endSession: () => void;
+  /** The password leg `useSignInFlow` calls. Rejects until a test stubs it. */
+  login: Mock<AuthClient<UserRead>['login']>;
+  /** The TOTP leg `useSignInFlow` calls. Rejects until a test stubs it. */
+  completeTotp: Mock<AuthClient<UserRead>['completeTotp']>;
 }
 
 /**
  * Builds a stub `AuthClient` carrying the store surface of `getState` and
  * `subscribe`, plus `setUser`, `reloadUser` and `logout` as spies that move the
- * store the way the real client does. `useAuth` binds each client method lazily
+ * store the way the real client does, and the two sign-in legs as spies a test
+ * stubs per call. `useAuth` binds each client method lazily
  * on first read, so any other method throws only when a test reads it.
  */
 export function createStubAuthClient(
@@ -66,8 +68,17 @@ export function createStubAuthClient(
       pendingMfa: null,
     });
 
+  const login = vi.fn<AuthClient<UserRead>['login']>(() =>
+    Promise.reject(new Error('login is not stubbed'))
+  );
+  const completeTotp = vi.fn<AuthClient<UserRead>['completeTotp']>(() =>
+    Promise.reject(new Error('completeTotp is not stubbed'))
+  );
+
   const client = {
     getState: () => state,
+    login,
+    completeTotp,
     subscribe: (listener: (next: AuthState<UserRead>) => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -78,9 +89,9 @@ export function createStubAuthClient(
       endSession();
       return Promise.resolve();
     }),
-  } as unknown as AnyAuthClient;
+  } as unknown as AuthClient<UserRead>;
 
-  return { client, setState, endSession };
+  return { client, setState, endSession, login, completeTotp };
 }
 
 /** A session a test wants rendered, as the two fields a guard reads. */
@@ -90,14 +101,14 @@ export interface HarnessSession {
 }
 
 /**
- * Wraps children in the package provider over the stub, so `useAuth` resolves
+ * Wraps children in the typed provider over the stub, so `useAuth` resolves
  * exactly as it does in the application.
  */
 export function renderAuthHarness(stub: StubAuthClient) {
   return ({ children }: { children: ReactNode }) => (
-    <PackageAuthProvider client={stub.client} initializeOnMount={false}>
+    <TypedAuthProvider client={stub.client} initializeOnMount={false}>
       {children}
-    </PackageAuthProvider>
+    </TypedAuthProvider>
   );
 }
 

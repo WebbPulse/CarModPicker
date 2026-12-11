@@ -23,6 +23,7 @@ import { PriorityBadge, StatusBadge } from '../../components/ui/status-badge';
 import { Textarea } from '../../components/ui/textarea';
 import { ADMIN_ITEMS_PER_PAGE } from '../../constants';
 import { findOption } from '../../utils/options';
+import { BugReportWithDetailsSchema } from '../../api/schemas';
 
 type BugReportPriority = BugReportRead['priority'];
 
@@ -44,10 +45,9 @@ const updateBugReportRequestFn = (payload: {
   bugReportId: string;
   data: BugReportUpdate;
 }): Promise<ApiClientResponse<BugReportWithDetails>> =>
-  apiClient.put<BugReportWithDetails>(
-    `/bug-reports/${payload.bugReportId}`,
-    payload.data
-  );
+  apiClient.put(`/bug-reports/${payload.bugReportId}`, payload.data, {
+    parse: BugReportWithDetailsSchema,
+  });
 const getPendingBugReportsCountRequestFn = (): Promise<
   ApiClientResponse<PaginatedResponse<BugReportWithDetails>>
 > =>

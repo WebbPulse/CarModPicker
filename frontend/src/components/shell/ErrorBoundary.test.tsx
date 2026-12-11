@@ -60,7 +60,10 @@ describe('ErrorBoundary', () => {
     expect(info).toHaveProperty('componentStack');
 
     expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-    expect(screen.getByText('boom')).toBeInTheDocument();
+    expect(screen.queryByText('boom')).toBeNull();
+    expect(
+      screen.getByText('An unexpected error occurred')
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /reload page/i })
     ).toBeInTheDocument();

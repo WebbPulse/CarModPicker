@@ -13,6 +13,7 @@ import {
 import { apiClient } from './client';
 import { searchApi, type SearchResults } from './search';
 import { mockBuildList, mockPart, mockUser } from '../test/mocks/api';
+import { anyParser } from '../test/utils/parser';
 
 const getMock = apiClient.get as MockedFunction<typeof apiClient.get>;
 
@@ -59,6 +60,7 @@ describe('searchApi', () => {
 
     expect(getMock).toHaveBeenCalledWith('/search', {
       params: { q: 'honda civic', limit: 10, parts_cursor: 'parts-cursor-0' },
+      parse: anyParser(),
     });
     expect(result.data).toEqual(payload);
     expect(result.data.query).toBe('honda civic');
@@ -73,6 +75,7 @@ describe('searchApi', () => {
 
     expect(getMock).toHaveBeenCalledWith('/search', {
       params: { q: 'civic' },
+      parse: anyParser(),
     });
     expect(getMock).toHaveBeenCalledTimes(1);
   });

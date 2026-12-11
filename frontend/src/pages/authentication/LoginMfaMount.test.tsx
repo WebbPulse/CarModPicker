@@ -3,7 +3,7 @@
  * the second step. `@webbpulse/auth` moves its store to `loading` for the whole
  * of a token call, GuestRoute rendered a spinner for that, and the unmounted
  * Login page came back with no challenge. The sign in below flips the session
- * to `loading` while `signIn` is in flight, exactly as the real client does.
+ * to `loading` while `login` is in flight, exactly as the real client does.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { authHarness } from '../../test/utils/authHarness';
 import type { StubAuthClient } from '../../test/utils/authHarness';
 import GuestRoute from '../../components/routes/GuestRoute';
+import type { LoginOutcome } from '@webbpulse/auth';
+import type { UserRead } from '../../types/Api';
 
 const navigate = vi.fn();
 
@@ -22,14 +24,11 @@ let stub: StubAuthClient;
  * Mirrors the package client: the store goes to `loading` for the duration of
  * the call and back to `anonymous` when the answer is an MFA challenge.
  */
-const signIn = vi.fn(async () => {
+const login = vi.fn(async (): Promise<LoginOutcome<UserRead>> => {
   stub.setState({ status: 'loading' });
   await Promise.resolve();
   stub.setState({ status: 'anonymous' });
-  return {
-    status: 'mfa-required',
-    challenge: { kind: 'identity-ticket', ticket: 'tick-1', factors: ['totp'] },
-  };
+  return { mfaRequired: true, ticket: 'tick-1', factors: ['totp'] };
 });
 
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -42,7 +41,6 @@ vi.mock('../../api/identityAuth', async (importOriginal) => {
     await importOriginal<typeof import('../../api/identityAuth')>();
   return {
     ...actual,
-    signIn: (...args: unknown[]) => signIn(...(args as [])),
     acceptsRecoveryCodes: () => true,
   };
 });
@@ -65,6 +63,7 @@ vi.mock('../../api/identityClient', async (importOriginal) => {
 const renderGuardedLogin = async () => {
   const harness = authHarness({ status: 'anonymous' });
   stub = harness.stub;
+  stub.login.mockImplementation(login);
   const { default: Login } = await import('./Login');
   return render(
     <harness.Wrapper>
@@ -110,6 +109,6 @@ describe('a sign in that needs a second factor', () => {
       expect(screen.getByText(/two-factor authentication/i)).toBeTruthy();
     });
     expect(screen.getByLabelText(/authentication code/i)).toBeTruthy();
-    expect(signIn).toHaveBeenCalledTimes(1);
+    expect(login).toHaveBeenCalledTimes(1);
   });
 });

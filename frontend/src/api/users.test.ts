@@ -13,6 +13,7 @@ import {
 import { apiClient } from './client';
 import { usersApi } from './users';
 import { mockUser } from '../test/mocks/api';
+import { anyParser } from '../test/utils/parser';
 
 const getMock = apiClient.get as MockedFunction<typeof apiClient.get>;
 
@@ -32,7 +33,9 @@ describe('usersApi — CRUD', () => {
 
     const result = await usersApi.getMe();
 
-    expect(getMock).toHaveBeenCalledWith('/users/me');
+    expect(getMock).toHaveBeenCalledWith('/users/me', {
+      parse: anyParser(),
+    });
     expect(result.data).toEqual(mockUser);
   });
 
@@ -41,7 +44,9 @@ describe('usersApi — CRUD', () => {
 
     await usersApi.getUser(mockUser.id);
 
-    expect(getMock).toHaveBeenCalledWith(`/users/${mockUser.id}`);
+    expect(getMock).toHaveBeenCalledWith(`/users/${mockUser.id}`, {
+      parse: anyParser(),
+    });
   });
 
   it('updateUser PUTs /users/:id with the UserUpdate body', async () => {
@@ -52,7 +57,9 @@ describe('usersApi — CRUD', () => {
 
     await usersApi.updateUser(mockUser.id, body);
 
-    expect(putMock).toHaveBeenCalledWith(`/users/${mockUser.id}`, body);
+    expect(putMock).toHaveBeenCalledWith(`/users/${mockUser.id}`, body, {
+      parse: anyParser(),
+    });
   });
 
   it('deleteUser DELETEs /users/:id', async () => {
@@ -60,7 +67,9 @@ describe('usersApi — CRUD', () => {
 
     await usersApi.deleteUser(mockUser.id);
 
-    expect(deleteMock).toHaveBeenCalledWith(`/users/${mockUser.id}`);
+    expect(deleteMock).toHaveBeenCalledWith(`/users/${mockUser.id}`, {
+      parse: anyParser(),
+    });
   });
 });
 
@@ -80,7 +89,10 @@ describe('usersApi — profile picture (FormData)', () => {
     expect(postMock).toHaveBeenCalledWith(
       '/users/me/profile-picture',
       expect.any(FormData),
-      { headers: { 'Content-Type': 'multipart/form-data' } }
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        parse: anyParser(),
+      }
     );
 
     const fd = postMock.mock.calls[0]?.[1] as FormData;
@@ -93,7 +105,9 @@ describe('usersApi — profile picture (FormData)', () => {
 
     await usersApi.deleteProfilePicture();
 
-    expect(deleteMock).toHaveBeenCalledWith('/users/me/profile-picture');
+    expect(deleteMock).toHaveBeenCalledWith('/users/me/profile-picture', {
+      parse: anyParser(),
+    });
   });
 });
 
@@ -110,7 +124,10 @@ describe('usersApi — list + count', () => {
 
     await usersApi.listUsers(params);
 
-    expect(getMock).toHaveBeenCalledWith('/users', { params });
+    expect(getMock).toHaveBeenCalledWith('/users', {
+      params,
+      parse: anyParser(),
+    });
   });
 
   it('listUsers GETs /users/ with undefined params when none provided', async () => {
@@ -118,7 +135,10 @@ describe('usersApi — list + count', () => {
 
     await usersApi.listUsers();
 
-    expect(getMock).toHaveBeenCalledWith('/users', { params: undefined });
+    expect(getMock).toHaveBeenCalledWith('/users', {
+      params: undefined,
+      parse: anyParser(),
+    });
   });
 
   it('countUsers GETs /users/count', async () => {
@@ -126,7 +146,9 @@ describe('usersApi — list + count', () => {
 
     const result = await usersApi.countUsers();
 
-    expect(getMock).toHaveBeenCalledWith('/users/count');
+    expect(getMock).toHaveBeenCalledWith('/users/count', {
+      parse: anyParser(),
+    });
     expect(result.data.count).toBe(42);
   });
 });
@@ -148,7 +170,10 @@ describe('usersApi — admin endpoints', () => {
 
     await usersApi.getAllUsers(params);
 
-    expect(getMock).toHaveBeenCalledWith('/users/admin/users', { params });
+    expect(getMock).toHaveBeenCalledWith('/users/admin/users', {
+      params,
+      parse: anyParser(),
+    });
   });
 
   it('adminUpdateUser PUTs /users/admin/users/:id with AdminUserUpdate body', async () => {
@@ -159,7 +184,8 @@ describe('usersApi — admin endpoints', () => {
 
     expect(putMock).toHaveBeenCalledWith(
       `/users/admin/users/${mockUser.id}`,
-      body
+      body,
+      { parse: anyParser() }
     );
   });
 
@@ -169,7 +195,8 @@ describe('usersApi — admin endpoints', () => {
     await usersApi.adminDeleteUser(mockUser.id);
 
     expect(deleteMock).toHaveBeenCalledWith(
-      `/users/admin/users/${mockUser.id}`
+      `/users/admin/users/${mockUser.id}`,
+      { parse: anyParser() }
     );
   });
 });

@@ -236,7 +236,7 @@ moved {
 
 module "lambda_api" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/lambda-api"
-  version = "2.69.0"
+  version = "2.72.0"
 
   name = local.prefix
 

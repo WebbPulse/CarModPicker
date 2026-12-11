@@ -8,6 +8,7 @@ import {
 import { apiClient } from '../../api/client';
 import { mockBuildList, mockCar } from '../../test/mocks/api';
 import EditBuildListForm from './EditBuildListForm';
+import { anyParser } from '../../test/utils/parser';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -48,7 +49,8 @@ describe('EditBuildListForm', () => {
     await waitFor(() => {
       expect(vi.mocked(apiClient.put)).toHaveBeenCalledWith(
         `/build-lists/${mockBuildList.id}`,
-        expect.objectContaining({ car_id: mockCar.id })
+        expect.objectContaining({ car_id: mockCar.id }),
+        { parse: anyParser() }
       );
     });
     expect(onBuildListUpdated).toHaveBeenCalled();

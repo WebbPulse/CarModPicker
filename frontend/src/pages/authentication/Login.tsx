@@ -5,7 +5,7 @@ import { GiRaceCar } from 'react-icons/gi';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button, Input } from '@webbpulse/ui';
-import { useAuth } from '../../hooks/useAuth';
+import { useAuth, useSignInFlow } from '../../hooks/useAuth';
 import OAuthProviderButtons from '../../components/authentication/OAuthProviderButtons';
 import PasskeySignInButton from '../../components/authentication/PasskeySignInButton';
 import { safeReturnPath } from '@webbpulse/auth';
@@ -15,13 +15,13 @@ import type { PasskeySignInResult } from '../../api/identityPasskeys';
 import type { UserRead } from '../../types/Api';
 import {
   acceptsRecoveryCodes,
-  completeMfa,
-  signIn,
-  type LoginChallenge,
+  describeSignInFailure,
 } from '../../api/identityAuth';
 
 /**
  * The sign in page: password with an optional TOTP step, passkeys and OAuth.
+ * The password and code legs run on `useSignInFlow`; the page owns the form,
+ * its validation and the copy.
  *
  * @returns The login page.
  */
@@ -30,17 +30,12 @@ function Login() {
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [challenge, setChallenge] = useState<LoginChallenge | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnTo = safeReturnPath(searchParams.get('returnTo'));
   const { setUser, reloadUser } = useAuth();
-  const requires2FA = challenge !== null;
   const allowRecoveryCode = acceptsRecoveryCodes();
-
-  const [apiError, setApiError] = useState<string | null>(null);
-  const isLoading = isSubmitting;
 
   /**
    * Finishes a sign in that already succeeded on the server, fetching the user
@@ -57,6 +52,15 @@ function Login() {
     void navigate(returnTo);
   };
 
+  const flow = useSignInFlow({ onDone: finishLogin });
+  const requires2FA = flow.stage.kind === 'second-factor';
+  const isLoading = flow.busy;
+  const flowError =
+    flow.message === null
+      ? null
+      : describeSignInFailure(flow.error, flow.message);
+  const apiError = formError ?? flowError;
+
   /**
    * Acts on an OAuth callback this page was reached from, mapping its markers
    * onto the password flow's own states.
@@ -67,14 +71,10 @@ function Login() {
       return;
     }
     if (result.kind === 'mfa-required') {
-      setChallenge({
-        kind: 'identity-ticket',
-        ticket: result.ticket,
-        factors: [],
-      });
+      flow.beginSecondFactor({ ticket: result.ticket });
       return;
     }
-    setApiError(
+    setFormError(
       describeOAuthCallbackError(result, 'That sign in could not be completed.')
     );
   });
@@ -90,30 +90,29 @@ function Login() {
       return;
     }
     if (result.status === 'mfa-required') {
-      setChallenge({
-        kind: 'identity-ticket',
+      flow.beginSecondFactor({
         ticket: result.ticket,
         factors: result.factors,
       });
-      setApiError(null);
+      setFormError(null);
       return;
     }
-    if (result.status === 'failed') setApiError(result.error);
+    if (result.status === 'failed') setFormError(result.error);
   };
 
+  /**
+   * Validates the visible step and hands it to the sign-in flow.
+   *
+   * @param event - The form submission.
+   */
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setApiError(null);
+    setFormError(null);
 
-    if (challenge === null && (!username.trim() || !password.trim())) {
-      setApiError('Username and password cannot be empty.');
-      return;
-    }
-
-    if (challenge !== null) {
+    if (requires2FA) {
       const code = otp.trim();
       if (code === '') {
-        setApiError(
+        setFormError(
           allowRecoveryCode
             ? 'Enter your 6-digit code or a recovery code.'
             : 'Please enter a valid 6-digit OTP code.'
@@ -121,38 +120,18 @@ function Login() {
         return;
       }
       if (!allowRecoveryCode && code.length !== 6) {
-        setApiError('Please enter a valid 6-digit OTP code.');
+        setFormError('Please enter a valid 6-digit OTP code.');
         return;
       }
-
-      setIsSubmitting(true);
-      try {
-        const result = await completeMfa(challenge, code);
-        if (result.status === 'authenticated') {
-          await finishLogin(result.user);
-        } else if (result.status === 'failed') {
-          setApiError(result.error);
-        }
-      } finally {
-        setIsSubmitting(false);
-      }
+      await flow.submitCode(code);
       return;
     }
 
-    setIsSubmitting(true);
-    try {
-      const result = await signIn(username, password);
-      if (result.status === 'authenticated') {
-        await finishLogin(result.user);
-      } else if (result.status === 'mfa-required') {
-        setChallenge(result.challenge);
-        setApiError(null);
-      } else {
-        setApiError(result.error);
-      }
-    } finally {
-      setIsSubmitting(false);
+    if (!username.trim() || !password.trim()) {
+      setFormError('Username and password cannot be empty.');
+      return;
     }
+    await flow.submitPassword(username, password);
   };
 
   return (
@@ -304,9 +283,9 @@ function Login() {
                 <button
                   type="button"
                   onClick={() => {
-                    setChallenge(null);
+                    flow.restart();
                     setOtp('');
-                    setApiError(null);
+                    setFormError(null);
                   }}
                   className="text-sm text-primary hover:text-primary/90 transition-colors duration-300 w-full text-center"
                 >

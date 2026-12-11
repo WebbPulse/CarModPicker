@@ -24,7 +24,7 @@ import type {
   PartRead,
   PublicUserRead,
 } from '../types/Api';
-import { getApiErrorMessage } from '../utils/apiError';
+import { errorMessage } from '@webbpulse/api-client';
 
 /** Loaded items, next cursor, and how many are shown for one category. */
 interface CategoryState<T> {
@@ -259,9 +259,7 @@ function Search() {
           }
         });
       } catch (err) {
-        setLoadMoreError(
-          getApiErrorMessage(err, 'Could not load more results.')
-        );
+        setLoadMoreError(errorMessage(err, 'Could not load more results.'));
       } finally {
         setLoadingMore(null);
       }

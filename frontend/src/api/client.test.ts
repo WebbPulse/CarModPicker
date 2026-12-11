@@ -1,4 +1,9 @@
+import {
+  ApiResponseValidationError,
+  isResponseValidationError,
+} from '@webbpulse/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 /** The Request the client handed to fetch, for asserting on. */
 interface Captured {
@@ -255,10 +260,56 @@ describe('client.ts — response shape', () => {
       })
     );
     const { apiClient } = await import('./client');
-    const response = await apiClient.get<{ id: number; name: string }>(
-      '/parts/5'
-    );
+    const response = await apiClient.get('/parts/5', {
+      parse: z.object({ id: z.number(), name: z.string() }),
+    });
     expect(response.data).toEqual({ id: 5, name: 'Coilovers' });
+  });
+
+  it('rejects a body its schema does not accept', async () => {
+    stubFetch(
+      new Response(JSON.stringify({ id: 'five' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    const { apiClient } = await import('./client');
+    const error: unknown = await apiClient
+      .get('/parts/5', { parse: z.object({ id: z.number() }) })
+      .then(
+        () => null,
+        (rejection: unknown) => rejection
+      );
+    expect(isResponseValidationError(error)).toBe(true);
+  });
+
+  it('validates the bodies of writes as well as reads', async () => {
+    stubFetch(
+      new Response(JSON.stringify({ count: 'many' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    const { apiClient } = await import('./client');
+    const error: unknown = await apiClient
+      .post('/parts', { name: 'x' }, { parse: z.object({ count: z.number() }) })
+      .then(
+        () => null,
+        (rejection: unknown) => rejection
+      );
+    expect(error).toBeInstanceOf(ApiResponseValidationError);
+  });
+
+  it('passes an unparsed body through as unknown', async () => {
+    stubFetch(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    const { apiClient } = await import('./client');
+    const response = await apiClient.delete('/parts/5');
+    expect(response.data).toEqual({ ok: true });
   });
 });
 
@@ -324,7 +375,9 @@ describe('client.ts — authorizer denial', () => {
       ]);
       const { apiClient } = await import('./client');
 
-      const response = await apiClient.get<{ id: number }>('/users/me');
+      const response = await apiClient.get('/users/me', {
+        parse: z.object({ id: z.number() }),
+      });
 
       expect(response.data).toEqual({ id: 1 });
       expect(auth.refresh).toHaveBeenCalledTimes(1);
