@@ -1,6 +1,6 @@
 
 variable "lambda_api_route_domains" {
-  description = "The per-domain function groups whose gateway routes are served by the lambda-api function's live alias instead of their old image function. Each listed domain's route keys keep their key, authorizer and authorization type and only their target moves, in place, onto one shared integration; the domain's old integration and its invoke permission are then unrouted and removed. Removing a name moves that group's routes back onto its image function in one apply, which is the rollback while the image functions still exist. Ignored, and every route stays on its image function, while lambda_api_bootstrap_artifact is null."
+  description = "The per-domain function groups whose gateway routes are served by the lambda-api function's live alias instead of their old image function. Each listed domain's route keys keep their key, authorizer and authorization type and only their target moves, in place, onto one shared integration; the domain's old integration and its invoke permission stay, unrouted, until the image functions are torn down, because API Gateway refuses to delete an integration a route still references and Terraform destroys the integration before it updates the route. Removing a name moves that group's routes back onto its image function in one apply, which is the rollback while the image functions still exist. Ignored, and every route stays on its image function, while lambda_api_bootstrap_artifact is null."
   type        = set(string)
   default     = ["build-logs", "media", "moderation", "vehicles"]
   nullable    = false
@@ -227,11 +227,6 @@ locals {
     if contains(var.lambda_api_route_domains, name)
   ] : []
 
-  image_routed_lambda_domains = [
-    for name in local.routed_lambda_domains : name
-    if !contains(local.lambda_api_routed_domains, name)
-  ]
-
   api_route_keys = {
     for key, route in local.lambda_domain_route_keys : key => merge(route, {
       integration = contains(local.lambda_api_routed_domains, route.integration) ? local.lambda_api_integration_key : route.integration
@@ -249,7 +244,7 @@ module "api" {
 
   integrations = merge(
     {
-      for name in local.image_routed_lambda_domains : name => {
+      for name in local.routed_lambda_domains : name => {
         lambda_function_name = module.lambda_domain[name].function_name
         lambda_invoke_arn    = module.lambda_domain[name].invoke_arn
         timeout_milliseconds = 29000
