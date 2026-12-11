@@ -53,9 +53,9 @@ def test_linker_matches_across_styling_drift(
     test_part_manufacturer: DBPartManufacturer,
     test_category: DBCategory,
 ) -> None:
-    """A canonical seeded with ``"AEM-30-2400"`` is found via ``"AEM 30/2400"``
-    and ``"aem_30_2400"`` because the linker keys off the canonical
-    ``part_number_normalized`` column."""
+    """A canonical seeded with ``"AEM-30-2400"`` is found via ``"AEM 30/2400"`` and ``"aem_30_2400"``.
+
+    The linker keys off the canonical ``part_number_normalized`` column."""
     canonical = _seed_part(
         db_session,
         part_manufacturer_id=test_part_manufacturer.id,
@@ -77,8 +77,9 @@ def test_linker_returns_none_for_blacklisted_short_input(
     test_part_manufacturer: DBPartManufacturer,
     test_category: DBCategory,
 ) -> None:
-    """``Z4M`` collapses to a blacklisted canonical; even with a row carrying
-    that exact part_number, the linker refuses to key off chassis codes."""
+    """``Z4M`` collapses to a blacklisted canonical.
+
+    Even with a row carrying that exact part_number, the linker refuses to key off chassis codes."""
     _seed_part(
         db_session,
         part_manufacturer_id=test_part_manufacturer.id,
@@ -97,8 +98,9 @@ def test_linker_returns_none_for_under_4_chars(
     test_part_manufacturer: DBPartManufacturer,
     test_category: DBCategory,
 ) -> None:
-    """A 3-char input collapses to <4 chars and is rejected by the canonical
-    builder; the linker treats this as a non-match without scanning rows."""
+    """A 3-char input collapses to <4 chars and is rejected by the canonical builder.
+
+    The linker treats this as a non-match without scanning rows."""
     _seed_part(
         db_session,
         part_manufacturer_id=test_part_manufacturer.id,

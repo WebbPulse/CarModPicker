@@ -1,5 +1,6 @@
-"""What each entrypoint's import closure may contain, and that every file under
-`app/` is in some closure.
+"""What each entrypoint's import closure may contain.
+
+Also checks that every file under `app/` is in some closure.
 
 The closure is computed statically rather than by importing, so it holds for the
 deployed image without needing AWS or an environment. Module level imports and

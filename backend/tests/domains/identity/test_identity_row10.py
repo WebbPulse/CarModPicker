@@ -6,7 +6,8 @@ Covers who may ask for a code, which extension may receive one, and what may be 
 from __future__ import annotations
 
 import time
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from webbpulse.testing import FakeIdempotencyStore, FakeKms

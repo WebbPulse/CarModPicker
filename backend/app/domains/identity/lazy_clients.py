@@ -126,7 +126,7 @@ class LazySesV2Client(LazyClient["SesV2Client"]):
         return self.resolve().send_email(**kwargs)
 
 
-def lazy_signing_client(identity_settings: "IdentitySettings") -> "KmsClient":
+def lazy_signing_client(identity_settings: IdentitySettings) -> KmsClient:
     """The signing client the `IDENTITY_SIGNER` switch selects, built on first use.
 
     The in-process local signer costs nothing to build and is returned as it is; the KMS
@@ -152,7 +152,7 @@ def lazy_sesv2_client() -> LazySesV2Client:
         The stand-in, which builds `boto3.client("sesv2")` when first used.
     """
 
-    def build() -> "SesV2Client":
+    def build() -> SesV2Client:
         """Build the real SES v2 client.
 
         Returns:

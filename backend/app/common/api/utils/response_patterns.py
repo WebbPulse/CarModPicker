@@ -1,8 +1,6 @@
-"""
-Common response patterns utility for standardizing API responses and reducing redundancy.
-"""
+"""Common response patterns utility for standardizing API responses and reducing redundancy."""
 
-from typing import Any, Dict, List, NoReturn, Optional, Union
+from typing import Any, NoReturn, Union
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -10,8 +8,7 @@ from fastapi.responses import JSONResponse
 
 
 class ResponsePatterns:
-    """
-    Utility class for standardizing API response patterns and reducing redundancy.
+    """Utility class for standardizing API response patterns and reducing redundancy.
 
     This class provides consistent response formats for common operations like
     success, error, pagination, and data retrieval.
@@ -24,7 +21,7 @@ class ResponsePatterns:
         status_code: int = status.HTTP_200_OK,
     ) -> JSONResponse:
         """Create a standardized success response."""
-        response_data: Dict[str, Any] = {
+        response_data: dict[str, Any] = {
             "success": True,
             "message": message,
             "data": data,
@@ -43,7 +40,7 @@ class ResponsePatterns:
         status_code: int = status.HTTP_400_BAD_REQUEST,
     ) -> JSONResponse:
         """Create a standardized error response."""
-        response_data: Dict[str, Any] = {
+        response_data: dict[str, Any] = {
             "success": False,
             "message": message,
             "error_code": error_code,
@@ -59,7 +56,7 @@ class ResponsePatterns:
 
     @staticmethod
     def paginated_response(
-        data: List[Any],
+        data: list[Any],
         total: int,
         page: int,
         limit: int,
@@ -68,7 +65,7 @@ class ResponsePatterns:
         """Create a standardized paginated response."""
         total_pages = (total + limit - 1) // limit
 
-        response_data: Dict[str, Any] = {
+        response_data: dict[str, Any] = {
             "success": True,
             "message": message,
             "data": data,
@@ -102,7 +99,7 @@ class ResponsePatterns:
     @staticmethod
     def deleted_response(
         message: str = "Resource deleted successfully",
-        deleted_id: Optional[int] = None,
+        deleted_id: int | None = None,
     ) -> JSONResponse:
         """Create a standardized deleted response."""
         data = {"deleted_id": deleted_id} if deleted_id else None
@@ -116,7 +113,7 @@ class ResponsePatterns:
     @staticmethod
     def not_found_response(
         resource_type: str = "Resource",
-        resource_id: Optional[Union[int, str, UUID]] = None,
+        resource_id: Union[int, str, UUID] | None = None,
     ) -> JSONResponse:
         """Create a standardized not found response."""
         if resource_id:
@@ -187,7 +184,7 @@ class ResponsePatterns:
     def raise_http_exception(
         status_code: int,
         message: str,
-        error_code: Optional[str] = None,
+        error_code: str | None = None,
         details: Any = None,
     ) -> NoReturn:
         """Raise a standardized HTTPException with consistent error format.
@@ -195,7 +192,7 @@ class ResponsePatterns:
         This method ensures all HTTPExceptions follow the same pattern
         and can be caught by FastAPI's exception handlers.
         """
-        detail_dict: Dict[str, Any] = {"message": message}
+        detail_dict: dict[str, Any] = {"message": message}
         if error_code:
             detail_dict["error_code"] = error_code
         if details is not None:
@@ -205,7 +202,7 @@ class ResponsePatterns:
     @staticmethod
     def raise_not_found(
         resource_type: str = "Resource",
-        resource_id: Optional[Union[int, str, UUID]] = None,
+        resource_id: Union[int, str, UUID] | None = None,
     ) -> NoReturn:
         """Raise a standardized 404 HTTPException."""
         if resource_id:
@@ -223,7 +220,7 @@ class ResponsePatterns:
     def raise_unauthorized(
         message: str = "Authentication required",
         error_code: str = "UNAUTHORIZED",
-        headers: Optional[Dict[str, str]] = None,
+        headers: dict[str, str] | None = None,
     ) -> NoReturn:
         """Raise a standardized 401 HTTPException."""
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=message, headers=headers)

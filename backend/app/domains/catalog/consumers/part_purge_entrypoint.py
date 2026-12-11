@@ -4,7 +4,8 @@ One function behind two event source mappings: the `parts` stream fans a tombsto
 onto the `part-purge` queue, and the queue drains the related rows.
 """
 
-from typing import Any, Dict, List, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from fastapi import FastAPI
 
@@ -52,7 +53,7 @@ def sqs_client() -> Any:
     return _sqs
 
 
-def handle_batch(event: Mapping[str, Any]) -> Dict[str, List[Dict[str, str]]]:
+def handle_batch(event: Mapping[str, Any]) -> dict[str, list[dict[str, str]]]:
     """Fan a tombstone onto the work queue, or drain a cascade off it.
 
     `is_queue_event` decides which by `eventSource`, so both mappings share one path.

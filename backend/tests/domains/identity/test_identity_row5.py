@@ -1,12 +1,14 @@
-"""Covers the CarModPicker identity hooks and the conditional mount of the identity
-package router: this product's own auth policy, the issuer guard, the public
-paths, and the legacy handlers winning the two colliding routes.
+"""Covers the CarModPicker identity hooks and the conditional mount of the identity package router.
+
+This product's own auth policy, the issuer guard, the public paths, and the legacy handlers winning
+the two colliding routes.
 """
 
 from __future__ import annotations
 
 import json
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -67,8 +69,9 @@ def private_key() -> rsa.RSAPrivateKey:
 
 @pytest.fixture
 def identity_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The IDENTITY_ environment the deployed identity function receives, with the
-    signing key arns as JSON because that is what Terraform renders.
+    """The IDENTITY_ environment the deployed identity function receives, with the signing key arns as JSON.
+
+    That is what Terraform renders.
     """
     from app.common.core.config import settings as app_settings
 
@@ -94,6 +97,7 @@ def identity_env(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def identity_app(identity_env: None, private_key: rsa.RSAPrivateKey, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
     """The identity domain application built in process with the mount on, hermetic:
+
     boto3.client is replaced so no real client is built and no network is reached.
     """
     import boto3
@@ -115,8 +119,9 @@ def identity_app(identity_env: None, private_key: rsa.RSAPrivateKey, monkeypatch
 
 @pytest.fixture
 def hooks(dynamo_tables: Any) -> CarModPickerIdentityHooks:
-    """Hooks over the real repositories against moto, since the hooks are almost
-    entirely calls into them.
+    """Hooks over the real repositories against moto.
+
+    The hooks are almost entirely calls into them.
     """
     return CarModPickerIdentityHooks()
 
@@ -158,8 +163,9 @@ def _put_raw_attribute(user_id: str, name: str, value: Any) -> None:
 
 
 def test_the_hooks_satisfy_the_protocol_structurally() -> None:
-    """The hooks satisfy the runtime checkable protocol by shape, so a package release
-    that grows a hook fails here rather than at the first call in staging.
+    """The hooks satisfy the runtime checkable protocol by shape.
+
+    So a package release that grows a hook fails here rather than at the first call in staging.
     """
     from webbpulse.identity import IdentityHooks
 
@@ -167,8 +173,9 @@ def test_the_hooks_satisfy_the_protocol_structurally() -> None:
 
 
 def test_the_hooks_inherit_nothing_from_the_package() -> None:
-    """The hooks extend no package base class, because inheriting one would silently
-    change a missing hook from a protocol failure into a call time error.
+    """The hooks extend no package base class.
+
+    Inheriting one would silently change a missing hook from a protocol failure into a call time error.
     """
     from webbpulse.identity import BaseIdentityHooks
 
@@ -194,8 +201,9 @@ def test_may_authenticate_admits_an_ordinary_verified_user(
 def test_may_authenticate_refuses_each_of_this_products_three_flags(
     hooks: CarModPickerIdentityHooks, user: dict[str, Any], error_code: str
 ) -> None:
-    """Disabled, service account and unverified each refuse with their own error code,
-    while the message stays uniform so it leaks nothing about the account.
+    """Disabled, service account and unverified each refuse with their own error code.
+
+    The message stays uniform so it leaks nothing about the account.
     """
     from webbpulse.identity import AuthenticationRefused
 
@@ -243,8 +251,9 @@ def test_a_missing_flag_reads_as_unverified(hooks: CarModPickerIdentityHooks) ->
 def test_claims_for_maps_the_two_boolean_columns_onto_roles(
     hooks: CarModPickerIdentityHooks, flags: dict[str, Any], roles: list[str]
 ) -> None:
-    """The two boolean columns map onto one ordered roles array, which is the contract
-    every other domain authorises off.
+    """The two boolean columns map onto one ordered roles array.
+
+    That is the contract every other domain authorises off.
     """
     claims = hooks.claims_for({"username": "someone", **flags})
 
@@ -252,8 +261,9 @@ def test_claims_for_maps_the_two_boolean_columns_onto_roles(
 
 
 def test_claims_for_carries_the_username(hooks: CarModPickerIdentityHooks) -> None:
-    """The username is a required claim, since the frontend and the authorizer both
-    pass it through.
+    """The username is a required claim.
+
+    The frontend and the authorizer both pass it through.
     """
     assert hooks.claims_for({"username": "tyler"})["username"] == "tyler"
 
@@ -261,8 +271,9 @@ def test_claims_for_carries_the_username(hooks: CarModPickerIdentityHooks) -> No
 def test_load_user_by_id_round_trips_a_created_user(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """A created user round trips, with the id as a string because the package puts it
-    straight into a JSON claim.
+    """A created user round trips, with the id as a string.
+
+    The package puts it straight into a JSON claim.
     """
     created = hooks.create_user(email="round@example.com", attributes={"username": "round"})
 
@@ -295,8 +306,9 @@ def test_load_user_by_id_answers_none_for_an_unknown_id(
 def test_load_user_by_id_answers_none_for_a_value_that_is_not_an_id(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """An unparseable subject answers None rather than raising, so a malformed token is
-    a 401 rather than a 500.
+    """An unparseable subject answers None rather than raising.
+
+    So a malformed token is a 401 rather than a 500.
     """
     assert hooks.load_user_by_id("not-a-uuid") is None
 
@@ -394,8 +406,9 @@ def test_load_user_by_email_answers_none_for_an_unknown_value_with_an_at(
 def test_create_user_derives_a_username_from_the_address(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """A username is derived from the local part, because the package's register flow
-    supplies only an email and this product requires one.
+    """A username is derived from the local part.
+
+    The package's register flow supplies only an email and this product requires one.
     """
     created = hooks.create_user(email="derived@example.com", attributes={})
 
@@ -414,8 +427,9 @@ def test_create_user_prefers_a_supplied_username(
 def test_create_user_writes_the_address_it_was_given(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """The email argument wins over the attributes mapping, so a registration cannot
-    claim an address it never proved.
+    """The email argument wins over the attributes mapping.
+
+    So a registration cannot claim an address it never proved.
     """
     created = hooks.create_user(
         email="actual@example.com",
@@ -428,8 +442,9 @@ def test_create_user_writes_the_address_it_was_given(
 def test_create_user_accepts_the_verified_attribute(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """The ephemeral e2e flow always passes `email_verified` true, so the row is
-    created already verified and no mail has to be collected for a run to sign in.
+    """The ephemeral e2e flow always passes `email_verified` true.
+
+    So the row is created already verified and no mail has to be collected for a run to sign in.
     """
     created = hooks.create_user(
         email="verified@example.com",
@@ -468,8 +483,9 @@ def test_create_user_drops_privileged_attributes(
 def test_delete_user_removes_the_row_and_reports_it(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """The hook the ephemeral e2e teardown calls: the users row goes, and True says
-    one was there.
+    """The hook the ephemeral e2e teardown calls removes the users row.
+
+    True says one was there.
     """
     created = hooks.create_user(email="ephemeral@example.com", attributes={"username": "ephemeral"})
 
@@ -480,8 +496,10 @@ def test_delete_user_removes_the_row_and_reports_it(
 def test_delete_user_releases_the_username_and_email_reservations(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """A deleted address can be claimed again, which is what lets successive runs
-    reuse a worker's address without colliding on a leftover reservation.
+    """A deleted address can be claimed again.
+
+    That is what lets successive runs reuse a worker's address without colliding on a leftover
+    reservation.
     """
     created = hooks.create_user(email="reused@example.com", attributes={"username": "reused"})
     hooks.delete_user(created["id"])
@@ -494,8 +512,9 @@ def test_delete_user_releases_the_username_and_email_reservations(
 def test_delete_user_answers_false_for_an_unknown_id(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """An already-cleaned run retries its teardown, so a missing row is False rather
-    than an error.
+    """An already-cleaned run retries its teardown.
+
+    So a missing row is False rather than an error.
     """
     assert hooks.delete_user(str(uuid4())) is False
 
@@ -503,8 +522,9 @@ def test_delete_user_answers_false_for_an_unknown_id(
 def test_delete_user_answers_false_for_a_value_that_is_not_an_id(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """An unparseable id answers False rather than raising, matching how the other
-    lookups treat a subject this service never minted.
+    """An unparseable id answers False rather than raising.
+
+    This matches how the other lookups treat a subject this service never minted.
     """
     assert hooks.delete_user("not-a-uuid") is False
 
@@ -512,8 +532,9 @@ def test_delete_user_answers_false_for_a_value_that_is_not_an_id(
 def test_create_user_refuses_to_carry_a_password_across_the_seam(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """A hashed password in the attributes is dropped, because the package owns
-    credentials and a second copy would never be rotated.
+    """A hashed password in the attributes is dropped.
+
+    The package owns credentials and a second copy would never be rotated.
     """
     created = hooks.create_user(
         email="nopass@example.com",
@@ -536,8 +557,9 @@ def test_create_user_ignores_a_supplied_id(hooks: CarModPickerIdentityHooks) -> 
 def test_create_user_is_transactional_on_the_unique_attributes(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """A duplicate username rolls the whole registration back, so a collision cannot
-    leave a half created account.
+    """A duplicate username rolls the whole registration back.
+
+    So a collision cannot leave a half created account.
     """
     from app.common.db.dynamo.users import UniqueAttributeTaken
 
@@ -552,8 +574,9 @@ def test_create_user_is_transactional_on_the_unique_attributes(
 def test_mark_email_verified_flips_the_flag_may_authenticate_reads(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """Verification flips the same flag may_authenticate reads, so a confirmed link
-    actually lets the user in.
+    """Verification flips the same flag may_authenticate reads.
+
+    So a confirmed link actually lets the user in.
     """
     from webbpulse.identity import AuthenticationRefused
 
@@ -579,8 +602,9 @@ def test_mark_email_verified_raises_for_an_unknown_user(
 def test_mark_email_verified_raises_for_a_value_that_is_not_an_id(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """A write whose target cannot be parsed raises, unlike the loaders, because that
-    is a bug in the caller.
+    """A write whose target cannot be parsed raises, unlike the loaders.
+
+    That is a bug in the caller.
     """
     with pytest.raises(ValueError):
         hooks.mark_email_verified("not-a-uuid")
@@ -648,8 +672,9 @@ def test_a_legacy_google_link_counts(hooks: CarModPickerIdentityHooks, dynamo_ta
 
 
 def test_a_totp_factor_does_not_count(hooks: CarModPickerIdentityHooks) -> None:
-    """A second factor is not a sign in method, since counting it would let the package
-    remove the last real one.
+    """A second factor is not a sign in method.
+
+    Counting it would let the package remove the last real one.
     """
     user = hooks.user_repository().create_user(_user(totp_enabled=True, totp_secret="JBSWY3DPEHPK3PXP"))
 
@@ -666,8 +691,9 @@ def test_has_other_sign_in_method_is_false_for_an_unknown_user(
 def test_has_other_sign_in_method_is_false_for_a_value_that_is_not_an_id(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """An unparseable id reports no alternative method, which makes the package refuse
-    the removal.
+    """An unparseable id reports no alternative method.
+
+    That makes the package refuse the removal.
     """
     assert hooks.has_other_sign_in_method("not-a-uuid") is False
 
@@ -682,8 +708,9 @@ def test_on_user_created_does_nothing_and_says_so(
 def test_user_repository_hands_back_this_products_users_table(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
-    """The hook hands back this product's own users repository, which is where the
-    ownership convention is stated.
+    """The hook hands back this product's own users repository.
+
+    That is where the ownership convention is stated.
     """
     from app.common.db.dynamo.users import UserRepository
 
@@ -693,8 +720,9 @@ def test_user_repository_hands_back_this_products_users_table(
 def test_without_an_issuer_the_identity_app_is_exactly_what_row_four_left(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With no issuer set the identity application is unchanged, which keeps the route
-    contract, the per domain counts and the OpenAPI snapshot valid.
+    """With no issuer set the identity application is unchanged.
+
+    That keeps the route contract, the per domain counts and the OpenAPI snapshot valid.
     """
     from app.common.core.config import settings as app_settings
 
@@ -710,8 +738,9 @@ def test_without_an_issuer_the_identity_app_is_exactly_what_row_four_left(
 
 
 def test_with_an_issuer_every_package_route_is_mounted(identity_app: Any) -> None:
-    """With an issuer set every package route is mounted at its public path, including
-    the email ceremony routes the sender enables.
+    """With an issuer set every package route is mounted at its public path.
+
+    That includes the email ceremony routes the sender enables.
     """
     served = _pairs(identity_app)
 
@@ -723,8 +752,9 @@ def test_with_an_issuer_every_package_route_is_mounted(identity_app: Any) -> Non
 def test_the_router_is_mounted_with_no_prefix_of_this_repositorys_own(
     identity_app: Any,
 ) -> None:
-    """The router is mounted with no prefix of this repository's own, since the package
-    already places every route under the issuer's path.
+    """The router is mounted with no prefix of this repository's own.
+
+    The package already places every route under the issuer's path.
     """
     from webbpulse.identity import identity_prefix
 
@@ -738,8 +768,9 @@ def test_the_router_is_mounted_with_no_prefix_of_this_repositorys_own(
 
 
 def test_the_issuers_path_is_where_the_routes_land(identity_app: Any) -> None:
-    """Every package route sits under the issuer's path and nowhere else, so the
-    discovery document and the served paths cannot disagree.
+    """Every package route sits under the issuer's path and nowhere else.
+
+    So the discovery document and the served paths cannot disagree.
     """
     from urllib.parse import urlparse
 
@@ -838,9 +869,9 @@ def test_the_legacy_auth_surface_is_gone(identity_app: Any, monkeypatch: pytest.
 def test_the_mount_adds_exactly_the_package_routes_and_nothing_else(
     identity_app: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The mount adds exactly the new package routes plus the two extension routes and
-    the stream pass-through route, pinned as a difference so unrelated additions
-    elsewhere do not fail it.
+    """The mount adds exactly the new package routes, the two extension routes and the stream pass-through route.
+
+    They are pinned as a difference so unrelated additions elsewhere do not fail it.
     """
     from app.common.core.config import settings as app_settings
     from tests.domains.identity.test_identity_row10 import EXTENSION_PATHS
@@ -858,8 +889,9 @@ def test_the_mount_adds_exactly_the_package_routes_and_nothing_else(
 def test_the_stream_pass_through_route_is_mounted_outside_the_issuer_prefix(
     identity_app: Any,
 ) -> None:
-    """The purge route the users table stream reaches sits at the adapter's pass-through
-    path, which is absolute and deliberately outside the issuer prefix.
+    """The purge route the users table stream reaches sits at the adapter's pass-through path.
+
+    That path is absolute and deliberately outside the issuer prefix.
 
     Terraform sets `AWS_LWA_PASS_THROUGH_PATH` and `IDENTITY_EVENTS_PATH` to the same
     value, so a route under `/api/auth` here would be one the adapter never posts to and
@@ -875,8 +907,9 @@ def test_the_stream_pass_through_route_is_mounted_outside_the_issuer_prefix(
 def test_the_settings_are_read_from_the_environment_and_not_passed_in(
     identity_env: None,
 ) -> None:
-    """The package reads its settings from the environment itself, so a Terraform
-    rename surfaces as a wrong value rather than a missing argument.
+    """The package reads its settings from the environment itself.
+
+    So a Terraform rename surfaces as a wrong value rather than a missing argument.
     """
     from app.common.core.config import settings as app_settings
     from app.domains.identity.package_glue import build_identity_settings
@@ -890,8 +923,9 @@ def test_the_settings_are_read_from_the_environment_and_not_passed_in(
 
 
 def test_no_oauth_route_is_mounted(identity_app: Any) -> None:
-    """The package's OAuth routes stay unmounted because no store is supplied for
-    tables that do not exist; this product's own Google flow is untouched.
+    """The package's OAuth routes stay unmounted because no store is supplied for tables that do not exist.
+
+    This product's own Google flow is untouched.
     """
     served = {path for _, path in _pairs(identity_app)}
 
@@ -901,16 +935,18 @@ def test_no_oauth_route_is_mounted(identity_app: Any) -> None:
 
 
 def test_building_the_router_opens_no_network_connection(identity_app: Any) -> None:
-    """Building the router opens no network connection, which the fixture enforces by
-    refusing every unexpected client.
+    """Building the router opens no network connection.
+
+    The fixture enforces this by refusing every unexpected client.
     """
     assert identity_app is not None
 
 
 @pytest.fixture
 def identity_tables(dynamo_tables: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Every table the identity package's stores use, alongside this product's own,
-    in the region the stores resolve from the environment.
+    """Every table the identity package's stores use, alongside this product's own.
+
+    The tables are created in the region the stores resolve from the environment.
 
     Args:
         dynamo_tables: The moto resource holding this product's tables.
@@ -933,8 +969,9 @@ def identity_tables(dynamo_tables: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def test_registering_a_taken_email_answers_exactly_as_a_new_one(identity_tables: Any, identity_app: Any) -> None:
-    """With verification required, a taken address gets the same 403 as a new one,
-    so registration cannot be used to probe which addresses have an account (SEC-52).
+    """With verification required, a taken address gets the same 403 as a new one.
+
+    So registration cannot be used to probe which addresses have an account (SEC-52).
     """
     from fastapi.testclient import TestClient
 

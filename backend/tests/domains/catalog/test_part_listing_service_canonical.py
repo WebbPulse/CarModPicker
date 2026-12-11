@@ -16,8 +16,10 @@ from tests.conftest import save_catalog
 
 
 class TestManufacturerNameCanonical:
-    """The canonical key collapses casing, whitespace, punctuation, and a
-    fixed set of trailing brand-suffix tokens (Performance, Tuning, Inc, etc.).
+    """The canonical key collapses manufacturer name variants.
+
+    It folds casing, whitespace, punctuation, and a fixed set of trailing brand-suffix tokens
+    (Performance, Tuning, Inc, etc.).
     """
 
     def test_empty_string_returns_empty(self) -> None:
@@ -75,8 +77,11 @@ class TestManufacturerNameCanonical:
 
 
 class TestCuratedPMResolution:
-    """``get_or_create_part_manufacturer_by_name`` must route variant inputs
-    to an existing canonical row instead of inserting a duplicate."""
+    """Variant manufacturer names resolve to the existing canonical row.
+
+    ``get_or_create_part_manufacturer_by_name`` must route variant inputs to an existing canonical row
+    instead of inserting a duplicate.
+    """
 
     def _make_curated(self, db_session: Any, name: str) -> DBPartManufacturer:
         """Create an active curated manufacturer row with the given name."""

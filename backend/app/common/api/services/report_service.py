@@ -1,10 +1,8 @@
-"""
-Unified report service for all entity types.
-"""
+"""Unified report service for all entity types."""
 
 import logging
 from datetime import UTC, datetime
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Union
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -23,14 +21,13 @@ from app.common.db.dynamo.tombstones import live_or_none
 
 
 class ReportService:
-    """
-    Unified report service for all entity types.
+    """Unified report service for all entity types.
 
     This service handles reporting operations for build lists and global parts
     using the unified Report model in DynamoDB.
     """
 
-    def __init__(self, repos: Optional[Repositories] = None) -> None:
+    def __init__(self, repos: Repositories | None = None) -> None:
         """Bind the service to a repository bundle."""
         self.repos = repos or get_repositories()
 
@@ -42,8 +39,7 @@ class ReportService:
         report_data: ReportCreate,
         logger: logging.Logger,
     ) -> Report:
-        """
-        Create a report for an entity.
+        """Create a report for an entity.
 
         Raises 404 if the entity doesn't exist and 400 if the user owns the entity
         or already has a pending report on it.
@@ -73,24 +69,24 @@ class ReportService:
 
     def get_reports(
         self,
-        entity_type: Optional[EntityType] = None,
-        status: Optional[str] = None,
+        entity_type: EntityType | None = None,
+        status: str | None = None,
         skip: int = 0,
         limit: int = 100,
-        logger: Optional[logging.Logger] = None,
-    ) -> List[ReportRead]:
+        logger: logging.Logger | None = None,
+    ) -> list[ReportRead]:
         """Reports matching the optional filters, newest first."""
         reports = self._filtered(entity_type, status)[skip : skip + limit]
         return [ReportRead.model_validate(report) for report in reports]
 
     def get_reports_with_details(
         self,
-        entity_type: Optional[EntityType] = None,
-        status: Optional[str] = None,
+        entity_type: EntityType | None = None,
+        status: str | None = None,
         skip: int = 0,
         limit: int = 100,
-        logger: Optional[logging.Logger] = None,
-    ) -> tuple[List[ReportWithDetails], int]:
+        logger: logging.Logger | None = None,
+    ) -> tuple[list[ReportWithDetails], int]:
         """Reports with reporter, reviewer and entity details plus the total count."""
         matching = self._filtered(entity_type, status)
         total_count = len(matching)
@@ -101,7 +97,7 @@ class ReportService:
         ]
         users_by_id = self.repos.users.get_many(user_ids)
 
-        details: List[ReportWithDetails] = []
+        details: list[ReportWithDetails] = []
         for report in reports:
             reporter = live_or_none(users_by_id.get(report.user_id))
             reviewer = live_or_none(users_by_id.get(report.reviewed_by)) if report.reviewed_by else None
@@ -118,9 +114,9 @@ class ReportService:
         self,
         report_id: UUID,
         status: str,
-        admin_notes: Optional[str] = None,
-        reviewer_id: Optional[UUID] = None,
-        logger: Optional[logging.Logger] = None,
+        admin_notes: str | None = None,
+        reviewer_id: UUID | None = None,
+        logger: logging.Logger | None = None,
     ) -> Report:
         """Update a report (typically for admin review). Raises 404 if missing."""
         report = self.repos.reports.get(report_id)
@@ -141,7 +137,7 @@ class ReportService:
     def delete_report(
         self,
         report_id: UUID,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
     ) -> None:
         """Delete a report (admin only). Raises 404 if missing."""
         report = self.repos.reports.get(report_id)
@@ -155,11 +151,11 @@ class ReportService:
     def get_user_reports(
         self,
         user_id: UUID,
-        status: Optional[str] = None,
+        status: str | None = None,
         skip: int = 0,
         limit: int = 100,
-        logger: Optional[logging.Logger] = None,
-    ) -> List[ReportRead]:
+        logger: logging.Logger | None = None,
+    ) -> list[ReportRead]:
         """Reports created by one user, newest first."""
         reports = self.repos.reports.list_by_user(user_id, status=status)[skip : skip + limit]
         if logger:
@@ -171,8 +167,8 @@ class ReportService:
         report_id: UUID,
         current_user_id: UUID,
         is_admin: bool = False,
-        logger: Optional[logging.Logger] = None,
-    ) -> Optional[ReportWithDetails]:
+        logger: logging.Logger | None = None,
+    ) -> ReportWithDetails | None:
         """One report with details, or None when missing or not visible to this user."""
         report = self.repos.reports.get(report_id)
         if not report:
@@ -189,7 +185,7 @@ class ReportService:
             reviewer_username=reviewer.username if reviewer else None,
         )
 
-    def _filtered(self, entity_type: Optional[EntityType], status: Optional[str]) -> list[Report]:
+    def _filtered(self, entity_type: EntityType | None, status: str | None) -> list[Report]:
         """Return reports matching the optional entity type and status filters."""
         return self.repos.reports.list_filtered(
             entity_type=entity_type.value if entity_type else None,
@@ -222,7 +218,7 @@ class ReportService:
             raise HTTPException(status_code=404, detail=f"{entity_type.value.title()} not found")
         return entity
 
-    def _get_entity_details(self, entity_type: str, entity_id: UUID) -> Dict[str, Any]:
+    def _get_entity_details(self, entity_type: str, entity_id: UUID) -> dict[str, Any]:
         """Get entity details for report display."""
         if entity_type == "build_list":
             bl = self.repos.build_lists.get(entity_id)

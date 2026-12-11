@@ -6,7 +6,8 @@ widest read is a `batch_get`, and `BatchGetItem` takes no filter expression.
 
 from __future__ import annotations
 
-from typing import Any, Iterable, Mapping, Optional, TypeGuard, TypeVar
+from collections.abc import Iterable, Mapping
+from typing import Any, TypeGuard, TypeVar
 
 DELETED_ATTRIBUTE = "deleted"
 DELETED_AT_ATTRIBUTE = "deleted_at"
@@ -27,7 +28,7 @@ def is_tombstoned(entity: Any) -> bool:
     return bool(getattr(entity, DELETED_ATTRIBUTE, False))
 
 
-def is_live(entity: Optional[T]) -> TypeGuard[T]:
+def is_live(entity: T | None) -> TypeGuard[T]:
     """The inverse of `is_tombstoned`, for filtering sequences that may contain misses.
 
     A `TypeGuard` so filters narrow `Optional[T]` to `T` without a cast.
@@ -35,12 +36,12 @@ def is_live(entity: Optional[T]) -> TypeGuard[T]:
     return entity is not None and not is_tombstoned(entity)
 
 
-def drop_tombstoned(entities: Iterable[Optional[T]]) -> list[T]:
+def drop_tombstoned(entities: Iterable[T | None]) -> list[T]:
     """Filter a sequence down to the rows that are neither missing nor deleted."""
     return [entity for entity in entities if is_live(entity)]
 
 
-def live_or_none(entity: Optional[T]) -> Optional[T]:
+def live_or_none(entity: T | None) -> T | None:
     """Collapse a tombstoned row to `None` so existing not-found handling applies."""
     return entity if is_live(entity) else None
 

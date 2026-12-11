@@ -1,8 +1,9 @@
 """Stripe billing: checkout and portal sessions, and subscription sync from webhooks."""
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from webbpulse.dynamodb import IdempotencyStore

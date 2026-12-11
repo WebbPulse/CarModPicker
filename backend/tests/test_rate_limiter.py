@@ -6,8 +6,9 @@ this file pins is which paths reach it and what the middleware does with its ans
 
 import os
 import unittest.mock
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from typing import Any, Iterator, Mapping, Optional
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -32,7 +33,7 @@ from app.main import app
 class StubLimiter:
     """A limiter that answers from a script rather than from DynamoDB."""
 
-    def __init__(self, allowed: int, *, retry_after: Optional[int] = 42, request_class: str = DEFAULT_CLASS) -> None:
+    def __init__(self, allowed: int, *, retry_after: int | None = 42, request_class: str = DEFAULT_CLASS) -> None:
         """Allow `allowed` calls, then report every later one as limited."""
         self.allowed = allowed
         self.retry_after = retry_after

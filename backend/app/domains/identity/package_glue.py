@@ -23,7 +23,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from app.domains.identity.identity_hooks import CarModPickerIdentityHooks
 
 
-def build_identity_settings(settings: "Settings") -> Any:
+def build_identity_settings(settings: Settings) -> Any:
     """`IdentitySettings` for this product, read straight from the environment.
 
     Every field arrives through an `IDENTITY_*` variable Terraform sets, so this
@@ -35,7 +35,7 @@ def build_identity_settings(settings: "Settings") -> Any:
     return IdentitySettings()  # pyright: ignore[reportCallIssue]
 
 
-def build_router(settings: "Settings") -> "APIRouter":
+def build_router(settings: Settings) -> APIRouter:
     """The identity router, mounted by the caller with no prefix of its own.
 
     Which route groups mount depends on what is supplied: credentials mount the
@@ -70,7 +70,7 @@ def build_router(settings: "Settings") -> "APIRouter":
     )
 
 
-def build_identity_stores(settings: "Settings") -> "IdentityStores":
+def build_identity_stores(settings: Settings) -> IdentityStores:
     """The package's identity stores over this deployment's tables.
 
     Args:
@@ -84,7 +84,7 @@ def build_identity_stores(settings: "Settings") -> "IdentityStores":
     return dynamo_stores(settings.dynamodb_table_prefix, endpoint_url=settings.DYNAMODB_ENDPOINT_URL or None)
 
 
-def build_identity_hooks(stores: "IdentityStores") -> "CarModPickerIdentityHooks":
+def build_identity_hooks(stores: IdentityStores) -> CarModPickerIdentityHooks:
     """This product's identity hooks, bound to the package stores they share.
 
     Args:
@@ -98,7 +98,7 @@ def build_identity_hooks(stores: "IdentityStores") -> "CarModPickerIdentityHooks
     return CarModPickerIdentityHooks(package_passkeys=stores.passkeys, package_oauth_links=stores.oauth_links)
 
 
-def build_identity_flows(settings: "Settings") -> "IdentityFlows":
+def build_identity_flows(settings: Settings) -> IdentityFlows:
     """The identity flows the router runs, built without the router.
 
     For the worker's purge of deleted users, which needs the flows' `purge_user` and
@@ -137,7 +137,7 @@ OAUTH_SECRET_KEYS = {
 }
 
 
-def build_oauth_client_secrets(settings: "Settings") -> "Mapping[str, str]":
+def build_oauth_client_secrets(settings: Settings) -> Mapping[str, str]:
     """The OAuth client secrets from the single app secret, possibly empty.
 
     An empty result is correct: with no client id the package declares no OAuth

@@ -1,7 +1,8 @@
 """In-memory matching and sortable key helpers for search over scanned DynamoDB tables."""
 
+from collections.abc import Callable, Iterable
 from datetime import datetime
-from typing import Callable, Iterable, TypeVar
+from typing import TypeVar
 
 from app.common.api.schemas.pagination import CursorPage
 from app.common.api.utils.cursor_pagination import paginate_in_memory
@@ -50,7 +51,6 @@ def scan_matching(
     page_size: int | None = None,
 ) -> list[TModel]:
     """Items matching `predicate`, scanning at most a bounded number of pages.
-
 
     The page limit keeps an unindexed search from scanning a whole table; results
     are therefore best effort rather than exhaustive.

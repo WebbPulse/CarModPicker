@@ -1,7 +1,8 @@
 """Public build list reads go through index Queries, never a table Scan (CAR-24, CAR-35)."""
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from typing import Any, Iterator, List
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -51,9 +52,9 @@ def no_child_scans(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def queried_indexes(monkeypatch: pytest.MonkeyPatch) -> Iterator[List[str | None]]:
+def queried_indexes(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str | None]]:
     """Record the index of every build lists Query, one page or a full walk, the request issues."""
-    seen: List[str | None] = []
+    seen: list[str | None] = []
 
     def spying(name: str) -> Any:
         """Wrap one of the repository's Query methods so each call notes its index first."""
@@ -104,7 +105,7 @@ def test_writes_carry_the_listing_key_and_page_newest_first(dynamo_tables: Any) 
 
 
 def test_unfiltered_listing_queries_the_listing_index(
-    client: TestClient, dynamo_tables: Any, no_build_list_scans: None, queried_indexes: List[str | None]
+    client: TestClient, dynamo_tables: Any, no_build_list_scans: None, queried_indexes: list[str | None]
 ) -> None:
     """The unfiltered listing reads every build list through the listing index, ordered as before."""
     repo = BuildListRepository()
@@ -133,7 +134,7 @@ def test_unfiltered_listing_queries_the_listing_index(
 
 
 def test_car_and_owner_filters_query_their_own_indexes(
-    client: TestClient, dynamo_tables: Any, no_build_list_scans: None, queried_indexes: List[str | None]
+    client: TestClient, dynamo_tables: Any, no_build_list_scans: None, queried_indexes: list[str | None]
 ) -> None:
     """A car filter queries the car index per car, and an owner filter queries the user index."""
     repo = BuildListRepository()

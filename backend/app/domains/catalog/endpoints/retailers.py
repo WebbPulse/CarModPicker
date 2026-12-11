@@ -1,11 +1,9 @@
-"""
-Retailers endpoint for managing part retailers (stores/sites).
+"""Retailers endpoint for managing part retailers (stores/sites).
 
 Public read; admin-only create/update/delete.
 Authenticated users can get-or-create by domain (for scrapers).
 """
 
-from typing import Dict, List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -51,19 +49,19 @@ def _check_domain_available(repos: Repositories, domain: str, *, exclude_id: UUI
 
 @router.get(
     "/count",
-    response_model=Dict[str, int],
+    response_model=dict[str, int],
     responses={200: {"description": "Retailer count retrieved successfully"}},
 )
-async def count_retailers(repos: Repositories = Depends(get_repositories)) -> Dict[str, int]:
+async def count_retailers(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
     """Return the total number of retailers."""
     return {"count": repos.retailers.count()}
 
 
-@router.get("", response_model=List[RetailerRead])
+@router.get("", response_model=list[RetailerRead])
 async def get_retailers(
     active_only: bool = Query(True, description="Only return active retailers"),
     repos: Repositories = Depends(get_repositories),
-) -> List[RetailerRead]:
+) -> list[RetailerRead]:
     """Get all retailers (optionally filtered to active only)."""
     return [RetailerRead.model_validate(r) for r in repos.retailers.list_sorted(active_only=active_only)]
 
@@ -84,9 +82,10 @@ async def get_or_create_retailer_by_domain(
     body: RetailerGetOrCreateRequest,
     current_user: DBUser = Depends(get_current_user),
 ) -> RetailerRead:
-    """
-    Get existing retailer by domain or create one. For use by scrapers when
-    adding parts from a retailer not yet in the catalog. Any authenticated user.
+    """Get existing retailer by domain or create one.
+
+    For use by scrapers when adding parts from a retailer not yet in the catalog. Any authenticated
+    user.
     """
     domain = body.domain.strip().lower()
     if not domain:

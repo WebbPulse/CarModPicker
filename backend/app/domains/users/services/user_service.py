@@ -1,7 +1,7 @@
 """Read side service for user accounts."""
 
 import logging
-from typing import Iterable, List, Optional
+from collections.abc import Iterable
 from uuid import UUID
 
 from app.common.api.dependencies.repositories import Repositories, get_repositories
@@ -14,7 +14,7 @@ from app.domains.users.services.totp_status import active_totp_user_ids
 logger = get_logger()
 
 
-def user_read(user: DBUser, repos: Optional[Repositories] = None) -> UserRead:
+def user_read(user: DBUser, repos: Repositories | None = None) -> UserRead:
     """Build a UserRead with the user's linked OAuth accounts and live TOTP status.
 
     Args:
@@ -27,7 +27,7 @@ def user_read(user: DBUser, repos: Optional[Repositories] = None) -> UserRead:
     return user_reads([user], repos)[0]
 
 
-def user_reads(users: Iterable[DBUser], repos: Optional[Repositories] = None) -> List[UserRead]:
+def user_reads(users: Iterable[DBUser], repos: Repositories | None = None) -> list[UserRead]:
     """Build UserReads for many users with one OAuth lookup and one factor batch read.
 
     `totp_enabled` comes from the identity package's factor store, never from the
@@ -61,11 +61,11 @@ def user_reads(users: Iterable[DBUser], repos: Optional[Repositories] = None) ->
 class UserService:
     """Lookup and counting operations over the user repository."""
 
-    def __init__(self, repos: Optional[Repositories] = None) -> None:
+    def __init__(self, repos: Repositories | None = None) -> None:
         """Bind the service to a repository bundle."""
         self.repos = repos if repos is not None else get_repositories()
 
-    def get_by_id(self, user_id: UUID, logger: Optional[logging.Logger] = None) -> Optional[DBUser]:
+    def get_by_id(self, user_id: UUID, logger: logging.Logger | None = None) -> DBUser | None:
         """Return the user with this id, or None."""
         log = logger if logger is not None else get_logger()
         user = self.repos.users.get(user_id)
@@ -75,7 +75,7 @@ class UserService:
             log.info(f"No user found with id: {user_id}")
         return user
 
-    def get_by_username(self, username: str, logger: Optional[logging.Logger] = None) -> Optional[DBUser]:
+    def get_by_username(self, username: str, logger: logging.Logger | None = None) -> DBUser | None:
         """Return the user with this username, or None."""
         log = logger if logger is not None else get_logger()
         user = self.repos.users.get_by_username(username)
@@ -85,7 +85,7 @@ class UserService:
             log.info(f"No user found with username: {username}")
         return user
 
-    def get_by_email(self, email: str, logger: Optional[logging.Logger] = None) -> Optional[DBUser]:
+    def get_by_email(self, email: str, logger: logging.Logger | None = None) -> DBUser | None:
         """Return the user with this email, or None."""
         log = logger if logger is not None else get_logger()
         user = self.repos.users.get_by_email(email)
@@ -97,17 +97,17 @@ class UserService:
 
     def get_all_users(
         self,
-        search: Optional[str] = None,
-        logger: Optional[logging.Logger] = None,
+        search: str | None = None,
+        logger: logging.Logger | None = None,
         include_email: bool = False,
-    ) -> List[DBUser]:
+    ) -> list[DBUser]:
         """Return every user, optionally filtered by username, or also by email when `include_email` is set."""
         log = logger if logger is not None else get_logger()
         users = self.repos.users.search(search, include_email=include_email) if search else self.repos.users.list_all()
         log.info(f"Retrieved {len(users)} users")
         return users
 
-    def count_all(self, logger: Optional[logging.Logger] = None) -> int:
+    def count_all(self, logger: logging.Logger | None = None) -> int:
         """Return the total number of users."""
         log = logger if logger is not None else get_logger()
         count = self.repos.users.count()

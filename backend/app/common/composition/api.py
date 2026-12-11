@@ -8,7 +8,8 @@ because tracing has to be configured before the middleware stack exists.
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING, Callable, Optional
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from webbpulse.composition import OTLP_ENDPOINT_ENV
 
@@ -47,7 +48,7 @@ def configure_service_tracing(service_name: str) -> bool:
     )
 
 
-def build_app() -> "FastAPI":
+def build_app() -> FastAPI:
     """Every domain's routers and the root routes on one application.
 
     Returns:
@@ -56,7 +57,7 @@ def build_app() -> "FastAPI":
     return build_domain_app(list(DOMAINS.values()), startup_tasks=run_startup_tasks)
 
 
-def main(serve: Optional[Callable[["FastAPI"], None]] = None) -> None:
+def main(serve: Callable[[FastAPI], None] | None = None) -> None:
     """Configure logging, tracing and the secrets check, then serve every domain.
 
     Args:

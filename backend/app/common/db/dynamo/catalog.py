@@ -1,7 +1,8 @@
 """The parts catalogue on DynamoDB: vehicles, categories, manufacturers, retailers, parts and prices."""
 
+from collections.abc import Iterable
 from datetime import datetime
-from typing import Any, Iterable, TypeVar
+from typing import Any, TypeVar
 from uuid import UUID
 
 from botocore.exceptions import ClientError

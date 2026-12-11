@@ -1,11 +1,9 @@
-"""
-Build list labor estimates endpoint on DynamoDB.
+"""Build list labor estimates endpoint on DynamoDB.
 
 Estimates are created and listed under /build-lists/{id}/labor-estimates;
 this router owns the per-estimate update and delete routes.
 """
 
-from typing import Dict, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -47,7 +45,7 @@ def _require_build_list(repos: Repositories, build_list_id: UUID) -> BuildList:
     return build_list
 
 
-def _validate_phase_belongs_to_build_list(repos: Repositories, phase_id: Optional[UUID], build_list_id: UUID) -> None:
+def _validate_phase_belongs_to_build_list(repos: Repositories, phase_id: UUID | None, build_list_id: UUID) -> None:
     """Reject a phase id that does not belong to the given build list."""
     if phase_id is None:
         return
@@ -61,10 +59,10 @@ def _validate_phase_belongs_to_build_list(repos: Repositories, phase_id: Optiona
 
 @router.get(
     "/count",
-    response_model=Dict[str, int],
+    response_model=dict[str, int],
     responses=standard_responses(success_description="Count of build list labor estimates"),
 )
-async def count_build_list_labor_estimates(repos: Repositories = Depends(get_repositories)) -> Dict[str, int]:
+async def count_build_list_labor_estimates(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
     """Get total count of build list labor estimates."""
     return {"count": len(repos.build_list_labor_estimates.scan_all())}
 

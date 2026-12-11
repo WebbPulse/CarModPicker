@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any, Dict, Tuple
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -40,7 +40,7 @@ def _make_part(db: Any, owner: DBUser, *, name: str = "Brake Disc") -> DBPart:
     return part
 
 
-def _create_user_part_pair(client: TestClient, db_session: Any, suffix: str) -> Tuple[Dict[str, Any], str, DBPart]:
+def _create_user_part_pair(client: TestClient, db_session: Any, suffix: str) -> tuple[dict[str, Any], str, DBPart]:
     """Convenience: register+login a user, return (user_dict, token, owned_part)."""
     user_info, token = create_and_login_user(client, suffix)
     db_user = UserRepository().get_by_username(user_info["username"])

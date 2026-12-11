@@ -4,7 +4,8 @@ A FastAPI app because the base image's Lambda Web Adapter is the runtime and POS
 non-HTTP events to `AWS_LWA_PASS_THROUGH_PATH`.
 """
 
-from typing import Any, Dict, List, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from fastapi import FastAPI
 
@@ -28,7 +29,7 @@ def repositories() -> Any:
     return _repos
 
 
-def handle_batch(event: Mapping[str, Any]) -> Dict[str, List[Dict[str, str]]]:
+def handle_batch(event: Mapping[str, Any]) -> dict[str, list[dict[str, str]]]:
     """Recompute `parts.net_votes` for every record this batch touched."""
     from app.domains.catalog.consumers.votes import handle
 

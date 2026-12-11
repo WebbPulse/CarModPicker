@@ -1,7 +1,6 @@
 """Request and response schemas for part price alerts."""
 
 from datetime import datetime
-from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,8 +16,8 @@ class PartPriceAlertCreate(BaseModel):
 class PartPriceAlertUpdate(BaseModel):
     """Body for PATCH /api/part-price-alerts/{id}."""
 
-    threshold_cents: Optional[int] = Field(None, ge=0, description="New threshold in cents")
-    active: Optional[bool] = Field(None, description="Whether the alert is active")
+    threshold_cents: int | None = Field(None, ge=0, description="New threshold in cents")
+    active: bool | None = Field(None, description="Whether the alert is active")
 
 
 class PartPriceAlertRead(BaseModel):
@@ -29,7 +28,7 @@ class PartPriceAlertRead(BaseModel):
     part_id: UUID
     threshold_cents: int = Field(..., ge=0)
     active: bool
-    last_fired_at: Optional[datetime]
+    last_fired_at: datetime | None
     created_at: datetime
     updated_at: datetime
 

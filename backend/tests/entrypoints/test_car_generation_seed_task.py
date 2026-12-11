@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from typing import List
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,7 +20,7 @@ class SeedRecorder:
 
     def __init__(self) -> None:
         """Start with no runs recorded."""
-        self.runs: List[None] = []
+        self.runs: list[None] = []
 
     def __call__(self) -> None:
         """Record one run."""
