@@ -31,6 +31,12 @@ TAKEN_BODY = {
     "message": "That username or email is already taken",
     "error_code": "CONFLICT",
 }
+BUSY_BODY = {
+    "success": False,
+    "status": 503,
+    "message": "The service is busy. Try again shortly.",
+    "error_code": "SERVICE_UNAVAILABLE",
+}
 INTERNAL_BODY = {
     "success": False,
     "status": 500,
@@ -73,10 +79,15 @@ def build_app() -> FastAPI:
         """Raise TransactionCanceled with a failed condition reason."""
         raise TransactionCanceled([{"Code": "None"}, {"Code": "ConditionalCheckFailed"}])
 
-    @app.get("/canceled-other")
-    def canceled_other() -> None:
+    @app.get("/canceled-contention")
+    def canceled_contention() -> None:
         """Raise TransactionCanceled with a conflict reason."""
         raise TransactionCanceled([{"Code": "TransactionConflict"}])
+
+    @app.get("/canceled-other")
+    def canceled_other() -> None:
+        """Raise TransactionCanceled with a reason that is neither a condition nor contention."""
+        raise TransactionCanceled([{"Code": "ValidationError"}])
 
     return app
 
@@ -119,13 +130,23 @@ def test_conditional_transaction_cancel_maps_to_409() -> None:
     assert_body(response.json(), CONFLICT_BODY)
 
 
+def test_contention_transaction_cancel_maps_to_503() -> None:
+    """A cancellation caused only by a concurrent writer is retryable, so the caller is told to retry."""
+    client = TestClient(build_app(), raise_server_exceptions=False)
+    response = client.get("/canceled-contention")
+    assert response.status_code == 503
+    assert "retry-after" in response.headers
+    assert_body(response.json(), BUSY_BODY)
+    assert "TransactionConflict" not in response.text
+
+
 def test_other_transaction_cancel_maps_to_500() -> None:
     """Anything else is a real fault, which is why this one is not in `exception_map`."""
     client = TestClient(build_app(), raise_server_exceptions=False)
     response = client.get("/canceled-other")
     assert response.status_code == 500
     assert_body(response.json(), INTERNAL_BODY)
-    assert "TransactionConflict" not in response.text
+    assert "ValidationError" not in response.text
 
 
 def test_exception_map_declares_the_unique_attribute_rendering() -> None:
