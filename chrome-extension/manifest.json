@@ -4,11 +4,7 @@
   "version": "1.1.18",
   "description": "Pull in part information from any product page and add it to CarModPicker",
   "homepage_url": "https://carmodpicker.com",
-  "permissions": [
-    "activeTab",
-    "storage",
-    "scripting"
-  ],
+  "permissions": ["activeTab", "storage", "scripting"],
   "host_permissions": [
     "https://api.carmodpicker.com/*",
     "https://api.staging.carmodpicker.com/*",
@@ -29,13 +25,8 @@
   },
   "content_scripts": [
     {
-      "matches": [
-        "*://carmodpicker.com/*",
-        "*://*.carmodpicker.com/*"
-      ],
-      "js": [
-        "dist/content.js"
-      ],
+      "matches": ["*://carmodpicker.com/*", "*://*.carmodpicker.com/*"],
+      "js": ["dist/content.js"],
       "run_at": "document_idle"
     }
   ],
@@ -49,9 +40,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": [
-        "auth-callback.html"
-      ],
+      "resources": ["auth-callback.html"],
       "matches": [
         "https://carmodpicker.com/*",
         "https://*.carmodpicker.com/*",

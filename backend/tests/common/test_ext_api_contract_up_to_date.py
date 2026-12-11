@@ -1,21 +1,26 @@
-"""Fails when chrome-extension/API_CONTRACT.md is stale against its generator.
+"""Fails when chrome-extension/api-contract.json is stale against its generator.
 
 The generator is run as a subprocess rather than imported, because backend/scripts is not an importable package.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "scripts" / "generate_ext_api_contract.py"
-CONTRACT_PATH = Path(__file__).resolve().parents[3] / "chrome-extension" / "API_CONTRACT.md"
+CONTRACT_PATH = Path(__file__).resolve().parents[3] / "chrome-extension" / "api-contract.json"
 
 
-def test_api_contract_matches_generator() -> None:
-    """The committed contract matches what the generator emits today."""
+def _generate() -> str:
+    """Run the generator in ``--stdout`` mode.
+
+    Returns:
+        The contract the generator emits today.
+    """
     env = {
         **os.environ,
         "TESTING": "true",
@@ -29,18 +34,35 @@ def test_api_contract_matches_generator() -> None:
         env=env,
         cwd=str(SCRIPT_PATH.parent.parent),
     )
-    expected = result.stdout
+    return result.stdout
+
+
+def test_api_contract_matches_generator() -> None:
+    """The committed contract matches what the generator emits today."""
+    expected = _generate()
     committed = CONTRACT_PATH.read_text(encoding="utf-8")
 
-    if expected != committed:
-        msg = (
-            "chrome-extension/API_CONTRACT.md is out of date.\n"
-            "Regenerate:\n"
-            "\n"
-            "    cd backend\n"
-            "    TESTING=true ENABLE_RATE_LIMITING=false \\\n"
-            "      python scripts/generate_ext_api_contract.py\n"
-            "\n"
-            "Then commit the regenerated chrome-extension/API_CONTRACT.md."
-        )
-        assert expected == committed, msg
+    msg = (
+        "chrome-extension/api-contract.json is out of date.\n"
+        "Regenerate:\n"
+        "\n"
+        "    cd backend\n"
+        "    TESTING=true ENABLE_RATE_LIMITING=false \\\n"
+        "      python scripts/generate_ext_api_contract.py\n"
+        "\n"
+        "Then commit the regenerated chrome-extension/api-contract.json."
+    )
+    assert expected == committed, msg
+
+
+def test_api_contract_documents_every_endpoint_the_app_serves() -> None:
+    """Each listed endpoint exists in the app and documents a JSON success response."""
+    contract = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+    endpoints = contract["endpoints"]
+
+    assert endpoints
+    for endpoint in endpoints:
+        label = f"{endpoint['method']} {endpoint['path']}"
+        assert endpoint["summary"], f"{label} is missing from app.openapi()"
+        success = [code for code in endpoint["responses"] if code.startswith("2")]
+        assert success, f"{label} documents no 2xx response"

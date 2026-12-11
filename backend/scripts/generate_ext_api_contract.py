@@ -1,26 +1,21 @@
 #!/usr/bin/env python3
-"""
-AUTH-06 + D-34—D-37: Chrome Extension API Contract Generator.
+"""Chrome extension API contract generator.
 
-Generates ``chrome-extension/API_CONTRACT.md`` from ``app.openapi()`` for the
-16 endpoints the extension calls. The inline ``EXTENSION_ENDPOINTS`` allow-list
-is D-35 and mirrors ``chrome-extension/src/background.ts``; any change to it
-requires regenerating the contract.
+Generates ``chrome-extension/api-contract.json`` from ``app.openapi()`` for the
+endpoints the extension calls. ``EXTENSION_ENDPOINTS`` mirrors
+``chrome-extension/src/background.ts``; any change to it requires regenerating
+the contract.
 
 Usage:
 
-    # Default — write to chrome-extension/API_CONTRACT.md:
     cd backend
     TESTING=true ENABLE_RATE_LIMITING=false python scripts/generate_ext_api_contract.py
-
-    # --stdout — emit Markdown to stdout (used by drift-guard test):
-    cd backend
     TESTING=true ENABLE_RATE_LIMITING=false python scripts/generate_ext_api_contract.py --stdout
 
-The companion drift guard (``backend/tests/test_ext_api_contract_up_to_date.py``)
-subprocess-invokes this script with ``--stdout`` and asserts the output matches
-the committed .md. This avoids Python-level import of the script, whose
-directory is not on ``sys.path`` for the test process.
+The drift guard (``backend/tests/common/test_ext_api_contract_up_to_date.py``)
+runs this script with ``--stdout`` and asserts the output matches the committed
+file byte for byte. It runs the script as a subprocess because
+``backend/scripts`` is not on ``sys.path`` for the test process.
 """
 
 from __future__ import annotations
@@ -29,18 +24,21 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, TypedDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-OUTPUT_PATH = REPO_ROOT / "chrome-extension" / "API_CONTRACT.md"
+OUTPUT_PATH = REPO_ROOT / "chrome-extension" / "api-contract.json"
+REGENERATE_COMMAND = "cd backend && TESTING=true ENABLE_RATE_LIMITING=false python scripts/generate_ext_api_contract.py"
 
-EXTENSION_ENDPOINTS: list[tuple[str, str]] = [
+HttpMethod = Literal["GET", "POST"]
+
+EXTENSION_ENDPOINTS: list[tuple[HttpMethod, str]] = [
     ("GET", "/api/users/me"),
     ("GET", "/api/categories"),
     ("GET", "/api/retailers"),
     ("POST", "/api/retailers/get-or-create"),
     ("GET", "/api/parts/check-url"),
-    ("GET", "/api/parts/{part_id}"),
+    ("GET", "/api/parts/{entity_id}"),
     ("GET", "/api/parts/find-by-part-manufacturer-and-part-number"),
     ("POST", "/api/parts/{part_id}/append-images"),
     ("POST", "/api/parts"),
@@ -55,15 +53,68 @@ EXTENSION_ENDPOINTS: list[tuple[str, str]] = [
 ]
 
 
+class ContractParameter(TypedDict):
+    """One path, query or header parameter of an endpoint."""
+
+    name: str
+    location: str
+    required: bool
+    schema: dict[str, Any]
+
+
+class ContractResponse(TypedDict):
+    """One documented response of an endpoint."""
+
+    description: str
+    schema: dict[str, Any] | None
+
+
+class ContractEndpoint(TypedDict):
+    """One endpoint the extension calls, with its schemas inlined."""
+
+    method: HttpMethod
+    path: str
+    summary: str | None
+    description: str | None
+    parameters: list[ContractParameter]
+    request_body: dict[str, Any] | None
+    responses: dict[str, ContractResponse]
+
+
+class ApiContract(TypedDict):
+    """The whole generated contract document."""
+
+    generated_from: str
+    regenerate: str
+    endpoints: list[ContractEndpoint]
+
+
 def resolve_ref(ref: str, schemas: dict[str, Any]) -> dict[str, Any]:
-    """Resolve a JSON Schema $ref like ``#/components/schemas/PartRead`` to the schema dict."""
+    """Resolve a JSON Schema ``$ref`` such as ``#/components/schemas/PartRead``.
+
+    Args:
+        ref: The reference string.
+        schemas: The OpenAPI ``components.schemas`` mapping.
+
+    Returns:
+        The referenced schema, or an empty schema when the name is unknown.
+    """
     name = ref.rsplit("/", 1)[-1]
     return schemas.get(name, {})
 
 
 def flatten_schema(schema: dict[str, Any], schemas: dict[str, Any], depth: int = 0) -> dict[str, Any]:
-    """Inline ``$ref``-driven references up to depth 3 so the Markdown is human-readable."""
-    if depth > 3:
+    """Inline ``$ref`` references up to depth 3 so each endpoint stands alone.
+
+    Args:
+        schema: The schema to flatten.
+        schemas: The OpenAPI ``components.schemas`` mapping.
+        depth: The current nesting depth.
+
+    Returns:
+        The schema with references inlined to the depth limit.
+    """
+    if depth > 3:  # noqa: PLR2004
         return schema
     if "$ref" in schema:
         return flatten_schema(resolve_ref(schema["$ref"], schemas), schemas, depth + 1)
@@ -75,136 +126,120 @@ def flatten_schema(schema: dict[str, Any], schemas: dict[str, Any], depth: int =
     return schema
 
 
-def _schema_to_json_block(schema: dict[str, Any]) -> str:
-    """Render a schema dict as a fenced JSON code block for readability."""
-    return "```json\n" + json.dumps(schema, indent=2, sort_keys=True) + "\n```"
+def _json_schema(content_holder: dict[str, Any], schemas: dict[str, Any]) -> dict[str, Any] | None:
+    """Read and flatten the ``application/json`` schema of a body or response.
+
+    Args:
+        content_holder: An OpenAPI request body or response object.
+        schemas: The OpenAPI ``components.schemas`` mapping.
+
+    Returns:
+        The flattened schema, or None when there is no JSON schema.
+    """
+    schema = content_holder.get("content", {}).get("application/json", {}).get("schema")
+    return flatten_schema(schema, schemas) if schema else None
 
 
-def generate_markdown() -> str:
-    """Produce the full API_CONTRACT.md content as a string.
+def build_endpoint(method: HttpMethod, path: str, spec: dict[str, Any]) -> ContractEndpoint:
+    """Describe one extension endpoint from the OpenAPI document.
 
-    Called from ``main()`` in both file-write and ``--stdout`` modes. The
-    drift-guard test does NOT call this function directly — it invokes this
-    script as a subprocess and captures stdout. See docstring at top for
-    rationale.
+    Args:
+        method: The HTTP method.
+        path: The route path as it appears in the OpenAPI document.
+        spec: The full OpenAPI document.
 
-    ``backend/`` is put on sys.path first so ``from app.main import app`` works
-    regardless of cwd: running ``python scripts/generate_ext_api_contract.py``
-    puts ``scripts/`` on sys.path[0], not ``backend/``. The app import is
-    function-scope because TESTING=true and ENABLE_RATE_LIMITING=false must be
-    set before ``app.main`` is imported.
+    Returns:
+        The endpoint's contract entry.
+    """
+    schemas = spec.get("components", {}).get("schemas", {})
+    op = spec.get("paths", {}).get(path, {}).get(method.lower(), {})
+    request_body = op.get("requestBody")
+    return {
+        "method": method,
+        "path": path,
+        "summary": op.get("summary"),
+        "description": op.get("description"),
+        "parameters": [
+            {
+                "name": p.get("name", "?"),
+                "location": p.get("in", "?"),
+                "required": bool(p.get("required", False)),
+                "schema": p.get("schema", {}),
+            }
+            for p in op.get("parameters", [])
+        ],
+        "request_body": _json_schema(request_body, schemas) if request_body else None,
+        "responses": {
+            status: {"description": resp.get("description", ""), "schema": _json_schema(resp, schemas)}
+            for status, resp in sorted(op.get("responses", {}).items())
+        },
+    }
+
+
+def build_contract(spec: dict[str, Any]) -> ApiContract:
+    """Build the contract for every endpoint the extension calls.
+
+    Args:
+        spec: The full OpenAPI document.
+
+    Returns:
+        The contract document.
+    """
+    return {
+        "generated_from": "app.openapi(); do not edit by hand",
+        "regenerate": REGENERATE_COMMAND,
+        "endpoints": [build_endpoint(method, path, spec) for method, path in EXTENSION_ENDPOINTS],
+    }
+
+
+def render_contract(contract: ApiContract) -> str:
+    """Serialize the contract deterministically.
+
+    Args:
+        contract: The contract document.
+
+    Returns:
+        Indented JSON with sorted keys and a trailing newline.
+    """
+    return json.dumps(contract, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def generate_contract_json() -> str:
+    """Produce the full ``api-contract.json`` content from the live app.
+
+    ``backend/`` is put on ``sys.path`` first so ``from app.main import app``
+    works from any cwd. The import is function-scope because ``TESTING`` and
+    ``ENABLE_RATE_LIMITING`` must be set before ``app.main`` is imported.
+
+    Returns:
+        The rendered contract.
     """
     backend_dir = str(Path(__file__).resolve().parents[1])
     if backend_dir not in sys.path:
         sys.path.insert(0, backend_dir)
     from app.main import app  # noqa: PLC0415
 
-    spec = app.openapi()
-    schemas = spec.get("components", {}).get("schemas", {})
-    out: list[str] = [
-        "# Chrome Extension API Contract",
-        "",
-        "Generated from `app.openapi()`. Do not edit by hand.",
-        "",
-        "Regenerate:",
-        "",
-        "```",
-        "cd backend",
-        "TESTING=true ENABLE_RATE_LIMITING=false python scripts/generate_ext_api_contract.py",
-        "```",
-        "",
-        "---",
-        "",
-    ]
-
-    for method, path in EXTENSION_ENDPOINTS:
-        op = spec.get("paths", {}).get(path, {}).get(method.lower(), {})
-        out.append(f"## `{method} {path}`")
-        out.append("")
-        if op.get("summary"):
-            out.append(f"**Summary:** {op['summary']}")
-            out.append("")
-        if op.get("description"):
-            out.append(f"**Description:** {op['description']}")
-            out.append("")
-
-        params = op.get("parameters", [])
-        if params:
-            out.append("**Parameters:**")
-            out.append("")
-            out.append("| Name | In | Required | Schema |")
-            out.append("|------|----|----------|--------|")
-            for p in params:
-                name = p.get("name", "?")
-                pin = p.get("in", "?")
-                required = "yes" if p.get("required", False) else "no"
-                schema = p.get("schema", {})
-                schema_repr = schema.get("type", "") or "$ref"
-                if "enum" in schema:
-                    schema_repr += f" (enum: {schema['enum']})"
-                out.append(f"| `{name}` | {pin} | {required} | {schema_repr} |")
-            out.append("")
-
-        req_body = op.get("requestBody")
-        if req_body:
-            content = req_body.get("content", {}).get("application/json", {})
-            schema = content.get("schema", {})
-            flat = flatten_schema(schema, schemas)
-            out.append("**Request body (`application/json`):**")
-            out.append("")
-            out.append(_schema_to_json_block(flat))
-            out.append("")
-
-        responses = op.get("responses", {})
-        if responses:
-            out.append("**Responses:**")
-            out.append("")
-            for status_code in sorted(responses.keys()):
-                resp = responses[status_code]
-                out.append(f"- `{status_code}` — {resp.get('description', '')}")
-                content = resp.get("content", {}).get("application/json", {})
-                schema = content.get("schema")
-                if schema:
-                    flat = flatten_schema(schema, schemas)
-                    out.append("")
-                    out.append(_schema_to_json_block(flat))
-                    out.append("")
-            out.append("")
-
-        out.append("---")
-        out.append("")
-
-    return "\n".join(out)
+    return render_contract(build_contract(app.openapi()))
 
 
 def main() -> None:
-    """Write the generated contract to chrome-extension/API_CONTRACT.md, or to stdout.
-
-    ``--stdout`` writes raw Markdown without ``print()``: a trailing newline
-    would break the drift guard's byte-for-byte comparison.
-    """
-    parser = argparse.ArgumentParser(
-        description="Generate Chrome Extension API Contract from app.openapi().",
-    )
+    """Write the generated contract to ``chrome-extension/api-contract.json``, or to stdout."""
+    parser = argparse.ArgumentParser(description="Generate the Chrome extension API contract from app.openapi().")
     parser.add_argument(
         "--stdout",
         action="store_true",
-        help=(
-            "Emit Markdown to stdout instead of writing "
-            "chrome-extension/API_CONTRACT.md. Used by the drift-guard test to "
-            "compare against the committed file."
-        ),
+        help="Emit the JSON to stdout instead of writing chrome-extension/api-contract.json.",
     )
     args = parser.parse_args()
 
-    md = generate_markdown()
+    contract = generate_contract_json()
 
     if args.stdout:
-        sys.stdout.write(md)
+        sys.stdout.write(contract)
     else:
         OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-        OUTPUT_PATH.write_text(md, encoding="utf-8")
-        print(f"Wrote {OUTPUT_PATH} ({len(md)} chars)")
+        OUTPUT_PATH.write_text(contract, encoding="utf-8")
+        sys.stdout.write(f"Wrote {OUTPUT_PATH} ({len(contract)} chars)\n")
 
 
 if __name__ == "__main__":

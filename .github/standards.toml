@@ -18,21 +18,8 @@ ticket = "CAR-94"
 expires = 2027-03-09
 
 [[allow]]
-rule = "markdown"
-path = "chrome-extension/API_CONTRACT.md"
-ticket = "CAR-95"
-expires = 2027-03-09
-
-[[allow]]
 rule = "floor"
 path = "frontend/eslint.config.js"
 contains = "react-x/"
 ticket = "CAR-91"
-expires = 2027-03-09
-
-[[allow]]
-rule = "floor"
-path = "frontend/package.json"
-contains = "--max-warnings 0"
-ticket = "CAR-69"
 expires = 2027-03-09

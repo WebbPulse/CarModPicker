@@ -7,7 +7,7 @@ Backend is nine Lambda container images from one tree (Python 3.13); frontend is
 | | Backend (`backend/`) | Frontend (`frontend/`) | Extension (`chrome-extension/`) |
 |---|---|---|---|
 | Targeted tests | `pytest -n auto path/to/test_file.py -k name` | `npx vitest run src/path` | `npx vitest run src/path` |
-| Lint / format | `ruff check .`, `ruff format .`, `bandit -r app` | `npm run lint`, `npm run format:check` | none configured |
+| Lint / format | `ruff check .`, `ruff format .`, `bandit -r app` | `npm run lint`, `npm run format:check` | `npm run lint`, `npm run format:check` |
 | Typecheck | `pyright` | `npm run type-check` | `npm run type-check` |
 | Docstrings | Google style | TSDoc | TSDoc |
 
@@ -62,7 +62,7 @@ A read-only SSO profile cannot mint it: managed `ReadOnlyAccess` omits `sts:GetS
 
 ## CI, deploys, Terraform
 
-- `ci.yml` has no trigger `paths:`; a `changes` job (`dorny/paths-filter`) gates every job, and `all-checks-passed` (the required check) treats skipped as pass. Every filter also matches `ci.yml`, so editing CI reruns the whole matrix.
+- `ci.yml` has no trigger `paths:`; a `changes` job (`dorny/paths-filter`) gates every job, and `all-checks-passed` (the required check, `actions/all-needs-passed`) treats a skip as a pass only when the job's area did not change (`required-when-changed`). `e2e (local)` blocks. Shared workflows pin `@v3` with no `tooling-ref`. Every filter also matches `ci.yml`, so editing CI reruns the whole matrix.
 - Terraform creates each function from `var.bootstrap_image_tag` with `image_uri` on `ignore_changes`; after that `deploy-backend.yml` owns the code. The tag gates `local.domain_functions_enabled` and must still resolve in every domain's ECR repo before an apply that creates functions.
 - `chrome-extension-deploy.yml` is `main`-only (no staging Web Store listing). It releases only on `workflow_dispatch` or when `CHROME_EXTENSION_AUTO_RELEASE=true` (unset). It never pushes to `main`: the version is one patch above the higher of the newest `chrome-extension-v*` tag and the committed `manifest.json` version, stamped into the built manifest only; the committed manifest is not rewritten.
 - `CI_AWS_ROLE_ARN` is the only AWS role a PR can reach; it holds CodeArtifact reads and `sts:GetServiceBearerToken` only.
