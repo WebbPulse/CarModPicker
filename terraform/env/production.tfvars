@@ -23,8 +23,4 @@ oauth_github_client_id = "Ov23liSainJAcOqlDWvF"
 
 adopt_spans_log_group = true
 
-lambda_api_bootstrap_artifact = {
-  s3_key = "lambda/carmodpicker-api/bootstrap.zip"
-}
-
 lambda_api_event_sources_enabled = true

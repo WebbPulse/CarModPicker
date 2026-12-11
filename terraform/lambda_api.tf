@@ -1,8 +1,4 @@
 locals {
-  lambda_api_enabled = var.lambda_api_bootstrap_artifact != null
-
-  lambda_api_count = local.lambda_api_enabled ? 1 : 0
-
   lambda_artifact_bucket = "webbpulse-lambda-artifacts-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
 
   lambda_api_artifact_name = "carmodpicker-api"
@@ -233,37 +229,25 @@ locals {
   )
 }
 
-variable "lambda_api_bootstrap_artifact" {
-  description = "The zip the lambda-api functions are created from, as the python-lambda-zip workflow uploaded it to this account's Platform artifact bucket under lambda/carmodpicker-api/: s3_key is its s3-key output, s3_object_version and source_code_hash the matching outputs. CreateFunction reads the object, so it must already exist before the apply that first sets this. Null, the default, creates no lambda-api resource at all. After the functions exist the module ignores every field here, because the deploy workflow owns the code, so this value never needs changing again."
-  type = object({
-    s3_key            = string
-    s3_object_version = optional(string)
-    source_code_hash  = optional(string)
-  })
-  default = null
-
-  validation {
-    condition     = var.lambda_api_bootstrap_artifact == null || can(regex("^lambda/carmodpicker-api/[^/]+\\.zip$", try(var.lambda_api_bootstrap_artifact.s3_key, "")))
-    error_message = "lambda_api_bootstrap_artifact.s3_key must be lambda/carmodpicker-api/<content-hash>.zip, the s3-key output of the zip job in deploy-backend.yml."
-  }
+moved {
+  from = module.lambda_api[0]
+  to   = module.lambda_api
 }
 
 module "lambda_api" {
-  count = local.lambda_api_count
-
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/lambda-api"
-  version = "2.57.0"
+  version = "2.69.0"
 
   name = local.prefix
 
   handler = "run.sh"
 
   artifact = {
-    s3_bucket         = local.lambda_artifact_bucket
-    s3_key            = var.lambda_api_bootstrap_artifact.s3_key
-    s3_object_version = var.lambda_api_bootstrap_artifact.s3_object_version
-    source_code_hash  = var.lambda_api_bootstrap_artifact.source_code_hash
+    s3_bucket = local.lambda_artifact_bucket
+    s3_key    = "lambda/${local.lambda_api_artifact_name}/bootstrap.zip"
   }
+
+  bootstrap_package = "placeholder"
 
   deploy_artifact_s3_prefix = "lambda/${local.lambda_api_artifact_name}"
 

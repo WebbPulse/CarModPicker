@@ -8,12 +8,10 @@ locals {
     "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${local.prefix}-${domain}"
   ]
 
-  lambda_api_deploy_function_arns = flatten([
-    for api in module.lambda_api : [
-      for name in sort(keys(api.deploy_targets)) :
-      "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${name}"
-    ]
-  ])
+  lambda_api_deploy_function_arns = [
+    for name in sort(keys(module.lambda_api.deploy_targets)) :
+    "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${name}"
+  ]
 
   lambda_stream_consumer_function_arns = [
     for name in sort(keys(local.lambda_stream_consumers_declared)) :
@@ -58,14 +56,14 @@ locals {
 
 module "github_actions_role" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/github-actions-role"
-  version = "2.57.0"
+  version = "2.69.0"
 
   role_name = "${local.prefix}-github-actions-deploy"
   subjects  = local.github_deploy_subjects
 
-  lambda_zip_deploy = local.lambda_api_enabled ? {
+  lambda_zip_deploy = {
     function_arns = local.lambda_api_deploy_function_arns
-  } : null
+  }
 
   lambda_image_deploy = {
     function_arns = concat(
@@ -105,10 +103,10 @@ module "github_actions_role" {
       },
     ],
     [
-      for api in module.lambda_api : {
+      {
         sid       = "LambdaApiSmokeInvoke"
         actions   = ["lambda:InvokeFunction"]
-        resources = [api.alias_arn]
+        resources = [module.lambda_api.alias_arn]
       }
     ],
     flatten(module.staging_access_gate[*].ci_reader_policy_statements),
@@ -118,7 +116,7 @@ module "github_actions_role" {
 
 module "github_actions_ci_role" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/github-actions-role"
-  version = "2.57.0"
+  version = "2.69.0"
 
   role_name        = "${local.prefix}-github-actions-ci"
   role_description = "Read only CodeArtifact access for pull request CI in WebbPulse/CarModPicker. Deploy permissions live on the separate github-actions-deploy role."

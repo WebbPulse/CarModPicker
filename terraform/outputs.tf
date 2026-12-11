@@ -174,18 +174,18 @@ output "stream_consumer_event_source_mapping_uuids" {
 }
 
 output "lambda_api_function_name" {
-  description = "Name of the consolidated API function, null until lambda_api_bootstrap_artifact is set."
-  value       = one(module.lambda_api[*].function_name)
+  description = "Name of the consolidated API function."
+  value       = module.lambda_api.function_name
 }
 
 output "lambda_api_worker_function_names" {
-  description = "Worker key to function name of the lambda-api workers, empty until lambda_api_bootstrap_artifact is set."
-  value       = { for k, w in try(module.lambda_api[0].workers, {}) : k => w.function_name }
+  description = "Worker key to function name of the lambda-api workers."
+  value       = { for k, w in module.lambda_api.workers : k => w.function_name }
 }
 
 output "lambda_deploy_targets" {
-  description = "Function name to the aliases the deploy job moves after publishing it. Set the GitHub Environment variable LAMBDA_DEPLOY_TARGETS to its JSON. Empty until lambda_api_bootstrap_artifact is set."
-  value       = try(module.lambda_api[0].deploy_targets, {})
+  description = "Function name to the aliases the deploy job moves after publishing it. Set the GitHub Environment variable LAMBDA_DEPLOY_TARGETS to its JSON."
+  value       = module.lambda_api.deploy_targets
 }
 
 output "lambda_api_worker_routes" {
