@@ -45,7 +45,7 @@ function SingleAd({
     if (!canServeAds || !slotId || !insRef.current) return;
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
-      // eslint-disable-next-line no-empty
+      // eslint-disable-next-line no-empty -- an ad that fails to load leaves its slot empty
     } catch {}
   }, [canServeAds, slotId]);
 

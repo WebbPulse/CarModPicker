@@ -400,7 +400,7 @@ function ViewBuildList() {
                         fileKey,
                       ]);
                       await fetchBuildList(buildList.id);
-                      // eslint-disable-next-line no-empty
+                      // eslint-disable-next-line no-empty -- a failed attach leaves the build list as it was
                     } catch {}
                   })();
                 }}
