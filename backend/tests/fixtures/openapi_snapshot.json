@@ -6584,7 +6584,7 @@
     },
     "/api/build-list-parts/{build_list_id}/create-and-add-part": {
       "post": {
-        "description": "Create a new part and automatically add it to the specified build list.",
+        "description": "Create a new part and automatically add it to the specified build list.\n\nWhen the request matches an existing part, its retailer listing is written\nonly if the caller may edit that part; anyone else just adds the part.",
         "operationId": "create_part_and_add_to_build_list_api_build_list_parts__build_list_id__create_and_add_part_post",
         "parameters": [
           {
@@ -12287,7 +12287,7 @@
         ]
       },
       "post": {
-        "description": "Create or update a retailer listing for a part (and optionally add a price).",
+        "description": "Create or update a retailer listing for a part (and optionally add a price).\n\nOnly the part's creator or an admin may write its listings, because the\nlisting URL is shown as the retailer's link and its price drives the part's\nbest price and price-drop mail.",
         "operationId": "create_or_update_part_listing_api_parts__part_id__listings_post",
         "parameters": [
           {
@@ -12321,6 +12321,9 @@
               }
             },
             "description": "Part listing created or updated"
+          },
+          "403": {
+            "description": "Access denied"
           },
           "404": {
             "description": "Resource not found"
