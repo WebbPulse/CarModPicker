@@ -6,14 +6,16 @@ import {
   fireEvent,
   testScenarios,
 } from '../../test/utils/test-utils';
-import { register } from '../../api/identityAuth';
+import { register, requestVerificationEmail } from '../../api/identityAuth';
 import Register from './Register';
 
 vi.mock('../../api/identityAuth', () => ({
   register: vi.fn(),
+  requestVerificationEmail: vi.fn(),
 }));
 
 const registerMock = vi.mocked(register);
+const requestVerificationEmailMock = vi.mocked(requestVerificationEmail);
 
 const getInputs = () => ({
   username: screen.getByPlaceholderText(/choose a username/i),
@@ -86,11 +88,8 @@ describe('Register page', () => {
     );
   });
 
-  it('shows the verification-required answer and stays on the form', async () => {
-    registerMock.mockResolvedValueOnce({
-      status: 'failed',
-      error: 'Check your email to confirm your address before signing in.',
-    });
+  it('shows a check-your-email state, not an error, when the address needs confirming', async () => {
+    registerMock.mockResolvedValueOnce({ status: 'verification_required' });
 
     render(<Register />, testScenarios.unauthenticated);
     fillAndSubmit({
@@ -100,10 +99,76 @@ describe('Register page', () => {
     });
 
     expect(
-      await screen.findByText(
-        'Check your email to confirm your address before signing in.'
-      )
+      await screen.findByRole('heading', { name: /check your email/i })
     ).toBeInTheDocument();
+    expect(screen.getByText('new@example.com')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /create account/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it('resends the confirmation email to the registered address', async () => {
+    registerMock.mockResolvedValueOnce({ status: 'verification_required' });
+    requestVerificationEmailMock.mockResolvedValueOnce({
+      ok: true,
+      message: 'Verification email sent.',
+    });
+
+    render(<Register />, testScenarios.unauthenticated);
+    fillAndSubmit({
+      username: 'newuser',
+      email: 'new@example.com',
+      password: 'password123',
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /resend the email/i })
+    );
+
+    expect(
+      await screen.findByText('Verification email sent.')
+    ).toBeInTheDocument();
+    expect(requestVerificationEmailMock).toHaveBeenCalledWith(
+      'new@example.com'
+    );
+  });
+
+  it('shows a resend refusal as an error', async () => {
+    registerMock.mockResolvedValueOnce({ status: 'verification_required' });
+    requestVerificationEmailMock.mockResolvedValueOnce({
+      ok: false,
+      message: 'Too many requests.',
+    });
+
+    render(<Register />, testScenarios.unauthenticated);
+    fillAndSubmit({
+      username: 'newuser',
+      email: 'new@example.com',
+      password: 'password123',
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /resend the email/i })
+    );
+
+    expect(await screen.findByText('Too many requests.')).toBeInTheDocument();
+  });
+
+  it('shows a failed registration in the error alert and keeps the form', async () => {
+    registerMock.mockResolvedValueOnce({
+      status: 'failed',
+      error: 'Choose a stronger password.',
+    });
+
+    render(<Register />, testScenarios.unauthenticated);
+    fillAndSubmit({
+      username: 'newuser',
+      email: 'new@example.com',
+      password: 'password123',
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Choose a stronger password.'
+    );
     expect(
       screen.getByRole('button', { name: /create account/i })
     ).toBeInTheDocument();

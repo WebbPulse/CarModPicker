@@ -8,12 +8,19 @@ import {
   getAuthErrorCode,
   type AuthErrorCode,
 } from '@webbpulse/auth';
-import { errorMessage } from '@webbpulse/api-client';
+import { errorMessage, getErrorCode } from '@webbpulse/api-client';
 import { apiClient } from './client';
 import { getIdentityClient } from './identityClient';
 
 /** Shown when the identity client could not be built. One wording, one cause. */
 const CLIENT_UNAVAILABLE = 'Sign in is unavailable in this deployment.';
+
+/**
+ * The code identity answers a registration with when the address must be
+ * confirmed before sign-in. `@webbpulse/auth` does not name it, so
+ * `getAuthErrorCode` reports it as unknown and it is read off the raw envelope.
+ */
+const EMAIL_VERIFICATION_REQUIRED = 'EMAIL_VERIFICATION_REQUIRED';
 
 /**
  * True when the code field should also accept a recovery code. A function, not
@@ -118,9 +125,15 @@ export const requestPasswordReset = async (
     : { ok: false, message: outcome.message };
 };
 
-/** What a registration attempt produced. */
+/**
+ * What a registration attempt produced. `verification_required` is the success
+ * answer of a deployment that withholds sessions until the address is
+ * confirmed, and is given identically for a taken address.
+ */
 export type RegisterResult =
-  { status: 'registered' } | { status: 'failed'; error: string };
+  | { status: 'registered' }
+  | { status: 'verification_required' }
+  | { status: 'failed'; error: string };
 
 /**
  * Registers an account through the identity service, which creates the
@@ -131,7 +144,8 @@ export type RegisterResult =
  * @param username - The username to register.
  * @param email - The account's email address.
  * @param password - The password for the new credential.
- * @returns Whether the registration succeeded, with a message on failure.
+ * @returns Whether the registration succeeded, needs the address confirmed,
+ *   or failed with a message.
  */
 export const register = async (
   username: string,
@@ -146,6 +160,9 @@ export const register = async (
     await identity.register({ email, password, attributes: { username } });
     return { status: 'registered' };
   } catch (error) {
+    if (getErrorCode(error) === EMAIL_VERIFICATION_REQUIRED) {
+      return { status: 'verification_required' };
+    }
     return { status: 'failed', error: describeRegistrationFailure(error) };
   }
 };
