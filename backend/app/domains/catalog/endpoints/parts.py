@@ -35,6 +35,7 @@ from app.common.api.services.part_listing_service import (
     find_part_by_part_manufacturer_and_part_number,
     listing_with_retailer,
     listings_with_retailers,
+    require_listing_url_for_retailer,
 )
 from app.common.api.services.part_service import PartListFilters, PartService, purge_related_rows_for_parts
 from app.common.api.utils.authorization import require_part_edit_permission
@@ -264,7 +265,7 @@ async def get_part_listings(
 @router.post(
     "/{part_id}/listings",
     response_model=PartListingReadWithRetailer,
-    responses=standard_responses(success_description="Part listing created or updated", not_found=True),
+    responses=standard_responses(success_description="Part listing created or updated", not_found=True, forbidden=True),
 )
 async def create_or_update_part_listing(
     part_id: UUID,
@@ -273,8 +274,14 @@ async def create_or_update_part_listing(
     repos: Repositories = Depends(get_repositories),
     current_user: DBUser = Depends(get_current_user),
 ) -> PartListingReadWithRetailer:
-    """Create or update a retailer listing for a part (and optionally add a price)."""
-    _get_part_or_404(repos, part_id)
+    """Create or update a retailer listing for a part (and optionally add a price).
+
+    Only the part's creator or an admin may write its listings, because the
+    listing URL is shown as the retailer's link and its price drives the part's
+    best price and price-drop mail.
+    """
+    part = _get_part_or_404(repos, part_id)
+    require_part_edit_permission(current_user, part)
     retailer = repos.retailers.get(str(data.retailer_id))
     if retailer is None:
         ResponsePatterns.raise_not_found("Retailer")
@@ -284,6 +291,7 @@ async def create_or_update_part_listing(
             message="Body part_id must match path part_id.",
             error_code="PART_ID_MISMATCH",
         )
+    require_listing_url_for_retailer(data.product_url, retailer)
     listing = create_or_update_listing_and_price(
         part_id,
         data.retailer_id,

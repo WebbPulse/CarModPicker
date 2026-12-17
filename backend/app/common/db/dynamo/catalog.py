@@ -183,11 +183,11 @@ class CatalogRepository(DynamoRepository[TModel]):
 
     def count(self) -> int:
         """How many items the table holds."""
-        return len(self.scan_all())
+        return len(self.scan_all(reason="client-side-aggregate"))
 
     def list_all(self) -> list[TModel]:
         """Every item in the table."""
-        return self.scan_all()
+        return self.scan_all(reason="operator-listing")
 
     def get_many(self, ids: Iterable[UUID]) -> dict[UUID, TModel]:
         """The items for these ids, keyed by id, skipping any that are missing."""
@@ -269,7 +269,7 @@ class NamedRepository(UniqueCatalogRepository[TTimestamped]):
 
     def list_sorted(self, *, active_only: bool = False) -> list[TTimestamped]:
         """Every item sorted by name, optionally only the active ones."""
-        items = self.scan_all()
+        items = self.scan_all(reason="client-side-aggregate")
         if active_only:
             items = [item for item in items if getattr(item, "is_active", True)]
         return sorted(items, key=lambda item: (self.name_of(item).lower(), str(item.id)))
@@ -307,7 +307,7 @@ class CarModelRepository(UniqueCatalogRepository[CarModel]):
 
     def list_by_make(self, car_make_id: UUID) -> list[CarModel]:
         """Every model under this make."""
-        return self.query_all("car_make_id-slug-index", str(car_make_id))
+        return self.query_all("car_make_id-slug-index", str(car_make_id), reason="completeness-check")
 
 
 class CarGenerationRepository(UniqueCatalogRepository[CarGeneration]):
@@ -327,7 +327,7 @@ class CarGenerationRepository(UniqueCatalogRepository[CarGeneration]):
 
     def list_by_model(self, car_model_id: UUID) -> list[CarGeneration]:
         """Every generation under this model."""
-        return self.query_all("car_model_id-slug-index", str(car_model_id))
+        return self.query_all("car_model_id-slug-index", str(car_model_id), reason="completeness-check")
 
 
 class CategoryRepository(NamedRepository[Category]):
@@ -339,7 +339,7 @@ class CategoryRepository(NamedRepository[Category]):
 
     def list_active(self) -> list[Category]:
         """The active categories, in display order then by name."""
-        active = [category for category in self.scan_all() if category.is_active]
+        active = [category for category in self.scan_all(reason="client-side-aggregate") if category.is_active]
         return sorted(active, key=lambda category: (category.sort_order, category.name.lower(), str(category.id)))
 
 
@@ -394,7 +394,7 @@ class PartRepository(UniqueCatalogRepository[Part]):
 
     def list_by_gtin(self, gtin: str) -> list[Part]:
         """Every part carrying this GTIN, including duplicates linked to a canonical."""
-        return self.query_all("gtin-index", gtin)
+        return self.query_all("gtin-index", gtin, reason="lookup-without-index")
 
     def list_by_manufacturer_part_number(self, part_manufacturer_id: UUID, part_number_normalized: str) -> list[Part]:
         """Every part with this manufacturer part number."""
@@ -402,6 +402,7 @@ class PartRepository(UniqueCatalogRepository[Part]):
             "part_manufacturer_id-part_number_normalized-index",
             str(part_manufacturer_id),
             range_condition=RangeCondition.eq(part_number_normalized),
+            reason="lookup-without-index",
         )
 
     def page_by_category(self, category_id: UUID, *, limit: int, cursor: str | None) -> Page[Part]:
@@ -412,7 +413,9 @@ class PartRepository(UniqueCatalogRepository[Part]):
 
     def list_by_category(self, category_id: UUID) -> list[Part]:
         """Every part in a category, newest first."""
-        return self.query_all("category_id-created_at-index", str(category_id), scan_forward=False)
+        return self.query_all(
+            "category_id-created_at-index", str(category_id), scan_forward=False, reason="completeness-check"
+        )
 
     def page_by_manufacturer(self, part_manufacturer_id: UUID, *, limit: int, cursor: str | None) -> Page[Part]:
         """One page of a manufacturer's parts, newest first."""
@@ -426,15 +429,20 @@ class PartRepository(UniqueCatalogRepository[Part]):
 
     def list_by_manufacturer(self, part_manufacturer_id: UUID) -> list[Part]:
         """Every part from a manufacturer, newest first."""
-        return self.query_all("part_manufacturer_id-created_at-index", str(part_manufacturer_id), scan_forward=False)
+        return self.query_all(
+            "part_manufacturer_id-created_at-index",
+            str(part_manufacturer_id),
+            scan_forward=False,
+            reason="completeness-check",
+        )
 
     def list_by_user(self, user_id: UUID) -> list[Part]:
         """Every part this user created, newest first."""
-        return self.query_all("user_id-created_at-index", str(user_id), scan_forward=False)
+        return self.query_all("user_id-created_at-index", str(user_id), scan_forward=False, reason="completeness-check")
 
     def list_link_group(self, canonical_id: UUID) -> list[Part]:
         """Every duplicate part linked to this canonical part."""
-        return self.query_all("canonical_id-index", str(canonical_id))
+        return self.query_all("canonical_id-index", str(canonical_id), reason="completeness-check")
 
     def list_canonical(self) -> list[Part]:
         """Every live part that is itself canonical rather than a linked duplicate, through the sparse canonical index.
@@ -443,12 +451,16 @@ class PartRepository(UniqueCatalogRepository[Part]):
         backfilled by DynamoDB.
         """
         try:
-            return drop_tombstoned(self.query_all(self.canonical_index, PART_CANONICAL_LISTING_PARTITION))
+            return drop_tombstoned(
+                self.query_all(self.canonical_index, PART_CANONICAL_LISTING_PARTITION, reason="completeness-check")
+            )
         except ClientError as exc:
             message = str(exc.response.get("Error", {}).get("Message", ""))
             if not any(marker in message for marker in UNREADABLE_INDEX_MARKERS):
                 raise
-        return drop_tombstoned(part for part in self.scan_all() if part.canonical_part_id is None)
+        return drop_tombstoned(
+            part for part in self.scan_all(reason="lookup-without-index") if part.canonical_part_id is None
+        )
 
     def count_by_category(self, category_id: UUID) -> int:
         """How many parts are in this category."""
@@ -472,15 +484,15 @@ class PartCarRepository(DynamoRepository[PartCar]):
 
     def count(self) -> int:
         """How many fitment links exist."""
-        return len(self.scan_all())
+        return len(self.scan_all(reason="client-side-aggregate"))
 
     def car_ids_for_part(self, part_id: UUID) -> list[UUID]:
         """The cars this part fits."""
-        return [row.car_id for row in self.query_all(None, str(part_id))]
+        return [row.car_id for row in self.query_all(None, str(part_id), reason="completeness-check")]
 
     def part_ids_for_car(self, car_id: UUID) -> list[UUID]:
         """The parts that fit this car."""
-        return [row.part_id for row in self.query_all("car_id-part_id-index", str(car_id))]
+        return [row.part_id for row in self.query_all("car_id-part_id-index", str(car_id), reason="completeness-check")]
 
     def part_ids_for_cars(self, car_ids: Iterable[UUID]) -> set[UUID]:
         """The parts fitting any of these cars."""
@@ -527,7 +539,7 @@ class PartListingRepository(CatalogRepository[PartListing]):
 
     def list_by_part(self, part_id: UUID) -> list[PartListing]:
         """Every listing of this part."""
-        return self.query_all("part_id-retailer_id-index", str(part_id))
+        return self.query_all("part_id-retailer_id-index", str(part_id), reason="completeness-check")
 
     def list_by_parts(self, part_ids: Iterable[UUID]) -> list[PartListing]:
         """Every listing of any of these parts."""
@@ -542,7 +554,7 @@ class PartListingRepository(CatalogRepository[PartListing]):
 
     def list_by_product_url(self, product_url: str) -> list[PartListing]:
         """Every listing at this product URL."""
-        return self.query_all("product_url-index", product_url)
+        return self.query_all("product_url-index", product_url, reason="lookup-without-index")
 
     def get_by_product_url(self, product_url: str) -> PartListing | None:
         """The first listing at this product URL, or None."""
@@ -550,7 +562,7 @@ class PartListingRepository(CatalogRepository[PartListing]):
 
     def list_by_retailer(self, retailer_id: UUID) -> list[PartListing]:
         """Every listing from this retailer."""
-        return self.query_all("retailer_id-updated_at-index", str(retailer_id))
+        return self.query_all("retailer_id-updated_at-index", str(retailer_id), reason="completeness-check")
 
     def count_by_retailer(self, retailer_id: UUID) -> int:
         """How many listings this retailer has."""
@@ -585,6 +597,7 @@ class PartPriceHistoryRepository(CatalogRepository[PartPriceHistory]):
             str(part_listing_id),
             range_condition=condition,
             scan_forward=not newest_first,
+            reason="completeness-check",
         )
 
     def latest_before(self, part_listing_id: UUID, cutoff: datetime) -> PartPriceHistory | None:

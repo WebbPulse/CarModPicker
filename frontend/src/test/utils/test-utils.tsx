@@ -47,7 +47,7 @@ const customRender = (ui: ReactElement, options: CustomRenderOptions = {}) => {
   });
 };
 
-// eslint-disable-next-line react-refresh/only-export-components
+// eslint-disable-next-line react-refresh/only-export-components -- test utilities re-export Testing Library next to the custom render
 export * from '@testing-library/react';
 
 export { customRender as render };

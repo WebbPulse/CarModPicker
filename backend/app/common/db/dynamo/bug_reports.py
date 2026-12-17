@@ -53,23 +53,23 @@ class BugReportRepository(DynamoRepository[BugReport]):
 
     def list_by_user(self, user_id: UUID) -> list[BugReport]:
         """This user's reports, newest first."""
-        return self.query_all(USER_INDEX, user_id, scan_forward=False)
+        return self.query_all(USER_INDEX, user_id, scan_forward=False, reason="completeness-check")
 
     def list_filtered(self, *, status: str | None = None, priority: str | None = None) -> list[BugReport]:
         """Every bug report matching the filters, newest first."""
         if status is not None:
-            reports = self.query_all(STATUS_INDEX, status, scan_forward=False)
+            reports = self.query_all(STATUS_INDEX, status, scan_forward=False, reason="operator-listing")
         elif priority is not None:
-            reports = self.scan_all(filter_expression=Attr("priority").eq(priority))
+            reports = self.scan_all(filter_expression=Attr("priority").eq(priority), reason="operator-listing")
         else:
-            reports = self.scan_all()
+            reports = self.scan_all(reason="operator-listing")
         if priority is not None:
             reports = [report for report in reports if report.priority == priority]
         return _newest_first(reports)
 
     def count(self) -> int:
         """How many bug reports exist."""
-        return len(self.scan_all())
+        return len(self.scan_all(reason="client-side-aggregate"))
 
     def delete_for_user(self, user_id: UUID) -> int:
         """Delete every report this user submitted, returning how many were removed."""

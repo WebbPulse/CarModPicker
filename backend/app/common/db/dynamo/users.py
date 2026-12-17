@@ -146,7 +146,7 @@ class UserRepository(DynamoRepository[User]):
 
     def list_all(self) -> list[User]:
         """Every user, tombstoned ones included."""
-        return self.scan_all()
+        return self.scan_all(reason="operator-listing")
 
     def search(self, term: str, include_email: bool = False) -> list[User]:
         """Users whose username contains `term`, excluding tombstoned rows.
@@ -160,19 +160,21 @@ class UserRepository(DynamoRepository[User]):
         matches = Attr("username_lower").contains(needle)
         if include_email:
             matches = matches | Attr("email_lower").contains(needle)
-        return self.scan_all(filter_expression=matches & _not_tombstoned())
+        return self.scan_all(filter_expression=matches & _not_tombstoned(), reason="lookup-without-index")
 
     def count(self) -> int:
         """How many users exist."""
-        return len(self.scan_all())
+        return len(self.scan_all(reason="client-side-aggregate"))
 
     def list_active_superusers(self) -> list[User]:
         """Superusers that are not disabled."""
-        return self.scan_all(filter_expression=Attr("is_superuser").eq(True) & Attr("disabled").eq(False))
+        return self.scan_all(
+            filter_expression=Attr("is_superuser").eq(True) & Attr("disabled").eq(False), reason="lookup-without-index"
+        )
 
     def list_service_accounts(self) -> list[User]:
         """Accounts flagged as service accounts."""
-        return self.scan_all(filter_expression=Attr("is_service_account").eq(True))
+        return self.scan_all(filter_expression=Attr("is_service_account").eq(True), reason="lookup-without-index")
 
     def create_actions(self, user: User) -> tuple[list[dict[str, Any]], list[str | None]]:
         """The actions and labels that create a user and claim its username and email."""
@@ -233,7 +235,7 @@ class OAuthAccountRepository(DynamoRepository[OAuthAccount]):
 
     def count(self) -> int:
         """How many OAuth links exist."""
-        return len(self.scan_all())
+        return len(self.scan_all(reason="client-side-aggregate"))
 
     def get_by_provider_account(self, provider: str, provider_account_id: str) -> OAuthAccount | None:
         """The link for this provider's account id, or None."""
@@ -247,7 +249,7 @@ class OAuthAccountRepository(DynamoRepository[OAuthAccount]):
 
     def list_by_user(self, user_id: UUID) -> list[OAuthAccount]:
         """This user's links, newest first."""
-        accounts = self.query_all("user_id-provider-index", user_id)
+        accounts = self.query_all("user_id-provider-index", user_id, reason="completeness-check")
         return sorted(accounts, key=lambda account: account.created_at, reverse=True)
 
     def list_by_users(self, user_ids: list[UUID]) -> dict[UUID, list[OAuthAccount]]:
@@ -299,7 +301,7 @@ class WebAuthnCredentialRepository(DynamoRepository[WebAuthnCredential]):
 
     def count(self) -> int:
         """How many credentials exist."""
-        return len(self.scan_all())
+        return len(self.scan_all(reason="client-side-aggregate"))
 
     def get_by_credential_id(self, credential_id: bytes) -> WebAuthnCredential | None:
         """The credential with this id, or None."""
@@ -308,7 +310,7 @@ class WebAuthnCredentialRepository(DynamoRepository[WebAuthnCredential]):
 
     def list_by_user(self, user_id: UUID) -> list[WebAuthnCredential]:
         """This user's credentials, newest first."""
-        return self.query_all("user_id-created_at-index", user_id, scan_forward=False)
+        return self.query_all("user_id-created_at-index", user_id, scan_forward=False, reason="completeness-check")
 
     def create_credential(self, credential: WebAuthnCredential) -> WebAuthnCredential:
         """Register a credential, raising UniqueAttributeTaken if its id is claimed."""

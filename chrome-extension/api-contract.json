@@ -1782,7 +1782,7 @@
       "summary": "Create Part"
     },
     {
-      "description": "Create or update a retailer listing for a part (and optionally add a price).",
+      "description": "Create or update a retailer listing for a part (and optionally add a price).\n\nOnly the part's creator or an admin may write its listings, because the\nlisting URL is shown as the retailer's link and its price drives the part's\nbest price and price-drop mail.",
       "method": "POST",
       "parameters": [
         {
@@ -1991,6 +1991,10 @@
             "title": "PartListingReadWithRetailer",
             "type": "object"
           }
+        },
+        "403": {
+          "description": "Access denied",
+          "schema": null
         },
         "404": {
           "description": "Resource not found",
