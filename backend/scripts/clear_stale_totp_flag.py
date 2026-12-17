@@ -10,6 +10,10 @@ removes the last place a reader could take the stale value from.
 Dry run by default: it scans and prints counts, writing nothing until `--apply`.
 It prints counts only, never a user id, username or email.
 
+Profiles: a dry run only reads DynamoDB, so run it as
+`CarModPicker-<Env>/AgentToolkit`. `--apply` writes, so it needs
+`CarModPicker-<Env>/AdministratorAccess`.
+
 Idempotent: each removal is conditioned on the attribute still existing, so a
 second run finds nothing to remove and a row changed underneath a run is not
 touched twice.
@@ -43,6 +47,11 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 STALE_FIELD = "totp_enabled"
 ACTIVATED_AT = "activated_at"
 FACTOR_KEY = "user_id"
+
+PROFILES: str = (
+    "Profiles: a dry run only reads DynamoDB, so run it as CarModPicker-<Env>/AgentToolkit."
+    " --apply writes, so it needs CarModPicker-<Env>/AdministratorAccess."
+)
 
 
 @dataclass
@@ -244,7 +253,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         The parsed arguments.
     """
     parser = argparse.ArgumentParser(
-        description="Remove the stale totp_enabled attribute from every user row. Dry run unless --apply is passed."
+        description="Remove the stale totp_enabled attribute from every user row. Dry run unless --apply is passed.",
+        epilog=PROFILES,
     )
     parser.add_argument(
         "--prefix",

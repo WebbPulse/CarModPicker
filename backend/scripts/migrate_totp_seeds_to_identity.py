@@ -6,6 +6,16 @@ user with an authenticator app can still sign in after the cutover.
 
 the "CarModPicker identity migration runbook" Standupless document gives the order of operations.
 
+## Profiles
+
+A dry run, `--verify` and `--clear-plaintext` without `--apply` write nothing.
+Before any factor is sealed they only read DynamoDB, so
+`CarModPicker-<Env>/AgentToolkit` is enough. Once sealed factors exist they call
+`kms:Decrypt` to compare each one with the plaintext, which AgentToolkit does not
+grant, so today they need `CarModPicker-<Env>/AdministratorAccess`. `--apply`
+writes and calls `kms:GenerateDataKey`, so it needs
+`CarModPicker-<Env>/AdministratorAccess`.
+
 ## The seed is unchanged, so no authenticator is re-enrolled
 
 CarModPicker stores `users.totp_secret` as an unpadded uppercase base32 string
@@ -131,6 +141,13 @@ ACTIONS = ("seal", "unchanged", "conflict", "skip")
 
 VERIFY_ACTIONS = ("verified", "mismatch", "unreadable", "missing", "skip")
 CLEAR_ACTIONS = ("cleared", "already_clear", "refused", "skip")
+
+PROFILES: str = (
+    "Profiles: a dry run, --verify and --clear-plaintext without --apply write nothing. Before any factor"
+    " is sealed they only read DynamoDB, so CarModPicker-<Env>/AgentToolkit is enough. Once sealed factors"
+    " exist they need kms:Decrypt, which AgentToolkit does not grant, so today they need"
+    " CarModPicker-<Env>/AdministratorAccess. --apply writes, so it needs CarModPicker-<Env>/AdministratorAccess."
+)
 
 
 class SeedConflict(Exception):
@@ -501,7 +518,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             "Seal each user's plaintext TOTP seed into the identity totp-factors "
             "table. Dry run unless --apply is passed. Clearing the plaintext is a "
             "separate --clear-plaintext pass, run only after --verify."
-        )
+        ),
+        epilog=PROFILES,
     )
     parser.add_argument(
         "--prefix",

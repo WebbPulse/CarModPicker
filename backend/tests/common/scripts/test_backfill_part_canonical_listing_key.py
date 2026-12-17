@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from uuid6 import uuid7
 
 from app.common.db.dynamo import client as dynamo_client
@@ -11,7 +12,7 @@ from app.common.db.dynamo.catalog import PartRepository
 from app.common.db.dynamo.serialization import unique_lookup_key
 from app.common.db.dynamo.tables import PART_CANONICAL_LISTING_ATTRIBUTE, PART_CANONICAL_LISTING_PARTITION, PARTS
 from scripts import backfill_part_canonical_listing_key as script
-from tests.common.scripts.conftest import PREFIX
+from tests.common.scripts.conftest import PREFIX, RecordedOperations
 
 
 def _legacy_row(
@@ -89,3 +90,50 @@ def test_main_reports_the_summary(dynamo_tables: Any, capsys: Any) -> None:
 
     assert script.main(["--prefix", PREFIX, "--apply"]) == 0
     assert "applied: 1 missing, 1 written, 0 tombstoned, 0 cleared, 0 skipped" in capsys.readouterr().out
+
+
+def test_a_dry_run_makes_no_write_call_on_either_path(dynamo_tables: Any, aws_operations: RecordedOperations) -> None:
+    """With a missing key and a keyed tombstone to fix, a dry run sends AWS no write of any kind."""
+    table = dynamo_client.get_table(PARTS)
+    _legacy_row(table, "2026-01-01T00:00:00.000000Z")
+    _legacy_row(
+        table,
+        "2026-01-02T00:00:00.000000Z",
+        extra={PART_CANONICAL_LISTING_ATTRIBUTE: PART_CANONICAL_LISTING_PARTITION, "deleted": True},
+    )
+    aws_operations.clear()
+
+    assert script.main(["--prefix", PREFIX]) == 0
+
+    assert aws_operations.reads()
+    assert aws_operations.writes() == []
+
+    assert script.main(["--prefix", PREFIX, "--apply"]) == 0
+    assert aws_operations.writes() == [("dynamodb", "UpdateItem"), ("dynamodb", "UpdateItem")]
+
+
+def test_a_dry_run_over_only_tombstones_makes_no_write_call(
+    dynamo_tables: Any, aws_operations: RecordedOperations
+) -> None:
+    """The tombstone REMOVE path alone, under a dry run, sends AWS no write."""
+    _legacy_row(
+        dynamo_client.get_table(PARTS),
+        "2026-01-01T00:00:00.000000Z",
+        extra={PART_CANONICAL_LISTING_ATTRIBUTE: PART_CANONICAL_LISTING_PARTITION, "deleted": True},
+    )
+    aws_operations.clear()
+
+    assert script.backfill(script.build_table(PREFIX), apply=False) == _summary(tombstoned=1)
+
+    assert aws_operations.reads()
+    assert aws_operations.writes() == []
+
+
+def test_help_names_the_profile_for_each_mode(capsys: pytest.CaptureFixture[str]) -> None:
+    """`--help` says which AWS profile a dry run and a writing run need."""
+    with pytest.raises(SystemExit):
+        script.main(["--help"])
+
+    out = " ".join(capsys.readouterr().out.split())
+    assert "CarModPicker-<Env>/AgentToolkit" in out
+    assert "CarModPicker-<Env>/AdministratorAccess" in out
