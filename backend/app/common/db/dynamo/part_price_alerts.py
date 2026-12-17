@@ -41,9 +41,13 @@ class PartPriceAlert(TimestampedDynamoModel):
 class PartPriceAlertRepository(DynamoRepository[PartPriceAlert]):
     """Price drop alert subscriptions, one per user and part pair."""
 
-    def __init__(self) -> None:
-        """Bind to the part price alerts table."""
-        super().__init__(PartPriceAlert, PART_PRICE_ALERTS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the part price alerts table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(PartPriceAlert, PART_PRICE_ALERTS, read_only=read_only)
 
     def get_for_user_part(self, user_id: UUID, part_id: UUID) -> PartPriceAlert | None:
         """This user's alert on this part, or None when not subscribed."""

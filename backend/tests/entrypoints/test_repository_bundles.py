@@ -9,15 +9,18 @@ import ast
 import json
 import subprocess  # nosec B404
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
-from webbpulse.dynamodb.bundle import RepositoryNotInBundle, RepositoryNotReadOnly, bound_repositories
+from webbpulse.dynamodb import ReadOnlyTable
+from webbpulse.dynamodb.bundle import RepositoryNotInBundle, bound_repositories
 
 from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY, Repositories, get_repositories
 from app.common.composition.domains import DOMAIN_NAMES, DOMAINS, ENTRYPOINT_MODULES
 from app.common.composition.wiring import tables_for_domain
+from app.common.db.dynamo.bug_reports import BugReport, BugReportRepository
 from app.common.db.dynamo.registry import ALL_REPOSITORY_NAMES, REPOSITORY_SPECS
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -276,11 +279,100 @@ def test_registry_bundles_are_typed_as_this_products_repositories() -> None:
     assert isinstance(get_repositories(), Repositories)
 
 
-def test_a_repository_asked_for_read_only_fails_loudly() -> None:
-    """No repository here can refuse writes yet, so a read-only request raises instead of writing."""
-    bundle = REPOSITORY_REGISTRY.bundle(("users",), name="users", read_only=("users",))
-    with pytest.raises(RepositoryNotReadOnly):
-        bundle.users
+WriteCall = Callable[[BugReportRepository, BugReport], object]
+
+WRITE_CALLS: dict[str, WriteCall] = {
+    "put": lambda repo, report: repo.put(report.model_copy(update={"title": "changed"})),
+    "create": lambda repo, report: repo.create(BugReport(title="new", description="new")),
+    "update": lambda repo, report: repo.update(report.id, title="changed"),
+    "delete": lambda repo, report: repo.delete(report.id),
+    "batch_put": lambda repo, report: repo.batch_put([report.model_copy(update={"title": "changed"})]),
+    "batch_delete": lambda repo, report: repo.batch_delete([report.id]),
+    "put_action": lambda repo, report: repo.put_action(report),
+    "create_action": lambda repo, report: repo.create_action(BugReport(title="new", description="new")),
+    "update_action": lambda repo, report: repo.update_action(report.id, title="changed"),
+    "delete_action": lambda repo, report: repo.delete_action(report.id),
+    "condition_check_action": lambda repo, report: repo.condition_check_action(report.id),
+    "ensure_unique": lambda repo, report: repo.ensure_unique("title", "fresh", str(report.id)),
+    "ensure_unique_action": lambda repo, report: repo.ensure_unique_action("title", "fresh", str(report.id)),
+    "release_unique": lambda repo, report: repo.release_unique("title", report.title),
+    "release_unique_action": lambda repo, report: repo.release_unique_action("title", report.title),
+    "table": lambda repo, report: repo.table,
+}
+
+
+def _seed_bug_report() -> BugReport:
+    """Store one bug report and claim its title through a writable repository.
+
+    Returns:
+        The stored report.
+    """
+    writable = BugReportRepository()
+    report = writable.create(BugReport(title="seeded", description="seeded"))
+    writable.ensure_unique("title", report.title, str(report.id))
+    return report
+
+
+def _read_only_bug_reports() -> BugReportRepository:
+    """The bug reports repository from a bundle that declares it read only.
+
+    Returns:
+        The repository the bundle built.
+    """
+    bundle = REPOSITORY_REGISTRY.bundle(("bug_reports",), name="moderation", read_only=("bug_reports",))
+    repository = bundle.bug_reports
+    assert isinstance(repository, BugReportRepository)
+    return repository
+
+
+def test_a_bundle_asked_for_read_only_builds_a_repository_that_reports_it() -> None:
+    """The spec passes `read_only` through, so the bundle hands out a refusing repository."""
+    read_only = REPOSITORY_REGISTRY.bundle(("users",), name="users", read_only=("users",))
+    writable = REPOSITORY_REGISTRY.bundle(("users",), name="users")
+    assert read_only.users.read_only is True
+    assert writable.users.read_only is False
+
+
+@pytest.mark.parametrize("call", WRITE_CALLS.values(), ids=WRITE_CALLS.keys())
+def test_a_read_only_repository_refuses_every_write(dynamo_tables: Any, call: WriteCall) -> None:
+    """Every write path raises `ReadOnlyTable`, and the stored item and reservation survive."""
+    report = _seed_bug_report()
+    repository = _read_only_bug_reports()
+
+    with pytest.raises(ReadOnlyTable) as raised:
+        call(repository, report)
+
+    assert raised.value.table == repository.table_name
+    writable = BugReportRepository()
+    assert writable.get(report.id) == report
+    assert writable.is_unique_taken("title", report.title)
+    assert not writable.is_unique_taken("title", "fresh")
+    assert [stored.id for stored in writable.scan_all()] == [report.id]
+
+
+def test_a_read_only_refusal_says_how_to_make_the_repository_writable(dynamo_tables: Any) -> None:
+    """The message names the method and points at `read_repositories` and the Terraform grant."""
+    report = _seed_bug_report()
+
+    with pytest.raises(ReadOnlyTable) as raised:
+        _read_only_bug_reports().delete(report.id)
+
+    assert raised.value.method == "delete"
+    assert "read_repositories" in str(raised.value)
+    assert "Terraform grant" in str(raised.value)
+
+
+def test_a_read_only_repository_still_reads(dynamo_tables: Any) -> None:
+    """Reads go through untouched on a repository that refuses writes."""
+    report = _seed_bug_report()
+    repository = _read_only_bug_reports()
+
+    assert repository.get(report.id) == report
+    assert repository.get_or_raise(report.id) == report
+    assert repository.batch_get([report.id]) == [report]
+    assert repository.scan_all() == [report]
+    assert repository.scan().items == [report]
+    assert repository.is_unique_taken("title", report.title)
 
 
 def test_the_bundle_reports_the_tables_it_can_reach() -> None:

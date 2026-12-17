@@ -278,17 +278,25 @@ class NamedRepository(UniqueCatalogRepository[TTimestamped]):
 class CarMakeRepository(NamedRepository[CarMake]):
     """Vehicle makes, unique by name."""
 
-    def __init__(self) -> None:
-        """Bind to the car makes table."""
-        super().__init__(CarMake, CAR_MAKES)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the car makes table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(CarMake, CAR_MAKES, read_only=read_only)
 
 
 class CarModelRepository(UniqueCatalogRepository[CarModel]):
     """Vehicle models, unique by name and by slug within their make."""
 
-    def __init__(self) -> None:
-        """Bind to the car models table."""
-        super().__init__(CarModel, CAR_MODELS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the car models table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(CarModel, CAR_MODELS, read_only=read_only)
 
     def unique_pairs(self, model: CarModel) -> list[UniquePair]:
         """Name and slug, each scoped to the make so two makes may share a model name."""
@@ -313,9 +321,13 @@ class CarModelRepository(UniqueCatalogRepository[CarModel]):
 class CarGenerationRepository(UniqueCatalogRepository[CarGeneration]):
     """Vehicle generations, unique by slug within their model."""
 
-    def __init__(self) -> None:
-        """Bind to the car generations table."""
-        super().__init__(CarGeneration, CAR_GENERATIONS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the car generations table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(CarGeneration, CAR_GENERATIONS, read_only=read_only)
 
     def unique_pairs(self, model: CarGeneration) -> list[UniquePair]:
         """The slug, scoped to the model so two models may share a generation slug."""
@@ -333,9 +345,13 @@ class CarGenerationRepository(UniqueCatalogRepository[CarGeneration]):
 class CategoryRepository(NamedRepository[Category]):
     """Part categories, unique by name."""
 
-    def __init__(self) -> None:
-        """Bind to the categories table."""
-        super().__init__(Category, CATEGORIES)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the categories table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(Category, CATEGORIES, read_only=read_only)
 
     def list_active(self) -> list[Category]:
         """The active categories, in display order then by name."""
@@ -346,17 +362,25 @@ class CategoryRepository(NamedRepository[Category]):
 class PartManufacturerRepository(NamedRepository[PartManufacturer]):
     """Part manufacturers, unique by name."""
 
-    def __init__(self) -> None:
-        """Bind to the part manufacturers table."""
-        super().__init__(PartManufacturer, PART_MANUFACTURERS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the part manufacturers table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(PartManufacturer, PART_MANUFACTURERS, read_only=read_only)
 
 
 class RetailerRepository(NamedRepository[Retailer]):
     """Retailers, unique by name and, when set, by domain."""
 
-    def __init__(self) -> None:
-        """Bind to the retailers table."""
-        super().__init__(Retailer, RETAILERS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the retailers table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(Retailer, RETAILERS, read_only=read_only)
 
     def unique_pairs(self, model: Retailer) -> list[UniquePair]:
         """The name, plus the domain when the retailer has one."""
@@ -375,9 +399,13 @@ class PartRepository(UniqueCatalogRepository[Part]):
 
     canonical_index = "canonical_listing-created_at-index"
 
-    def __init__(self) -> None:
-        """Bind to the parts table."""
-        super().__init__(Part, PARTS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the parts table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(Part, PARTS, read_only=read_only)
 
     def unique_pairs(self, model: Part) -> list[UniquePair]:
         """The identifiers a canonical part claims. A linked duplicate claims none."""
@@ -466,9 +494,13 @@ class PartRepository(UniqueCatalogRepository[Part]):
 class PartCarRepository(DynamoRepository[PartCar]):
     """The many to many fitment links between parts and car generations."""
 
-    def __init__(self) -> None:
-        """Bind to the part cars table."""
-        super().__init__(PartCar, PART_CARS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the part cars table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(PartCar, PART_CARS, read_only=read_only)
 
     def count(self) -> int:
         """How many fitment links exist."""
@@ -521,9 +553,13 @@ class PartCarRepository(DynamoRepository[PartCar]):
 class PartListingRepository(CatalogRepository[PartListing]):
     """Retailer listings of parts, queryable by part, retailer and product URL."""
 
-    def __init__(self) -> None:
-        """Bind to the part listings table."""
-        super().__init__(PartListing, PART_LISTINGS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the part listings table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(PartListing, PART_LISTINGS, read_only=read_only)
 
     def list_by_part(self, part_id: UUID) -> list[PartListing]:
         """Every listing of this part."""
@@ -567,9 +603,13 @@ class PartListingRepository(CatalogRepository[PartListing]):
 class PartPriceHistoryRepository(CatalogRepository[PartPriceHistory]):
     """Observed prices for listings, queryable over time."""
 
-    def __init__(self) -> None:
-        """Bind to the part price history table."""
-        super().__init__(PartPriceHistory, PART_PRICE_HISTORY)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the part price history table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(PartPriceHistory, PART_PRICE_HISTORY, read_only=read_only)
 
     def list_by_listing(
         self,

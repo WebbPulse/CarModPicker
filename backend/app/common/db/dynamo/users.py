@@ -120,9 +120,13 @@ class UserRepository(DynamoRepository[User]):
 
     forbidden_attributes = frozenset({LEGACY_TOTP_SEED})
 
-    def __init__(self) -> None:
-        """Bind to the users table."""
-        super().__init__(User, USERS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the users table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(User, USERS, read_only=read_only)
 
     def get_by_username(self, username: str) -> User | None:
         """The user with this username, matched case insensitively."""
@@ -227,9 +231,13 @@ class UserRepository(DynamoRepository[User]):
 class OAuthAccountRepository(DynamoRepository[OAuthAccount]):
     """Third party identity links, unique per provider account and per user provider."""
 
-    def __init__(self) -> None:
-        """Bind to the OAuth accounts table."""
-        super().__init__(OAuthAccount, OAUTH_ACCOUNTS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the OAuth accounts table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(OAuthAccount, OAUTH_ACCOUNTS, read_only=read_only)
 
     def count(self) -> int:
         """How many OAuth links exist."""
@@ -293,9 +301,13 @@ class OAuthAccountRepository(DynamoRepository[OAuthAccount]):
 class WebAuthnCredentialRepository(DynamoRepository[WebAuthnCredential]):
     """Registered passkeys, unique by credential id."""
 
-    def __init__(self) -> None:
-        """Bind to the WebAuthn credentials table."""
-        super().__init__(WebAuthnCredential, WEBAUTHN_CREDENTIALS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the WebAuthn credentials table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(WebAuthnCredential, WEBAUTHN_CREDENTIALS, read_only=read_only)
 
     def count(self) -> int:
         """How many credentials exist."""

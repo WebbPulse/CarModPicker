@@ -118,9 +118,13 @@ class BuildListRepository(DynamoRepository[BuildList]):
 
     listing_index = "listing-created_at-index"
 
-    def __init__(self) -> None:
-        """Bind to the build lists table."""
-        super().__init__(BuildList, BUILD_LISTS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the build lists table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(BuildList, BUILD_LISTS, read_only=read_only)
 
     def list_by_user(
         self,
@@ -193,9 +197,13 @@ class BuildListPartRepository(BuildListChildRepository[BuildListPart]):
 
     child_index = "build_list_id-added_at-index"
 
-    def __init__(self) -> None:
-        """Bind to the build list parts table."""
-        super().__init__(BuildListPart, BUILD_LIST_PARTS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the build list parts table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(BuildListPart, BUILD_LIST_PARTS, read_only=read_only)
 
     def list_for_part(self, part_id: UUID, *, limit: int = 100, cursor: str | None = None) -> Page[BuildListPart]:
         """One page of the build list entries referencing this catalogue part."""
@@ -219,9 +227,13 @@ class BuildListPhaseRepository(BuildListChildRepository[BuildListPhase]):
 
     child_index = "build_list_id-sort_order-index"
 
-    def __init__(self) -> None:
-        """Bind to the build list phases table."""
-        super().__init__(BuildListPhase, BUILD_LIST_PHASES)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the build list phases table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(BuildListPhase, BUILD_LIST_PHASES, read_only=read_only)
 
     def ordered_for_build_list(self, build_list_id: UUID) -> list[BuildListPhase]:
         """This build list's phases in display order, ties broken on id."""
@@ -234,9 +246,13 @@ class BuildListLaborEstimateRepository(BuildListChildRepository[BuildListLaborEs
 
     child_index = "build_list_id-sort_order-index"
 
-    def __init__(self) -> None:
-        """Bind to the build list labor estimates table."""
-        super().__init__(BuildListLaborEstimate, BUILD_LIST_LABOR_ESTIMATES)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the build list labor estimates table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(BuildListLaborEstimate, BUILD_LIST_LABOR_ESTIMATES, read_only=read_only)
 
     def ordered_for_build_list(self, build_list_id: UUID) -> list[BuildListLaborEstimate]:
         """This build list's labor estimates in display order, ties broken on id."""
