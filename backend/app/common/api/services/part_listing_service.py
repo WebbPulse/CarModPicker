@@ -11,8 +11,9 @@ from urllib.parse import urlparse
 from uuid import UUID
 
 from app.common.api.dependencies.repositories import get_repositories
-from app.common.api.schemas.part_listing import PartListingRead, PartListingReadWithRetailer
+from app.common.api.schemas.part_listing import PartListingRead, PartListingReadWithRetailer, listing_url_error
 from app.common.api.schemas.retailer import RetailerRead
+from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.db.dynamo.catalog import Part, PartListing, PartManufacturer, PartPriceHistory, Retailer
 from app.common.db.dynamo.repository import transact_write
 from app.common.db.dynamo.users import UniqueAttributeTaken
@@ -185,6 +186,26 @@ def _normalize_url(url: str | None) -> str | None:
     if not url or not url.strip():
         return None
     return url.strip()
+
+
+def require_listing_url_for_retailer(product_url: str | None, retailer: Retailer) -> None:
+    """Reject a listing URL that is not https on the retailer's own domain.
+
+    A blank URL passes, because a listing may carry only a price.
+
+    Args:
+        product_url: The URL the caller wants stored on the listing.
+        retailer: The retailer the listing belongs to.
+
+    Raises:
+        HTTPException: 422 when the URL is not acceptable for this retailer.
+    """
+    normalized = _normalize_url(product_url)
+    if normalized is None:
+        return
+    problem = listing_url_error(normalized, retailer.domain)
+    if problem is not None:
+        ResponsePatterns.raise_validation_error(problem)
 
 
 def normalize_part_number(part_number: str | None) -> str | None:

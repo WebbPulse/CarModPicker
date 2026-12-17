@@ -4,12 +4,13 @@ import os
 import uuid
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.common.core.config import settings
 from app.common.db.dynamo.catalog import Category, PartManufacturer, Retailer
 from app.common.db.dynamo.users import User, UserRepository
-from tests.conftest import INVALID_UUID_STR, auth_headers, login_user, save_catalog
+from tests.conftest import INVALID_UUID_STR, auth_headers, auth_headers_for, login_user, save_catalog
 
 
 def get_unique_name(base_name: str) -> str:
@@ -663,7 +664,7 @@ class TestPartListingsAuth:
             json={
                 "part_id": part["id"],
                 "retailer_id": str(retailer.id),
-                "product_url": "https://retailer.example.com/p/anon",
+                "product_url": f"https://{retailer.domain}/p/anon",
                 "price_cents": 4999,
             },
         )
@@ -682,7 +683,7 @@ class TestPartListingsAuth:
             json={
                 "part_id": part["id"],
                 "retailer_id": str(retailer.id),
-                "product_url": "https://retailer.example.com/p/authed",
+                "product_url": f"https://{retailer.domain}/p/authed",
                 "price_cents": 4999,
             },
             headers=headers,
@@ -706,8 +707,211 @@ class TestPartListingsAuth:
             json={
                 "part_id": INVALID_UUID_STR,
                 "retailer_id": str(retailer.id),
-                "product_url": "https://retailer.example.com/p/missing",
+                "product_url": f"https://{retailer.domain}/p/missing",
             },
             headers=headers,
         )
         assert response.status_code == 404, response.text
+
+
+class TestPartListingOwnership:
+    """Only a part's creator or an admin may write its retailer listings (CAR-132).
+
+    The listing URL is rendered as the retailer's "View at retailer" link and its
+    price becomes the part's best price and fires price-drop mail, so a stranger
+    writing either is a phishing and spoofed-mail vector.
+    """
+
+    def _make_retailer(self) -> Retailer:
+        """Create and persist a retailer on its own unique domain."""
+        retailer = Retailer(
+            name=get_unique_name(f"retailer_{uuid.uuid4().hex[:8]}"),
+            domain=f"shop{uuid.uuid4().hex[:8]}.example.com",
+            base_url="https://retailer.example.com",
+            is_active=True,
+        )
+        return save_catalog(retailer)
+
+    def _make_other_user(self) -> User:
+        """Create a second ordinary, verified user."""
+        suffix = uuid.uuid4().hex[:10]
+        return UserRepository().create_user(
+            User(
+                username=f"other_user_{suffix}",
+                email=f"other_user_{suffix}@example.com",
+                email_verified=True,
+                disabled=False,
+                is_admin=False,
+                is_superuser=False,
+            )
+        )
+
+    def _make_part(self, client: TestClient, owner: User, category: Category) -> dict[str, Any]:
+        """Create a part owned by `owner` through the API and return its body."""
+        response = client.post(
+            f"{settings.API_STR}/parts/",
+            json={"name": get_unique_name(f"owned_part_{uuid.uuid4().hex[:8]}"), "category_id": str(category.id)},
+            headers=auth_headers_for(owner.id),
+        )
+        assert response.status_code == 200, response.text
+        created: dict[str, Any] = response.json()
+        return created
+
+    def _post_listing(
+        self,
+        client: TestClient,
+        user: User,
+        part_id: str,
+        retailer: Retailer,
+        product_url: str | None,
+        price_cents: int | None = None,
+    ) -> Any:
+        """Post a listing for a part as `user`."""
+        body: dict[str, Any] = {"part_id": part_id, "retailer_id": str(retailer.id)}
+        if product_url is not None:
+            body["product_url"] = product_url
+        if price_cents is not None:
+            body["price_cents"] = price_cents
+        return client.post(
+            f"{settings.API_STR}/parts/{part_id}/listings",
+            json=body,
+            headers=auth_headers_for(user.id),
+        )
+
+    def _listing(self, client: TestClient, part_id: str, retailer: Retailer) -> dict[str, Any]:
+        """Read the part's one listing at this retailer."""
+        response = client.get(f"{settings.API_STR}/parts/{part_id}/listings")
+        assert response.status_code == 200, response.text
+        matches = [item for item in response.json() if item["retailer_id"] == str(retailer.id)]
+        assert len(matches) == 1
+        found: dict[str, Any] = matches[0]
+        return found
+
+    def test_a_stranger_cannot_rewrite_an_existing_listing(
+        self, client: TestClient, test_user: User, test_category: Category
+    ) -> None:
+        """A non-owner gets 403 and the listing's URL and price stay as the owner set them."""
+        part = self._make_part(client, test_user, test_category)
+        retailer = self._make_retailer()
+        genuine_url = f"https://{retailer.domain}/p/genuine"
+        created = self._post_listing(client, test_user, part["id"], retailer, genuine_url, 5000)
+        assert created.status_code == 200, created.text
+
+        attacker = self._make_other_user()
+        response = self._post_listing(client, attacker, part["id"], retailer, f"https://{retailer.domain}/p/phish", 0)
+
+        assert response.status_code == 403, response.text
+        listing = self._listing(client, part["id"], retailer)
+        assert listing["product_url"] == genuine_url
+        assert listing["last_known_price_cents"] == 5000
+
+    def test_a_stranger_cannot_add_a_listing_to_someone_elses_part(
+        self, client: TestClient, test_user: User, test_category: Category
+    ) -> None:
+        """A non-owner cannot create a first listing or price on another user's part either."""
+        part = self._make_part(client, test_user, test_category)
+        retailer = self._make_retailer()
+        attacker = self._make_other_user()
+
+        response = self._post_listing(client, attacker, part["id"], retailer, f"https://{retailer.domain}/p/x", 1)
+
+        assert response.status_code == 403, response.text
+        listings = client.get(f"{settings.API_STR}/parts/{part['id']}/listings").json()
+        assert listings == []
+
+    def test_the_owner_can_update_their_listing(
+        self, client: TestClient, test_user: User, test_category: Category
+    ) -> None:
+        """The part's creator can still change its URL and record a new price."""
+        part = self._make_part(client, test_user, test_category)
+        retailer = self._make_retailer()
+        assert self._post_listing(
+            client, test_user, part["id"], retailer, f"https://{retailer.domain}/a", 5000
+        ).is_success
+
+        new_url = f"https://www.{retailer.domain}/b"
+        response = self._post_listing(client, test_user, part["id"], retailer, new_url, 4500)
+
+        assert response.status_code == 200, response.text
+        listing = self._listing(client, part["id"], retailer)
+        assert listing["product_url"] == new_url
+        assert listing["last_known_price_cents"] == 4500
+
+    def test_an_admin_can_update_any_listing(
+        self, client: TestClient, test_user: User, test_admin_user: User, test_category: Category
+    ) -> None:
+        """An admin may correct another user's listing."""
+        part = self._make_part(client, test_user, test_category)
+        retailer = self._make_retailer()
+        assert self._post_listing(
+            client, test_user, part["id"], retailer, f"https://{retailer.domain}/a", 5000
+        ).is_success
+
+        fixed_url = f"https://{retailer.domain}/fixed"
+        response = self._post_listing(client, test_admin_user, part["id"], retailer, fixed_url, 4900)
+
+        assert response.status_code == 200, response.text
+        assert self._listing(client, part["id"], retailer)["product_url"] == fixed_url
+
+    @pytest.mark.parametrize(
+        "bad_url",
+        [
+            "javascript:alert(1)",
+            "data:text/html,<script>alert(1)</script>",
+            "http://{domain}/p/plain-http",
+            "https://evil.example.net/p/phish",
+            "https://{domain}.evil.example.net/p/suffix-trick",
+            "https://{domain}@evil.example.net/p/userinfo-trick",
+            "https:///no-host",
+        ],
+    )
+    def test_an_unsafe_or_off_domain_url_is_rejected(
+        self, client: TestClient, test_user: User, test_category: Category, bad_url: str
+    ) -> None:
+        """Even the owner cannot store a URL that is not https on the retailer's domain."""
+        part = self._make_part(client, test_user, test_category)
+        retailer = self._make_retailer()
+
+        response = self._post_listing(
+            client, test_user, part["id"], retailer, bad_url.format(domain=retailer.domain), 5000
+        )
+
+        assert response.status_code == 422, response.text
+        assert client.get(f"{settings.API_STR}/parts/{part['id']}/listings").json() == []
+
+    def test_a_retailer_without_a_domain_still_requires_https(
+        self, client: TestClient, test_user: User, test_category: Category
+    ) -> None:
+        """With no domain to bind to, any https host is accepted and http is not."""
+        part = self._make_part(client, test_user, test_category)
+        retailer = save_catalog(
+            Retailer(name=get_unique_name(f"nodomain_{uuid.uuid4().hex[:8]}"), domain=None, is_active=True)
+        )
+
+        assert (
+            self._post_listing(client, test_user, part["id"], retailer, "http://shop.example.org/p").status_code == 422
+        )
+        assert self._post_listing(client, test_user, part["id"], retailer, "https://shop.example.org/p").is_success
+
+    def test_creating_a_part_with_an_off_domain_listing_url_is_rejected(
+        self, client: TestClient, test_user: User, test_category: Category
+    ) -> None:
+        """The create-part path writes a listing too, so it applies the same URL rule before creating anything."""
+        retailer = self._make_retailer()
+        name = get_unique_name(f"phish_part_{uuid.uuid4().hex[:8]}")
+
+        response = client.post(
+            f"{settings.API_STR}/parts/",
+            json={
+                "name": name,
+                "category_id": str(test_category.id),
+                "retailer_id": str(retailer.id),
+                "product_url": "https://evil.example.net/p/phish",
+                "price_cents": 100,
+            },
+            headers=auth_headers_for(test_user.id),
+        )
+
+        assert response.status_code == 422, response.text
+        lookup = client.get(f"{settings.API_STR}/parts/check-url?product_url=https://evil.example.net/p/phish")
+        assert lookup.json()["existing_part_id"] is None
