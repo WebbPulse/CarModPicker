@@ -6,13 +6,12 @@ from typing import Any
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel
 
-from app.common.api.dependencies.auth import get_current_user
+from app.common.api.dependencies.auth import CurrentUser
 from app.common.api.services.page_parser import parse_page
 from app.common.core.config import settings
-from app.common.db.dynamo.users import User as DBUser
 from app.domains.admin.category_inference import infer_category
 from app.domains.admin.services.page_html_sanitizer import sanitize_html
 
@@ -126,14 +125,13 @@ class ScrapeResponse(BaseModel):
 
 @router.post(
     "/scrape",
-    response_model=ScrapeResponse,
     status_code=status.HTTP_200_OK,
     responses=_SCRAPE_RESPONSES,
 )
 async def scrape_page_from_extension(
     request: Request,
     body: ScrapeRequest,
-    current_user: DBUser = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> ScrapeResponse:
     """Parse a scraped product page into part fields the caller can review."""
     raw_url = body.url.strip()

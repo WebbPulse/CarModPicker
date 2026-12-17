@@ -1,17 +1,17 @@
 """User profile routes: reads, updates and deletion. Passwords live in identity."""
 
 import logging
-from typing import Any, Union
+from typing import Annotated, Any, Union
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
 
 from app.common.api.dependencies.auth import (
-    get_current_admin_user,
-    get_current_user,
-    get_optional_current_user,
+    CurrentAdminUser,
+    CurrentUser,
+    OptionalCurrentUser,
 )
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.schemas.pagination import CursorPage
 from app.common.api.schemas.user import (
     AdminUserUpdate,
@@ -20,7 +20,7 @@ from app.common.api.schemas.user import (
     UserUpdate,
 )
 from app.common.api.services.storage_service import storage_service
-from app.common.api.utils.cursor_pagination import CursorParams, get_cursor_params, paginate_in_memory
+from app.common.api.utils.cursor_pagination import CursorParams, CursorParamsDep, paginate_in_memory
 from app.common.api.utils.endpoint_decorators import crud_responses
 from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.core.config import settings
@@ -93,10 +93,10 @@ def _user_page(
     )
 
 
-@router.get("/me", response_model=UserRead)
+@router.get("/me")
 async def read_users_me_route(
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> UserRead:
     """Fetch the current logged in user."""
     return user_read(current_user, repos)
@@ -104,7 +104,6 @@ async def read_users_me_route(
 
 @router.get(
     "/count",
-    response_model=dict[str, int],
     responses={
         200: {"description": "Count of users"},
     },
@@ -119,11 +118,11 @@ async def count_users() -> dict[str, int]:
         raise
 
 
-@router.post("/me/profile-picture", response_model=UserRead)
+@router.post("/me/profile-picture")
 async def upload_profile_picture(
-    file: UploadFile = File(...),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
+    file: Annotated[UploadFile, File()],
 ) -> UserRead:
     """Upload a profile picture for the current user.
 
@@ -162,10 +161,10 @@ async def upload_profile_picture(
         )
 
 
-@router.delete("/me/profile-picture", response_model=UserRead)
+@router.delete("/me/profile-picture")
 async def delete_profile_picture(
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> UserRead:
     """Delete the current user's profile picture.
 
@@ -198,15 +197,14 @@ async def delete_profile_picture(
 
 @router.get(
     "/{user_id}",
-    response_model=Union[UserRead, PublicUserRead],
     responses={
         404: {"description": "User not found"},
     },
 )
 async def get_user(
     user_id: UUID,
-    repos: Repositories = Depends(get_repositories),
-    current_user: Union[DBUser, None] = Depends(get_optional_current_user),
+    repos: RepositoriesDep,
+    current_user: OptionalCurrentUser,
 ) -> Union[UserRead, PublicUserRead]:
     """Get a user by ID.
 
@@ -228,16 +226,15 @@ async def get_user(
 
 @router.get(
     "",
-    response_model=CursorPage[Union[UserRead, PublicUserRead]],
     responses={
         200: {"description": "List of users retrieved successfully"},
     },
 )
 async def list_users(
-    search: str | None = Query(None, description="Search in usernames, and in emails for admins"),
-    params: CursorParams = Depends(get_cursor_params),
-    repos: Repositories = Depends(get_repositories),
-    current_user: Union[DBUser, None] = Depends(get_optional_current_user),
+    params: CursorParamsDep,
+    repos: RepositoriesDep,
+    current_user: OptionalCurrentUser,
+    search: Annotated[str | None, Query(description="Search in usernames, and in emails for admins")] = None,
 ) -> CursorPage[Union[UserRead, PublicUserRead]]:
     """List users with pagination and search.
 
@@ -260,14 +257,13 @@ async def list_users(
 
 @router.put(
     "/{user_id}",
-    response_model=UserRead,
     responses=crud_responses("user", "update"),
 )
 async def update_user(
     user_id: UUID,
     user: UserUpdate,
-    repos: Repositories = Depends(get_repositories),
-    current_user: DBUser = Depends(get_current_user),
+    repos: RepositoriesDep,
+    current_user: CurrentUser,
 ) -> UserRead:
     """Update a user profile the caller is allowed to modify."""
     db_user = repos.users.get(user_id)
@@ -333,13 +329,12 @@ async def update_user(
 
 @router.delete(
     "/{user_id}",
-    response_model=UserRead,
     responses=crud_responses("user", "delete"),
 )
 async def delete_user(
     user_id: UUID,
-    repos: Repositories = Depends(get_repositories),
-    current_user: DBUser = Depends(get_current_user),
+    repos: RepositoriesDep,
+    current_user: CurrentUser,
 ) -> UserRead:
     """Delete a user account. Users can only delete their own account."""
     if user_id != current_user.id:
@@ -359,14 +354,13 @@ async def delete_user(
 
 @router.get(
     "/admin/users",
-    response_model=CursorPage[UserRead],
     responses=crud_responses("user", "list", allow_public_read=False),
 )
 async def get_all_users(
-    search: str | None = Query(None, description="Search in usernames and emails"),
-    params: CursorParams = Depends(get_cursor_params),
-    repos: Repositories = Depends(get_repositories),
-    current_user: DBUser = Depends(get_current_admin_user),
+    params: CursorParamsDep,
+    repos: RepositoriesDep,
+    current_user: CurrentAdminUser,
+    search: Annotated[str | None, Query(description="Search in usernames and emails")] = None,
 ) -> CursorPage[UserRead]:
     """Get all users (admin only) with pagination and search."""
     users = user_service.get_all_users(search=search, logger=logger, include_email=True)
@@ -381,14 +375,13 @@ async def get_all_users(
 
 @router.put(
     "/admin/users/{user_id}",
-    response_model=UserRead,
     responses=crud_responses("user", "update"),
 )
 async def admin_update_user(
     user_id: UUID,
     user_update: AdminUserUpdate,
-    repos: Repositories = Depends(get_repositories),
-    current_user: DBUser = Depends(get_current_admin_user),
+    repos: RepositoriesDep,
+    current_user: CurrentAdminUser,
 ) -> UserRead:
     """Update a user with admin privileges (admin only)."""
     db_user = repos.users.get(user_id)
@@ -422,13 +415,12 @@ async def admin_update_user(
 
 @router.delete(
     "/admin/users/{user_id}",
-    response_model=UserRead,
     responses=crud_responses("user", "delete"),
 )
 async def admin_delete_user(
     user_id: UUID,
-    repos: Repositories = Depends(get_repositories),
-    current_user: DBUser = Depends(get_current_admin_user),
+    repos: RepositoriesDep,
+    current_user: CurrentAdminUser,
 ) -> UserRead:
     """Delete a user with admin privileges (admin only)."""
     if user_id == current_user.id:

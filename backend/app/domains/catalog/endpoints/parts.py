@@ -2,17 +2,17 @@
 
 import logging
 import time
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.common.api.dependencies.auth import (
-    get_current_user,
-    get_optional_current_user,
+    CurrentUser,
+    OptionalCurrentUser,
     require_api_key_or_admin,
 )
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.schemas.pagination import CursorPage
 from app.common.api.schemas.part import (
     MAX_IMAGES_PER_PART,
@@ -39,8 +39,10 @@ from app.common.api.services.part_listing_service import (
 from app.common.api.services.part_service import PartListFilters, PartService, purge_related_rows_for_parts
 from app.common.api.utils.authorization import require_part_edit_permission
 from app.common.api.utils.base_dynamo_endpoint_router import BaseDynamoEndpointRouter
-from app.common.api.utils.common_patterns import PublicEndpointDeps, get_standard_public_endpoint_dependencies
-from app.common.api.utils.cursor_pagination import CursorParams, get_cursor_params
+from app.common.api.utils.common_patterns import (
+    PublicDeps,
+)
+from app.common.api.utils.cursor_pagination import CursorParamsDep
 from app.common.api.utils.endpoint_decorators import pagination_responses, standard_responses
 from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.db.dynamo.catalog import Part
@@ -81,39 +83,52 @@ def _invalid_window(window: str) -> HTTPException:
 
 @router.get(
     "/with-votes",
-    response_model=CursorPage[PartReadWithVotes],
     responses=pagination_responses("part", allow_public_read=True),
 )
 async def read_parts_with_votes(
-    params: CursorParams = Depends(get_cursor_params),
-    category_id: UUID | None = Query(None, description="Filter by category ID (single; use category_ids for multi)"),
-    category_ids: list[UUID] | None = Query(None, description="Filter by category IDs (parts matching any)"),
-    car_id: UUID | None = Query(None, description="Filter by car ID (single generation)"),
-    car_ids: list[UUID] | None = Query(
-        None, description="Filter by car IDs (e.g. all generations for a make or model)"
-    ),
-    part_manufacturer_id: UUID | None = Query(
-        None, description="Filter by part_manufacturer ID (single; use part_manufacturer_ids for multi)"
-    ),
-    part_manufacturer_ids: list[UUID] | None = Query(
-        None, description="Filter by part_manufacturer IDs (parts matching any)"
-    ),
-    retailer_id: UUID | None = Query(None, description="Filter to parts that have a listing from this retailer"),
-    user_id: UUID | None = Query(None, description="Filter to parts created by this user (for 'My Parts' view)"),
-    sort: str | None = Query(
-        None,
-        description=(
-            "Sort: votes_desc (default), votes_asc, lowest_price, highest_price, name_asc, "
-            "name_desc, part_number_asc, part_number_desc, part_manufacturer_asc, "
-            "part_manufacturer_desc, category_asc, category_desc"
+    params: CursorParamsDep,
+    deps: PublicDeps,
+    current_user: OptionalCurrentUser,
+    category_id: Annotated[
+        UUID | None, Query(description="Filter by category ID (single; use category_ids for multi)")
+    ] = None,
+    category_ids: Annotated[list[UUID] | None, Query(description="Filter by category IDs (parts matching any)")] = None,
+    car_id: Annotated[UUID | None, Query(description="Filter by car ID (single generation)")] = None,
+    car_ids: Annotated[
+        list[UUID] | None, Query(description="Filter by car IDs (e.g. all generations for a make or model)")
+    ] = None,
+    part_manufacturer_id: Annotated[
+        UUID | None, Query(description="Filter by part_manufacturer ID (single; use part_manufacturer_ids for multi)")
+    ] = None,
+    part_manufacturer_ids: Annotated[
+        list[UUID] | None, Query(description="Filter by part_manufacturer IDs (parts matching any)")
+    ] = None,
+    retailer_id: Annotated[
+        UUID | None, Query(description="Filter to parts that have a listing from this retailer")
+    ] = None,
+    user_id: Annotated[
+        UUID | None, Query(description="Filter to parts created by this user (for 'My Parts' view)")
+    ] = None,
+    sort: Annotated[
+        str | None,
+        Query(
+            description=(
+                "Sort: votes_desc (default), votes_asc, lowest_price, highest_price, name_asc, "
+                "name_desc, part_number_asc, part_number_desc, part_manufacturer_asc, "
+                "part_manufacturer_desc, category_asc, category_desc"
+            )
         ),
-    ),
-    search: str | None = Query(None, description="Search in part names and descriptions"),
-    min_price_cents: int | None = Query(None, ge=0, description="Filter to parts with best price >= this (cents)"),
-    max_price_cents: int | None = Query(None, ge=0, description="Filter to parts with best price <= this (cents)"),
-    universal: bool | None = Query(None, description="When true, return only parts that fit all cars (is_universal)"),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser | None = Depends(get_optional_current_user),
+    ] = None,
+    search: Annotated[str | None, Query(description="Search in part names and descriptions")] = None,
+    min_price_cents: Annotated[
+        int | None, Query(ge=0, description="Filter to parts with best price >= this (cents)")
+    ] = None,
+    max_price_cents: Annotated[
+        int | None, Query(ge=0, description="Filter to parts with best price <= this (cents)")
+    ] = None,
+    universal: Annotated[
+        bool | None, Query(description="When true, return only parts that fit all cars (is_universal)")
+    ] = None,
 ) -> CursorPage[PartReadWithVotes]:
     """Get all parts with vote data and optional filtering and search."""
     filters = PartListFilters(
@@ -137,20 +152,23 @@ async def read_parts_with_votes(
 
 @router.get(
     "/filter-options",
-    response_model=dict[str, Any],
 )
 async def get_parts_filter_options(
-    category_ids: list[UUID] | None = Query(None, description="Filter by category IDs (parts matching any)"),
-    part_manufacturer_ids: list[UUID] | None = Query(
-        None, description="Filter by part_manufacturer IDs (parts matching any)"
-    ),
-    car_id: UUID | None = Query(None, description="Filter by car ID (single generation)"),
-    car_ids: list[UUID] | None = Query(
-        None, description="Filter by car IDs (e.g. all generations for a make or model)"
-    ),
-    search: str | None = Query(None, description="Search in names and descriptions"),
-    user_id: UUID | None = Query(None, description="Filter to parts created by this user (e.g. for My Parts)"),
-    universal: bool | None = Query(None, description="When true, scope to parts that fit all cars (is_universal)"),
+    category_ids: Annotated[list[UUID] | None, Query(description="Filter by category IDs (parts matching any)")] = None,
+    part_manufacturer_ids: Annotated[
+        list[UUID] | None, Query(description="Filter by part_manufacturer IDs (parts matching any)")
+    ] = None,
+    car_id: Annotated[UUID | None, Query(description="Filter by car ID (single generation)")] = None,
+    car_ids: Annotated[
+        list[UUID] | None, Query(description="Filter by car IDs (e.g. all generations for a make or model)")
+    ] = None,
+    search: Annotated[str | None, Query(description="Search in names and descriptions")] = None,
+    user_id: Annotated[
+        UUID | None, Query(description="Filter to parts created by this user (e.g. for My Parts)")
+    ] = None,
+    universal: Annotated[
+        bool | None, Query(description="When true, scope to parts that fit all cars (is_universal)")
+    ] = None,
 ) -> dict[str, Any]:
     """Return category_ids and part_manufacturer_ids that have at least one part matching the current filters."""
     filters = PartListFilters(
@@ -166,13 +184,12 @@ async def get_parts_filter_options(
 
 @router.get(
     "/category/{category_id}",
-    response_model=CursorPage[PartRead],
     responses=pagination_responses("part", allow_public_read=True),
 )
 async def get_parts_by_category(
     category_id: UUID,
-    params: CursorParams = Depends(get_cursor_params),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
+    params: CursorParamsDep,
+    deps: PublicDeps,
 ) -> CursorPage[PartRead]:
     """Get parts by category with pagination."""
     page = part_service.page_by_category(category_id, limit=params.limit, cursor=params.cursor)
@@ -186,9 +203,9 @@ async def get_parts_by_category(
     responses=standard_responses(success_description="URL check completed"),
 )
 async def check_product_url_exists(
-    product_url: str | None = Query(None, description="Product URL to check"),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    repos: RepositoriesDep,
+    product_url: Annotated[str | None, Query(description="Product URL to check")] = None,
 ) -> dict[str, UUID | None]:
     """Check if a product URL already exists in the parts catalog."""
     logger = deps["logger"]
@@ -213,13 +230,12 @@ async def check_product_url_exists(
 
 @router.get(
     "/find-by-part-manufacturer-and-part-number",
-    response_model=PartRead,
     responses=standard_responses(success_description="Existing part found", not_found=True),
 )
 async def find_part_by_part_manufacturer_and_part_number_endpoint(
-    part_manufacturer_id: UUID = Query(..., description="PartManufacturer ID"),
-    part_number: str = Query(..., min_length=1, description="Part number or SKU"),
-    current_user: DBUser = Depends(get_current_user),
+    current_user: CurrentUser,
+    part_manufacturer_id: Annotated[UUID, Query(description="PartManufacturer ID")],
+    part_number: Annotated[str, Query(min_length=1, description="Part number or SKU")],
 ) -> PartRead:
     """Find an existing part by part manufacturer and part number (normalized). Returns 404 if not found."""
     part = find_part_by_part_manufacturer_and_part_number(part_manufacturer_id, part_number)
@@ -230,7 +246,6 @@ async def find_part_by_part_manufacturer_and_part_number_endpoint(
 
 @router.post(
     "",
-    response_model=PartRead,
     responses={
         400: {"description": "Bad request"},
         403: {"description": "Not authorized"},
@@ -239,8 +254,8 @@ async def find_part_by_part_manufacturer_and_part_number_endpoint(
 )
 async def create_part(
     data: PartCreate,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
+    deps: PublicDeps,
+    current_user: CurrentUser,
 ) -> PartRead:
     """Create a user-contributed part, optionally with a retailer listing and price."""
     part = part_service.create_part(data, current_user, deps["logger"])
@@ -249,12 +264,11 @@ async def create_part(
 
 @router.get(
     "/{part_id}/listings",
-    response_model=list[PartListingReadWithRetailer],
     responses=standard_responses(success_description="Part listings retrieved", not_found=True),
 )
 async def get_part_listings(
     part_id: UUID,
-    repos: Repositories = Depends(get_repositories),
+    repos: RepositoriesDep,
 ) -> list[PartListingReadWithRetailer]:
     """List all retailer listings for a part (with current price)."""
     _get_part_or_404(repos, part_id)
@@ -263,15 +277,14 @@ async def get_part_listings(
 
 @router.post(
     "/{part_id}/listings",
-    response_model=PartListingReadWithRetailer,
     responses=standard_responses(success_description="Part listing created or updated", not_found=True),
 )
 async def create_or_update_part_listing(
     part_id: UUID,
     data: PartListingCreate,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    repos: Repositories = Depends(get_repositories),
-    current_user: DBUser = Depends(get_current_user),
+    deps: PublicDeps,
+    repos: RepositoriesDep,
+    current_user: CurrentUser,
 ) -> PartListingReadWithRetailer:
     """Create or update a retailer listing for a part (and optionally add a price)."""
     _get_part_or_404(repos, part_id)
@@ -295,14 +308,13 @@ async def create_or_update_part_listing(
 
 @router.post(
     "/{part_id}/append-images",
-    response_model=PartRead,
     responses=standard_responses(success_description="Images appended to part", not_found=True),
 )
 async def append_images_to_part(
     part_id: UUID,
     data: PartAppendImages,
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> PartRead:
     """Append image file keys to a part's gallery."""
     from app.common.api.services.storage_service import storage_service
@@ -337,14 +349,13 @@ def _get_part_image_file_keys(part: Part) -> list[str]:
 
 @router.delete(
     "/{part_id}/images/{image_index}",
-    response_model=PartRead,
     responses=standard_responses(success_description="Image removed from part", not_found=True),
 )
 async def remove_image_from_part(
     part_id: UUID,
     image_index: int,
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> PartRead:
     """Remove the image at the given index from the part's gallery."""
     from app.common.api.services.storage_service import storage_service
@@ -379,14 +390,13 @@ async def remove_image_from_part(
 
 @router.patch(
     "/{part_id}/primary-image",
-    response_model=PartRead,
     responses=standard_responses(success_description="Primary image updated", not_found=True),
 )
 async def set_primary_image_for_part(
     part_id: UUID,
     data: SetPrimaryImageRequest,
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> PartRead:
     """Set the image at the given index as the primary (display) image."""
     part = _get_part_or_404(repos, part_id)
@@ -418,12 +428,11 @@ def _best_listing(repos: Repositories, part_id: UUID) -> PartListingReadWithReta
 
 @router.get(
     "/{part_id}/best-listing",
-    response_model=PartListingReadWithRetailer,
     responses=standard_responses(success_description="Best (lowest price) listing retrieved", not_found=True),
 )
 async def get_part_best_listing(
     part_id: UUID,
-    repos: Repositories = Depends(get_repositories),
+    repos: RepositoriesDep,
 ) -> PartListingReadWithRetailer:
     """Get the listing with the lowest current price for this part (across its link group)."""
     _get_part_or_404(repos, part_id)
@@ -440,12 +449,11 @@ async def get_part_best_listing(
 
 @router.get(
     "/{part_id}/with-listings",
-    response_model=PartReadWithListings,
     responses=standard_responses(success_description="Part with listings and best listing retrieved", not_found=True),
 )
 async def get_part_with_listings(
     part_id: UUID,
-    repos: Repositories = Depends(get_repositories),
+    repos: RepositoriesDep,
 ) -> PartReadWithListings:
     """Get a part with all retailer listings (aggregated across the link group) and best price."""
     part = _get_part_or_404(repos, part_id)
@@ -465,7 +473,6 @@ async def get_part_with_listings(
 
 @router.get(
     "/{part_id}/price-history",
-    response_model=PriceHistorySinglePartResponse,
     responses=standard_responses(
         success_description="Price history retrieved (object shape with summary, retailers, history, window)",
         not_found=True,
@@ -473,13 +480,10 @@ async def get_part_with_listings(
 )
 async def get_part_price_history(
     part_id: UUID,
-    window: str = Query(
-        "90d",
-        description=f"Time window for aggregation. Allowed: {ALLOWED_WINDOWS}",
-    ),
-    retailer_id: UUID | None = Query(None, description="Filter by retailer ID"),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    repos: RepositoriesDep,
+    window: Annotated[str, Query(description=f"Time window for aggregation. Allowed: {ALLOWED_WINDOWS}")] = "90d",
+    retailer_id: Annotated[UUID | None, Query(description="Filter by retailer ID")] = None,
 ) -> PriceHistorySinglePartResponse:
     """Get price history for this part (aggregated across its link group).
 
@@ -513,15 +517,14 @@ async def get_part_price_history(
 
 @router.post(
     "/price-history",
-    response_model=PriceHistoryBatchResponse,
     responses=standard_responses(
         success_description="Batch price-history summaries (one entry per requested part_id)",
     ),
 )
 async def post_batch_price_history(
     body: PriceHistoryBatchRequest,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    caller: DBUser | None = Depends(require_api_key_or_admin),
+    deps: PublicDeps,
+    caller: Annotated[DBUser | None, Depends(require_api_key_or_admin)],
 ) -> PriceHistoryBatchResponse:
     """Aggregate min/max/last/trend per part for a batch of part IDs (1–100).
 
@@ -563,12 +566,11 @@ async def post_batch_price_history(
 
 @router.get(
     "",
-    response_model=CursorPage[PartRead],
     responses={200: {"description": "Part page retrieved successfully"}},
 )
 async def list_parts(
-    params: CursorParams = Depends(get_cursor_params),
-    search: str | None = Query(None, description="Search in part names and descriptions"),
+    params: CursorParamsDep,
+    search: Annotated[str | None, Query(description="Search in part names and descriptions")] = None,
 ) -> CursorPage[PartRead]:
     """List canonical parts newest-first, optionally filtered by a search term."""
     return part_service.list_page_read(limit=params.limit, cursor=params.cursor, term=search)
@@ -587,7 +589,6 @@ base_router = BaseDynamoEndpointRouter(
 
 @router.delete(
     "/{part_id}",
-    response_model=PartRead,
     responses={
         403: {"description": "Not authorized"},
         404: {"description": "Part not found"},
@@ -595,8 +596,8 @@ base_router = BaseDynamoEndpointRouter(
 )
 async def delete_part(
     part_id: UUID,
-    current_user: DBUser = Depends(get_current_user),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
+    current_user: CurrentUser,
+    deps: PublicDeps,
 ) -> PartRead:
     """Delete a part. Only the creator or an admin can delete it."""
     part = part_service.delete(part_id, current_user)

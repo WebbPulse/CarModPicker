@@ -4,12 +4,13 @@ There is a single global manufacturer namespace, unique by case-insensitive
 name. Manufacturers are created by the Chrome extension, the seed script,
 """
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 
-from app.common.api.dependencies.auth import get_current_user
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.auth import CurrentUser
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.schemas.pagination import CursorPage
 from app.common.api.schemas.part import PartRead
 from app.common.api.services.part_listing_service import (
@@ -19,7 +20,10 @@ from app.common.api.utils.authorization import (
     require_part_manufacturer_delete_permission,
     require_part_manufacturer_edit_permission,
 )
-from app.common.api.utils.cursor_pagination import CursorParams, get_cursor_params, page_from_repository
+from app.common.api.utils.cursor_pagination import (
+    CursorParamsDep,
+    page_from_repository,
+)
 from app.common.api.utils.endpoint_decorators import (
     crud_responses,
     pagination_responses,
@@ -30,7 +34,6 @@ from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.db.dynamo import search
 from app.common.db.dynamo.catalog import PartManufacturer
 from app.common.db.dynamo.users import UniqueAttributeTaken
-from app.common.db.dynamo.users import User as DBUser
 from app.domains.catalog.schemas.part_manufacturer import (
     PartManufacturerAdminUpdate,
     PartManufacturerCreate,
@@ -51,18 +54,17 @@ def _get_part_manufacturer_or_404(repos: Repositories, part_manufacturer_id: UUI
 
 @router.get(
     "/count",
-    response_model=dict[str, int],
     responses={200: {"description": "Part manufacturer count retrieved successfully"}},
 )
-async def count_part_manufacturers(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
+async def count_part_manufacturers(repos: RepositoriesDep) -> dict[str, int]:
     """Return the total number of part manufacturers."""
     return {"count": repos.part_manufacturers.count()}
 
 
-@router.get("", response_model=list[PartManufacturerResponse])
+@router.get("")
 async def get_part_manufacturers(
-    active_only: bool = Query(True, description="Only return active part manufacturers"),
-    repos: Repositories = Depends(get_repositories),
+    repos: RepositoriesDep,
+    active_only: Annotated[bool, Query(description="Only return active part manufacturers")] = True,
 ) -> list[PartManufacturerResponse]:
     """List part manufacturers."""
     manufacturers = repos.part_manufacturers.list_sorted(active_only=active_only)
@@ -71,13 +73,12 @@ async def get_part_manufacturers(
 
 @router.get(
     "/search",
-    response_model=CursorPage[PartManufacturerResponse],
     responses=search_responses("part manufacturer", allow_public_read=True),
 )
 async def search_part_manufacturers(
-    q: str = Query(..., description="Search term for part manufacturer name or description"),
-    params: CursorParams = Depends(get_cursor_params),
-    repos: Repositories = Depends(get_repositories),
+    params: CursorParamsDep,
+    repos: RepositoriesDep,
+    q: Annotated[str, Query(description="Search term for part manufacturer name or description")],
 ) -> CursorPage[PartManufacturerResponse]:
     """Search part manufacturers by name or description."""
     term = search.normalize_term(q)
@@ -91,10 +92,10 @@ async def search_part_manufacturers(
     )
 
 
-@router.get("/{part_manufacturer_id}", response_model=PartManufacturerResponse)
+@router.get("/{part_manufacturer_id}")
 async def get_part_manufacturer(
     part_manufacturer_id: UUID,
-    repos: Repositories = Depends(get_repositories),
+    repos: RepositoriesDep,
 ) -> PartManufacturerResponse:
     """Get a manufacturer by id."""
     return PartManufacturerResponse.model_validate(_get_part_manufacturer_or_404(repos, part_manufacturer_id))
@@ -102,13 +103,12 @@ async def get_part_manufacturer(
 
 @router.get(
     "/{part_manufacturer_id}/parts",
-    response_model=CursorPage[PartRead],
     responses=pagination_responses("part", allow_public_read=True),
 )
 async def get_parts_by_part_manufacturer(
     part_manufacturer_id: UUID,
-    params: CursorParams = Depends(get_cursor_params),
-    repos: Repositories = Depends(get_repositories),
+    params: CursorParamsDep,
+    repos: RepositoriesDep,
 ) -> CursorPage[PartRead]:
     """All parts that reference this manufacturer."""
     _get_part_manufacturer_or_404(repos, part_manufacturer_id)
@@ -118,13 +118,12 @@ async def get_parts_by_part_manufacturer(
 
 @router.post(
     "",
-    response_model=PartManufacturerResponse,
     responses=crud_responses("part manufacturer", "create"),
 )
 async def create_part_manufacturer(
     part_manufacturer: PartManufacturerCreate,
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> PartManufacturerResponse:
     """Create a manufacturer.
 
@@ -148,14 +147,13 @@ async def create_part_manufacturer(
 
 @router.put(
     "/{part_manufacturer_id}",
-    response_model=PartManufacturerResponse,
     responses=crud_responses("part manufacturer", "update"),
 )
 async def update_part_manufacturer(
     part_manufacturer_id: UUID,
     part_manufacturer: PartManufacturerAdminUpdate,
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> PartManufacturerResponse:
     """Update a manufacturer (admin/superuser only)."""
     db_pm = _get_part_manufacturer_or_404(repos, part_manufacturer_id)
@@ -181,13 +179,12 @@ async def update_part_manufacturer(
 
 @router.delete(
     "/{part_manufacturer_id}",
-    response_model=PartManufacturerResponse,
     responses=crud_responses("part manufacturer", "delete"),
 )
 async def delete_part_manufacturer(
     part_manufacturer_id: UUID,
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> PartManufacturerResponse:
     """Delete a manufacturer (admin/superuser only).
 
@@ -217,7 +214,7 @@ async def delete_part_manufacturer(
 )
 async def get_part_manufacturer_parts_count(
     part_manufacturer_id: UUID,
-    repos: Repositories = Depends(get_repositories),
+    repos: RepositoriesDep,
 ) -> dict[str, int]:
     """Count of parts referencing this manufacturer (no UGC/curated filter)."""
     _get_part_manufacturer_or_404(repos, part_manufacturer_id)
@@ -229,7 +226,7 @@ async def get_part_manufacturer_parts_count(
     responses=standard_responses(success_description="Total part manufacturer count"),
 )
 async def get_part_manufacturer_counts_by_source(
-    repos: Repositories = Depends(get_repositories),
+    repos: RepositoriesDep,
 ) -> dict[str, int]:
     """Total manufacturer count for the admin dashboard."""
     return {"total": repos.part_manufacturers.count()}

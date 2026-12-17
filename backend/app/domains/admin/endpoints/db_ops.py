@@ -5,15 +5,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
-from app.common.api.dependencies.auth import get_current_admin_user
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.auth import CurrentAdminUser
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.services.part_service import PartService, purge_related_rows_for_parts
 from app.common.api.utils.endpoint_decorators import standard_responses
 from app.common.db.dynamo.catalog import Part
-from app.common.db.dynamo.users import User as DBUser
 from app.common.seeds.init_cars import init_car_generations
 from app.domains.admin.init_categories import init_part_categories
 
@@ -44,7 +43,7 @@ def _purge_parts(repos: Repositories, parts: list[Part]) -> int:
     ),
 )
 async def init_car_generations_endpoint(
-    current_user: DBUser = Depends(get_current_admin_user),
+    current_user: CurrentAdminUser,
 ) -> dict[str, Any]:
     """Initialize car generations from source of truth (admin only).
 
@@ -72,7 +71,7 @@ async def init_car_generations_endpoint(
     ),
 )
 async def init_part_categories_endpoint(
-    current_user: DBUser = Depends(get_current_admin_user),
+    current_user: CurrentAdminUser,
 ) -> dict[str, Any]:
     """Initialize part categories from source of truth (admin only).
 
@@ -108,8 +107,8 @@ class DeleteAllCarsResponse(BaseModel):
     ),
 )
 async def delete_all_cars(
-    current_user: DBUser = Depends(get_current_admin_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentAdminUser,
+    repos: RepositoriesDep,
 ) -> DeleteAllCarsResponse:
     """Delete all cars / car generations (admin only).
 
@@ -169,8 +168,8 @@ class DeleteAllPartsResponse(BaseModel):
     ),
 )
 async def delete_all_parts(
-    current_user: DBUser = Depends(get_current_admin_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentAdminUser,
+    repos: RepositoriesDep,
 ) -> DeleteAllPartsResponse:
     """Delete all parts (admin only).
 
@@ -204,8 +203,8 @@ class DeleteAllPartManufacturersResponse(BaseModel):
     ),
 )
 async def delete_all_part_manufacturers(
-    current_user: DBUser = Depends(get_current_admin_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentAdminUser,
+    repos: RepositoriesDep,
 ) -> DeleteAllPartManufacturersResponse:
     """Delete all part manufacturers (admin only).
 

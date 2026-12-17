@@ -4,20 +4,20 @@ Public read; admin-only create/update/delete.
 Authenticated users can get-or-create by domain (for scrapers).
 """
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.common.api.dependencies.auth import get_current_admin_user, get_current_user
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.auth import CurrentAdminUser, CurrentUser
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.schemas.retailer import RetailerCreate, RetailerRead, RetailerUpdate
 from app.common.api.services.part_listing_service import get_or_create_retailer
 from app.common.api.utils.endpoint_decorators import crud_responses
 from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.db.dynamo.catalog import Retailer
 from app.common.db.dynamo.users import UniqueAttributeTaken
-from app.common.db.dynamo.users import User as DBUser
 
 router = APIRouter()
 
@@ -49,18 +49,17 @@ def _check_domain_available(repos: Repositories, domain: str, *, exclude_id: UUI
 
 @router.get(
     "/count",
-    response_model=dict[str, int],
     responses={200: {"description": "Retailer count retrieved successfully"}},
 )
-async def count_retailers(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
+async def count_retailers(repos: RepositoriesDep) -> dict[str, int]:
     """Return the total number of retailers."""
     return {"count": repos.retailers.count()}
 
 
-@router.get("", response_model=list[RetailerRead])
+@router.get("")
 async def get_retailers(
-    active_only: bool = Query(True, description="Only return active retailers"),
-    repos: Repositories = Depends(get_repositories),
+    repos: RepositoriesDep,
+    active_only: Annotated[bool, Query(description="Only return active retailers")] = True,
 ) -> list[RetailerRead]:
     """Get all retailers (optionally filtered to active only)."""
     return [RetailerRead.model_validate(r) for r in repos.retailers.list_sorted(active_only=active_only)]
@@ -76,11 +75,10 @@ class RetailerGetOrCreateRequest(BaseModel):
 
 @router.post(
     "/get-or-create",
-    response_model=RetailerRead,
 )
 async def get_or_create_retailer_by_domain(
     body: RetailerGetOrCreateRequest,
-    current_user: DBUser = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> RetailerRead:
     """Get existing retailer by domain or create one.
 
@@ -105,21 +103,20 @@ def _domain_to_retailer_name(domain: str) -> str:
     return base.title()
 
 
-@router.get("/{retailer_id}", response_model=RetailerRead)
-async def get_retailer(retailer_id: UUID, repos: Repositories = Depends(get_repositories)) -> RetailerRead:
+@router.get("/{retailer_id}")
+async def get_retailer(retailer_id: UUID, repos: RepositoriesDep) -> RetailerRead:
     """Get a retailer by ID."""
     return RetailerRead.model_validate(_get_retailer_or_404(repos, retailer_id))
 
 
 @router.post(
     "",
-    response_model=RetailerRead,
     responses=crud_responses("retailer", "create"),
 )
 async def create_retailer(
     retailer: RetailerCreate,
-    current_user: DBUser = Depends(get_current_admin_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentAdminUser,
+    repos: RepositoriesDep,
 ) -> RetailerRead:
     """Create a new retailer (admin only)."""
     if retailer.domain:
@@ -139,14 +136,13 @@ async def create_retailer(
 
 @router.put(
     "/{retailer_id}",
-    response_model=RetailerRead,
     responses=crud_responses("retailer", "update"),
 )
 async def update_retailer(
     retailer_id: UUID,
     retailer: RetailerUpdate,
-    current_user: DBUser = Depends(get_current_admin_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentAdminUser,
+    repos: RepositoriesDep,
 ) -> RetailerRead:
     """Update a retailer (admin only)."""
     db_retailer = _get_retailer_or_404(repos, retailer_id)
@@ -167,13 +163,12 @@ async def update_retailer(
 
 @router.delete(
     "/{retailer_id}",
-    response_model=RetailerRead,
     responses=crud_responses("retailer", "delete"),
 )
 async def delete_retailer(
     retailer_id: UUID,
-    current_user: DBUser = Depends(get_current_admin_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentAdminUser,
+    repos: RepositoriesDep,
 ) -> RetailerRead:
     """Delete a retailer (admin only)."""
     db_retailer = _get_retailer_or_404(repos, retailer_id)

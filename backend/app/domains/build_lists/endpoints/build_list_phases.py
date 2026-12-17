@@ -6,21 +6,19 @@ owns the per-phase update and delete routes.
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
-from app.common.api.dependencies.auth import get_current_user
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.auth import CurrentUser
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.schemas.build_list_phase import BuildListPhaseRead, BuildListPhaseUpdate
 from app.common.api.utils.common_patterns import (
-    PublicEndpointDeps,
-    get_standard_public_endpoint_dependencies,
+    PublicDeps,
     verify_user_access_or_admin,
 )
 from app.common.api.utils.endpoint_decorators import standard_responses
 from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.db.dynamo.build_lists import BuildList, BuildListPhase
 from app.common.db.dynamo.repository import transact_write
-from app.common.db.dynamo.users import User as DBUser
 
 router = APIRouter()
 
@@ -45,17 +43,15 @@ def _require_build_list(repos: Repositories, build_list_id: UUID) -> BuildList:
 
 @router.get(
     "/count",
-    response_model=dict[str, int],
     responses=standard_responses(success_description="Count of build list phases"),
 )
-async def count_build_list_phases(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
+async def count_build_list_phases(repos: RepositoriesDep) -> dict[str, int]:
     """Get total count of build list phases."""
     return {"count": len(repos.build_list_phases.scan_all())}
 
 
 @router.put(
     "/{phase_id}",
-    response_model=BuildListPhaseRead,
     responses=standard_responses(
         success_description="Build list phase updated successfully",
         not_found=True,
@@ -65,9 +61,9 @@ async def count_build_list_phases(repos: Repositories = Depends(get_repositories
 async def update_build_list_phase(
     phase_id: UUID,
     body: BuildListPhaseUpdate,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListPhaseRead:
     """Update a phase. Only build list owner or admin."""
     logger = deps["logger"]
@@ -85,7 +81,6 @@ async def update_build_list_phase(
 
 @router.delete(
     "/{phase_id}",
-    response_model=BuildListPhaseRead,
     responses=standard_responses(
         success_description="Build list phase deleted successfully",
         not_found=True,
@@ -94,9 +89,9 @@ async def update_build_list_phase(
 )
 async def delete_build_list_phase(
     phase_id: UUID,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListPhaseRead:
     """Delete a phase. Parts and labor estimates in it become ungrouped. Only build list owner or admin."""
     logger = deps["logger"]

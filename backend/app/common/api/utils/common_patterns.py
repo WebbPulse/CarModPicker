@@ -5,8 +5,10 @@ ownership/admin checks, and paginated response envelopes.
 """
 
 import logging
-from typing import Any, TypedDict, TypeVar
+from typing import Annotated, Any, TypedDict, TypeVar
 from uuid import UUID
+
+from fastapi import Depends
 
 from app.common.api.protocols import HasId
 from app.common.api.utils.response_patterns import ResponsePatterns
@@ -31,6 +33,9 @@ from app.common.api.utils.endpoint_decorators import (  # noqa: E402
 def get_standard_public_endpoint_dependencies() -> PublicEndpointDeps:
     """Standard dependencies for public endpoints."""
     return {"logger": logger}
+
+
+PublicDeps = Annotated[PublicEndpointDeps, Depends(get_standard_public_endpoint_dependencies)]
 
 
 def verify_user_access_or_admin(

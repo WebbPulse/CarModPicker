@@ -7,8 +7,9 @@ the per-application binding all come from the package.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
 
+from fastapi import Depends
 from webbpulse.dynamodb.bundle import RepositoryBundle, RepositoryRegistry
 
 from app.common.db.dynamo.registry import REPOSITORY_SPECS
@@ -113,7 +114,7 @@ def as_repositories(bundle: RepositoryBundle) -> Repositories:
 def get_repositories() -> Repositories:
     """The process default bundle, carrying every repository and building each on first use.
 
-    Routes name this as `Depends(get_repositories)`. An application built by a domain
+    Routes take it as `RepositoriesDep`. An application built by a domain
     entrypoint overrides it through `bind_repositories(..., dependency=get_repositories)`,
     so a request resolves to that application's own scoped bundle instead.
 
@@ -123,9 +124,13 @@ def get_repositories() -> Repositories:
     return as_repositories(REPOSITORY_REGISTRY.default_bundle())
 
 
+RepositoriesDep = Annotated[Repositories, Depends(get_repositories)]
+
+
 __all__ = [
     "REPOSITORY_REGISTRY",
     "Repositories",
+    "RepositoriesDep",
     "as_repositories",
     "get_repositories",
 ]

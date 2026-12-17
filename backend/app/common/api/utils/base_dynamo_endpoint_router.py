@@ -4,16 +4,15 @@ from collections.abc import Callable, Sequence
 from typing import Any, Generic, TypeVar
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from pydantic import BaseModel as PydanticModel
 
-from app.common.api.dependencies.auth import get_current_user
+from app.common.api.dependencies.auth import CurrentUser
 from app.common.api.protocols import HasModelDump
 from app.common.api.schemas.pagination import CursorPage
 from app.common.api.services.base_dynamo_crud_service import BaseDynamoCRUDService
-from app.common.api.utils.cursor_pagination import CursorParams, get_cursor_params
+from app.common.api.utils.cursor_pagination import CursorParamsDep
 from app.common.db.dynamo.models import DynamoModel
-from app.common.db.dynamo.users import User as DBUser
 
 TModel = TypeVar("TModel", bound=DynamoModel)
 CreateSchema = TypeVar("CreateSchema", bound=HasModelDump)
@@ -84,7 +83,7 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
             )
             async def create_entity(
                 data: create_schema,  # type: ignore[valid-type]
-                current_user: DBUser = Depends(get_current_user),
+                current_user: CurrentUser,
             ) -> Any:
                 """Create an entity owned by the caller."""
                 entity = self.service.create(data, current_user, self.additional_create_data)
@@ -114,7 +113,7 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
                 )
                 async def read_entity(
                     entity_id: UUID,
-                    current_user: DBUser = Depends(get_current_user),
+                    current_user: CurrentUser,
                 ) -> Any:
                     """Return one entity the caller is allowed to read."""
                     return self._serialize(self.service.get_by_id(entity_id, current_user=current_user))
@@ -127,7 +126,7 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
                 responses={200: {"description": f"{entity_name.title()} page retrieved successfully"}},
             )
             async def list_entities(
-                params: CursorParams = Depends(get_cursor_params),
+                params: CursorParamsDep,
             ) -> Any:
                 """Return one page of entities."""
                 page = self.service.list_page(limit=params.limit, cursor=params.cursor)
@@ -150,7 +149,7 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
             async def update_entity(
                 entity_id: UUID,
                 data: update_schema,  # type: ignore[valid-type]
-                current_user: DBUser = Depends(get_current_user),
+                current_user: CurrentUser,
             ) -> Any:
                 """Update an entity the caller is allowed to modify."""
                 return self._serialize(self.service.update(entity_id, data, current_user))
@@ -167,7 +166,7 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
             )
             async def delete_entity(
                 entity_id: UUID,
-                current_user: DBUser = Depends(get_current_user),
+                current_user: CurrentUser,
             ) -> Any:
                 """Delete an entity the caller is allowed to modify."""
                 return self._serialize(self.service.delete(entity_id, current_user))

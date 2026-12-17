@@ -1,7 +1,7 @@
 """Stripe billing routes: checkout, the customer portal and the webhook receiver."""
 
 import logging
-from typing import TYPE_CHECKING, Any, NoReturn
+from typing import TYPE_CHECKING, Annotated, Any, NoReturn
 
 from fastapi import APIRouter, Depends, Header, Request, status
 from starlette.concurrency import run_in_threadpool
@@ -13,10 +13,9 @@ from webbpulse.integrations.stripe import (
     verify_webhook_event,
 )
 
-from app.common.api.dependencies.auth import get_current_user
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.auth import CurrentUser
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.utils.response_patterns import ResponsePatterns
-from app.common.db.dynamo.users import User as DBUser
 from app.domains.users.schemas.billing import BillingSessionRead, StripeWebhookAck
 from app.domains.users.services.billing_service import (
     GatewayFactory,
@@ -81,13 +80,12 @@ def _settings_or_503() -> StripeSettings:
 
 @router.post(
     "/checkout-session",
-    response_model=BillingSessionRead,
     responses=_SESSION_RESPONSES,
 )
 def create_checkout_session(
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
-    gateway_factory: GatewayFactory = Depends(get_gateway_factory),
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
+    gateway_factory: Annotated[GatewayFactory, Depends(get_gateway_factory)],
 ) -> BillingSessionRead:
     """Start a Stripe Checkout for the premium monthly plan and return its URL."""
     if user_has_active_premium(current_user):
@@ -115,12 +113,11 @@ def create_checkout_session(
 
 @router.post(
     "/portal-session",
-    response_model=BillingSessionRead,
     responses=_SESSION_RESPONSES,
 )
 def create_portal_session(
-    current_user: DBUser = Depends(get_current_user),
-    gateway_factory: GatewayFactory = Depends(get_gateway_factory),
+    current_user: CurrentUser,
+    gateway_factory: Annotated[GatewayFactory, Depends(get_gateway_factory)],
 ) -> BillingSessionRead:
     """Open a Stripe Customer Portal session for the current user and return its URL."""
     if not current_user.stripe_customer_id:
@@ -141,7 +138,6 @@ def create_portal_session(
 
 @router.post(
     "/stripe/webhook",
-    response_model=StripeWebhookAck,
     responses={
         status.HTTP_400_BAD_REQUEST: {"description": "The delivery's signature did not verify"},
         **_UNAVAILABLE,
@@ -149,10 +145,10 @@ def create_portal_session(
 )
 async def stripe_webhook(
     request: Request,
-    stripe_signature: str | None = Header(default=None, alias="Stripe-Signature"),
-    repos: Repositories = Depends(get_repositories),
-    gateway_factory: GatewayFactory = Depends(get_gateway_factory),
-    store: IdempotencyStore = Depends(get_idempotency_store),
+    repos: RepositoriesDep,
+    gateway_factory: Annotated[GatewayFactory, Depends(get_gateway_factory)],
+    store: Annotated[IdempotencyStore, Depends(get_idempotency_store)],
+    stripe_signature: Annotated[str | None, Header(alias="Stripe-Signature")] = None,
 ) -> StripeWebhookAck:
     """Receive a signed Stripe event and sync the subscription it concerns onto the user."""
     payload = await request.body()
