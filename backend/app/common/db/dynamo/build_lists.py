@@ -98,7 +98,7 @@ class BuildListChildRepository(DynamoRepository[TModel]):
 
     def all_for_build_list(self, build_list_id: UUID) -> list[TModel]:
         """Every child of this build list."""
-        return self.query_all(self.child_index, build_list_id)
+        return self.query_all(self.child_index, build_list_id, reason="completeness-check")
 
     def all_for_build_lists(self, build_list_ids: Iterable[UUID]) -> dict[UUID, list[TModel]]:
         """Every child of each of these build lists, keyed by build list id, one index Query per list."""
@@ -162,18 +162,22 @@ class BuildListRepository(DynamoRepository[BuildList]):
 
     def all_public(self) -> list[BuildList]:
         """Every build list through the listing index, newest first."""
-        return self.query_all(self.listing_index, BUILD_LIST_LISTING_PARTITION, scan_forward=False)
+        return self.query_all(
+            self.listing_index, BUILD_LIST_LISTING_PARTITION, scan_forward=False, reason="completeness-check"
+        )
 
     def all_for_user(self, user_id: UUID) -> list[BuildList]:
         """Every build list owned by a user, newest first."""
-        return self.query_all("user_id-created_at-index", user_id, scan_forward=False)
+        return self.query_all("user_id-created_at-index", user_id, scan_forward=False, reason="completeness-check")
 
     def all_for_cars(self, car_ids: Iterable[UUID]) -> list[BuildList]:
         """Every build list for any of these cars, newest first within each car."""
         return [
             build_list
             for car_id in dict.fromkeys(car_ids)
-            for build_list in self.query_all("car_id-created_at-index", car_id, scan_forward=False)
+            for build_list in self.query_all(
+                "car_id-created_at-index", car_id, scan_forward=False, reason="completeness-check"
+            )
         ]
 
     def get_many(self, ids: Iterable[UUID]) -> dict[UUID, BuildList]:

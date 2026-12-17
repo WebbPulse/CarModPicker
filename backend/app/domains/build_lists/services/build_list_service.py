@@ -56,17 +56,19 @@ class BuildListService(BaseDynamoCRUDService[BuildList, BuildListCreate, BuildLi
 
     def get_build_lists_by_car(self, car_id: UUID, skip: int = 0, limit: int = 100) -> list[BuildList]:
         """Return build lists for a car, newest first."""
-        items = self.repos.build_lists.query_all("car_id-created_at-index", car_id)
+        items = self.repos.build_lists.query_all("car_id-created_at-index", car_id, reason="completeness-check")
         return items[skip : skip + limit]
 
     def get_build_lists_by_user(self, user_id: UUID, skip: int = 0, limit: int = 100) -> list[BuildList]:
         """Return build lists owned by a user, newest first."""
-        items = self.repos.build_lists.query_all("user_id-created_at-index", user_id)
+        items = self.repos.build_lists.query_all("user_id-created_at-index", user_id, reason="completeness-check")
         return items[skip : skip + limit]
 
     def count_by_user(self, user_id: UUID) -> int:
         """Return how many build lists a user owns."""
-        return len(self.repos.build_lists.query_all("user_id-created_at-index", user_id))
+        return len(
+            self.repos.build_lists.query_all("user_id-created_at-index", user_id, reason="client-side-aggregate")
+        )
 
     def create(
         self,

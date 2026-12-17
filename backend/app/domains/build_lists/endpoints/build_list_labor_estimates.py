@@ -64,7 +64,7 @@ def _validate_phase_belongs_to_build_list(repos: Repositories, phase_id: UUID | 
 )
 async def count_build_list_labor_estimates(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
     """Get total count of build list labor estimates."""
-    return {"count": len(repos.build_list_labor_estimates.scan_all())}
+    return {"count": len(repos.build_list_labor_estimates.scan_all(reason="client-side-aggregate"))}
 
 
 @router.put(

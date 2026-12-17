@@ -38,7 +38,7 @@ class ImageSourceMappingRepository(DynamoRepository[ImageSourceMapping]):
 
     def get_by_source_url(self, source_url: str, user_id: UUID) -> ImageSourceMapping | None:
         """This user's mapping for the source URL, or None when they have not stored it yet."""
-        for mapping in self.query_all(SOURCE_URL_INDEX, source_url):
+        for mapping in self.query_all(SOURCE_URL_INDEX, source_url, reason="lookup-without-index"):
             if mapping.user_id == user_id:
                 return mapping
         return None
@@ -52,8 +52,8 @@ class ImageSourceMappingRepository(DynamoRepository[ImageSourceMapping]):
 
     def all_file_keys(self) -> set[str]:
         """Every stored file key, for reconciling against the bucket."""
-        return {mapping.file_key for mapping in self.scan_all()}
+        return {mapping.file_key for mapping in self.scan_all(reason="cleanup-sweep")}
 
     def count(self) -> int:
         """How many mappings exist."""
-        return len(self.scan_all())
+        return len(self.scan_all(reason="client-side-aggregate"))

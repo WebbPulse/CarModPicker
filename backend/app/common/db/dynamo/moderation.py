@@ -66,7 +66,7 @@ class VoteRepository(DynamoRepository[Vote]):
 
     def for_entity(self, entity_type: str, entity_id: UUID) -> list[Vote]:
         """Every vote on one entity."""
-        return self.query_all(ENTITY_INDEX, _entity_key(entity_type, entity_id))
+        return self.query_all(ENTITY_INDEX, _entity_key(entity_type, entity_id), reason="completeness-check")
 
     def get_user_vote(self, entity_type: str, entity_id: UUID, user_id: UUID) -> Vote | None:
         """This user's vote on this entity, or None."""
@@ -77,7 +77,7 @@ class VoteRepository(DynamoRepository[Vote]):
 
     def list_by_user(self, user_id: UUID) -> list[Vote]:
         """Every vote this user has cast."""
-        return self.query_all(USER_INDEX, user_id)
+        return self.query_all(USER_INDEX, user_id, reason="completeness-check")
 
     def for_entities(self, entity_type: str, entity_ids: Iterable[UUID]) -> dict[UUID, list[Vote]]:
         """The votes on each of these entities, keyed by entity id."""
@@ -114,16 +114,16 @@ class VoteRepository(DynamoRepository[Vote]):
 
     def all_of_type(self, entity_type: str) -> list[Vote]:
         """Every vote on entities of this type."""
-        return self.scan_all(filter_expression=Attr("entity_type").eq(entity_type))
+        return self.scan_all(filter_expression=Attr("entity_type").eq(entity_type), reason="operator-listing")
 
     def count(self) -> int:
         """How many votes exist."""
-        return len(self.scan_all())
+        return len(self.scan_all(reason="client-side-aggregate"))
 
     def count_by_entity_type(self) -> dict[str, int]:
         """How many votes exist per entity type."""
         counts: dict[str, int] = defaultdict(int)
-        for vote in self.scan_all():
+        for vote in self.scan_all(reason="client-side-aggregate"):
             counts[vote.entity_type] += 1
         return dict(counts)
 
@@ -158,19 +158,22 @@ class ReportRepository(DynamoRepository[Report]):
 
     def for_entity(self, entity_type: str, entity_id: UUID) -> list[Report]:
         """Every report on one entity."""
-        return self.query_all(ENTITY_INDEX, _entity_key(entity_type, entity_id))
+        return self.query_all(ENTITY_INDEX, _entity_key(entity_type, entity_id), reason="completeness-check")
 
     def pending_by_user(self, entity_type: str, entity_id: UUID, user_id: UUID) -> Report | None:
         """This user's open report on this entity, or None."""
         reports = self.query_all(
-            ENTITY_INDEX, _entity_key(entity_type, entity_id), range_condition=RangeCondition.eq(user_id)
+            ENTITY_INDEX,
+            _entity_key(entity_type, entity_id),
+            range_condition=RangeCondition.eq(user_id),
+            reason="lookup-without-index",
         )
         pending = [report for report in reports if report.status == "pending"]
         return pending[0] if pending else None
 
     def list_by_user(self, user_id: UUID, *, status: str | None = None) -> list[Report]:
         """This user's reports, newest first, optionally filtered by status."""
-        reports = self.query_all(USER_INDEX, user_id, scan_forward=False)
+        reports = self.query_all(USER_INDEX, user_id, scan_forward=False, reason="completeness-check")
         if status is not None:
             reports = [report for report in reports if report.status == status]
         return _newest_first(reports)
@@ -178,11 +181,11 @@ class ReportRepository(DynamoRepository[Report]):
     def list_filtered(self, *, entity_type: str | None = None, status: str | None = None) -> list[Report]:
         """Every report matching the filters, newest first."""
         if status is not None:
-            reports = self.query_all(STATUS_INDEX, status, scan_forward=False)
+            reports = self.query_all(STATUS_INDEX, status, scan_forward=False, reason="operator-listing")
         elif entity_type is not None:
-            reports = self.scan_all(filter_expression=Attr("entity_type").eq(entity_type))
+            reports = self.scan_all(filter_expression=Attr("entity_type").eq(entity_type), reason="operator-listing")
         else:
-            reports = self.scan_all()
+            reports = self.scan_all(reason="operator-listing")
         if entity_type is not None:
             reports = [report for report in reports if report.entity_type == entity_type]
         return _newest_first(reports)
@@ -193,12 +196,12 @@ class ReportRepository(DynamoRepository[Report]):
 
     def count(self) -> int:
         """How many reports exist."""
-        return len(self.scan_all())
+        return len(self.scan_all(reason="client-side-aggregate"))
 
     def count_by_entity_type(self) -> dict[str, int]:
         """How many reports exist per entity type."""
         counts: dict[str, int] = defaultdict(int)
-        for report in self.scan_all():
+        for report in self.scan_all(reason="client-side-aggregate"):
             counts[report.entity_type] += 1
         return dict(counts)
 
@@ -211,7 +214,7 @@ class ReportRepository(DynamoRepository[Report]):
 
     def delete_for_user(self, user_id: UUID) -> int:
         """Delete every report this user filed, returning how many were removed."""
-        keys = [str(report.id) for report in self.query_all(USER_INDEX, user_id)]
+        keys = [str(report.id) for report in self.query_all(USER_INDEX, user_id, reason="cleanup-sweep")]
         if keys:
             self.batch_delete(keys)
         return len(keys)
