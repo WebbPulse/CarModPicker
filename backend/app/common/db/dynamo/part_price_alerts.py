@@ -52,7 +52,7 @@ class PartPriceAlertRepository(DynamoRepository[PartPriceAlert]):
 
     def list_by_user(self, user_id: UUID) -> list[PartPriceAlert]:
         """Every alert this user holds, active or not."""
-        return self.query_all(USER_INDEX, user_id)
+        return self.query_all(USER_INDEX, user_id, reason="completeness-check")
 
     def list_active_by_user(self, user_id: UUID) -> list[PartPriceAlert]:
         """The user's active alerts, newest first."""
@@ -61,7 +61,7 @@ class PartPriceAlertRepository(DynamoRepository[PartPriceAlert]):
 
     def list_by_part(self, part_id: UUID) -> list[PartPriceAlert]:
         """Every alert on this part, active or not."""
-        return self.query_all(PART_INDEX, part_id)
+        return self.query_all(PART_INDEX, part_id, reason="completeness-check")
 
     def active_at_or_below(self, part_id: UUID, price_cents: int) -> list[PartPriceAlert]:
         """Active alerts on the part whose threshold the given price meets."""
@@ -69,7 +69,7 @@ class PartPriceAlertRepository(DynamoRepository[PartPriceAlert]):
 
     def count(self) -> int:
         """How many alerts exist."""
-        return len(self.scan_all())
+        return len(self.scan_all(reason="client-side-aggregate"))
 
     def delete_for_parts(self, part_ids: Iterable[UUID]) -> int:
         """Delete every alert on these parts, returning how many were removed."""

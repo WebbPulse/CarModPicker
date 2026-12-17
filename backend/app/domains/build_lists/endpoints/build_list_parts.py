@@ -24,9 +24,11 @@ from app.common.api.services.part_listing_service import (
     get_best_listing_for_part,
     link_group_ids,
     normalize_gtin,
+    require_listing_url_for_retailer,
 )
 from app.common.api.services.part_service import PartService
 from app.common.api.utils.authorization import (
+    can_edit_part,
     require_build_list_part_delete_permission,
     require_build_list_part_edit_permission,
 )
@@ -167,7 +169,7 @@ async def count_build_list_parts(
 ) -> dict[str, int]:
     """Get total count of build list parts."""
     logger = deps["logger"]
-    count = len(repos.build_list_parts.scan_all())
+    count = len(repos.build_list_parts.scan_all(reason="client-side-aggregate"))
     logger.info(f"Retrieved build list parts count: {count}")
     return {"count": count}
 
@@ -318,7 +320,11 @@ async def create_part_and_add_to_build_list(
     current_user: DBUser = Depends(get_current_user),
     repos: Repositories = Depends(get_repositories),
 ) -> BuildListPartReadWithPart:
-    """Create a new part and automatically add it to the specified build list."""
+    """Create a new part and automatically add it to the specified build list.
+
+    When the request matches an existing part, its retailer listing is written
+    only if the caller may edit that part; anyone else just adds the part.
+    """
     logger = deps["logger"]
 
     build_list = _require_build_list(repos, build_list_id)
@@ -356,12 +362,15 @@ async def create_part_and_add_to_build_list(
         )
 
     wants_listing = bool(request.retailer_id and (request.product_url or request.price_cents is not None))
-    if wants_listing and repos.retailers.get(str(request.retailer_id)) is None:
-        ResponsePatterns.raise_not_found("retailer", request.retailer_id)
+    if wants_listing:
+        retailer = repos.retailers.get(str(request.retailer_id))
+        if retailer is None:
+            ResponsePatterns.raise_not_found("retailer", request.retailer_id)
+        require_listing_url_for_retailer(request.product_url, retailer)
 
     existing_part = part_by_gtin or part_by_url or part_by_part_manufacturer
     if existing_part:
-        if wants_listing:
+        if wants_listing and can_edit_part(current_user, existing_part):
             assert request.retailer_id is not None
             create_or_update_listing_and_price(
                 existing_part.id,
@@ -565,7 +574,7 @@ async def count_build_lists_containing_part(
 
     _require_part(repos, part_id)
 
-    usages: list[Any] = repos.build_list_parts.query_all("part_id-index", part_id)
+    usages: list[Any] = repos.build_list_parts.query_all("part_id-index", part_id, reason="completeness-check")
     count = len({usage.build_list_id for usage in usages})
 
     logger.info(f"Part {part_id} is contained in {count} build list(s)")

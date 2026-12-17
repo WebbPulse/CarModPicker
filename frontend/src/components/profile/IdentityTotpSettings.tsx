@@ -16,8 +16,14 @@ import {
   type IdentityClient,
 } from '../../api/identityClient';
 
-/** The sentence shown when the request never reached the server. */
-const UNREACHABLE = 'Could not reach the server. Check your connection.';
+/**
+ * The sentence shown when a call throws. Since `@webbpulse/auth` 0.43 the MFA
+ * calls resolve network, timeout and server failures to a `request-failed`
+ * outcome the panel renders itself, so a throw now means the session ended or
+ * the server asked for a fresh sign in.
+ */
+const SESSION_ENDED =
+  'Your session has ended. Sign in again, then try once more.';
 
 /**
  * The provisioning URI as a scannable QR code.
@@ -136,7 +142,7 @@ const TotpPanelBody: React.FC<Props & { client: IdentityClient }> = ({
   enabled,
   onChanged,
 }) => {
-  const [unreachable, setUnreachable] = useState(false);
+  const [sessionEnded, setSessionEnded] = useState(false);
   const panel = useTotpPanel({
     client,
     factor: enabled ? 'enabled' : 'disabled',
@@ -148,9 +154,9 @@ const TotpPanelBody: React.FC<Props & { client: IdentityClient }> = ({
   });
 
   const attempt = useCallback((call: () => Promise<void>): void => {
-    setUnreachable(false);
+    setSessionEnded(false);
     call().catch(() => {
-      setUnreachable(true);
+      setSessionEnded(true);
     });
   }, []);
 
@@ -167,7 +173,7 @@ const TotpPanelBody: React.FC<Props & { client: IdentityClient }> = ({
     <div className="space-y-6">
       {panel.notice !== null && <ConfirmationAlert message={panel.notice} />}
       {panel.error !== null && <ErrorAlert message={panel.error} />}
-      {unreachable && <ErrorAlert message={UNREACHABLE} />}
+      {sessionEnded && <ErrorAlert message={SESSION_ENDED} />}
 
       <div className="flex items-center space-x-3 text-gray-300">
         <FaShieldAlt className="text-primary text-2xl" />

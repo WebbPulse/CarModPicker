@@ -50,7 +50,7 @@ def _require_build_list(repos: Repositories, build_list_id: UUID) -> BuildList:
 )
 async def count_build_list_phases(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
     """Get total count of build list phases."""
-    return {"count": len(repos.build_list_phases.scan_all())}
+    return {"count": len(repos.build_list_phases.scan_all(reason="client-side-aggregate"))}
 
 
 @router.put(

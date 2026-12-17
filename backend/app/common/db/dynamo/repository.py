@@ -8,6 +8,7 @@ from boto3.dynamodb.conditions import Attr, ConditionBase, Key
 from webbpulse.dynamodb import ConditionFailed, IndexSpec, ItemNotFound, decode_start_key, encode_start_key
 from webbpulse.dynamodb import Repository as SharedRepository
 from webbpulse.dynamodb import transact_write as shared_transact_write
+from webbpulse.pagination import FullFetchReason
 
 from app.common.db.dynamo.client import get_table, resource_kwargs, table_name
 from app.common.db.dynamo.models import DynamoModel, utc_now
@@ -415,11 +416,13 @@ class DynamoRepository(Generic[TModel]):
         scan_forward: bool = True,
         filter_expression: ConditionBase | None = None,
         page_size: int | None = None,
+        reason: FullFetchReason,
     ) -> list[TModel]:
         """Every item matching a key, following the cursor until it is exhausted.
 
-        `iter_query` owns the paging, so an empty filtered page that still carries a cursor
-        is followed rather than mistaken for the end.
+        `iter_all` owns the paging, so an empty filtered page that still carries a cursor
+        is followed rather than mistaken for the end. A caller that only shows a list should
+        read `query` one page at a time instead.
 
         Args:
             index: The index to query, or None for the table.
@@ -428,6 +431,7 @@ class DynamoRepository(Generic[TModel]):
             scan_forward: Read in ascending range key order when True.
             filter_expression: An optional filter applied after the key condition.
             page_size: The `Limit` of each page, or None for DynamoDB's 1 MB page.
+            reason: Why the caller needs every matching item rather than one page.
 
         Returns:
             Every matching item, in range key order.
@@ -435,13 +439,14 @@ class DynamoRepository(Generic[TModel]):
         Raises:
             ValueError: When a range condition is given for a table or index with no range key.
         """
-        items = self.shared.iter_query(
+        pages = self.shared.query_pages(
             self._key_condition(index, key_value, range_condition),
             page_size=page_size,
             index_name=index,
             filter_expression=filter_expression,
             ascending=scan_forward,
         )
+        items = self.shared.iter_all(pages, reason=reason)
         return [self.from_item(item) for item in items]
 
     def count_query(self, index: str | None, key_value: Any) -> int:
@@ -469,23 +474,32 @@ class DynamoRepository(Generic[TModel]):
         items = [self.from_item(item) for item in page.items]
         return Page(items=items, next_cursor=encode_cursor(page.last_evaluated_key))
 
-    def scan_all(self, *, filter_expression: ConditionBase | None = None, page_size: int | None = None) -> list[TModel]:
+    def scan_all(
+        self,
+        *,
+        filter_expression: ConditionBase | None = None,
+        page_size: int | None = None,
+        reason: FullFetchReason,
+    ) -> list[TModel]:
         """The whole table, following the cursor until it is exhausted.
 
-        `iter_scan` owns the paging: an empty page that still carries a cursor is normal
+        `iter_all` owns the paging: an empty page that still carries a cursor is normal
         after a filter, and is the bug a hand-rolled loop reliably has.
 
         Args:
             filter_expression: An optional filter, combined with the exclusion of
                 uniqueness reservation rows.
             page_size: The `Limit` of each page, or None for DynamoDB's 1 MB page.
+            reason: Why the caller needs the whole table rather than one page.
 
         Returns:
             Every item in the table other than the uniqueness reservation rows.
         """
         exclude_lookups: ConditionBase = ~Attr(self.spec.partition_key.name).begins_with(UNIQUE_KEY_PREFIX)
         combined = exclude_lookups if filter_expression is None else exclude_lookups & filter_expression
-        items = self.shared.iter_scan(filter_expression=combined, page_size=page_size)
+        items = self.shared.iter_all(
+            self.shared.scan_pages(filter_expression=combined, page_size=page_size), reason=reason
+        )
         return [self.from_item(item) for item in items]
 
     def batch_get(self, keys: list[Any], *, consistent: bool = False) -> list[TModel]:

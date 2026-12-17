@@ -42,11 +42,11 @@ class BuildLogRepository(DynamoRepository[BuildLog]):
 
     def all_for_build_list(self, build_list_id: UUID) -> list[BuildLog]:
         """Every log thread on a build list, including any the invariant should forbid."""
-        return self.query_all("build_list_id-index", build_list_id)
+        return self.query_all("build_list_id-index", build_list_id, reason="completeness-check")
 
     def count(self) -> int:
         """How many build log threads exist."""
-        return len(self.scan_all())
+        return len(self.scan_all(reason="client-side-aggregate"))
 
 
 class BuildLogPostRepository(DynamoRepository[BuildLogPost]):
@@ -71,15 +71,15 @@ class BuildLogPostRepository(DynamoRepository[BuildLogPost]):
 
     def all_for_build_log(self, build_log_id: UUID) -> list[BuildLogPost]:
         """Every post in a thread, oldest first."""
-        return self.query_all("build_log_id-created_at-index", build_log_id)
+        return self.query_all("build_log_id-created_at-index", build_log_id, reason="completeness-check")
 
     def list_by_user(self, user_id: UUID) -> list[BuildLogPost]:
         """Every post this user wrote, across all threads."""
-        return self.query_all("user_id-created_at-index", user_id)
+        return self.query_all("user_id-created_at-index", user_id, reason="completeness-check")
 
     def count(self) -> int:
         """How many build log posts exist."""
-        return len(self.scan_all())
+        return len(self.scan_all(reason="client-side-aggregate"))
 
 
 def build_log_delete_actions(
