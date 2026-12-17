@@ -13,6 +13,10 @@ being in that state, so a rerun, or a part deleted, linked or rewritten mid-run,
 changes nothing. Linked duplicates and `#unique#` sentinel rows are skipped. Dry
 run unless `--apply` is passed.
 
+Profiles: a dry run only reads DynamoDB, so run it as
+`CarModPicker-<Env>/AgentToolkit`. `--apply` writes, so it needs
+`CarModPicker-<Env>/AdministratorAccess`.
+
 Usage, from backend/, with credentials for the target account:
     python scripts/backfill_part_canonical_listing_key.py --prefix carmodpicker-staging
     python scripts/backfill_part_canonical_listing_key.py --prefix carmodpicker-staging --apply
@@ -45,6 +49,11 @@ from app.common.db.dynamo.tombstones import DELETED_ATTRIBUTE  # noqa: E402
 CANONICAL_PART_ID = "canonical_part_id"
 
 CONDITIONAL_CHECK_FAILED = "ConditionalCheckFailedException"
+
+PROFILES: str = (
+    "Profiles: a dry run only reads DynamoDB, so run it as CarModPicker-<Env>/AgentToolkit."
+    " --apply writes, so it needs CarModPicker-<Env>/AdministratorAccess."
+)
 
 
 def build_table(prefix: str, endpoint_url: str | None = None, region_name: str | None = None) -> Any:
@@ -161,7 +170,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         description=(
             "Backfill the canonical index key on live canonical part rows and drop it from tombstoned ones."
             " Dry run unless --apply is passed."
-        )
+        ),
+        epilog=PROFILES,
     )
     parser.add_argument(
         "--prefix",
