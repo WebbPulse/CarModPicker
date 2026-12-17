@@ -66,41 +66,75 @@ def _domain_variants(domain: str) -> list[str]:
     return [normalized, "www." + normalized]
 
 
+def _create_retailer(name: str, domain: str | None, base_url: str | None) -> Retailer:
+    """Create a retailer, or return the one a concurrent call created for the same domain.
+
+    Args:
+        name: Display name for the new retailer.
+        domain: Normalized domain, or None for a retailer without one.
+        base_url: Base URL to store, or None.
+
+    Returns:
+        The created retailer, or the retailer that already serves the domain.
+
+    Raises:
+        UniqueAttributeTaken: When the name is taken by a retailer that does not serve the domain.
+    """
+    repos = get_repositories()
+    candidate = Retailer(name=name, domain=domain, base_url=base_url, is_active=True)
+    try:
+        return repos.retailers.create_unique(candidate)
+    except UniqueAttributeTaken:
+        if domain is None:
+            existing = repos.retailers.get_by_name(name)
+        else:
+            existing = next(
+                (found for variant in _domain_variants(domain) if (found := repos.retailers.get_by_domain(variant))),
+                None,
+            )
+        if existing is not None:
+            return existing
+        raise
+
+
 def get_or_create_retailer(
     name: str,
     *,
     domain: str | None = None,
     base_url: str | None = None,
 ) -> Retailer:
-    """Get existing retailer by domain (if provided) or name; otherwise create."""
+    """Get the retailer serving a domain, or create one; never change an existing retailer.
+
+    With a domain, only a retailer that already owns the domain (with or without
+    ``www.``) is reused. A retailer matched only by name is left untouched, so a
+    caller cannot attach a domain to a retailer it does not own; when the name is
+    taken, the new retailer is named after the domain instead. Without a domain,
+    the retailer is matched by name.
+
+    Args:
+        name: Display name to match or create.
+        domain: Domain the retailer serves, or None.
+        base_url: Base URL stored on a newly created retailer.
+
+    Returns:
+        The existing or newly created retailer.
+
+    Raises:
+        UniqueAttributeTaken: When neither the name nor the domain is free for a new retailer.
+    """
     repos = get_repositories()
-    if domain:
-        for candidate in _domain_variants(domain):
-            retailer = repos.retailers.get_by_domain(candidate)
-            if retailer:
-                return retailer
-    retailer = repos.retailers.get_by_name(name)
-    if retailer:
-        if domain and not retailer.domain:
-            retailer = repos.retailers.update_unique(
-                retailer, domain=domain.strip().lower(), base_url=base_url or retailer.base_url
-            )
-        return retailer
-    candidate = Retailer(
-        name=name.strip(),
-        domain=domain.strip().lower() if domain else None,
-        base_url=base_url,
-        is_active=True,
-    )
-    try:
-        return repos.retailers.create_unique(candidate)
-    except UniqueAttributeTaken:
-        existing = repos.retailers.get_by_name(name)
-        if existing is None and domain:
-            existing = repos.retailers.get_by_domain(domain.strip().lower())
-        if existing is not None:
-            return existing
-        raise
+    display_name = name.strip()
+    if not domain:
+        existing = repos.retailers.get_by_name(display_name)
+        return existing if existing is not None else _create_retailer(display_name, None, base_url)
+    normalized_domain = domain.strip().lower()
+    for variant in _domain_variants(normalized_domain):
+        retailer = repos.retailers.get_by_domain(variant)
+        if retailer:
+            return retailer
+    if repos.retailers.get_by_name(display_name) is not None:
+        display_name = normalized_domain
+    return _create_retailer(display_name, normalized_domain, base_url)
 
 
 def _find_pm_by_name(name_normalized: str) -> PartManufacturer | None:
