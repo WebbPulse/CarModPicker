@@ -10,7 +10,7 @@ import json
 import subprocess  # nosec B404
 import sys
 from pathlib import Path
-from typing import Any, Dict, Optional, Set
+from typing import Any
 
 import pytest
 from webbpulse.dynamodb.bundle import RepositoryNotInBundle, RepositoryNotReadOnly, bound_repositories
@@ -24,7 +24,7 @@ BACKEND = Path(__file__).resolve().parents[2]
 
 UNREADABLE_SECRET_ARN = "arn:aws:secretsmanager:us-west-2:000000000000:secret:carmodpicker-nonexistent-AAAAAA"
 
-TABLE_OWNERS: Dict[str, str] = {
+TABLE_OWNERS: dict[str, str] = {
     "users": "users",
     "oauth_accounts": "identity",
     "webauthn_credentials": "identity",
@@ -52,7 +52,7 @@ TABLE_OWNERS: Dict[str, str] = {
     "image_source_mappings": "media",
 }
 
-EXPECTED_CROSS_DOMAIN_READS: Dict[str, Set[str]] = {
+EXPECTED_CROSS_DOMAIN_READS: dict[str, set[str]] = {
     "identity": {"users"},
     "users": {"oauth_accounts"},
     "catalog": {
@@ -117,7 +117,7 @@ EXPECTED_CROSS_DOMAIN_READS: Dict[str, Set[str]] = {
 }
 
 
-def _module_file(module: str) -> Optional[Path]:
+def _module_file(module: str) -> Path | None:
     """Resolve a module name to its file, whether it is a module or a package."""
     candidate = BACKEND / (module.replace(".", "/") + ".py")
     if candidate.exists():
@@ -126,10 +126,11 @@ def _module_file(module: str) -> Optional[Path]:
     return package if package.exists() else None
 
 
-def _app_imports(tree: ast.AST, module: str) -> Set[str]:
-    """The `app.*` modules one module imports, including `from x import y` where
-    `y` is itself a module rather than a name."""
-    found: Set[str] = set()
+def _app_imports(tree: ast.AST, module: str) -> set[str]:
+    """The `app.*` modules one module imports.
+
+    That includes `from x import y` where `y` is itself a module rather than a name."""
+    found: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("app"):
             found.add(node.module)
@@ -142,9 +143,9 @@ def _app_imports(tree: ast.AST, module: str) -> Set[str]:
     return {name for name in found if _module_file(name) is not None}
 
 
-def _bundle_accesses(tree: ast.AST) -> Set[str]:
+def _bundle_accesses(tree: ast.AST) -> set[str]:
     """Every repository attribute taken off a bundle, under either spelling."""
-    found: Set[str] = set()
+    found: set[str] = set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.Attribute) or node.attr not in REPOSITORY_SPECS:
             continue
@@ -156,14 +157,14 @@ def _bundle_accesses(tree: ast.AST) -> Set[str]:
     return found
 
 
-EXTRA_REACHABLE: Dict[str, Set[str]] = {
+EXTRA_REACHABLE: dict[str, set[str]] = {
     "identity": {"users", "oauth_accounts", "webauthn_credentials"},
 }
 
 
-def _reachable_repositories(domain: str) -> Set[str]:
+def _reachable_repositories(domain: str) -> set[str]:
     """Every repository any module the domain's routers reach can access."""
-    roots: Set[str] = set()
+    roots: set[str] = set()
     source = ast.parse(_read_loader_source(domain))
     for node in ast.walk(source):
         if (
@@ -176,9 +177,9 @@ def _reachable_repositories(domain: str) -> Set[str]:
                 candidate = f"{node.module}.{alias.name}"
                 roots.add(candidate if _module_file(candidate) is not None else node.module)
 
-    seen: Set[str] = set()
+    seen: set[str] = set()
     stack = list(roots)
-    accesses: Set[str] = set()
+    accesses: set[str] = set()
     while stack:
         module = stack.pop()
         if module in seen:
@@ -291,7 +292,7 @@ def test_the_bundle_reports_the_tables_it_can_reach() -> None:
 
 def test_the_union_of_the_nine_bundles_is_all_twenty_five() -> None:
     """The nine bundles together cover every repository."""
-    union: Set[str] = set()
+    union: set[str] = set()
     for domain in DOMAIN_NAMES:
         union |= set(DOMAINS[domain].repositories)
     assert union == set(ALL_REPOSITORY_NAMES)
@@ -330,7 +331,7 @@ def test_building_one_domain_does_not_disturb_another() -> None:
     assert "app_settings" not in media_bundle.repository_names
 
 
-def _run(code: str, env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+def _run(code: str, env: dict[str, str] | None = None) -> dict[str, Any]:
     """Run a snippet in a fresh interpreter with a minimal environment and parse its JSON."""
     environment = {
         "PATH": "/usr/bin:/bin",
@@ -370,7 +371,7 @@ print(json.dumps({{
 
 
 @pytest.fixture(scope="module")
-def bundle_probes() -> Dict[str, Dict[str, Any]]:
+def bundle_probes() -> dict[str, dict[str, Any]]:
     """Probe each domain in its own interpreter and return what its bundle carries."""
     return {
         domain: _run(
@@ -382,20 +383,20 @@ def bundle_probes() -> Dict[str, Dict[str, Any]]:
 
 
 @pytest.mark.parametrize("domain", sorted(DOMAIN_NAMES))
-def test_building_a_domain_constructs_no_repository(domain: str, bundle_probes: Dict[str, Dict[str, Any]]) -> None:
+def test_building_a_domain_constructs_no_repository(domain: str, bundle_probes: dict[str, dict[str, Any]]) -> None:
     """Building a domain's application constructs no repository."""
     assert bundle_probes[domain]["built"] == []
 
 
 @pytest.mark.parametrize("domain", sorted(DOMAIN_NAMES))
-def test_a_domain_binds_exactly_its_own_bundle(domain: str, bundle_probes: Dict[str, Dict[str, Any]]) -> None:
+def test_a_domain_binds_exactly_its_own_bundle(domain: str, bundle_probes: dict[str, dict[str, Any]]) -> None:
     """In a fresh interpreter, with no credentials, as a cold start would."""
     assert bundle_probes[domain]["declared"] == sorted(DOMAINS[domain].repositories)
     assert bundle_probes[domain]["tables"] == sorted(tables_for_domain(DOMAINS[domain]))
 
 
 def test_media_builds_without_importing_another_domains_data_modules(
-    bundle_probes: Dict[str, Dict[str, Any]],
+    bundle_probes: dict[str, dict[str, Any]],
 ) -> None:
     """Building media imports none of the data modules behind repositories it lacks."""
     imported = set(bundle_probes["media"]["dynamo_modules"])

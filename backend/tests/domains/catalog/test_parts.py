@@ -615,8 +615,11 @@ class TestParts:
 
 
 class TestPartListingsAuth:
-    """`POST /api/parts/{part_id}/listings` was public until it was brought in
-    line with every other mutating route and put behind `get_current_user`."""
+    """`POST /api/parts/{part_id}/listings` requires an authenticated user.
+
+    It was public until it was brought in line with every other mutating route and put behind
+    `get_current_user`.
+    """
 
     def _make_retailer(self) -> Retailer:
         """Create and persist a retailer with a unique name and domain."""

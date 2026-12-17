@@ -1,12 +1,11 @@
-"""
-Build list service on DynamoDB.
+"""Build list service on DynamoDB.
 
 Build lists, their parts, phases, labor estimates and the build log thread
 auto-created alongside every list all live in DynamoDB.
 """
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -32,7 +31,7 @@ FREE_TIER_LIMIT_DETAIL = "Free accounts are limited to 1 build list. Upgrade to 
 class BuildListService(BaseDynamoCRUDService[BuildList, BuildListCreate, BuildListUpdate]):
     """Build list CRUD with car validation and free tier limits."""
 
-    def __init__(self, repos: Optional[Repositories] = None) -> None:
+    def __init__(self, repos: Repositories | None = None) -> None:
         """Bind the service to a repository bundle."""
         self.repos = repos or get_repositories()
         super().__init__(self.repos.build_lists, "build list")
@@ -55,12 +54,12 @@ class BuildListService(BaseDynamoCRUDService[BuildList, BuildListCreate, BuildLi
             BuildLog(build_list_id=build_list.id, title=f"Build Log: {build_list.name}")
         )
 
-    def get_build_lists_by_car(self, car_id: UUID, skip: int = 0, limit: int = 100) -> List[BuildList]:
+    def get_build_lists_by_car(self, car_id: UUID, skip: int = 0, limit: int = 100) -> list[BuildList]:
         """Return build lists for a car, newest first."""
         items = self.repos.build_lists.query_all("car_id-created_at-index", car_id)
         return items[skip : skip + limit]
 
-    def get_build_lists_by_user(self, user_id: UUID, skip: int = 0, limit: int = 100) -> List[BuildList]:
+    def get_build_lists_by_user(self, user_id: UUID, skip: int = 0, limit: int = 100) -> list[BuildList]:
         """Return build lists owned by a user, newest first."""
         items = self.repos.build_lists.query_all("user_id-created_at-index", user_id)
         return items[skip : skip + limit]
@@ -73,9 +72,9 @@ class BuildListService(BaseDynamoCRUDService[BuildList, BuildListCreate, BuildLi
         self,
         data: BuildListCreate,
         current_user: DBUser,
-        additional_data: Optional[Dict[str, Any]] = None,
+        additional_data: dict[str, Any] | None = None,
         *,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
     ) -> BuildList:
         """Create a build list and its build log after the eligibility checks."""
         self._verify_car_exists(data.car_id)
@@ -128,12 +127,12 @@ class BuildListService(BaseDynamoCRUDService[BuildList, BuildListCreate, BuildLi
         self,
         build_list_id: UUID,
         current_user: DBUser,
-        logger: Optional[logging.Logger] = None,
-        new_name: Optional[str] = None,
+        logger: logging.Logger | None = None,
+        new_name: str | None = None,
     ) -> BuildList:
-        """
-        Copy a build list, its phases and its parts into a new list owned by
-        the current user. Purchased flags are not carried over.
+        """Copy a build list, its phases and its parts into a new list owned by the current user.
+
+        Purchased flags are not carried over.
         """
         original = self.get_by_id(build_list_id, allow_public=True)
         self._enforce_free_tier_limit(current_user)
@@ -150,7 +149,7 @@ class BuildListService(BaseDynamoCRUDService[BuildList, BuildListCreate, BuildLi
         )
         self._create_build_log(new_build_list)
 
-        phase_id_map: Dict[UUID, UUID] = {}
+        phase_id_map: dict[UUID, UUID] = {}
         for phase in self.repos.build_list_phases.ordered_for_build_list(original.id):
             new_phase = self.repos.build_list_phases.create(
                 BuildListPhase(build_list_id=new_build_list.id, name=phase.name, sort_order=phase.sort_order)

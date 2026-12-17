@@ -7,9 +7,7 @@ next local boot, and in Lambda when the next apply invokes the worker's seed tas
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, TypedDict
-
-from typing_extensions import NotRequired
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
 from app.common.core.slugify import slugify
 from app.common.seeds.car_generations import load_car_generations

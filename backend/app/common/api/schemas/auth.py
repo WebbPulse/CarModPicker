@@ -6,7 +6,6 @@ took a password. This read is still returned inside `UserRead`.
 """
 
 from datetime import datetime
-from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -17,7 +16,7 @@ class OAuthAccountRead(BaseModel):
 
     id: UUID
     provider: str
-    email: Optional[str] = None
+    email: str | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

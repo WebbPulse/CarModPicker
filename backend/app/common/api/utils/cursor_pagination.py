@@ -1,7 +1,8 @@
 """Opaque cursor pagination helpers shared by the list endpoints."""
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, TypeVar
+from typing import Any, TypeVar
 
 from fastapi import Query
 from webbpulse.dynamodb import InvalidStartKey, decode_start_key, encode_start_key

@@ -88,8 +88,7 @@ def build_log_delete_actions(
     build_logs: BuildLogRepository,
     posts: BuildLogPostRepository,
 ) -> list[dict[str, Any]]:
-    """
-    Transaction actions removing a build list's log thread and every post in it.
+    """Transaction actions removing a build list's log thread and every post in it.
 
     Fed into ``delete_build_list_cascade`` as ``extra_actions`` so the thread
     disappears with the list, as the SQL ``ON DELETE CASCADE`` used to do.

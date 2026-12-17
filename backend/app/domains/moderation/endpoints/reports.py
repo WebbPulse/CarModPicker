@@ -1,9 +1,7 @@
-"""
-Unified reports endpoint for all entity types.
-"""
+"""Unified reports endpoint for all entity types."""
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -32,21 +30,21 @@ report_service = ReportService()
 
 @router.get(
     "/count",
-    response_model=Dict[str, int],
+    response_model=dict[str, int],
     responses=standard_responses(
         success_description="Count of reports",
     ),
 )
 async def count_reports(
     repos: Repositories = Depends(get_repositories),
-) -> Dict[str, int]:
+) -> dict[str, int]:
     """Get total count of reports."""
     try:
         count = repos.reports.count()
         logger.info(f"Retrieved reports count: {count}")
         return {"count": count}
     except Exception as e:
-        logger.error(f"Error counting reports: {str(e)}")
+        logger.error(f"Error counting reports: {e!s}")
         raise
 
 
@@ -79,7 +77,7 @@ async def report_entity(
 
 @router.get(
     "/admin/list",
-    response_model=List[ReportRead],
+    response_model=list[ReportRead],
     responses=standard_responses(
         success_description="Reports retrieved successfully",
         unauthorized=True,
@@ -87,12 +85,12 @@ async def report_entity(
     ),
 )
 async def list_reports(
-    entity_type: Optional[EntityType] = Query(None, description="Filter by entity type"),
-    status: Optional[str] = Query(None, description="Filter by status"),
+    entity_type: EntityType | None = Query(None, description="Filter by entity type"),
+    status: str | None = Query(None, description="Filter by status"),
     skip: int = Query(0, ge=0, description="Number of reports to skip"),
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of reports to return"),
     current_user: DBUser = Depends(get_current_admin_user),
-) -> List[ReportRead]:
+) -> list[ReportRead]:
     """List reports with optional filtering. Admin only."""
     return report_service.get_reports(
         entity_type=entity_type,
@@ -105,17 +103,17 @@ async def list_reports(
 
 @router.get(
     "/my-reports",
-    response_model=List[ReportRead],
+    response_model=list[ReportRead],
     responses=standard_responses(
         success_description="User's reports retrieved successfully",
     ),
 )
 async def get_my_reports(
-    status: Optional[str] = Query(None, description="Filter by status"),
+    status: str | None = Query(None, description="Filter by status"),
     skip: int = Query(0, ge=0, description="Number of reports to skip"),
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of reports to return"),
     current_user: DBUser = Depends(get_current_user),
-) -> List[ReportRead]:
+) -> list[ReportRead]:
     """Get all reports created by the current user."""
     return report_service.get_user_reports(
         user_id=current_user.id,
@@ -135,12 +133,12 @@ async def get_my_reports(
     ),
 )
 async def list_reports_with_details(
-    entity_type: Optional[EntityType] = Query(None, description="Filter by entity type"),
-    status: Optional[str] = Query(None, description="Filter by status"),
+    entity_type: EntityType | None = Query(None, description="Filter by entity type"),
+    status: str | None = Query(None, description="Filter by status"),
     skip: int = Query(0, ge=0, description="Number of reports to skip"),
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of reports to return"),
     current_user: DBUser = Depends(get_current_admin_user),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """List reports with detailed information. Admin only."""
     reports, total_count = report_service.get_reports_with_details(
         entity_type=entity_type,

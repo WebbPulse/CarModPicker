@@ -6,7 +6,8 @@ identical paths and the same OpenAPI document.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable, Optional
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from app.common.composition.domains import DOMAINS
 from app.common.composition.wiring import configure_logging
@@ -26,7 +27,7 @@ def _startup_tasks() -> None:
     main.run_startup_tasks()
 
 
-def build_app(startup_tasks: Optional[Callable[[], None]] = None) -> "FastAPI":
+def build_app(startup_tasks: Callable[[], None] | None = None) -> FastAPI:
     """Every domain's routers, plus the five root routes, on one application.
 
     Called once at the bottom of this module; `app/main.py` re-exports the result

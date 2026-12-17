@@ -1,6 +1,7 @@
 """Registers the standard CRUD routes for a DynamoDB backed entity."""
 
-from typing import Any, Callable, Dict, Generic, List, Optional, Sequence, Type, TypeVar
+from collections.abc import Callable, Sequence
+from typing import Any, Generic, TypeVar
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -29,14 +30,14 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
         router: APIRouter,
         entity_name: str,
         *,
-        read_schema: Type[ReadSchema],
-        create_schema: Optional[Type[CreateSchema]] = None,
-        update_schema: Optional[Type[UpdateSchema]] = None,
+        read_schema: type[ReadSchema],
+        create_schema: type[CreateSchema] | None = None,
+        update_schema: type[UpdateSchema] | None = None,
         allow_public_read: bool = False,
-        additional_create_data: Optional[Dict[str, Any]] = None,
-        disable_endpoints: Optional[List[str]] = None,
-        serialize: Optional[Callable[[TModel], Any]] = None,
-        serialize_many: Optional[Callable[[Sequence[TModel]], List[Any]]] = None,
+        additional_create_data: dict[str, Any] | None = None,
+        disable_endpoints: list[str] | None = None,
+        serialize: Callable[[TModel], Any] | None = None,
+        serialize_many: Callable[[Sequence[TModel]], list[Any]] | None = None,
     ) -> None:
         """Configure the schemas and options, then register the routes."""
         self.service = service
@@ -63,10 +64,10 @@ class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateS
 
             @self.router.get(
                 "/count",
-                response_model=Dict[str, int],
+                response_model=dict[str, int],
                 responses={200: {"description": f"{entity_name.title()} count retrieved successfully"}},
             )
-            async def count_entities() -> Dict[str, int]:
+            async def count_entities() -> dict[str, int]:
                 """Return the total number of entities."""
                 return {"count": self.service.count()}
 

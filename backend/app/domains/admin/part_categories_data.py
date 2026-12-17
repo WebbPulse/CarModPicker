@@ -3,9 +3,7 @@
 Add an entry to `PART_CATEGORIES` and the initialisation creates it.
 """
 
-from typing import TypedDict, cast
-
-from typing_extensions import NotRequired
+from typing import NotRequired, TypedDict, cast
 
 
 class PartCategoryData(TypedDict):

@@ -59,6 +59,7 @@ def create_and_login_regular_user(
 
 class TestCategoriesAdminAuthentication:
     """Category create/update/delete are removed; categories are seeded from backend source.
+
     These tests assert that write endpoints return 404 or 405 (method/path not available).
     """
 

@@ -1,11 +1,9 @@
-"""
-Car generations endpoint - read-only.
+"""Car generations endpoint - read-only.
 
 Car generations are hardcoded in car_generations_data.py and seeded into the
 database on startup. The backend source code is the source of truth; no create/update/delete.
 """
 
-from typing import List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -126,13 +124,13 @@ async def get_car_make_stats(
 
 @router.get(
     "/by-ids",
-    response_model=List[CarGenerationRead],
+    response_model=list[CarGenerationRead],
     responses=standard_responses(success_description="Car generations retrieved successfully"),
 )
 async def get_car_generations_by_ids(
-    ids: List[UUID] = Query(..., description="Car generation IDs to fetch"),
+    ids: list[UUID] = Query(..., description="Car generation IDs to fetch"),
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-) -> List[CarGenerationRead]:
+) -> list[CarGenerationRead]:
     """Batch-fetch car generations by a list of IDs."""
     logger = deps["logger"]
     return car_generation_service.get_by_ids(ids, logger=logger)

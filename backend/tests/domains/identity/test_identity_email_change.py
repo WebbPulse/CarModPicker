@@ -1,5 +1,6 @@
-"""Covers CarModPicker's side of the identity email change flow: the `change_email`
-hook the package calls once the link mailed to the new address is spent.
+"""Covers CarModPicker's side of the identity email change flow.
+
+That side is the `change_email` hook the package calls once the link mailed to the new address is spent.
 """
 
 from __future__ import annotations
@@ -44,8 +45,9 @@ def hooks(dynamo_tables: Any) -> CarModPickerIdentityHooks:
 
 
 def test_the_package_finds_the_change_email_hook(hooks: CarModPickerIdentityHooks) -> None:
-    """The flow answers 501 EMAIL_CHANGE_UNSUPPORTED without the hook, so the mount
-    only works end to end when the package's own check accepts these hooks.
+    """The flow answers 501 EMAIL_CHANGE_UNSUPPORTED without the hook.
+
+    So the mount only works end to end when the package's own check accepts these hooks.
     """
     found = IdentityFlows._require_email_change_hook(SimpleNamespace(_hooks=hooks))  # type: ignore[arg-type]
 
@@ -78,8 +80,10 @@ def test_change_email_releases_the_old_address_for_another_account(hooks: CarMod
 
 
 def test_change_email_refuses_an_address_another_account_holds(hooks: CarModPickerIdentityHooks) -> None:
-    """A race where another account claimed the address since the request fails the
-    write rather than giving two accounts one address.
+    """An address another account holds is refused.
+
+    A race where another account claimed the address since the request fails the write rather than
+    giving two accounts one address.
     """
     hooks.create_user(email="holder@example.com", attributes={"username": "holder"})
     created = hooks.create_user(email="racer@example.com", attributes={"username": "racer"})
@@ -183,8 +187,9 @@ def _token_mailed_to(sender: RecordingEmailSender, address: str) -> str:
 def test_confirm_answers_409_when_another_account_wins_the_address_race(
     race: tuple[TestClient, RecordingEmailSender, IdentityFlows, _RivalClaimsFirst],
 ) -> None:
-    """An address claimed between the request and the write answers 409 EMAIL_TAKEN,
-    not 500, and the requester keeps their old address.
+    """An address claimed between the request and the write answers 409 EMAIL_TAKEN, not 500.
+
+    The requester keeps their old address.
     """
     client, sender, flows, hooks = race
     created = hooks.create_user(email="requester@example.com", attributes={"username": "requester"})

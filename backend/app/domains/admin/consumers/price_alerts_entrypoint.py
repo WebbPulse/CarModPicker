@@ -4,7 +4,8 @@ Sends alert mail through SES and signs the unsubscribe link, so unlike the votes
 consumer it needs `SECRET_KEY`.
 """
 
-from typing import Any, Dict, List, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from fastapi import FastAPI
 
@@ -28,7 +29,7 @@ def repositories() -> Any:
     return _repos
 
 
-def handle_batch(event: Mapping[str, Any]) -> Dict[str, List[Dict[str, str]]]:
+def handle_batch(event: Mapping[str, Any]) -> dict[str, list[dict[str, str]]]:
     """Evaluate price alerts for every record this batch touched."""
     from app.domains.admin.consumers.price_alerts import handle
 

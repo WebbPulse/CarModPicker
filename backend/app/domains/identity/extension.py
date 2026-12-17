@@ -75,7 +75,7 @@ def extension_id_for(redirect_uri: str, allowed: list[str]) -> str | None:
     return host
 
 
-def handoff_claim_store() -> "IdempotencyStore":
+def handoff_claim_store() -> IdempotencyStore:
     """The one-shot claim store a handoff code's `jti` is spent in."""
     from webbpulse.dynamodb import IdempotencyStore
     from webbpulse.dynamodb import Repository as SharedRepository
@@ -110,7 +110,7 @@ class TokenRequest(BaseModel):
     code: str = Field(min_length=1, max_length=4096)
 
 
-def build_router(settings: "Settings") -> "APIRouter":
+def build_router(settings: Settings) -> APIRouter:
     """The two extension routes, mounted by the caller with no prefix of its own.
 
     Paths come from `identity_prefix(settings)`, the one source of truth for where

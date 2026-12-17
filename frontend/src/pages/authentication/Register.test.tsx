@@ -86,21 +86,26 @@ describe('Register page', () => {
     );
   });
 
-  it('surfaces the identity failure and stays on the form', async () => {
+  it('shows the verification-required answer and stays on the form', async () => {
     registerMock.mockResolvedValueOnce({
       status: 'failed',
-      error: 'That address is already registered.',
+      error: 'Check your email to confirm your address before signing in.',
     });
 
     render(<Register />, testScenarios.unauthenticated);
     fillAndSubmit({
-      username: 'taken',
-      email: 'taken@example.com',
+      username: 'newuser',
+      email: 'new@example.com',
       password: 'password123',
     });
 
     expect(
-      await screen.findByText('That address is already registered.')
+      await screen.findByText(
+        'Check your email to confirm your address before signing in.'
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /create account/i })
     ).toBeInTheDocument();
   });
 

@@ -1,7 +1,6 @@
 """Request and response schemas for parts."""
 
 from datetime import datetime
-from typing import List, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
@@ -12,7 +11,7 @@ from app.common.api.utils.image_utils import get_presigned_url_from_file_key
 MAX_IMAGES_PER_PART = 12
 
 
-def apply_image_url_presigning(value: Optional[List[str]]) -> Optional[List[str]]:
+def apply_image_url_presigning(value: list[str] | None) -> list[str] | None:
     """Convert list of file keys to presigned URLs."""
     if not value:
         return None
@@ -23,8 +22,8 @@ class PartCreate(BaseModel):
     """Request body for creating a part."""
 
     name: str
-    description: Optional[str] = None
-    image_urls: Optional[List[str]] = Field(
+    description: str | None = None
+    image_urls: list[str] | None = Field(
         None,
         max_length=MAX_IMAGES_PER_PART,
         description=(
@@ -32,11 +31,11 @@ class PartCreate(BaseModel):
             "First entry is the primary/display image."
         ),
     )
-    product_url: Optional[str] = Field(
+    product_url: str | None = Field(
         None, description="Product URL at retailer (used only with retailer_id for listing)"
     )
     category_id: UUID
-    car_ids: Optional[List[UUID]] = Field(
+    car_ids: list[UUID] | None = Field(
         default=None,
         description="Car IDs this part fits. Ignored when is_universal is True.",
     )
@@ -44,7 +43,7 @@ class PartCreate(BaseModel):
         default=False,
         description="When True, part fits all cars; no need to list car_ids.",
     )
-    part_manufacturer_id: Optional[UUID] = Field(
+    part_manufacturer_id: UUID | None = Field(
         None,
         description=(
             "Manufacturer/brand for this part. Optional: scraped pages where the "
@@ -52,19 +51,19 @@ class PartCreate(BaseModel):
             "minting a sentinel 'Unknown' brand row. The DB column is also nullable."
         ),
     )
-    part_number: Optional[str] = None
-    gtin: Optional[str] = Field(
+    part_number: str | None = None
+    gtin: str | None = Field(
         None,
         description="UPC/EAN/GTIN barcode for dedup (digits only stored); e.g. 012345678901",
     )
-    retailer_id: Optional[UUID] = Field(None, description="Retailer ID when product_url is from a known retailer")
-    price_cents: Optional[int] = Field(
+    retailer_id: UUID | None = Field(None, description="Retailer ID when product_url is from a known retailer")
+    price_cents: int | None = Field(
         None, ge=0, le=2147483647, description="Price in cents for this retailer (creates/updates listing)"
     )
 
     @field_validator("price_cents")
     @classmethod
-    def validate_price_cents(cls, v: Optional[int]) -> Optional[int]:
+    def validate_price_cents(cls, v: int | None) -> int | None:
         """Reject prices outside the stored integer range."""
         if v is not None and (v < 0 or v > 2147483647):
             raise ValueError("Price must be between 0 and 2,147,483,647 (max PostgreSQL integer)")
@@ -74,19 +73,19 @@ class PartCreate(BaseModel):
 class PartUpdate(BaseModel):
     """Request body for updating a part."""
 
-    name: Optional[str] = None
-    description: Optional[str] = None
-    image_urls: Optional[List[str]] = Field(
+    name: str | None = None
+    description: str | None = None
+    image_urls: list[str] | None = Field(
         None,
         max_length=MAX_IMAGES_PER_PART,
         description="Images: file keys and/or external URLs; max 12. First entry is the primary/display image.",
     )
-    category_id: Optional[UUID] = None
-    car_ids: Optional[List[UUID]] = None
-    is_universal: Optional[bool] = None
-    part_manufacturer_id: Optional[UUID] = None
-    part_number: Optional[str] = None
-    gtin: Optional[str] = None
+    category_id: UUID | None = None
+    car_ids: list[UUID] | None = None
+    is_universal: bool | None = None
+    part_manufacturer_id: UUID | None = None
+    part_number: str | None = None
+    gtin: str | None = None
 
 
 class PartRead(BaseModel):
@@ -94,19 +93,19 @@ class PartRead(BaseModel):
 
     id: UUID
     name: str
-    description: Optional[str] = None
-    best_price_cents: Optional[int] = Field(
+    description: str | None = None
+    best_price_cents: int | None = Field(
         None, description="Lowest current price from any retailer listing (computed when available)"
     )
-    image_urls: Optional[List[str]] = None
+    image_urls: list[str] | None = None
     category_id: UUID
     user_id: UUID
-    car_ids: List[UUID] = Field(default_factory=list, description="Car IDs this part is associated with")
+    car_ids: list[UUID] = Field(default_factory=list, description="Car IDs this part is associated with")
     is_universal: bool = Field(default=False, description="When True, part fits all cars")
-    part_manufacturer_id: Optional[UUID] = None
-    part_number: Optional[str] = None
-    gtin: Optional[str] = Field(None, description="UPC/EAN/GTIN (digits only)")
-    canonical_part_id: Optional[UUID] = Field(
+    part_manufacturer_id: UUID | None = None
+    part_number: str | None = None
+    gtin: str | None = Field(None, description="UPC/EAN/GTIN (digits only)")
+    canonical_part_id: UUID | None = Field(
         None,
         description=(
             "When set, this part is a duplicate. Clients should redirect or "
@@ -120,7 +119,7 @@ class PartRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     @field_serializer("image_urls")
-    def serialize_image_urls(self, value: Optional[List[str]]) -> Optional[List[str]]:
+    def serialize_image_urls(self, value: list[str] | None) -> list[str] | None:
         """Convert file keys to presigned URLs when serializing response."""
         return apply_image_url_presigning(value)
 
@@ -131,13 +130,13 @@ class PartReadWithVotes(PartRead):
     upvotes: int = 0
     downvotes: int = 0
     total_votes: int = 0
-    user_vote: Optional[str] = None
+    user_vote: str | None = None
 
 
 class PartAppendImages(BaseModel):
     """Request body for appending images to a part gallery."""
 
-    file_keys: List[str] = Field(
+    file_keys: list[str] = Field(
         ...,
         max_length=MAX_IMAGES_PER_PART,
         description="Image references to append: file keys (from images/upload) or external URLs (scraped); max 12.",
@@ -161,4 +160,4 @@ class PartReadWithListings(PartRead):
     listings: list[PartListingReadWithRetailer] = Field(
         default_factory=_default_listings, description="Retailer listings with current price"
     )
-    best_listing: Optional[PartListingReadWithRetailer] = Field(None, description="Listing with lowest current price")
+    best_listing: PartListingReadWithRetailer | None = Field(None, description="Listing with lowest current price")

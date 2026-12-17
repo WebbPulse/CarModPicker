@@ -7,10 +7,16 @@ import type {
   BuildListLaborEstimateRead,
   BuildListPhaseRead,
 } from '../../types/Api';
-import { Button, ConfirmDialog, Dialog, Input, Select } from '@webbpulse/ui';
+import {
+  Button,
+  ConfirmDialog,
+  Dialog,
+  Input,
+  Select,
+  Textarea,
+} from '@webbpulse/ui';
 import { Card } from '../ui/card';
 import { ErrorAlert } from '../ui/alert';
-import { Textarea } from '../ui/textarea';
 
 interface Props {
   buildListId: string;

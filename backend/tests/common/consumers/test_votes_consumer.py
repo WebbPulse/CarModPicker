@@ -1,10 +1,12 @@
-"""Covers the votes stream consumer that recomputes net_votes: grouping, recompute
-and failure reporting over fakes, then the same handler against real repositories.
+"""Covers the votes stream consumer that recomputes net_votes.
+
+Grouping, recompute and failure reporting over fakes, then the same handler against real
+repositories.
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Tuple
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -28,7 +30,7 @@ def stream_record(
     sequence_number: str = "1",
     event_name: str = "INSERT",
     image_key: str = "NewImage",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """One votes stream record in the low level wire shape an event source mapping delivers."""
     image = {
         "id": {"S": str(uuid4())},
@@ -53,11 +55,11 @@ def stream_record(
 class FakeParts:
     """A parts repository recording its reads and writes."""
 
-    def __init__(self, parts: Dict[str, Any]) -> None:
+    def __init__(self, parts: dict[str, Any]) -> None:
         """Start from a mapping of part id to part."""
         self.parts = parts
-        self.updates: List[Tuple[str, int]] = []
-        self.gets: List[str] = []
+        self.updates: list[tuple[str, int]] = []
+        self.gets: list[str] = []
         self.raise_on_update: Exception | None = None
 
     def get(self, part_id: str) -> Any:
@@ -78,12 +80,12 @@ class FakeParts:
 class FakeVotes:
     """A votes repository returning a fixed upvote and downvote count per entity."""
 
-    def __init__(self, counts: Dict[str, Tuple[int, int]]) -> None:
+    def __init__(self, counts: dict[str, tuple[int, int]]) -> None:
         """Start from a mapping of entity id to counts."""
         self.counts_by_entity = counts
-        self.calls: List[Tuple[str, UUID]] = []
+        self.calls: list[tuple[str, UUID]] = []
 
-    def counts(self, entity_type: str, entity_id: UUID) -> Tuple[int, int]:
+    def counts(self, entity_type: str, entity_id: UUID) -> tuple[int, int]:
         """Return the counts for an entity, recording the call."""
         self.calls.append((entity_type, entity_id))
         return self.counts_by_entity.get(str(entity_id), (0, 0))
@@ -269,7 +271,7 @@ class TestBatchHandling:
         class ExplodingVotes(FakeVotes):
             """A votes repository that raises for one part id."""
 
-            def counts(self, entity_type: str, entity_id: UUID) -> Tuple[int, int]:
+            def counts(self, entity_type: str, entity_id: UUID) -> tuple[int, int]:
                 """Raise for the failing part and delegate for the rest."""
                 if str(entity_id) == part_bad:
                     raise RuntimeError("ProvisionedThroughputExceededException")
@@ -307,8 +309,9 @@ class TestAgainstRealRepositories:
     """The same handler, moto, and the repositories the Lambda actually builds."""
 
     def test_recompute_writes_the_real_part(self, dynamo_tables: Any) -> None:
-        """The handler writes the real part through the real repositories, and a replay
-        leaves the total unchanged.
+        """The handler writes the real part through the real repositories.
+
+        A replay leaves the total unchanged.
         """
         category = next(iter(CategoryRepository().list_all()), None)
         if category is None:
@@ -347,15 +350,16 @@ class TestAgainstRealRepositories:
 
 
 class TestEntrypoint:
-    """The Lambda entrypoint, whose contract is HTTP because the Web Adapter POSTs the
-    raw event and uses /health as the readiness check.
+    """The Lambda entrypoint, whose contract is HTTP.
+
+    The Web Adapter POSTs the raw event and uses /health as the readiness check.
     """
 
     @staticmethod
     def client(
         monkeypatch: pytest.MonkeyPatch,
-        parts: "FakeParts",
-        votes: "FakeVotes",
+        parts: FakeParts,
+        votes: FakeVotes,
     ) -> Any:
         """A test client over the entrypoint with its repositories stubbed."""
         from fastapi.testclient import TestClient
@@ -419,15 +423,16 @@ class TestEntrypoint:
         assert parts.updates == []
 
     def test_events_returns_batch_item_failures_for_the_failed_part_only(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A partial failure is a 200 carrying only the failing sequence numbers, so the
-        records that succeeded are not re-driven.
+        """A partial failure is a 200 carrying only the failing sequence numbers.
+
+        So the records that succeeded are not re-driven.
         """
         good, bad = str(uuid4()), str(uuid4())
 
         class ExplodingVotes(FakeVotes):
             """A votes repository that raises for one part id."""
 
-            def counts(self, entity_type: str, entity_id: UUID) -> Tuple[int, int]:
+            def counts(self, entity_type: str, entity_id: UUID) -> tuple[int, int]:
                 """Raise for the failing part and delegate for the rest."""
                 if str(entity_id) == bad:
                     raise RuntimeError("ProvisionedThroughputExceededException")
@@ -449,8 +454,9 @@ class TestEntrypoint:
         assert parts.updates == [(good, 1)]
 
     def test_an_unexpected_exception_becomes_a_5xx(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """An unexpected exception is a 5xx, because acking the batch would drop it
-        instead of letting the mapping bisect and retry.
+        """An unexpected exception is a 5xx.
+
+        Acking the batch would drop it instead of letting the mapping bisect and retry.
         """
         from app.domains.catalog.consumers import votes_entrypoint as entrypoint
 
@@ -485,8 +491,9 @@ class TestEntrypoint:
         assert entrypoint.SERVICE_NAME != entrypoint.DOMAIN.service_name
 
     def test_the_events_path_matches_the_adapter_default(self) -> None:
-        """The events path matches the adapter pass through path, since a drift would ack
-        every record on a 404.
+        """The events path matches the adapter pass through path.
+
+        A drift would ack every record on a 404.
         """
         from fastapi.testclient import TestClient
         from webbpulse.events import events_path
@@ -501,7 +508,7 @@ class TestEntrypoint:
         from app.domains.catalog.consumers import votes_entrypoint as entrypoint
 
         monkeypatch.setattr(entrypoint, "_repos", None)
-        built: List[int] = []
+        built: list[int] = []
 
         def fake_bundle_for(domains: Any) -> Any:
             """Count bundle builds and return a placeholder bundle."""
@@ -517,8 +524,9 @@ class TestEntrypoint:
         assert len(built) == 1
 
     def test_neither_cors_nor_the_rate_limiter_is_mounted(self) -> None:
-        """Neither CORS nor the rate limiter is mounted, since the limiter has no grant
-        here and would fail open on every invoke.
+        """Neither CORS nor the rate limiter is mounted.
+
+        The limiter has no grant here and would fail open on every invoke.
         """
         from app.domains.catalog.consumers import votes_entrypoint as entrypoint
 
@@ -538,7 +546,7 @@ class TestDeliveredShape:
         class ExplodingVotes(FakeVotes):
             """A votes repository that raises for one part id."""
 
-            def counts(self, entity_type: str, entity_id: UUID) -> Tuple[int, int]:
+            def counts(self, entity_type: str, entity_id: UUID) -> tuple[int, int]:
                 """Raise for the failing part and delegate for the rest."""
                 if str(entity_id) == part_bad:
                     raise RuntimeError("ProvisionedThroughputExceededException")

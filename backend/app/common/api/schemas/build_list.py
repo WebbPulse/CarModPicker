@@ -1,7 +1,6 @@
 """Request and response schemas for build lists."""
 
 from datetime import datetime
-from typing import List, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
@@ -15,9 +14,9 @@ class BuildListCreate(BaseModel):
     """Request body for creating a build list."""
 
     name: str = Field(..., min_length=1, description="Build list name cannot be empty")
-    description: Optional[str] = None
+    description: str | None = None
     car_id: UUID = Field(..., description="Car ID is required - build lists must be associated with a car")
-    image_urls: Optional[List[str]] = Field(
+    image_urls: list[str] | None = Field(
         None,
         max_length=MAX_IMAGES_PER_BUILDLIST,
         description=(
@@ -35,15 +34,15 @@ class BuildListCreate(BaseModel):
 class BuildListUpdate(BaseModel):
     """Request body for updating a build list."""
 
-    name: Optional[str] = Field(None, min_length=1, description="Build list name cannot be empty")
-    description: Optional[str] = None
-    car_id: Optional[UUID] = None
-    image_urls: Optional[List[str]] = Field(
+    name: str | None = Field(None, min_length=1, description="Build list name cannot be empty")
+    description: str | None = None
+    car_id: UUID | None = None
+    image_urls: list[str] | None = Field(
         None,
         max_length=MAX_IMAGES_PER_BUILDLIST,
         description="Images: file keys and/or external URLs; max 12. First entry is the primary/display image.",
     )
-    base_price_cents: Optional[int] = Field(
+    base_price_cents: int | None = Field(
         None,
         ge=0,
         description="Donor car purchase price in cents. Folded into total build cost.",
@@ -55,10 +54,10 @@ class BuildListRead(BaseModel):
 
     id: UUID
     name: str
-    description: Optional[str] = None
-    car_id: Optional[UUID] = None
+    description: str | None = None
+    car_id: UUID | None = None
     user_id: UUID
-    image_urls: Optional[List[str]] = None
+    image_urls: list[str] | None = None
     base_price_cents: int = 0
     created_at: datetime
     updated_at: datetime
@@ -66,7 +65,7 @@ class BuildListRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     @field_serializer("image_urls")
-    def serialize_image_urls(self, value: Optional[List[str]]) -> Optional[List[str]]:
+    def serialize_image_urls(self, value: list[str] | None) -> list[str] | None:
         """Convert file keys to presigned URLs when serializing response."""
         return apply_image_url_presigning(value)
 
@@ -77,16 +76,16 @@ class BuildListReadWithVotes(BuildListRead):
     upvotes: int = 0
     downvotes: int = 0
     total_votes: int = 0
-    user_vote: Optional[str] = None
-    total_cost_cents: Optional[int] = Field(
+    user_vote: str | None = None
+    total_cost_cents: int | None = Field(
         None,
         description="Combined cost: sum of (part qty * best price) plus all labor estimate costs",
     )
-    total_parts_cost_cents: Optional[int] = Field(
+    total_parts_cost_cents: int | None = Field(
         None,
         description="Sum of (part quantity * best price) for all parts in the build list",
     )
-    total_labor_cost_cents: Optional[int] = Field(
+    total_labor_cost_cents: int | None = Field(
         None,
         description="Sum of all labor estimate costs for the build list",
     )
@@ -95,7 +94,7 @@ class BuildListReadWithVotes(BuildListRead):
 class BuildListAppendImages(BaseModel):
     """Request body for appending images to a build list gallery."""
 
-    file_keys: List[str] = Field(
+    file_keys: list[str] = Field(
         ...,
         max_length=MAX_IMAGES_PER_BUILDLIST,
         description="Image references to append: file keys (from images/upload) or external URLs; max 12.",

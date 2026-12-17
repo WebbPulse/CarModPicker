@@ -52,7 +52,8 @@ verification can fail is an anonymous caller rather than an error.
 from __future__ import annotations
 
 import json
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -462,8 +463,9 @@ def test_an_unknown_subject_is_a_401_and_not_a_500(dynamo_tables: Any) -> None:
 
 
 def test_the_optional_resolver_is_anonymous_without_a_token(dynamo_tables: Any) -> None:
-    """A public read stays public. This is what would break if the optional
-    resolver had been made to raise on a missing claim section."""
+    """A public read stays public.
+
+    This is what would break if the optional resolver had been made to raise on a missing claim section."""
     client = TestClient(_dual_mode_app())
     response = client.get("/maybe")
     assert response.status_code == 200

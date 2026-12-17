@@ -9,8 +9,8 @@ from __future__ import annotations
 import json
 import subprocess  # nosec B404
 import sys
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Dict, List, Mapping
 
 import pytest
 
@@ -28,7 +28,7 @@ print(json.dumps({"routes": len(app.routes), "modules": sorted(sys.modules)}))
 """
 
 
-def _probe() -> Dict[str, object]:
+def _probe() -> dict[str, object]:
     """Build the `api` application in a fresh interpreter and report what it imported.
 
     Returns:
@@ -47,7 +47,7 @@ def _probe() -> Dict[str, object]:
 
 
 @pytest.fixture(scope="module")
-def loaded_modules() -> List[str]:
+def loaded_modules() -> list[str]:
     """The modules the built `api` application holds, from one subprocess per test module.
 
     Returns:
@@ -62,7 +62,7 @@ def loaded_modules() -> List[str]:
 
 
 @pytest.mark.parametrize("library", DEFERRED_LIBRARIES)
-def test_building_the_api_does_not_import_a_deferred_library(library: str, loaded_modules: List[str]) -> None:
+def test_building_the_api_does_not_import_a_deferred_library(library: str, loaded_modules: list[str]) -> None:
     """No library a single route needs is imported while the application is built."""
     leaked = [name for name in loaded_modules if name == library or name.startswith(f"{library}.")]
     assert leaked == [], f"{library} is imported at cold start by: {leaked[:5]}"
@@ -169,7 +169,7 @@ print(json.dumps({"clients": clients, "network": network, "health": health, "pat
 
 
 @pytest.fixture(scope="module")
-def deployed_init() -> Dict[str, object]:
+def deployed_init() -> dict[str, object]:
     """Run the `api` function's whole init, then one readiness probe, as a deployment would.
 
     Returns:
@@ -192,18 +192,18 @@ def deployed_init() -> Dict[str, object]:
     return json.loads(result.stdout.strip().splitlines()[-1])
 
 
-def test_init_builds_no_aws_client(deployed_init: Dict[str, object]) -> None:
+def test_init_builds_no_aws_client(deployed_init: dict[str, object]) -> None:
     """No boto3 client is built before the first request: KMS, SES and Secrets Manager wait."""
     assert deployed_init["clients"] == []
 
 
-def test_init_and_the_readiness_probe_make_no_network_call(deployed_init: Dict[str, object]) -> None:
+def test_init_and_the_readiness_probe_make_no_network_call(deployed_init: dict[str, object]) -> None:
     """Init and the first `/health` resolve no host, so neither waits on Secrets Manager or X-Ray."""
     assert deployed_init["network"] == []
     assert deployed_init["health"] == 200
 
 
-def test_health_is_matched_before_any_domain_route(deployed_init: Dict[str, object]) -> None:
+def test_health_is_matched_before_any_domain_route(deployed_init: dict[str, object]) -> None:
     """`/health` precedes every included domain router, so the probe builds no domain route's models."""
     paths = deployed_init["paths"]
     assert isinstance(paths, list)

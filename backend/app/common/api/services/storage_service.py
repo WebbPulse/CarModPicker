@@ -1,5 +1,5 @@
-"""
-Secure image storage service using AWS S3.
+"""Secure image storage service using AWS S3.
+
 The S3 bucket is private; presigned URLs are used for serving images.
 """
 
@@ -9,8 +9,9 @@ import os
 import re
 import uuid
 from collections import defaultdict
+from collections.abc import Iterable
 from io import BytesIO
-from typing import TYPE_CHECKING, Any, Iterable, Optional, cast
+from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
 import boto3
@@ -49,8 +50,8 @@ def _is_test_environment() -> bool:
 class StorageService:
     """Service for handling secure image uploads to S3."""
 
-    s3_client: Optional[S3Client]
-    bucket_name: Optional[str]
+    s3_client: S3Client | None
+    bucket_name: str | None
     max_size_bytes: int
     allowed_extensions: list[str]
     presigned_url_expiration: int
@@ -106,16 +107,16 @@ class StorageService:
                 else:
                     raise HTTPException(
                         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                        detail=f"Error accessing S3 bucket: {str(e)}",
+                        detail=f"Error accessing S3 bucket: {e!s}",
                     )
 
             self.s3_client = s3_client
 
         except Exception as e:
-            logger.error(f"Failed to initialize S3 bucket client: {str(e)}")
+            logger.error(f"Failed to initialize S3 bucket client: {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to initialize storage service: {str(e)}",
+                detail=f"Failed to initialize storage service: {e!s}",
             )
 
     def _validate_file(self, file: UploadFile) -> tuple[str, bytes]:
@@ -169,7 +170,7 @@ class StorageService:
                 file_content = output.getvalue()
 
         except Exception as e:
-            logger.warning(f"Image validation failed: {str(e)}")
+            logger.warning(f"Image validation failed: {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="File is not a valid image or is corrupted",
@@ -208,15 +209,13 @@ class StorageService:
             return output.getvalue()
 
         except Exception as e:
-            logger.error(f"Failed to process image to square: {str(e)}")
+            logger.error(f"Failed to process image to square: {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to process image to square format",
             )
 
-    def _generate_file_key(
-        self, entity_type: str, entity_id: Optional[UUID], user_id: UUID, file_extension: str
-    ) -> str:
+    def _generate_file_key(self, entity_type: str, entity_id: UUID | None, user_id: UUID, file_extension: str) -> str:
         """Generate a unique, secure file key for S3 bucket."""
         unique_id = uuid.uuid4().hex[:8]
 
@@ -246,10 +245,10 @@ class StorageService:
 
     def assert_file_keys_attachable(
         self,
-        values: Iterable[Optional[str]],
+        values: Iterable[str | None],
         user_id: UUID,
         *,
-        already_attached: Iterable[Optional[str]] = (),
+        already_attached: Iterable[str | None] = (),
         is_admin: bool = False,
     ) -> None:
         """Refuse any newly attached S3 file key the caller did not upload.
@@ -323,7 +322,7 @@ class StorageService:
         file: UploadFile,
         entity_type: str,
         user_id: UUID,
-        entity_id: Optional[UUID] = None,
+        entity_id: UUID | None = None,
         force_square: bool = False,
     ) -> str:
         """Upload an image file to S3 bucket and return a presigned URL.
@@ -362,25 +361,25 @@ class StorageService:
 
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "")
-            logger.error(f"S3 bucket upload error ({error_code}): {str(e)}")
+            logger.error(f"S3 bucket upload error ({error_code}): {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to upload image: {error_code}",
             )
         except BotoCoreError as e:
-            logger.error(f"Boto3 error during upload: {str(e)}")
+            logger.error(f"Boto3 error during upload: {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to upload image due to storage service error",
             )
         except Exception as e:
-            logger.error(f"Unexpected error during upload: {str(e)}")
+            logger.error(f"Unexpected error during upload: {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="An unexpected error occurred during image upload",
             )
 
-    def get_presigned_url(self, file_key: str, expiration: Optional[int] = None) -> str:
+    def get_presigned_url(self, file_key: str, expiration: int | None = None) -> str:
         """Mint a presigned GET for one image through `webbpulse.storage.presigned_get`.
 
         The bucket is private, so images are served through these temporary URLs. The
@@ -417,7 +416,7 @@ class StorageService:
             return download.url
 
         except Exception as e:
-            logger.error(f"Failed to generate presigned URL for {file_key}: {str(e)}")
+            logger.error(f"Failed to generate presigned URL for {file_key}: {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to generate image URL",
@@ -443,7 +442,7 @@ class StorageService:
             return True
 
         except Exception as e:
-            logger.error(f"Failed to delete image from S3 bucket: {str(e)}")
+            logger.error(f"Failed to delete image from S3 bucket: {e!s}")
             return False
 
     def count_bucket_objects(self) -> int:
@@ -484,19 +483,19 @@ class StorageService:
 
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "")
-            logger.error(f"S3 bucket count error ({error_code}): {str(e)}")
+            logger.error(f"S3 bucket count error ({error_code}): {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to count bucket objects: {error_code}",
             )
         except BotoCoreError as e:
-            logger.error(f"Boto3 error during bucket count: {str(e)}")
+            logger.error(f"Boto3 error during bucket count: {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to count bucket objects due to storage service error",
             )
         except Exception as e:
-            logger.error(f"Unexpected error during bucket count: {str(e)}")
+            logger.error(f"Unexpected error during bucket count: {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="An unexpected error occurred while counting bucket objects",
@@ -563,19 +562,19 @@ class StorageService:
 
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "")
-            logger.error(f"S3 bucket prefix count error ({error_code}): {str(e)}")
+            logger.error(f"S3 bucket prefix count error ({error_code}): {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to summarize bucket objects: {error_code}",
             )
         except BotoCoreError as e:
-            logger.error(f"Boto3 error during bucket prefix count: {str(e)}")
+            logger.error(f"Boto3 error during bucket prefix count: {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to summarize bucket objects due to storage service error",
             )
         except Exception as e:
-            logger.error(f"Unexpected error during bucket prefix count: {str(e)}")
+            logger.error(f"Unexpected error during bucket prefix count: {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="An unexpected error occurred while summarizing bucket objects",
@@ -619,19 +618,19 @@ class StorageService:
 
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "")
-            logger.error(f"S3 bucket list error ({error_code}): {str(e)}")
+            logger.error(f"S3 bucket list error ({error_code}): {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to list bucket objects: {error_code}",
             )
         except BotoCoreError as e:
-            logger.error(f"Boto3 error during bucket list: {str(e)}")
+            logger.error(f"Boto3 error during bucket list: {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to list bucket objects due to storage service error",
             )
         except Exception as e:
-            logger.error(f"Unexpected error during bucket list: {str(e)}")
+            logger.error(f"Unexpected error during bucket list: {e!s}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="An unexpected error occurred while listing bucket objects",

@@ -1,16 +1,13 @@
-"""
-Utility functions for handling image file keys and presigned URLs.
-"""
+"""Utility functions for handling image file keys and presigned URLs."""
 
 import logging
-from typing import Optional
 
 from app.common.api.services.storage_service import storage_service
 
 logger = logging.getLogger(__name__)
 
 
-def is_file_key(value: Optional[str]) -> bool:
+def is_file_key(value: str | None) -> bool:
     """Check if a string is an S3 file key vs a regular URL.
 
     File keys typically have the format: entity_type/user_hash/entity_id-unique_id.extension
@@ -28,7 +25,7 @@ def is_file_key(value: Optional[str]) -> bool:
     return False
 
 
-def get_presigned_url_from_file_key(file_key: Optional[str]) -> Optional[str]:
+def get_presigned_url_from_file_key(file_key: str | None) -> str | None:
     """Convert a file key to a presigned URL if it's a file key, otherwise return as-is."""
     if not file_key:
         return None
@@ -39,5 +36,5 @@ def get_presigned_url_from_file_key(file_key: Optional[str]) -> Optional[str]:
     try:
         return storage_service.get_presigned_url(file_key)
     except Exception as e:
-        logger.warning(f"Failed to generate presigned URL for {file_key}: {str(e)}")
+        logger.warning(f"Failed to generate presigned URL for {file_key}: {e!s}")
         return file_key

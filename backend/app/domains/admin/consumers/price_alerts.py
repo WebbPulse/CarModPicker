@@ -7,9 +7,10 @@ a redelivery mailing twice. It is written after the send, never before.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from typing import Any
 from uuid import UUID
 
 from webbpulse.events import batch_item_failures, event_records, record_id
@@ -60,7 +61,7 @@ class PriceDrop:
         )
 
 
-def _uuid(image: Mapping[str, Any], key: str) -> Optional[UUID]:
+def _uuid(image: Mapping[str, Any], key: str) -> UUID | None:
     """One UUID-valued attribute off an image, or `None` when unreadable."""
     value = image.get(key)
     if not isinstance(value, str):
@@ -71,7 +72,7 @@ def _uuid(image: Mapping[str, Any], key: str) -> Optional[UUID]:
         return None
 
 
-def _price_cents(image: Mapping[str, Any]) -> Optional[int]:
+def _price_cents(image: Mapping[str, Any]) -> int | None:
     """`last_known_price_cents` off an image, or `None` when it has no price.
 
     A negative price is treated as no price, matching the capture path, which
@@ -94,7 +95,7 @@ def _price_cents(image: Mapping[str, Any]) -> Optional[int]:
     return price if price >= 0 else None
 
 
-def _observed_at(image: Mapping[str, Any]) -> Optional[datetime]:
+def _observed_at(image: Mapping[str, Any]) -> datetime | None:
     """`last_price_updated_at` off an image, as an aware datetime.
 
     A naive value is read as UTC, matching the alert service, because crawler
@@ -110,7 +111,7 @@ def _observed_at(image: Mapping[str, Any]) -> Optional[datetime]:
     return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
 
 
-def price_drop_from_record(record: Mapping[str, Any]) -> Optional[PriceDrop]:
+def price_drop_from_record(record: Mapping[str, Any]) -> PriceDrop | None:
     """The drop this record represents, or `None` when it is not one.
 
     `None` covers a REMOVE, an unchanged or raised price, and an unreadable
@@ -153,13 +154,13 @@ def price_drop_from_record(record: Mapping[str, Any]) -> Optional[PriceDrop]:
 
 def group_records_by_listing(
     records: Iterable[Mapping[str, Any]],
-) -> Dict[UUID, tuple[PriceDrop, List[str]]]:
+) -> dict[UUID, tuple[PriceDrop, list[str]]]:
     """Map each listing to the lowest drop in the batch and the records that asked.
 
     One evaluation per listing per batch, so several writes to one listing cannot
     race the cooldown marker into several emails.
     """
-    grouped: Dict[UUID, tuple[PriceDrop, List[str]]] = {}
+    grouped: dict[UUID, tuple[PriceDrop, list[str]]] = {}
     for record in records:
         drop = price_drop_from_record(record)
         if drop is None:
@@ -181,7 +182,7 @@ def group_records_by_listing(
     return grouped
 
 
-def _listing_id(record: Mapping[str, Any]) -> Optional[UUID]:
+def _listing_id(record: Mapping[str, Any]) -> UUID | None:
     """The listing the record is about, off the keys or off whichever image.
 
     `Keys` is preferred because it is present on every record regardless of the
@@ -215,12 +216,12 @@ def evaluate(repos: Any, drop: PriceDrop) -> None:
     )
 
 
-def process_records(repos: Any, records: Iterable[Mapping[str, Any]]) -> List[str]:
+def process_records(repos: Any, records: Iterable[Mapping[str, Any]]) -> list[str]:
     """Evaluate every listing the batch dropped and return the failed sequence numbers.
 
     Listings are independent, so one failure does not leave the rest unemailed.
     """
-    failures: List[str] = []
+    failures: list[str] = []
     for listing_id, (drop, sequence_numbers) in group_records_by_listing(records).items():
         try:
             evaluate(repos, drop)
@@ -233,7 +234,7 @@ def process_records(repos: Any, records: Iterable[Mapping[str, Any]]) -> List[st
     return failures
 
 
-def handle(event: Mapping[str, Any], repos: Any) -> Dict[str, List[Dict[str, str]]]:
+def handle(event: Mapping[str, Any], repos: Any) -> dict[str, list[dict[str, str]]]:
     """The handler body, with the repository bundle passed in so tests need no AWS.
 
     Returns the `batchItemFailures` shape the event source mapping expects; an

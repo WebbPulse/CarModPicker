@@ -136,8 +136,9 @@ def test_public_routes_all_exist() -> None:
 
 
 def test_api_route_count_at_or_above_expected() -> None:
-    """Drift guard: catches a disabled parametrize, a route deletion without
-    test update, or a wholesale router removal.
+    """Drift guard on the size of the route inventory.
+
+    Catches a disabled parametrize, a route deletion without test update, or a wholesale router removal.
     """
     assert len(API_ROUTES) >= 100, f"Expected >=100 /api/ routes (excl. admin/auth), got {len(API_ROUTES)}"
     assert len(PROTECTED_ROUTES) >= 70, f"Expected >=70 protected routes, got {len(PROTECTED_ROUTES)}"

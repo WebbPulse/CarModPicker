@@ -6,7 +6,8 @@ Runs against moto DynamoDB and KMS so the real reader exercises the row shape.
 from __future__ import annotations
 
 import base64
-from typing import Any, Generator
+from collections.abc import Generator
+from typing import Any
 
 import boto3
 import pytest

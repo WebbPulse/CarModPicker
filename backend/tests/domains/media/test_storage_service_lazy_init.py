@@ -4,7 +4,7 @@ Construction must never connect, so a cold start does not pay for or fail on S3.
 """
 
 import logging
-from typing import Iterator
+from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 

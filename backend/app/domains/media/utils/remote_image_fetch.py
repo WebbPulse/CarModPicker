@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import TYPE_CHECKING, Final, Optional
+from typing import TYPE_CHECKING, Final
 
 from fastapi import HTTPException, status
 
@@ -141,7 +141,7 @@ def check_source_url(url: str) -> None:
         raise remote_image_error(exc) from exc
 
 
-def _content_type_extension(content_type: Optional[str]) -> str:
+def _content_type_extension(content_type: str | None) -> str:
     """Map a response content type to an allowed image extension.
 
     Args:

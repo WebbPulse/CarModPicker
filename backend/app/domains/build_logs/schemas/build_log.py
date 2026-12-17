@@ -1,7 +1,7 @@
 """Request and response schemas for build logs and their posts."""
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -16,7 +16,7 @@ class BuildLogPostCreate(BaseModel):
 class BuildLogPostUpdate(BaseModel):
     """Request body for updating a build log post."""
 
-    content: Optional[str] = Field(None, min_length=1, description="Post content cannot be empty")
+    content: str | None = Field(None, min_length=1, description="Post content cannot be empty")
 
 
 class BuildLogPostRead(BaseModel):
@@ -24,12 +24,12 @@ class BuildLogPostRead(BaseModel):
 
     id: UUID
     build_log_id: UUID
-    user_id: Optional[UUID] = None
+    user_id: UUID | None = None
     content: str
     created_at: datetime
     updated_at: datetime
-    author_username: Optional[str] = None
-    author_image_url: Optional[str] = None
+    author_username: str | None = None
+    author_image_url: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -42,7 +42,7 @@ class BuildLogRead(BaseModel):
     title: str
     created_at: datetime
     updated_at: datetime
-    posts: List[BuildLogPostRead] = []
+    posts: list[BuildLogPostRead] = []
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -55,8 +55,8 @@ class BuildLogReadPaginated(BaseModel):
     title: str
     created_at: datetime
     updated_at: datetime
-    posts: List[BuildLogPostRead] = []
-    pagination: Dict[str, Any]
+    posts: list[BuildLogPostRead] = []
+    pagination: dict[str, Any]
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -66,7 +66,7 @@ class BuildLogPostReadWithAuthor(BaseModel):
 
     id: UUID
     build_log_id: UUID
-    user_id: Optional[UUID] = None
+    user_id: UUID | None = None
     content: str
     created_at: datetime
     updated_at: datetime

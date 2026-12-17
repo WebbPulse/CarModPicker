@@ -10,7 +10,7 @@ import html as html_module
 import json
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, cast
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlparse
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -23,11 +23,11 @@ class ParsedPage:
 
     name: str
     product_url: str
-    description: Optional[str] = None
-    price_cents: Optional[int] = None
-    part_manufacturer: Optional[str] = None
-    part_number: Optional[str] = None
-    image_urls: Optional[List[str]] = None
+    description: str | None = None
+    price_cents: int | None = None
+    part_manufacturer: str | None = None
+    part_number: str | None = None
+    image_urls: list[str] | None = None
 
 
 _PART_NUMBER_PREFIXES = (
@@ -63,7 +63,7 @@ _PART_NUMBER_CAR_MODEL_BLACKLIST = frozenset(
 )
 
 
-def parse_price_cents(text: str) -> Optional[int]:
+def parse_price_cents(text: str) -> int | None:
     """Extract first price in cents from a text snippet (e.g. ``"From $2,642.46"``)."""
     if not text or not text.strip():
         return None
@@ -80,7 +80,7 @@ def parse_price_cents(text: str) -> Optional[int]:
     return int(round(dollars * 100))
 
 
-def normalize_description_text(raw: Optional[str], max_len: int = 2000) -> Optional[str]:
+def normalize_description_text(raw: str | None, max_len: int = 2000) -> str | None:
     """Decode entities, strip HTML, collapse whitespace, cap length."""
     if not raw or not raw.strip():
         return None
@@ -95,7 +95,7 @@ def normalize_description_text(raw: Optional[str], max_len: int = 2000) -> Optio
     return s[:max_len] if s else None
 
 
-def normalize_part_number(raw: Optional[str]) -> Optional[str]:
+def normalize_part_number(raw: str | None) -> str | None:
     """Strip prefixes (``SKU:``, ``Part #:``, etc.) and reject car/model codes."""
     if not raw or not raw.strip():
         return None
@@ -111,9 +111,9 @@ def normalize_part_number(raw: Optional[str]) -> Optional[str]:
     return s
 
 
-def part_number_canonical(raw: Optional[str]) -> Optional[str]:
-    """
-    Canonical dedup key: strip prefixes, drop non-alphanumerics, uppercase.
+def part_number_canonical(raw: str | None) -> str | None:
+    """Canonical dedup key: strip prefixes, drop non-alphanumerics, uppercase.
+
     Returns None for empty input, results shorter than 4 chars, or blacklist hits.
     """
     normalized = normalize_part_number(raw)
@@ -127,7 +127,7 @@ def part_number_canonical(raw: Optional[str]) -> Optional[str]:
     return canonical
 
 
-def _meta_content(tag: Optional[Tag]) -> Optional[str]:
+def _meta_content(tag: Tag | None) -> str | None:
     """Return a meta tag's content attribute when it is a string."""
     from bs4 import Tag
 
@@ -137,7 +137,7 @@ def _meta_content(tag: Optional[Tag]) -> Optional[str]:
     return content if isinstance(content, str) else None
 
 
-def _canonical_url_key(url: Optional[str]) -> Optional[str]:
+def _canonical_url_key(url: str | None) -> str | None:
     """Normalize a URL for equality (collapse http/https, lowercase host, strip trailing slash, drop query)."""
     if not url or not isinstance(url, str):
         return None
@@ -159,9 +159,9 @@ def _canonical_url_key(url: Optional[str]) -> Optional[str]:
     return f"{scheme}://{parsed.netloc.lower()}{path}"
 
 
-def _json_ld_product_urls(item: Dict[str, Any]) -> List[str]:
+def _json_ld_product_urls(item: dict[str, Any]) -> list[str]:
     """Collect every candidate product URL from a JSON-LD item."""
-    urls: List[str] = []
+    urls: list[str] = []
 
     def _append(val: Any) -> None:
         """Append a URL, recursing through lists and objects."""
@@ -188,7 +188,7 @@ def _json_ld_product_urls(item: Dict[str, Any]) -> List[str]:
 
 def _escape_json_control_chars(raw: str) -> str:
     """Escape raw control chars inside JSON string values (some Shopify themes emit unescaped newlines)."""
-    out: List[str] = []
+    out: list[str] = []
     in_str = False
     esc = False
     for ch in raw:
@@ -226,13 +226,13 @@ def _json_ld_type_is_product(t: Any) -> bool:
     return False
 
 
-def _extract_json_ld_product(html: str, *, product_url: Optional[str] = None) -> Optional[Dict[str, Any]]:
+def _extract_json_ld_product(html: str, *, product_url: str | None = None) -> dict[str, Any] | None:
     """Find the JSON-LD Product block matching ``product_url`` (or first Product if no URL)."""
     from bs4 import BeautifulSoup
 
     want_key = _canonical_url_key(product_url)
     soup = BeautifulSoup(html, "html.parser")
-    fallback_no_url: Optional[Dict[str, Any]] = None
+    fallback_no_url: dict[str, Any] | None = None
     for script in soup.find_all("script", type="application/ld+json"):
         raw = script.string
         if not raw or not raw.strip():
@@ -244,12 +244,12 @@ def _extract_json_ld_product(html: str, *, product_url: Optional[str] = None) ->
                 data = json.loads(_escape_json_control_chars(raw))
             except json.JSONDecodeError:
                 continue
-        items: List[Dict[str, Any]] = []
+        items: list[dict[str, Any]] = []
         if isinstance(data, list):
-            items = cast(List[Dict[str, Any]], data)
+            items = cast(list[dict[str, Any]], data)
         elif isinstance(data, dict):
             if "@graph" in data and isinstance(data["@graph"], list):
-                items = cast(List[Dict[str, Any]], data["@graph"])
+                items = cast(list[dict[str, Any]], data["@graph"])
             else:
                 items = [data]
         for item in items:
@@ -267,7 +267,7 @@ def _extract_json_ld_product(html: str, *, product_url: Optional[str] = None) ->
     return fallback_no_url
 
 
-def _part_manufacturer_from_json_ld(item: Dict[str, Any]) -> Optional[str]:
+def _part_manufacturer_from_json_ld(item: dict[str, Any]) -> str | None:
     """Return the brand name from a JSON-LD item."""
     brand = item.get("brand")
     if isinstance(brand, str) and brand.strip():
@@ -279,12 +279,12 @@ def _part_manufacturer_from_json_ld(item: Dict[str, Any]) -> Optional[str]:
     return None
 
 
-def _price_from_json_ld(item: Dict[str, Any]) -> Optional[int]:
+def _price_from_json_ld(item: dict[str, Any]) -> int | None:
     """Return the offer price in cents from a JSON-LD item."""
     offers = item.get("offers")
-    offer: Optional[Dict[str, Any]]
+    offer: dict[str, Any] | None
     if isinstance(offers, list) and offers:
-        offer = cast(Dict[str, Any], offers[0])
+        offer = cast(dict[str, Any], offers[0])
     elif isinstance(offers, dict):
         offer = offers
     else:
@@ -305,20 +305,20 @@ def _price_from_json_ld(item: Dict[str, Any]) -> Optional[int]:
     return None
 
 
-def _images_from_json_ld(item: Dict[str, Any]) -> List[str]:
+def _images_from_json_ld(item: dict[str, Any]) -> list[str]:
     """Return the image URLs from a JSON-LD item."""
     img = item.get("image")
     if not img:
         return []
     if isinstance(img, str):
-        candidates: List[Any] = [img]
+        candidates: list[Any] = [img]
     elif isinstance(img, dict):
         candidates = [img]
     elif isinstance(img, list):
         candidates = img
     else:
         return []
-    urls: List[str] = []
+    urls: list[str] = []
     for i in candidates:
         if isinstance(i, str) and i.strip():
             urls.append(i.strip())
@@ -331,7 +331,7 @@ def _images_from_json_ld(item: Dict[str, Any]) -> List[str]:
     return urls
 
 
-def _extract_dom_price(soup: BeautifulSoup) -> Optional[int]:
+def _extract_dom_price(soup: BeautifulSoup) -> int | None:
     """OpenGraph price meta first, then first ``$NN.NN`` in body text."""
     from bs4 import Tag
 
@@ -350,15 +350,16 @@ def _extract_dom_price(soup: BeautifulSoup) -> Optional[int]:
     return None
 
 
-def _og_meta(soup: BeautifulSoup, prop: str) -> Optional[str]:
+def _og_meta(soup: BeautifulSoup, prop: str) -> str | None:
     """Return the content of an OpenGraph meta property."""
     return _meta_content(soup.find("meta", property=prop))
 
 
-def parse_page(html: str, product_url: str) -> Optional[ParsedPage]:
-    """
-    Generic product-page parser. Tries JSON-LD Product first; falls back to
-    OpenGraph + ``<title>`` + DOM price. Returns ``None`` when no usable name.
+def parse_page(html: str, product_url: str) -> ParsedPage | None:
+    """Generic product-page parser.
+
+    Tries JSON-LD Product first; falls back to OpenGraph + ``<title>`` + DOM price. Returns ``None``
+    when no usable name.
     """
     from bs4 import BeautifulSoup, Tag
 
@@ -369,7 +370,7 @@ def parse_page(html: str, product_url: str) -> Optional[ParsedPage]:
         if name:
             name = html_module.unescape(name)
             desc_val = item.get("description")
-            description: Optional[str] = None
+            description: str | None = None
             if isinstance(desc_val, str) and len(desc_val.strip()) > 10:
                 description = normalize_description_text(desc_val, max_len=2000)
             sku_val = item.get("sku") or item.get("mpn")

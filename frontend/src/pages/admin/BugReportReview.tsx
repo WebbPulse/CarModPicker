@@ -15,12 +15,11 @@ import type {
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
 import { ErrorAlert } from '../../components/ui/alert';
-import { Button, Dialog, Spinner } from '@webbpulse/ui';
+import { Button, Dialog, Spinner, Textarea } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
 import { LoadingOverlay } from '../../components/ui/loading-overlay';
 import Pagination from '../../components/ui/pagination';
 import { PriorityBadge, StatusBadge } from '../../components/ui/status-badge';
-import { Textarea } from '../../components/ui/textarea';
 import { ADMIN_ITEMS_PER_PAGE } from '../../constants';
 import { findOption } from '../../utils/options';
 import { BugReportWithDetailsSchema } from '../../api/schemas';

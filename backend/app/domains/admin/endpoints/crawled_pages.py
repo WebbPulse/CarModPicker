@@ -2,7 +2,7 @@
 
 import hashlib
 import logging
-from typing import Any, List, Optional
+from typing import Any
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 from uuid import UUID
 
@@ -77,7 +77,7 @@ def _enforce_max_html_size(
     *,
     user_id: UUID,
     url: str,
-    content_length: Optional[str],
+    content_length: str | None,
 ) -> None:
     """Raise 413 when the submitted HTML exceeds the configured size ceiling."""
     max_b = settings.CRAWLED_PAGE_MAX_HTML_BYTES
@@ -111,15 +111,15 @@ class ScrapeRequest(BaseModel):
 class ScrapeResponse(BaseModel):
     """The part fields parsed out of a scraped product page."""
 
-    name: Optional[str] = None
-    description: Optional[str] = None
-    price: Optional[int] = None
-    image_urls: List[str] = []
+    name: str | None = None
+    description: str | None = None
+    price: int | None = None
+    image_urls: list[str] = []
     product_url: str
-    part_manufacturer: Optional[str] = None
-    part_number: Optional[str] = None
+    part_manufacturer: str | None = None
+    part_number: str | None = None
     adapter_used: str
-    inferred_category: Optional[str] = None
+    inferred_category: str | None = None
     html_size_bytes: int = 0
     html_sha256: str = ""
 

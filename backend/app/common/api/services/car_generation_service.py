@@ -1,9 +1,7 @@
-"""
-CarGeneration service that extends BaseDynamoCRUDService to eliminate redundancy.
-"""
+"""CarGeneration service that extends BaseDynamoCRUDService to eliminate redundancy."""
 
 import logging
-from typing import Callable, Iterable, Optional
+from collections.abc import Callable, Iterable
 from uuid import UUID
 
 from app.common.api.dependencies.repositories import Repositories, get_repositories
@@ -15,13 +13,12 @@ from app.common.db.dynamo.catalog import CarGeneration, CarMake, CarModel
 
 
 class CarGenerationService(BaseDynamoCRUDService[CarGeneration, CarGenerationCreate, CarGenerationUpdate]):
-    """
-    CarGeneration service that provides read operations for car generations.
+    """CarGeneration service that provides read operations for car generations.
 
     car_make/car_model names are resolved through the CarModel and CarMake repositories.
     """
 
-    def __init__(self, repos: Optional[Repositories] = None) -> None:
+    def __init__(self, repos: Repositories | None = None) -> None:
         """Bind the service to a repository bundle."""
         self.repos = repos or get_repositories()
         super().__init__(repository=self.repos.car_generations, entity_name="car_generation")
@@ -62,14 +59,14 @@ class CarGenerationService(BaseDynamoCRUDService[CarGeneration, CarGenerationCre
             image_urls=gen.image_urls,
         )
 
-    def get_read(self, entity_id: UUID, logger: Optional[logging.Logger] = None) -> CarGenerationRead:
+    def get_read(self, entity_id: UUID, logger: logging.Logger | None = None) -> CarGenerationRead:
         """Fetch one generation with its make and model names resolved."""
         gen = self.get_by_id(entity_id, allow_public=True)
         if logger:
             logger.info(f"Retrieved {self.entity_name} {entity_id}")
         return self.hydrate_one(gen)
 
-    def get_by_ids(self, ids: list[UUID], logger: Optional[logging.Logger] = None) -> list[CarGenerationRead]:
+    def get_by_ids(self, ids: list[UUID], logger: logging.Logger | None = None) -> list[CarGenerationRead]:
         """Return car generations whose IDs are in the provided list."""
         if not ids:
             return []
@@ -111,15 +108,13 @@ class CarGenerationService(BaseDynamoCRUDService[CarGeneration, CarGenerationCre
     def get_car_generations_by_make_model(
         self,
         car_make_name: str,
-        car_model_name: Optional[str] = None,
+        car_model_name: str | None = None,
         *,
         limit: int,
         cursor: str | None,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
     ) -> CursorPage[CarGenerationRead]:
-        """
-        Get car generations filtered by car_make and/or car_model.
-        """
+        """Get car generations filtered by car_make and/or car_model."""
         make = self.repos.car_makes.get_by_name(car_make_name)
         generations: list[CarGeneration] = []
         if make is not None and make.name == car_make_name:
@@ -139,11 +134,9 @@ class CarGenerationService(BaseDynamoCRUDService[CarGeneration, CarGenerationCre
         *,
         limit: int,
         cursor: str | None,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
     ) -> CursorPage[CarGenerationRead]:
-        """
-        Search car generations by car_make, car_model, or generation name.
-        """
+        """Search car generations by car_make, car_model, or generation name."""
         generations = self.matching_generations(search_term)
         if logger:
             logger.info(f"Retrieved {len(generations)} car_generations for search")

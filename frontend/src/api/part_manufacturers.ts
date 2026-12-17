@@ -14,7 +14,6 @@ import {
   PartManufacturerResponseSchema,
   PartReadSchema,
   PartsCountSchema,
-  StringRecordSchema,
   TotalSchema,
   cursorPageSchema,
 } from './schemas';
@@ -48,7 +47,7 @@ export const partManufacturersApi = {
     }),
   deletePartManufacturer: (part_manufacturerId: string) =>
     apiClient.delete(`/part-manufacturers/${part_manufacturerId}`, {
-      parse: StringRecordSchema,
+      parse: PartManufacturerResponseSchema,
     }),
   getPartsByPartManufacturer: (
     part_manufacturerId: string,

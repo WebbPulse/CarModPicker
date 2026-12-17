@@ -9,7 +9,8 @@ from __future__ import annotations
 import json
 import logging
 import os
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
 from uuid import UUID
 
 from webbpulse.events import batch_item_failures, event_records, record_id
@@ -34,7 +35,7 @@ def _tombstoned(image: Mapping[str, Any]) -> bool:
     return bool(image.get(DELETED_ATTRIBUTE))
 
 
-def part_id_from_record(record: Mapping[str, Any]) -> Optional[UUID]:
+def part_id_from_record(record: Mapping[str, Any]) -> UUID | None:
     """The part this record tombstones, or `None` when it does not tombstone one.
 
     An ordinary edit, an already-tombstoned row, a REMOVE and an unreadable id
@@ -61,13 +62,13 @@ def part_id_from_record(record: Mapping[str, Any]) -> Optional[UUID]:
         return None
 
 
-def group_records_by_part(records: Iterable[Mapping[str, Any]]) -> Dict[UUID, List[str]]:
+def group_records_by_part(records: Iterable[Mapping[str, Any]]) -> dict[UUID, list[str]]:
     """Map each tombstoned part to the sequence numbers of the records that asked.
 
     Collapses a batch to one message per part, and lets a failed enqueue report
     every contributing record rather than only the last.
     """
-    grouped: Dict[UUID, List[str]] = {}
+    grouped: dict[UUID, list[str]] = {}
     for record in records:
         part_id = part_id_from_record(record)
         if part_id is None:
@@ -89,7 +90,7 @@ def message_body(part_id: UUID) -> str:
     return json.dumps({"version": MESSAGE_VERSION, "kind": MESSAGE_KIND, "part_id": str(part_id)})
 
 
-def part_id_from_message(body: str) -> Optional[UUID]:
+def part_id_from_message(body: str) -> UUID | None:
     """The part id out of a queue message body, or `None` when it is unreadable.
 
     `None` is terminal, not retryable: the message is dropped with a warning
@@ -131,12 +132,12 @@ def process_stream_records(
     client: Any,
     queue_url: str,
     records: Iterable[Mapping[str, Any]],
-) -> List[str]:
+) -> list[str]:
     """Enqueue a cascade for every part this batch tombstoned; return the failures.
 
     Parts are independent, so one failed enqueue does not abandon the rest.
     """
-    failures: List[str] = []
+    failures: list[str] = []
     for part_id, sequence_numbers in group_records_by_part(records).items():
         try:
             enqueue_part_purges(client, queue_url, [part_id])
@@ -154,7 +155,7 @@ def process_stream_records(
     return failures
 
 
-def purge_related_rows(repos: Any, part_id: UUID) -> Dict[str, int]:
+def purge_related_rows(repos: Any, part_id: UUID) -> dict[str, int]:
     """Delete every row in the four cross-domain tables that references the part.
 
     Each is a query followed by a delete of exactly those keys, which is the
@@ -178,13 +179,13 @@ def purge_related_rows(repos: Any, part_id: UUID) -> Dict[str, int]:
     }
 
 
-def process_queue_records(repos: Any, records: Iterable[Mapping[str, Any]]) -> List[str]:
+def process_queue_records(repos: Any, records: Iterable[Mapping[str, Any]]) -> list[str]:
     """Drain a batch of queue messages and return the ids of the ones that failed.
 
     One cascade per message, isolated, so a throttle on one part does not re-run
     the cascade for every other part in the batch.
     """
-    failures: List[str] = []
+    failures: list[str] = []
     for record in records:
         message_id = record_id(record)
         body = record.get("body")
@@ -228,7 +229,7 @@ def queue_url() -> str:
     return url
 
 
-def handle_stream(event: Mapping[str, Any], client: Any) -> Dict[str, List[Dict[str, str]]]:
+def handle_stream(event: Mapping[str, Any], client: Any) -> dict[str, list[dict[str, str]]]:
     """The stream half, with the SQS client passed in.
 
     Separate from the entrypoint so a test can drive it with a fake client and
@@ -244,7 +245,7 @@ def handle_stream(event: Mapping[str, Any], client: Any) -> Dict[str, List[Dict[
     return batch_item_failures(failures)
 
 
-def handle_queue(event: Mapping[str, Any], repos: Any) -> Dict[str, List[Dict[str, str]]]:
+def handle_queue(event: Mapping[str, Any], repos: Any) -> dict[str, list[dict[str, str]]]:
     """The queue half, with the repository bundle passed in so tests need no AWS.
 
     Returns the `batchItemFailures` shape keyed by `messageId`; an empty list is

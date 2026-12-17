@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any
 
 
-def as_delivered(record: Dict[str, Any], event_id: str) -> Dict[str, Any]:
+def as_delivered(record: dict[str, Any], event_id: str) -> dict[str, Any]:
     """The record as a DynamoDB Streams event source mapping really sends it.
 
     The builders in these tests set `eventID` and a top-level `sequenceNumber`

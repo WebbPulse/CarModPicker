@@ -1,10 +1,8 @@
-"""
-Unified vote service for all entity types.
-"""
+"""Unified vote service for all entity types."""
 
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any, List, Optional, Union
+from typing import Any, Union
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -32,14 +30,13 @@ FLAG_RECENT_WINDOW = timedelta(days=7)
 
 
 class VoteService:
-    """
-    Unified vote service for all entity types.
+    """Unified vote service for all entity types.
 
     This service handles voting operations for cars, build lists, and global parts
     using the unified Vote model in DynamoDB.
     """
 
-    def __init__(self, repos: Optional[Repositories] = None) -> None:
+    def __init__(self, repos: Repositories | None = None) -> None:
         """Initialize the unified vote service."""
         self.repos = repos or get_repositories()
 
@@ -102,8 +99,8 @@ class VoteService:
         self,
         entity_type: EntityType,
         entity_id: UUID,
-        user_id: Optional[UUID] = None,
-        logger: Optional[logging.Logger] = None,
+        user_id: UUID | None = None,
+        logger: logging.Logger | None = None,
     ) -> VoteSummary:
         """Vote summary for an entity; raises 404 if the entity doesn't exist."""
         self._get_entity_or_404(entity_type, entity_id)
@@ -128,12 +125,13 @@ class VoteService:
         self,
         entity_type: EntityType,
         limit: int = 50,
-        logger: Optional[logging.Logger] = None,
-    ) -> List[FlaggedEntitySummary]:
-        """
-        Entities of one type with at least five votes whose downvote ratio is 0.3 or
-        more, or which received three or more downvotes in the last seven days.
-        Sorted by downvote ratio then recent downvotes, both descending.
+        logger: logging.Logger | None = None,
+    ) -> list[FlaggedEntitySummary]:
+        """Entities of one type that votes have flagged.
+
+        An entity is flagged when it has at least five votes and a downvote ratio of 0.3 or more, or
+        when it received three or more downvotes in the last seven days. Sorted by downvote ratio then
+        recent downvotes, both descending.
         """
         now = datetime.now(UTC)
         recent_cutoff = now - FLAG_RECENT_WINDOW
@@ -163,7 +161,7 @@ class VoteService:
         entities = self._get_entities(entity_type, ids)
         reported = self.repos.reports.entities_with_reports(entity_type.value, ids)
 
-        flagged: List[FlaggedEntitySummary] = []
+        flagged: list[FlaggedEntitySummary] = []
         for entity_id, upvotes, downvotes, recent_downvotes, ratio in stats:
             entity = entities.get(entity_id)
             if entity is None:
@@ -207,7 +205,7 @@ class VoteService:
             vote_score=upvotes - downvotes,
         )
 
-    def _get_entities(self, entity_type: EntityType, ids: List[Any]) -> dict[UUID, VotableEntity]:
+    def _get_entities(self, entity_type: EntityType, ids: list[Any]) -> dict[UUID, VotableEntity]:
         """Load votable entities of one type by id, skipping tombstoned parts."""
         if not ids:
             return {}

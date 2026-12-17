@@ -7,7 +7,8 @@ redelivery harmless. Tombstoned entities are skipped and failures reported per r
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from collections.abc import Iterable, Mapping
+from typing import Any
 from uuid import UUID
 
 from webbpulse.events import batch_item_failures, event_records, record_id
@@ -21,7 +22,7 @@ logger = logging.getLogger(__name__)
 PART_ENTITY_TYPE = "part"
 
 
-def part_id_from_record(record: Mapping[str, Any]) -> Optional[UUID]:
+def part_id_from_record(record: Mapping[str, Any]) -> UUID | None:
     """The part this record's vote is on, or `None` if it is not a part vote.
 
     `None` also covers a missing image and a malformed id, because none of those
@@ -44,13 +45,13 @@ def part_id_from_record(record: Mapping[str, Any]) -> Optional[UUID]:
         return None
 
 
-def group_records_by_part(records: Iterable[Mapping[str, Any]]) -> Dict[UUID, List[str]]:
+def group_records_by_part(records: Iterable[Mapping[str, Any]]) -> dict[UUID, list[str]]:
     """Map each affected part to the sequence numbers of the records that touched it.
 
     One recompute per part per batch, and every contributing record is reported
     when that recompute fails.
     """
-    grouped: Dict[UUID, List[str]] = {}
+    grouped: dict[UUID, list[str]] = {}
     for record in records:
         part_id = part_id_from_record(record)
         if part_id is None:
@@ -63,7 +64,7 @@ def group_records_by_part(records: Iterable[Mapping[str, Any]]) -> Dict[UUID, Li
     return grouped
 
 
-def recompute_net_votes(repos: Any, part_id: UUID) -> Optional[int]:
+def recompute_net_votes(repos: Any, part_id: UUID) -> int | None:
     """Recount the votes on one part and write the total, returning what it wrote.
 
     `None` means nothing was written because the part is gone or tombstoned, both
@@ -98,12 +99,12 @@ def recompute_net_votes(repos: Any, part_id: UUID) -> Optional[int]:
     return net_votes
 
 
-def process_records(repos: Any, records: Iterable[Mapping[str, Any]]) -> List[str]:
+def process_records(repos: Any, records: Iterable[Mapping[str, Any]]) -> list[str]:
     """Recompute every part the batch touched and return the failed sequence numbers.
 
     Parts are independent, so one failure does not abandon the rest of the batch.
     """
-    failures: List[str] = []
+    failures: list[str] = []
     for part_id, sequence_numbers in group_records_by_part(records).items():
         try:
             recompute_net_votes(repos, part_id)
@@ -116,7 +117,7 @@ def process_records(repos: Any, records: Iterable[Mapping[str, Any]]) -> List[st
     return failures
 
 
-def handle(event: Mapping[str, Any], repos: Any) -> Dict[str, List[Dict[str, str]]]:
+def handle(event: Mapping[str, Any], repos: Any) -> dict[str, list[dict[str, str]]]:
     """The handler body, with the repository bundle passed in so tests need no AWS.
 
     Returns the `batchItemFailures` shape the event source mapping expects; an

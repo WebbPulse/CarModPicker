@@ -2,7 +2,6 @@
 
 from datetime import datetime
 from enum import Enum
-from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -31,41 +30,41 @@ class BugReportCreate(BaseModel):
 
     title: str
     description: str
-    steps_to_reproduce: Optional[str] = None
-    expected_behavior: Optional[str] = None
-    actual_behavior: Optional[str] = None
-    browser_info: Optional[str] = None
-    device_info: Optional[str] = None
-    screenshot_url: Optional[str] = None
+    steps_to_reproduce: str | None = None
+    expected_behavior: str | None = None
+    actual_behavior: str | None = None
+    browser_info: str | None = None
+    device_info: str | None = None
+    screenshot_url: str | None = None
 
 
 class BugReportUpdate(BaseModel):
     """Request body for an admin triaging a bug report."""
 
-    status: Optional[BugReportStatus] = None
-    priority: Optional[BugReportPriority] = None
-    admin_notes: Optional[str] = None
-    assigned_to: Optional[UUID] = None
+    status: BugReportStatus | None = None
+    priority: BugReportPriority | None = None
+    admin_notes: str | None = None
+    assigned_to: UUID | None = None
 
 
 class BugReportRead(BaseModel):
     """A bug report as returned to clients."""
 
     id: UUID
-    user_id: Optional[UUID] = None
+    user_id: UUID | None = None
     title: str
     description: str
-    steps_to_reproduce: Optional[str] = None
-    expected_behavior: Optional[str] = None
-    actual_behavior: Optional[str] = None
-    browser_info: Optional[str] = None
-    device_info: Optional[str] = None
-    screenshot_url: Optional[str] = None
+    steps_to_reproduce: str | None = None
+    expected_behavior: str | None = None
+    actual_behavior: str | None = None
+    browser_info: str | None = None
+    device_info: str | None = None
+    screenshot_url: str | None = None
     status: str
     priority: str
-    admin_notes: Optional[str] = None
-    assigned_to: Optional[UUID] = None
-    resolved_at: Optional[datetime] = None
+    admin_notes: str | None = None
+    assigned_to: UUID | None = None
+    resolved_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -75,7 +74,7 @@ class BugReportRead(BaseModel):
 class BugReportWithDetails(BugReportRead):
     """A bug report with reporter and assignee usernames resolved."""
 
-    reporter_username: Optional[str] = None
-    assignee_username: Optional[str] = None
+    reporter_username: str | None = None
+    assignee_username: str | None = None
 
     model_config = ConfigDict(from_attributes=True)

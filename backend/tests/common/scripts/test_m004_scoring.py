@@ -1,5 +1,6 @@
-"""Unit tests for the scoring helpers in backend/scripts/m004_scoring.py, over
-synthetic inputs with no database and no I/O.
+"""Unit tests for the scoring helpers in backend/scripts/m004_scoring.py.
+
+The inputs are synthetic, with no database and no I/O.
 """
 
 from __future__ import annotations
@@ -191,8 +192,9 @@ class TestAggregateManufacturer:
     """Rolling per part manufacturer scores into one baseline envelope."""
 
     def test_aggregate_pr_universe(self) -> None:
-        """Precision counts only parts that predicted something and recall only parts that
-        have a truth.
+        """Precision counts only parts that predicted something.
+
+        Recall counts only parts that have a truth.
         """
         per_part = [
             score_manufacturer("Cusco", "Cusco"),

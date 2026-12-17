@@ -3,7 +3,7 @@
 This endpoint provides unified search functionality across:
 """
 
-from typing import Any, Dict
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 
@@ -27,7 +27,7 @@ router = APIRouter()
 
 @router.get(
     "",
-    response_model=Dict[str, Any],
+    response_model=dict[str, Any],
     responses=search_responses("entities", allow_public_read=True),
 )
 async def search_all(
@@ -38,9 +38,9 @@ async def search_all(
     parts_cursor: str | None = Query(None, description="Opaque cursor for the next page of part results"),
     deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
     repos: Repositories = Depends(get_repositories),
-) -> Dict[str, Any]:
-    """
-    Search across build lists, user profiles, and global parts.
+) -> dict[str, Any]:
+    """Search across build lists, user profiles, and global parts.
+
     Returns results separated by entity type, each as a cursor page.
     """
     logger = deps["logger"]

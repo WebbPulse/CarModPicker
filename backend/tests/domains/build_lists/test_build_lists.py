@@ -1,7 +1,7 @@
 """Coverage for the build list endpoints: CRUD, ownership, copying and tier caps."""
 
 import os
-from typing import Any, Dict
+from typing import Any
 
 from fastapi.testclient import TestClient
 
@@ -223,7 +223,7 @@ class TestBuildLists:
 
         response = client.get(f"{settings.API_STR}/build-lists/user/me", headers=headers)
         assert response.status_code == 200
-        data: Dict[str, Any] = response.json()
+        data: dict[str, Any] = response.json()
         assert isinstance(data, dict)
         assert "data" in data
         assert isinstance(data["data"], list)
@@ -314,7 +314,7 @@ class TestBuildLists:
 
         response = client.get(f"{settings.API_STR}/build-lists/car/{car['id']}", headers=headers)
         assert response.status_code == 200
-        data: Dict[str, Any] = response.json()
+        data: dict[str, Any] = response.json()
         assert isinstance(data, dict)
         assert "data" in data
         assert isinstance(data["data"], list)
@@ -775,7 +775,7 @@ class TestBuildLists:
 
         response = client.get(f"{settings.API_STR}/build-lists/with-votes", headers=headers)
         assert response.status_code == 200
-        data: Dict[str, Any] = response.json()
+        data: dict[str, Any] = response.json()
 
         assert isinstance(data, dict)
         assert "data" in data
@@ -815,7 +815,7 @@ class TestBuildLists:
 
         response = client.get(f"{settings.API_STR}/build-lists/with-votes", headers=headers)
         assert response.status_code == 200
-        data: Dict[str, Any] = response.json()
+        data: dict[str, Any] = response.json()
 
         found_build_list = None
         for bl in data["data"]:
@@ -847,7 +847,7 @@ class TestBuildLists:
 
         response = client.get(f"{settings.API_STR}/build-lists/with-votes")
         assert response.status_code == 200
-        data: Dict[str, Any] = response.json()
+        data: dict[str, Any] = response.json()
         assert "data" in data
 
     def test_get_build_lists_with_votes_pagination(
@@ -870,7 +870,7 @@ class TestBuildLists:
 
         response = client.get(f"{settings.API_STR}/build-lists/with-votes?skip=0&limit=2", headers=headers)
         assert response.status_code == 200
-        data: Dict[str, Any] = response.json()
+        data: dict[str, Any] = response.json()
         assert len(data["data"]) <= 2
         assert "total" in data
         assert "skip" in data
@@ -898,7 +898,7 @@ class TestBuildLists:
             headers=headers,
         )
         assert response.status_code == 200
-        data: Dict[str, Any] = response.json()
+        data: dict[str, Any] = response.json()
         assert len(data["data"]) >= 1
         found = any(bl["name"] == unique_name for bl in data["data"])
         assert found
@@ -932,7 +932,7 @@ class TestBuildLists:
 
         response = client.get(f"{settings.API_STR}/build-lists/with-votes?car_id={car1['id']}", headers=headers)
         assert response.status_code == 200
-        data: Dict[str, Any] = response.json()
+        data: dict[str, Any] = response.json()
 
         for bl in data["data"]:
             assert bl["car_id"] == str(car1["id"])
@@ -984,7 +984,7 @@ class TestBuildLists:
             headers=headers,
         )
         assert response.status_code == 200
-        data: Dict[str, Any] = response.json()
+        data: dict[str, Any] = response.json()
         returned_ids = {bl["id"] for bl in data["data"]}
         assert owned_build_list["id"] in returned_ids
         assert other_build_list["id"] not in returned_ids
@@ -1054,7 +1054,7 @@ class TestBuildLists:
 
         response = client.get(f"{settings.API_STR}/build-lists/with-votes", headers=headers)
         assert response.status_code == 200
-        data: Dict[str, Any] = response.json()
+        data: dict[str, Any] = response.json()
 
         found_build_list = None
         for bl in data["data"]:

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import Any, Dict, List, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -28,12 +29,12 @@ ROUTES = [
 ]
 
 
-def _routes(routes: List[Dict[str, Any]] = ROUTES) -> worker.WorkerRoutes:
+def _routes(routes: list[dict[str, Any]] = ROUTES) -> worker.WorkerRoutes:
     """A validated table from plain route dicts."""
     return worker.load_routes({worker.WORKER_ROUTES_ENV: json.dumps(routes)})
 
 
-def _event(source: str, *ids: str) -> Dict[str, Any]:
+def _event(source: str, *ids: str) -> dict[str, Any]:
     """A batch whose records all come from `source`."""
     return {"Records": [{"eventID": item, "eventSourceARN": source} for item in ids]}
 
@@ -43,9 +44,9 @@ class Recorder:
 
     def __init__(self) -> None:
         """Start with no calls recorded."""
-        self.calls: List[tuple[str, Mapping[str, Any]]] = []
+        self.calls: list[tuple[str, Mapping[str, Any]]] = []
 
-    def target(self, name: worker.ConsumerName, envelope: Dict[str, Any]) -> worker.BatchTarget:
+    def target(self, name: worker.ConsumerName, envelope: dict[str, Any]) -> worker.BatchTarget:
         """A target named `name` that answers `envelope`."""
 
         async def run(event: Mapping[str, Any]) -> worker.BatchEnvelope:
@@ -55,7 +56,7 @@ class Recorder:
 
         return run
 
-    def targets(self, failures: Dict[str, List[Dict[str, str]]] | None = None) -> Dict[Any, worker.BatchTarget]:
+    def targets(self, failures: dict[str, list[dict[str, str]]] | None = None) -> dict[Any, worker.BatchTarget]:
         """A target for every consumer, each answering an empty envelope unless told otherwise."""
         return {name: self.target(name, failures or {"batchItemFailures": []}) for name in worker.CONSUMER_NAMES}
 
@@ -226,7 +227,7 @@ def test_the_alias_is_read_from_the_adapter_context(header, alias):
     assert worker.invoked_alias(header) == alias
 
 
-def _client(targets: Dict[Any, worker.BatchTarget]) -> TestClient:
+def _client(targets: dict[Any, worker.BatchTarget]) -> TestClient:
     """The worker application over the test table and `targets`."""
     app = worker.build_app(worker.Dispatcher(_routes(), targets))
     return TestClient(app, raise_server_exceptions=False)
@@ -292,9 +293,9 @@ def test_each_stream_consumer_target_runs_its_handle_batch(consumer, monkeypatch
 
     module = importlib.import_module(modules[consumer])
     envelope = {"batchItemFailures": [{"itemIdentifier": consumer}]}
-    seen: List[Mapping[str, Any]] = []
+    seen: list[Mapping[str, Any]] = []
 
-    def handle_batch(event: Mapping[str, Any]) -> Dict[str, Any]:
+    def handle_batch(event: Mapping[str, Any]) -> dict[str, Any]:
         """Record the batch and answer a marked envelope."""
         seen.append(event)
         return envelope
@@ -309,11 +310,11 @@ def test_each_stream_consumer_target_runs_its_handle_batch(consumer, monkeypatch
 @pytest.mark.unit
 def test_main_builds_only_the_routed_consumers(monkeypatch):
     """Cold start validates the contract and serves the dispatcher over the routed targets."""
-    built: List[str] = []
+    built: list[str] = []
     monkeypatch.setenv(worker.WORKER_ROUTES_ENV, json.dumps(ROUTES[:2]))
     monkeypatch.setenv(worker.LWA_ERROR_STATUS_CODES_ENV, "500-599")
     monkeypatch.setattr(worker, "build_target", lambda name: built.append(name) or Recorder().target(name, {}))
-    served: List[FastAPI] = []
+    served: list[FastAPI] = []
 
     worker.main(serve=served.append)
 

@@ -1,6 +1,6 @@
 """Generic CRUD service over a DynamoDB repository."""
 
-from typing import Any, Dict, Generic, Optional, TypeVar
+from typing import Any, Generic, TypeVar
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -34,7 +34,7 @@ class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
             status_code=status.HTTP_403_FORBIDDEN, detail=f"Not authorized to {action} this {self.entity_name}"
         )
 
-    def owner_id(self, entity: TModel) -> Optional[UUID]:
+    def owner_id(self, entity: TModel) -> UUID | None:
         """Return the entity's owner id, or None when it has no owner."""
         owner = getattr(entity, "user_id", None)
         return owner if isinstance(owner, UUID) else None
@@ -47,7 +47,7 @@ class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
     def get_by_id(
         self,
         entity_id: UUID,
-        current_user: Optional[DBUser] = None,
+        current_user: DBUser | None = None,
         allow_public: bool = False,
     ) -> TModel:
         """Fetch an entity, enforcing ownership unless public access is allowed."""
@@ -60,7 +60,7 @@ class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
                 raise self.forbidden()
         return entity
 
-    def build_entity(self, data: TCreate, current_user: DBUser, additional_data: Optional[Dict[str, Any]]) -> TModel:
+    def build_entity(self, data: TCreate, current_user: DBUser, additional_data: dict[str, Any] | None) -> TModel:
         """Build a model instance from create input, stamping the owner."""
         payload = data.model_dump()
         if additional_data:
@@ -69,11 +69,11 @@ class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
             payload["user_id"] = current_user.id
         return self.repository.model_cls.model_validate(payload)
 
-    def create(self, data: TCreate, current_user: DBUser, additional_data: Optional[Dict[str, Any]] = None) -> TModel:
+    def create(self, data: TCreate, current_user: DBUser, additional_data: dict[str, Any] | None = None) -> TModel:
         """Persist a new entity owned by the current user."""
         return self.repository.create(self.build_entity(data, current_user, additional_data))
 
-    def apply_update(self, entity: TModel, changes: Dict[str, Any]) -> TModel:
+    def apply_update(self, entity: TModel, changes: dict[str, Any]) -> TModel:
         """Persist an entity with the given field changes applied."""
         return self.repository.put(entity.model_copy(update=changes))
 
@@ -99,7 +99,7 @@ class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
         self.repository.delete(entity_id)
         return entity
 
-    def list_page(self, *, limit: int, cursor: Optional[str]) -> Page[TModel]:
+    def list_page(self, *, limit: int, cursor: str | None) -> Page[TModel]:
         """Return one page of entities."""
         return self.repository.scan(limit=limit, cursor=cursor)
 
@@ -109,7 +109,7 @@ class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
         key_value: Any,
         *,
         limit: int,
-        cursor: Optional[str],
+        cursor: str | None,
         scan_forward: bool = True,
     ) -> Page[TModel]:
         """Return one page of entities from an index keyed by a parent."""

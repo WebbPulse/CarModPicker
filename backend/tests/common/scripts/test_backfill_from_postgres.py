@@ -215,7 +215,7 @@ class FakeCursor:
         """Start with no executed statements recorded."""
         self.executed: list[str] = []
 
-    def __enter__(self) -> "FakeCursor":
+    def __enter__(self) -> FakeCursor:
         """Return self so the cursor works as a context manager."""
         return self
 

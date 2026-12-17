@@ -5,7 +5,6 @@ name, or "other" when no category scores above `MIN_SCORE`.
 """
 
 import re
-from typing import Optional
 
 CATEGORY_KEYWORDS: dict[str, list[str]] = {
     "exhaust": [
@@ -766,9 +765,10 @@ def _score_text(text: str, keywords: list[str]) -> int:
 
 
 def _score_text_wheels_aware(text: str, keywords: list[str], context: str) -> int:
-    """
-    Score for wheels category: exclude 'wheel'/'wheels' when context (e.g. name+description)
-    clearly refers to steering wheel (e.g. "steering wheels shift paddles") so those go to interior.
+    """Score for wheels category.
+
+    Exclude 'wheel'/'wheels' when context (e.g. name+description) clearly refers to steering wheel (e.g.
+    "steering wheels shift paddles") so those go to interior.
     """
     if not text and not context:
         return _score_text(text, keywords)
@@ -779,9 +779,10 @@ def _score_text_wheels_aware(text: str, keywords: list[str], context: str) -> in
 
 
 def _score_text_suspension_aware(text: str, keywords: list[str], context: str) -> int:
-    """
-    Score for suspension category: exclude plain ``spring``/``springs`` when context
-    contains ``valve spring(s)`` (those are valve-train → engine, not suspension).
+    """Score for suspension category.
+
+    Exclude plain ``spring``/``springs`` when context contains ``valve spring(s)`` (those are
+    valve-train → engine, not suspension).
     """
     if not text and not context:
         return _score_text(text, keywords)
@@ -792,9 +793,10 @@ def _score_text_suspension_aware(text: str, keywords: list[str], context: str) -
 
 
 def _score_text_body_aware(text: str, keywords: list[str], context: str) -> int:
-    """
-    Score for body category: exclude plain ``license plate`` when context contains a
-    more-specific accessories phrase (``license plate frame``/``license plate relocator``).
+    """Score for body category.
+
+    Exclude plain ``license plate`` when context contains a more-specific accessories phrase
+    (``license plate frame``/``license plate relocator``).
     """
     if not text and not context:
         return _score_text(text, keywords)
@@ -805,9 +807,9 @@ def _score_text_body_aware(text: str, keywords: list[str], context: str) -> int:
 
 
 def infer_category(
-    name: Optional[str],
-    description: Optional[str],
-) -> Optional[str]:
+    name: str | None,
+    description: str | None,
+) -> str | None:
     """Pick the best-scoring category for a part's name and description.
 
     Returns "other" when the best score is below `MIN_SCORE`, and `None` only when
@@ -818,7 +820,7 @@ def infer_category(
     if not name and not description:
         return None
 
-    best_name: Optional[str] = None
+    best_name: str | None = None
     best_score = -1
     combined = f"{name} {description}"
 

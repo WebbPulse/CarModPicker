@@ -2,7 +2,6 @@
 
 from datetime import datetime
 from enum import Enum
-from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -88,7 +87,7 @@ class FlaggedEntitySummary(BaseModel):
     entity_id: UUID
     entity_type: str
     entity_name: str
-    entity_description: Optional[str] = None
+    entity_description: str | None = None
     upvotes: int
     downvotes: int
     total_votes: int

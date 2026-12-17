@@ -1,9 +1,6 @@
-"""
-Bug report service on DynamoDB.
-"""
+"""Bug report service on DynamoDB."""
 
 import logging
-from typing import List, Optional
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -21,11 +18,9 @@ from app.common.db.dynamo.tombstones import live_or_none
 
 
 class BugReportService:
-    """
-    Service for handling bug reports.
-    """
+    """Service for handling bug reports."""
 
-    def __init__(self, repos: Optional[Repositories] = None) -> None:
+    def __init__(self, repos: Repositories | None = None) -> None:
         """Bind the service to a repository bundle."""
         self.repos = repos or get_repositories()
         self.users = self.repos.users
@@ -33,8 +28,8 @@ class BugReportService:
     def create_bug_report(
         self,
         bug_report_data: BugReportCreate,
-        user_id: Optional[UUID] = None,
-        logger: Optional[logging.Logger] = None,
+        user_id: UUID | None = None,
+        logger: logging.Logger | None = None,
     ) -> BugReport:
         """Create a new bug report (``user_id`` is None for anonymous reports)."""
         bug_report = self.repos.bug_reports.create(BugReport(user_id=user_id, **bug_report_data.model_dump()))
@@ -42,33 +37,31 @@ class BugReportService:
             logger.info(f"Bug report created: {bug_report.id} by user {user_id or 'anonymous'}")
         return bug_report
 
-    def _list(
-        self, status: Optional[str], priority: Optional[str], skip: int, limit: int
-    ) -> tuple[List[BugReport], int]:
+    def _list(self, status: str | None, priority: str | None, skip: int, limit: int) -> tuple[list[BugReport], int]:
         """Return one filtered slice of bug reports plus the unpaginated total."""
         reports = self.repos.bug_reports.list_filtered(status=status or None, priority=priority or None)
         return reports[skip : skip + limit], len(reports)
 
     def get_bug_reports(
         self,
-        status: Optional[str] = None,
-        priority: Optional[str] = None,
+        status: str | None = None,
+        priority: str | None = None,
         skip: int = 0,
         limit: int = 100,
-        logger: Optional[logging.Logger] = None,
-    ) -> List[BugReportRead]:
+        logger: logging.Logger | None = None,
+    ) -> list[BugReportRead]:
         """Bug reports matching the optional status/priority filters, newest first."""
         reports, _ = self._list(status, priority, skip, limit)
         return [BugReportRead.model_validate(report) for report in reports]
 
     def get_bug_reports_with_details(
         self,
-        status: Optional[str] = None,
-        priority: Optional[str] = None,
+        status: str | None = None,
+        priority: str | None = None,
         skip: int = 0,
         limit: int = 100,
-        logger: Optional[logging.Logger] = None,
-    ) -> tuple[List[BugReportWithDetails], int]:
+        logger: logging.Logger | None = None,
+    ) -> tuple[list[BugReportWithDetails], int]:
         """Bug reports with reporter/assignee usernames, plus the unpaginated total."""
         reports, total_count = self._list(status, priority, skip, limit)
         user_ids = [report.user_id for report in reports if report.user_id] + [
@@ -94,7 +87,7 @@ class BugReportService:
         self,
         bug_report_id: UUID,
         bug_report_update: BugReportUpdate,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
     ) -> BugReport:
         """Update a bug report (typically for admin review). Raises 404 when missing."""
         self._require(bug_report_id)
@@ -119,7 +112,7 @@ class BugReportService:
     def delete_bug_report(
         self,
         bug_report_id: UUID,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
     ) -> None:
         """Delete a bug report (admin only). Raises 404 when missing."""
         self._require(bug_report_id)
@@ -130,8 +123,8 @@ class BugReportService:
     def get_bug_report_by_id(
         self,
         bug_report_id: UUID,
-        logger: Optional[logging.Logger] = None,
-    ) -> Optional[BugReportWithDetails]:
+        logger: logging.Logger | None = None,
+    ) -> BugReportWithDetails | None:
         """A single bug report with reporter/assignee usernames, or None."""
         bug_report = self.repos.bug_reports.get(bug_report_id)
         if bug_report is None:

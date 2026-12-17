@@ -1,7 +1,7 @@
 """Endpoint tests for the user routes: reads, updates, deletion and avatars."""
 
 import io
-from typing import Any, Dict, Optional
+from typing import Any
 from unittest.mock import patch
 from uuid import UUID
 
@@ -15,8 +15,8 @@ from tests.conftest import INVALID_UUID_STR, auth_headers, login_user
 
 
 def create_and_login_user(
-    client: TestClient, username_suffix: str, password_override: Optional[str] = None
-) -> tuple[Dict[str, Any], str]:
+    client: TestClient, username_suffix: str, password_override: str | None = None
+) -> tuple[dict[str, Any], str]:
     """Create a user row, log them in, and return (user_data, token).
 
     A direct repository write since the users domain follow up deleted
@@ -38,12 +38,12 @@ def create_and_login_user(
 
     me_response = client.get(f"{settings.API_STR}/users/me", headers=headers)
     assert me_response.status_code == 200, me_response.text
-    created_user_data: Dict[str, Any] = me_response.json()
+    created_user_data: dict[str, Any] = me_response.json()
 
     return created_user_data, token
 
 
-def get_auth_headers(token: str) -> Dict[str, str]:
+def get_auth_headers(token: str) -> dict[str, str]:
     """Headers that authenticate as the holder of `token`.
 
     Kept because several modules import it from here. `auth_headers` in
@@ -264,8 +264,9 @@ def test_update_user_conflict_username(client: TestClient, db_session: Any) -> N
 def test_self_update_refuses_an_email_change_so_verification_cannot_carry_over(
     client: TestClient, db_session: Any
 ) -> None:
-    """The account takeover path: a verified user may not point the account at an
-    address they never confirmed, because OAuth sign-in links by verified email.
+    """The account takeover path: a verified user may not point the account at an address they never confirmed.
+
+    OAuth sign-in links by verified email.
 
     The PUT is refused outright, and the stored address and its verified flag are
     untouched, so the address an attacker names never becomes a verified one.

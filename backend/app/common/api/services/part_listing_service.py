@@ -4,8 +4,9 @@ Used by global part create, create-and-add-part, and scrapers to:
 """
 
 import re
+from collections.abc import Iterable
 from datetime import UTC, datetime
-from typing import Any, Iterable, Optional
+from typing import Any
 from urllib.parse import urlparse
 from uuid import UUID
 
@@ -68,8 +69,8 @@ def _domain_variants(domain: str) -> list[str]:
 def get_or_create_retailer(
     name: str,
     *,
-    domain: Optional[str] = None,
-    base_url: Optional[str] = None,
+    domain: str | None = None,
+    base_url: str | None = None,
 ) -> Retailer:
     """Get existing retailer by domain (if provided) or name; otherwise create."""
     repos = get_repositories()
@@ -102,7 +103,7 @@ def get_or_create_retailer(
         raise
 
 
-def _find_pm_by_name(name_normalized: str) -> Optional[PartManufacturer]:
+def _find_pm_by_name(name_normalized: str) -> PartManufacturer | None:
     """Look up a manufacturer by name.
 
     Two-pass match:
@@ -122,7 +123,7 @@ def _find_pm_by_name(name_normalized: str) -> Optional[PartManufacturer]:
     return None
 
 
-def get_or_create_part_manufacturer_by_name(name: str) -> Optional[PartManufacturer]:
+def get_or_create_part_manufacturer_by_name(name: str) -> PartManufacturer | None:
     """Get-or-create a manufacturer by name (case-insensitive).
 
     Used by the Chrome extension, the seed script, admin-driven creates, and
@@ -145,17 +146,17 @@ def get_or_create_part_manufacturer_by_name(name: str) -> Optional[PartManufactu
         raise
 
 
-def _normalize_url(url: Optional[str]) -> Optional[str]:
+def _normalize_url(url: str | None) -> str | None:
     """Trim a URL, returning None when it is blank."""
     if not url or not url.strip():
         return None
     return url.strip()
 
 
-def normalize_part_number(part_number: Optional[str]) -> Optional[str]:
-    """
-    Normalize part number by stripping common prefixes (SKU:, Part #:, etc.)
-    so lookups and storage use the actual code for deduplication.
+def normalize_part_number(part_number: str | None) -> str | None:
+    """Normalize part number by stripping common prefixes (SKU:, Part #:, etc.).
+
+    Lookups and storage then use the actual code for deduplication.
     """
     if not part_number or not part_number.strip():
         return None
@@ -175,7 +176,7 @@ def normalize_part_number(part_number: Optional[str]) -> Optional[str]:
     return s if s else None
 
 
-def _owned_by(part: Part, creator_id: Optional[UUID]) -> bool:
+def _owned_by(part: Part, creator_id: UUID | None) -> bool:
     """Report whether the part belongs to this creator, or no creator was given."""
     return creator_id is None or part.user_id == creator_id
 
@@ -183,8 +184,8 @@ def _owned_by(part: Part, creator_id: Optional[UUID]) -> bool:
 def find_part_by_product_url(
     product_url: str,
     *,
-    creator_id: Optional[UUID] = None,
-) -> Optional[Part]:
+    creator_id: UUID | None = None,
+) -> Part | None:
     """Find a part that owns a PartListing with this product URL.
 
     ``creator_id`` scopes the search to parts owned by that user, which is what
@@ -203,7 +204,7 @@ def find_part_by_product_url(
     return None
 
 
-def _first_canonical(parts: Iterable[Part], creator_id: Optional[UUID]) -> Optional[Part]:
+def _first_canonical(parts: Iterable[Part], creator_id: UUID | None) -> Part | None:
     """Return the first non duplicate part owned by this creator."""
     for part in sorted(parts, key=lambda item: str(item.id)):
         if part.canonical_part_id is None and _owned_by(part, creator_id):
@@ -215,8 +216,8 @@ def find_part_by_part_manufacturer_and_part_number(
     part_manufacturer_id: UUID,
     part_number: str,
     *,
-    creator_id: Optional[UUID] = None,
-) -> Optional[Part]:
+    creator_id: UUID | None = None,
+) -> Part | None:
     """Find a canonical part by part_manufacturer_id and part_number.
 
     Uses ``part_number_normalized`` (the canonical alphanumeric-uppercase
@@ -231,9 +232,9 @@ def find_part_by_part_manufacturer_and_part_number(
     return _first_canonical(matches, creator_id)
 
 
-def normalize_gtin(gtin: Optional[str]) -> Optional[str]:
-    """
-    Normalize GTIN (UPC/EAN) to digits only for storage and dedup lookup.
+def normalize_gtin(gtin: str | None) -> str | None:
+    """Normalize GTIN (UPC/EAN) to digits only for storage and dedup lookup.
+
     Handles formats like 0-12345-67890-1 or 012345678901.
     """
     if not gtin or not gtin.strip():
@@ -245,8 +246,8 @@ def normalize_gtin(gtin: Optional[str]) -> Optional[str]:
 def find_part_by_gtin(
     gtin: str,
     *,
-    creator_id: Optional[UUID] = None,
-) -> Optional[Part]:
+    creator_id: UUID | None = None,
+) -> Part | None:
     """Find a canonical part by GTIN (UPC/EAN).
 
     Uses normalized digits-only for matching. Only returns canonicals so the
@@ -266,8 +267,8 @@ def find_part_by_gtin(
 def find_existing_part_for_create(
     *,
     creator_id: UUID,
-    product_url: Optional[str] = None,
-) -> Optional[tuple[Part, str]]:
+    product_url: str | None = None,
+) -> tuple[Part, str] | None:
     """Decide whether a part-create attempt should be denied in favor of an
 
     existing part the same user already owns.
@@ -293,7 +294,7 @@ def link_group_ids(part: Part) -> list[UUID]:
     return list(dict.fromkeys(ids))
 
 
-def best_price_for_group(part_ids: Iterable[UUID]) -> Optional[int]:
+def best_price_for_group(part_ids: Iterable[UUID]) -> int | None:
     """Return the lowest known listing price across these parts."""
     listings = get_repositories().part_listings.list_by_parts(part_ids)
     prices = [
@@ -304,7 +305,7 @@ def best_price_for_group(part_ids: Iterable[UUID]) -> Optional[int]:
     return min(prices) if prices else None
 
 
-def best_price_actions(part: Part, group_ids: list[UUID], best_price: Optional[int]) -> list[dict[str, Any]]:
+def best_price_actions(part: Part, group_ids: list[UUID], best_price: int | None) -> list[dict[str, Any]]:
     """Build the writes that store a new best price on a link group."""
     repos = get_repositories()
     canonical_id = part.canonical_part_id or part.id
@@ -340,12 +341,12 @@ def create_or_update_listing_and_price(
     part_id: UUID,
     retailer_id: UUID,
     *,
-    product_url: Optional[str] = None,
-    price_cents: Optional[int] = None,
-    observed_at: Optional[datetime] = None,
+    product_url: str | None = None,
+    price_cents: int | None = None,
+    observed_at: datetime | None = None,
 ) -> PartListing:
-    """
-    Create or update PartListing for (part_id, retailer_id).
+    """Create or update PartListing for (part_id, retailer_id).
+
     If price_cents is provided, append PartPriceHistory and update listing's
     last_known_price_cents/last_price_updated_at.
     Returns the PartListing.
@@ -368,7 +369,7 @@ def create_or_update_listing_and_price(
         listing.touch()
         actions.append(repos.part_listings.put_action(listing))
 
-    ts: Optional[datetime] = None
+    ts: datetime | None = None
     if price_cents is not None and price_cents >= 0:
         ts = observed_at or datetime.now(UTC)
         if ts.tzinfo is None:
@@ -402,7 +403,7 @@ def create_or_update_listing_and_price(
     return listing
 
 
-def get_best_listing_for_part(part_id: UUID) -> Optional[PartListing]:
+def get_best_listing_for_part(part_id: UUID) -> PartListing | None:
     """Return the PartListing with the lowest current price for this part."""
     priced = [
         listing
@@ -457,7 +458,7 @@ def delete_part_listings(part_id: UUID) -> None:
         repos.part_price_history.delete_for_listing(listing.id)
 
 
-def domain_from_url(url: str) -> Optional[str]:
+def domain_from_url(url: str) -> str | None:
     """Extract domain (hostname) from a URL for retailer lookup."""
     if not url or not url.strip():
         return None

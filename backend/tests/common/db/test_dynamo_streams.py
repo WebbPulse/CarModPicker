@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Any, Dict
+from typing import Any
 
 import pytest
 from boto3.dynamodb.types import Binary
@@ -11,7 +11,7 @@ from boto3.dynamodb.types import Binary
 from app.common.db.dynamo.streams import stream_images
 
 
-def record_with(new_image: Dict[str, Any] | None, old_image: Dict[str, Any] | None = None) -> Dict[str, Any]:
+def record_with(new_image: dict[str, Any] | None, old_image: dict[str, Any] | None = None) -> dict[str, Any]:
     """Build one stream record in the low level wire shape an event source mapping delivers.
 
     Args:
@@ -21,7 +21,7 @@ def record_with(new_image: Dict[str, Any] | None, old_image: Dict[str, Any] | No
     Returns:
         The record.
     """
-    dynamodb: Dict[str, Any] = {"Keys": {"id": {"S": "k"}}, "SequenceNumber": "1"}
+    dynamodb: dict[str, Any] = {"Keys": {"id": {"S": "k"}}, "SequenceNumber": "1"}
     if new_image is not None:
         dynamodb["NewImage"] = new_image
     if old_image is not None:
@@ -53,7 +53,7 @@ def record_with(new_image: Dict[str, Any] | None, old_image: Dict[str, Any] | No
         pytest.param({"BS": [b"\x01", b"\x02"]}, {Binary(b"\x01"), Binary(b"\x02")}, id="BS"),
     ],
 )
-def test_every_attribute_type_is_decoded(wire: Dict[str, Any], expected: Any) -> None:
+def test_every_attribute_type_is_decoded(wire: dict[str, Any], expected: Any) -> None:
     """Each DynamoDB attribute type arrives as the value a boto3 resource read would return."""
     new_image, old_image = stream_images(record_with({"field": wire}, {"field": wire}))
     assert new_image == {"field": expected}

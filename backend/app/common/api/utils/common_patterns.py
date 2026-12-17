@@ -1,12 +1,11 @@
-"""
-Common endpoint patterns to reduce redundancy across API endpoints.
+"""Common endpoint patterns to reduce redundancy across API endpoints.
 
 This module provides reusable patterns for shared endpoint dependencies,
 ownership/admin checks, and paginated response envelopes.
 """
 
 import logging
-from typing import Any, Dict, List, Optional, TypedDict, TypeVar
+from typing import Any, TypedDict, TypeVar
 from uuid import UUID
 
 from app.common.api.protocols import HasId
@@ -38,7 +37,7 @@ def verify_user_access_or_admin(
     current_user: DBUser,
     target_user_id: UUID,
     action_description: str = "access this resource",
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> None:
     """Verify that the current user can access a resource or is an admin."""
     if current_user.id != target_user_id and not current_user.is_admin and not current_user.is_superuser:
@@ -50,12 +49,12 @@ def verify_user_access_or_admin(
 
 
 def create_paginated_response(
-    data: List[ModelT],
+    data: list[ModelT],
     total: int,
     skip: int,
     limit: int,
     message: str = "Data retrieved successfully",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Create a standardized paginated response."""
     total_pages = (total + limit - 1) // limit
     current_page = (skip // limit) + 1

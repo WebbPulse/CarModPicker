@@ -1,12 +1,14 @@
-"""Covers the part_listings stream consumer that mails price alerts: drop detection
-and grouping over fakes, idempotency against redelivery, and the real send path
-with only the SES transport faked.
+"""Covers the part_listings stream consumer that mails price alerts.
+
+Drop detection and grouping over fakes, idempotency against redelivery, and the real send path with
+only the SES transport faked.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -27,11 +29,11 @@ def listing_image(
     listing_id: str,
     part_id: str,
     retailer_id: str,
-    price_cents: Optional[int],
+    price_cents: int | None,
     observed_at: datetime = OBSERVED_AT,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """One part_listings item in the low level wire format the stream actually holds."""
-    image: Dict[str, Any] = {
+    image: dict[str, Any] = {
         "id": {"S": listing_id},
         "part_id": {"S": part_id},
         "retailer_id": {"S": retailer_id},
@@ -46,23 +48,24 @@ def listing_image(
 
 
 def stream_record(
-    listing_id: Optional[str] = None,
-    part_id: Optional[str] = None,
-    retailer_id: Optional[str] = None,
-    price_cents: Optional[int] = 9_000,
-    previous_cents: Optional[int] = None,
+    listing_id: str | None = None,
+    part_id: str | None = None,
+    retailer_id: str | None = None,
+    price_cents: int | None = 9_000,
+    previous_cents: int | None = None,
     sequence_number: str = "1",
     event_name: str = "MODIFY",
     observed_at: datetime = OBSERVED_AT,
-) -> Dict[str, Any]:
-    """One stream record as an event source mapping delivers it; previous_cents of None
-    on a MODIFY means the old image carried no price, which reads as a drop.
+) -> dict[str, Any]:
+    """One stream record as an event source mapping delivers it.
+
+    previous_cents of None on a MODIFY means the old image carried no price, which reads as a drop.
     """
     listing_id = listing_id or str(uuid4())
     part_id = part_id or str(uuid4())
     retailer_id = retailer_id or str(uuid4())
 
-    dynamodb: Dict[str, Any] = {
+    dynamodb: dict[str, Any] = {
         "Keys": {"id": {"S": listing_id}},
         "SequenceNumber": sequence_number,
         "StreamViewType": "NEW_AND_OLD_IMAGES",
@@ -88,7 +91,7 @@ class FakeAlert:
         self,
         user_id: UUID,
         threshold_cents: int,
-        last_fired_at: Optional[datetime] = None,
+        last_fired_at: datetime | None = None,
     ) -> None:
         """Hold the threshold and cooldown marker the evaluator reads and writes."""
         self.id = uuid4()
@@ -96,21 +99,21 @@ class FakeAlert:
         self.threshold_cents = threshold_cents
         self.last_fired_at = last_fired_at
         self.active = True
-        self.armed_at: Optional[datetime] = OBSERVED_AT - timedelta(days=1)
+        self.armed_at: datetime | None = OBSERVED_AT - timedelta(days=1)
         self.updated_at = OBSERVED_AT - timedelta(days=1)
 
 
 class FakeAlerts:
     """A part_price_alerts repository, recording its queries and updates."""
 
-    def __init__(self, alerts: Dict[str, List[FakeAlert]]) -> None:
+    def __init__(self, alerts: dict[str, list[FakeAlert]]) -> None:
         """Start from a per part list of alerts."""
         self.alerts_by_part = alerts
-        self.queries: List[Tuple[UUID, int]] = []
-        self.updates: List[Tuple[UUID, Optional[datetime]]] = []
-        self.raise_on_query: Optional[Exception] = None
+        self.queries: list[tuple[UUID, int]] = []
+        self.updates: list[tuple[UUID, datetime | None]] = []
+        self.raise_on_query: Exception | None = None
 
-    def active_at_or_below(self, part_id: UUID, price_cents: int) -> List[FakeAlert]:
+    def active_at_or_below(self, part_id: UUID, price_cents: int) -> list[FakeAlert]:
         """The active alerts for a part whose threshold the price meets, or raise on demand."""
         if self.raise_on_query is not None:
             raise self.raise_on_query
@@ -145,10 +148,10 @@ class FakeEntity:
 class FakeRepo:
     """A repository the consumer only reads single items from by id."""
 
-    def __init__(self, items: Dict[str, Any]) -> None:
+    def __init__(self, items: dict[str, Any]) -> None:
         """Start from a mapping of id to item."""
         self.items = items
-        self.gets: List[str] = []
+        self.gets: list[str] = []
 
     def get(self, key: Any) -> Any:
         """Return the item for a key, recording the lookup."""
@@ -184,8 +187,8 @@ class FakeRepos:
 
 def build_world(
     threshold_cents: int = 12_000,
-    last_fired_at: Optional[datetime] = None,
-) -> Tuple[FakeRepos, str, str, FakeAlert]:
+    last_fired_at: datetime | None = None,
+) -> tuple[FakeRepos, str, str, FakeAlert]:
     """A part with one subscribed user, plus the ids to build records with."""
     part = FakeEntity("Brake Disc")
     retailer = FakeEntity("Example Retailer")
@@ -202,9 +205,9 @@ def build_world(
 
 
 @pytest.fixture
-def sent(monkeypatch: pytest.MonkeyPatch) -> List[Tuple[str, Any, Any, int, Any]]:
+def sent(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Any, Any, int, Any]]:
     """Capture send_price_drop_alert_email calls without building a message."""
-    calls: List[Tuple[str, Any, Any, int, Any]] = []
+    calls: list[tuple[str, Any, Any, int, Any]] = []
 
     def fake_send(to_email: str, part: Any, retailer: Any, price_cents: int, alert: Any) -> bool:
         """Record the call and report success."""
@@ -235,8 +238,9 @@ class TestDropDetection:
 
     @pytest.mark.parametrize("previous", [9_000, 8_000])
     def test_an_unchanged_or_raised_price_is_not_a_drop(self, previous: int) -> None:
-        """A re-stamped or raised price is not a drop, which is the common case on a
-        crawler revisiting a stable listing.
+        """A re-stamped or raised price is not a drop.
+
+        That is the common case on a crawler revisiting a stable listing.
         """
         assert price_drop_from_record(stream_record(price_cents=9_000, previous_cents=previous)) is None
 
@@ -262,8 +266,9 @@ class TestDropDetection:
         assert type(drop.price_cents) is int
 
     def test_an_unreadable_part_id_is_skipped_rather_than_failed(self) -> None:
-        """An unreadable part id is skipped rather than failed, because no redelivery
-        could ever fix it.
+        """An unreadable part id is skipped rather than failed.
+
+        No redelivery could ever fix it.
         """
         record = stream_record(price_cents=9_000, previous_cents=11_000)
         record["dynamodb"]["NewImage"]["part_id"] = {"S": "not-a-uuid"}
@@ -286,8 +291,9 @@ class TestGrouping:
     """How several writes to one listing collapse into one evaluation."""
 
     def test_several_writes_to_one_listing_collapse_to_one_evaluation(self) -> None:
-        """Several writes to one listing collapse to one evaluation at the lowest price,
-        and every sequence number is retained for failure reporting.
+        """Several writes to one listing collapse to one evaluation at the lowest price.
+
+        Every sequence number is retained for failure reporting.
         """
         listing_id, part_id, retailer_id = str(uuid4()), str(uuid4()), str(uuid4())
         records = [
@@ -328,7 +334,7 @@ class TestGrouping:
 class TestBatchHandling:
     """What comes back from a batch, clean and partially failed."""
 
-    def test_a_clean_batch_reports_no_failures(self, sent: List[Any]) -> None:
+    def test_a_clean_batch_reports_no_failures(self, sent: list[Any]) -> None:
         """A clean batch sends and reports no failures."""
         repos, part_id, retailer_id, _ = build_world()
 
@@ -339,23 +345,24 @@ class TestBatchHandling:
         assert result == {"batchItemFailures": []}
         assert len(sent) == 1
 
-    def test_an_empty_batch_is_valid_and_reports_nothing(self, sent: List[Any]) -> None:
+    def test_an_empty_batch_is_valid_and_reports_nothing(self, sent: list[Any]) -> None:
         """The shape the manual smoke invoke in deploy-backend.yml sends."""
         repos, _, _, _ = build_world()
 
         assert handle({"Records": []}, repos) == {"batchItemFailures": []}
         assert sent == []
 
-    def test_only_the_failed_listing_is_reported(self, sent: List[Any]) -> None:
-        """A partial failure reports only the failing listing's sequence numbers, so the
-        records that succeeded are not re-driven.
+    def test_only_the_failed_listing_is_reported(self, sent: list[Any]) -> None:
+        """A partial failure reports only the failing listing's sequence numbers.
+
+        So the records that succeeded are not re-driven.
         """
         repos, part_id, retailer_id, _ = build_world()
         bad_part_id = str(uuid4())
 
         original = repos.part_price_alerts.active_at_or_below
 
-        def flaky(query_part_id: UUID, price_cents: int) -> List[FakeAlert]:
+        def flaky(query_part_id: UUID, price_cents: int) -> list[FakeAlert]:
             """Raise for one part id and delegate for the rest."""
             if str(query_part_id) == bad_part_id:
                 raise RuntimeError("ProvisionedThroughputExceededException")
@@ -374,7 +381,7 @@ class TestBatchHandling:
         assert result == {"batchItemFailures": [{"itemIdentifier": "20"}, {"itemIdentifier": "21"}]}
         assert len(sent) == 1
 
-    def test_a_listing_whose_alerts_all_fail_still_lets_the_others_run(self, sent: List[Any]) -> None:
+    def test_a_listing_whose_alerts_all_fail_still_lets_the_others_run(self, sent: list[Any]) -> None:
         """Per-alert isolation lives in the evaluator and must survive the move."""
         repos, part_id, retailer_id, alert = build_world()
         exploding = FakeAlert(user_id=uuid4(), threshold_cents=99_000)
@@ -392,9 +399,10 @@ class TestBatchHandling:
 class TestIdempotency:
     """The stream is at least once, so a redelivered record must not mail twice."""
 
-    def test_a_redelivered_record_does_not_send_a_second_email(self, sent: List[Any]) -> None:
-        """A redelivered record sends nothing, because the cooldown marker written by the
-        first send suppresses it.
+    def test_a_redelivered_record_does_not_send_a_second_email(self, sent: list[Any]) -> None:
+        """A redelivered record sends nothing.
+
+        The cooldown marker written by the first send suppresses it.
         """
         repos, part_id, retailer_id, alert = build_world()
         record = stream_record(part_id=part_id, retailer_id=retailer_id, previous_cents=15_000)
@@ -406,7 +414,7 @@ class TestIdempotency:
         assert handle({"Records": [record]}, repos) == {"batchItemFailures": []}
         assert len(sent) == 1
 
-    def test_a_replay_of_a_whole_batch_sends_nothing_new(self, sent: List[Any]) -> None:
+    def test_a_replay_of_a_whole_batch_sends_nothing_new(self, sent: list[Any]) -> None:
         """What a retry after a partial batch failure actually looks like."""
         repos, part_id, retailer_id, _ = build_world()
         records = [
@@ -425,12 +433,13 @@ class TestIdempotency:
         assert len(sent) == 1
 
     def test_a_failed_send_leaves_the_marker_alone_so_the_retry_works(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A rejected send leaves the cooldown marker unset, so a transient error does not
-        become a permanently missed alert.
+        """A rejected send leaves the cooldown marker unset.
+
+        So a transient error does not become a permanently missed alert.
         """
         repos, part_id, retailer_id, alert = build_world()
         outcomes = [False, True]
-        calls: List[str] = []
+        calls: list[str] = []
 
         def flaky_send(to_email: str, part: Any, retailer: Any, price_cents: int, sent_alert: Any) -> bool:
             """Fail the first send and succeed on the second."""
@@ -449,7 +458,7 @@ class TestIdempotency:
         assert len(calls) == 2
         assert alert.last_fired_at == OBSERVED_AT
 
-    def test_a_later_drop_outside_the_cooldown_does_fire_again(self, sent: List[Any]) -> None:
+    def test_a_later_drop_outside_the_cooldown_does_fire_again(self, sent: list[Any]) -> None:
         """The marker suppresses duplicates, not the next genuine drop."""
         repos, part_id, retailer_id, _ = build_world()
 
@@ -478,23 +487,25 @@ class TestIdempotency:
 
 
 class FakeSesClient:
-    """Stands in for the sesv2 client and sends nothing, recording the whole request
-    so a wrong configuration set cannot pass.
+    """Stands in for the sesv2 client and sends nothing, recording the whole request.
+
+    So a wrong configuration set cannot pass.
     """
 
     def __init__(self) -> None:
         """Start with no requests recorded."""
-        self.requests: List[Dict[str, Any]] = []
+        self.requests: list[dict[str, Any]] = []
 
-    def send_email(self, **kwargs: Any) -> Dict[str, str]:
+    def send_email(self, **kwargs: Any) -> dict[str, str]:
         """Record the request and return a fake message id."""
         self.requests.append(kwargs)
         return {"MessageId": f"fake-{len(self.requests)}"}
 
 
 class TestAgainstTheRealSendPath:
-    """The whole chain with only the SES transport faked, so the template, the signed
-    unsubscribe token and the send request shape are all exercised.
+    """The whole chain with only the SES transport faked.
+
+    So the template, the signed unsubscribe token and the send request shape are all exercised.
     """
 
     @pytest.fixture(autouse=True)
@@ -541,8 +552,9 @@ class TestAgainstTheRealSendPath:
         assert alert.last_fired_at == OBSERVED_AT
 
     def test_the_body_carries_a_working_unsubscribe_token(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """The unsubscribe link carries a token signed with the app secret, which is the
-        secret dependency this consumer would otherwise break on silently.
+        """The unsubscribe link carries a token signed with the app secret.
+
+        That is the secret dependency this consumer would otherwise break on silently.
         """
         ses = self.enable_ses(monkeypatch)
         repos, part_id, retailer_id, alert = build_world()
@@ -591,8 +603,9 @@ class TestAgainstTheRealSendPath:
 
 
 class TestEntrypoint:
-    """The Lambda entrypoint, whose contract is HTTP because the Web Adapter POSTs the
-    raw event and uses /health as the readiness check.
+    """The Lambda entrypoint, whose contract is HTTP.
+
+    The Web Adapter POSTs the raw event and uses /health as the readiness check.
     """
 
     @staticmethod
@@ -611,7 +624,7 @@ class TestEntrypoint:
 
         assert self.client(monkeypatch, repos).get("/health").status_code == 200
 
-    def test_events_sends_and_reports_no_failures(self, monkeypatch: pytest.MonkeyPatch, sent: List[Any]) -> None:
+    def test_events_sends_and_reports_no_failures(self, monkeypatch: pytest.MonkeyPatch, sent: list[Any]) -> None:
         """A drop posted to /events sends and reports no failures."""
         repos, part_id, retailer_id, _ = build_world()
         client = self.client(monkeypatch, repos)
@@ -626,7 +639,7 @@ class TestEntrypoint:
         assert len(sent) == 1
 
     def test_events_returns_batch_item_failures_for_the_failed_listing_only(
-        self, monkeypatch: pytest.MonkeyPatch, sent: List[Any]
+        self, monkeypatch: pytest.MonkeyPatch, sent: list[Any]
     ) -> None:
         """A failing listing comes back as a batchItemFailures entry with a 200."""
         repos, part_id, retailer_id, _ = build_world()
@@ -652,8 +665,9 @@ class TestEntrypoint:
         assert sent == []
 
     def test_an_unexpected_exception_becomes_a_5xx(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """An unexpected exception is a 5xx, because acking the batch would drop it with
-        the subscribers on it never hearing about the drop.
+        """An unexpected exception is a 5xx.
+
+        Acking the batch would drop it with the subscribers on it never hearing about the drop.
         """
         from app.domains.admin.consumers import price_alerts_entrypoint as entrypoint
 
@@ -688,8 +702,9 @@ class TestEntrypoint:
         assert entrypoint.SERVICE_NAME != entrypoint.DOMAIN.service_name
 
     def test_the_events_path_matches_the_adapter_default(self) -> None:
-        """The events path matches the adapter pass through path, since a drift would ack
-        every record on a 404.
+        """The events path matches the adapter pass through path.
+
+        A drift would ack every record on a 404.
         """
         from fastapi.testclient import TestClient
         from webbpulse.events import events_path
@@ -704,7 +719,7 @@ class TestEntrypoint:
         from app.domains.admin.consumers import price_alerts_entrypoint as entrypoint
 
         monkeypatch.setattr(entrypoint, "_repos", None)
-        built: List[int] = []
+        built: list[int] = []
 
         def fake_bundle_for(domains: Any) -> Any:
             """Count bundle builds and return a prebuilt world."""
@@ -720,8 +735,9 @@ class TestEntrypoint:
         assert len(built) == 1
 
     def test_it_runs_on_the_admin_domain_and_needs_no_bundle_widening(self) -> None:
-        """Every repository the evaluation reaches is already in the admin domain's set,
-        so this consumer widens nothing.
+        """Every repository the evaluation reaches is already in the admin domain's set.
+
+        So this consumer widens nothing.
         """
         from app.common.composition.domains import DOMAINS
         from app.domains.admin.consumers import price_alerts_entrypoint as entrypoint
@@ -736,8 +752,9 @@ class TestEntrypoint:
         assert DOMAINS["admin"].requires_secrets == ("SECRET_KEY",)
 
     def test_neither_cors_nor_the_rate_limiter_is_mounted(self) -> None:
-        """Neither CORS nor the rate limiter is mounted, since the limiter has no grant
-        here and would fail open on every invoke.
+        """Neither CORS nor the rate limiter is mounted.
+
+        The limiter has no grant here and would fail open on every invoke.
         """
         from app.domains.admin.consumers import price_alerts_entrypoint as entrypoint
 
@@ -747,9 +764,10 @@ class TestEntrypoint:
         assert not any("RateLimit" in name for name in mounted)
 
 
-def test_process_records_is_the_handler_without_the_envelope(sent: List[Any]) -> None:
-    """process_records is the handler without the batchItemFailures envelope, so the
-    envelope cannot quietly change what is evaluated.
+def test_process_records_is_the_handler_without_the_envelope(sent: list[Any]) -> None:
+    """process_records is the handler without the batchItemFailures envelope.
+
+    So the envelope cannot quietly change what is evaluated.
     """
     repos, part_id, retailer_id, _ = build_world()
     records = [stream_record(part_id=part_id, retailer_id=retailer_id, previous_cents=15_000)]
@@ -770,13 +788,13 @@ def test_price_drop_equality_is_by_value() -> None:
 class TestDeliveredShape:
     """Records shaped exactly as the event source mapping sends them."""
 
-    def test_a_partial_failure_reports_sequence_numbers_and_keeps_the_good_listing(self, sent: List[Any]) -> None:
+    def test_a_partial_failure_reports_sequence_numbers_and_keeps_the_good_listing(self, sent: list[Any]) -> None:
         """Failures name `dynamodb.SequenceNumber`, never `eventID`, and the good listing still mails."""
         repos, part_id, retailer_id, _ = build_world()
         bad_part_id = str(uuid4())
         original = repos.part_price_alerts.active_at_or_below
 
-        def flaky(query_part_id: UUID, price_cents: int) -> List[FakeAlert]:
+        def flaky(query_part_id: UUID, price_cents: int) -> list[FakeAlert]:
             """Raise for one part id and delegate for the rest."""
             if str(query_part_id) == bad_part_id:
                 raise RuntimeError("ProvisionedThroughputExceededException")
@@ -806,7 +824,7 @@ class TestDeliveredShape:
         assert result == {"batchItemFailures": [{"itemIdentifier": "200"}]}
         assert len(sent) == 1
 
-    def test_bool_and_map_attributes_arrive_with_the_drop(self, sent: List[Any]) -> None:
+    def test_bool_and_map_attributes_arrive_with_the_drop(self, sent: list[Any]) -> None:
         """A listing image carrying `BOOL` and `M` attributes decodes and still evaluates its drop."""
         repos, part_id, retailer_id, _ = build_world()
         record = stream_record(part_id=part_id, retailer_id=retailer_id, previous_cents=15_000, sequence_number="5")

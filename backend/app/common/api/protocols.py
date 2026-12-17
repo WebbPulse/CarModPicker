@@ -1,11 +1,10 @@
-"""
-Protocol definitions for type checking generic services.
+"""Protocol definitions for type checking generic services.
 
 These protocols define the expected interfaces for models used in generic services,
 allowing proper type checking without circular dependencies.
 """
 
-from typing import Any, Dict, Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
 
 
@@ -89,6 +88,6 @@ class HasModelDump(Protocol):
         exclude_none: bool = False,
         round_trip: bool = False,
         warnings: bool = True,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Dump model to dictionary."""
         ...

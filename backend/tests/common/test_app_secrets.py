@@ -266,8 +266,9 @@ def test_require_secrets_rejects_an_unknown_name(clean_env: None) -> None:
 
 
 def test_env_var_wins_over_the_secret(clean_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    """An environment variable short circuits the fetch entirely, which is what
-    keeps local development and the test suite free of AWS."""
+    """An environment variable short circuits the fetch entirely.
+
+    That is what keeps local development and the test suite free of AWS."""
     from app.common.core.config import Settings
 
     monkeypatch.setenv("APP_SECRETS_ARN", MISSING_SECRET_ARN)

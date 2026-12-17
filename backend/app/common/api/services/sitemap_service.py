@@ -106,8 +106,10 @@ def _car_generations() -> list[TimestampedDynamoModel]:
 
 
 def page_count(total: int) -> int:
-    """Number of sitemap pages for a total row count (>=1 so an empty type
-    still yields one valid, empty child sitemap)."""
+    """Number of sitemap pages for a total row count.
+
+    Always at least 1, so an empty type still yields one valid, empty child sitemap.
+    """
     if total <= 0:
         return 1
     return (total + URLS_PER_PAGE - 1) // URLS_PER_PAGE

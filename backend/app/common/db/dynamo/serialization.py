@@ -51,7 +51,6 @@ def decode_bytes(value: str) -> bytes:
 def to_dynamo_value(value: Any) -> Any:
     """Convert a Python value to one DynamoDB accepts, recursing into containers.
 
-
     Floats become Decimal and datetimes, bytes, UUIDs and enums become strings.
     Raises TypeError rather than storing a type this layer cannot read back.
     """

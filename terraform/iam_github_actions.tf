@@ -42,7 +42,7 @@ locals {
 
 module "github_actions_role" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/github-actions-role"
-  version = "2.72.0"
+  version = "2.75.0"
 
   role_name = "${local.prefix}-github-actions-deploy"
   subjects  = local.github_deploy_subjects
@@ -61,20 +61,7 @@ module "github_actions_role" {
   lambda_artifact_upload = {}
 
   policy_statements = concat(
-    [
-      {
-        actions   = ["logs:FilterLogEvents"]
-        resources = ["arn:aws:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/apigateway/${local.prefix}-api:*"]
-      },
-      {
-        sid     = "E2EReadGatewayRoutes"
-        actions = ["apigateway:GET"]
-        resources = [
-          "arn:aws:apigateway:${var.aws_region}::/apis/${module.api.api_id}",
-          "arn:aws:apigateway:${var.aws_region}::/apis/${module.api.api_id}/*",
-        ]
-      },
-    ],
+    module.api.e2e_reader_policy_statements,
     [
       {
         sid       = "LambdaApiSmokeInvoke"
@@ -89,7 +76,7 @@ module "github_actions_role" {
 
 module "github_actions_ci_role" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/github-actions-role"
-  version = "2.72.0"
+  version = "2.75.0"
 
   role_name        = "${local.prefix}-github-actions-ci"
   role_description = "Read only CodeArtifact access for pull request CI in WebbPulse/CarModPicker. Deploy permissions live on the separate github-actions-deploy role."

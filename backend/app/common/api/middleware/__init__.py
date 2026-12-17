@@ -1,6 +1,4 @@
-"""
-Middleware package for the CarModPicker API.
-"""
+"""Middleware package for the CarModPicker API."""
 
 from app.common.api.middleware.rate_limiter import rate_limit_middleware
 

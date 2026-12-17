@@ -1,5 +1,5 @@
-"""
-Utilities for normalizing image URLs to support deduplication across size variants.
+"""Utilities for normalizing image URLs to support deduplication across size variants.
+
 Common CDN patterns: Shopify (width=, height=), imgix (w=, h=), Cloudinary, etc.
 """
 
@@ -11,8 +11,8 @@ PREFERRED_WIDTH = 5760
 
 
 def get_canonical_image_url(url: str) -> str:
-    """
-    Normalize an image URL to a canonical form for deduplication.
+    """Normalize an image URL to a canonical form for deduplication.
+
     Strips size-related query params so that ...&width=416 and ...&width=3000
     map to the same canonical URL.
     """
@@ -33,8 +33,8 @@ def get_canonical_image_url(url: str) -> str:
 
 
 def get_high_res_image_url(url: str) -> str:
-    """
-    Transform an image URL to request high resolution.
+    """Transform an image URL to request high resolution.
+
     Adds or replaces width param with a high value (e.g. Shopify supports 5760).
     Use this when fetching to store the best quality.
     """

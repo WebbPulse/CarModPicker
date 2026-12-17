@@ -1,11 +1,13 @@
-"""Covers the part purge cascade: the parts stream producer, the queue drainer,
-idempotency under retry and bisect, and the same cascade against real repositories.
+"""Covers the part purge cascade.
+
+The parts stream producer, the queue drainer, idempotency under retry and bisect, and the same
+cascade against real repositories.
 """
 
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -36,7 +38,7 @@ def stream_record(
     deleted: bool = True,
     previously_deleted: bool = False,
     include_new_image: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """One parts stream record in the low level wire shape an event source mapping delivers."""
     part_id = part_id or str(uuid4())
     new_image = {
@@ -51,7 +53,7 @@ def stream_record(
         "deleted": {"BOOL": previously_deleted},
     }
 
-    dynamodb: Dict[str, Any] = {
+    dynamodb: dict[str, Any] = {
         "Keys": {"id": {"S": part_id}},
         "OldImage": old_image,
         "SequenceNumber": sequence_number,
@@ -69,7 +71,7 @@ def stream_record(
     }
 
 
-def queue_record(part_id: str | None = None, message_id: str = "m1") -> Dict[str, Any]:
+def queue_record(part_id: str | None = None, message_id: str = "m1") -> dict[str, Any]:
     """One SQS record in the shape an SQS event source mapping delivers."""
     return {
         "messageId": message_id,
@@ -85,10 +87,10 @@ class FakeSqs:
 
     def __init__(self) -> None:
         """Start with nothing sent and no part configured to fail."""
-        self.sent: List[Dict[str, str]] = []
+        self.sent: list[dict[str, str]] = []
         self.fail_for: set[str] = set()
 
-    def send_message(self, QueueUrl: str, MessageBody: str) -> Dict[str, str]:  # noqa: N803
+    def send_message(self, QueueUrl: str, MessageBody: str) -> dict[str, str]:  # noqa: N803
         """Record the send, or raise for a part marked as failing."""
         payload = json.loads(MessageBody)
         if payload["part_id"] in self.fail_for:
@@ -97,7 +99,7 @@ class FakeSqs:
         return {"MessageId": "sent"}
 
     @property
-    def sent_part_ids(self) -> List[str]:
+    def sent_part_ids(self) -> list[str]:
         """The part ids carried by every message sent so far."""
         return [json.loads(entry["MessageBody"])["part_id"] for entry in self.sent]
 
@@ -105,13 +107,13 @@ class FakeSqs:
 class FakeDeleteForEntities:
     """A `votes` or `reports` repository: query-then-delete, counted."""
 
-    def __init__(self, rows: Dict[str, int]) -> None:
+    def __init__(self, rows: dict[str, int]) -> None:
         """Start from a per part row count with no part configured to fail."""
         self.rows = dict(rows)
-        self.calls: List[UUID] = []
+        self.calls: list[UUID] = []
         self.fail_for: set[str] = set()
 
-    def delete_for_entities(self, entity_type: str, entity_ids: List[UUID]) -> int:
+    def delete_for_entities(self, entity_type: str, entity_ids: list[UUID]) -> int:
         """Remove and count the rows for each part, or raise for one marked as failing."""
         assert entity_type == "part"
         removed = 0
@@ -134,14 +136,14 @@ class FakeUsage:
 class FakeBuildListParts:
     """Query by index, then batch delete the ids found."""
 
-    def __init__(self, rows: Dict[str, List[str]]) -> None:
+    def __init__(self, rows: dict[str, list[str]]) -> None:
         """Start from a per part list of usage row ids."""
         self.rows = {key: list(value) for key, value in rows.items()}
-        self.queries: List[UUID] = []
-        self.deleted: List[List[str]] = []
+        self.queries: list[UUID] = []
+        self.deleted: list[list[str]] = []
         self.fail_for: set[str] = set()
 
-    def query_all(self, index: str, key_value: Any) -> List[FakeUsage]:
+    def query_all(self, index: str, key_value: Any) -> list[FakeUsage]:
         """The usage rows off the part index, or raise for a part marked as failing."""
         assert index == "part_id-index"
         self.queries.append(key_value)
@@ -149,7 +151,7 @@ class FakeBuildListParts:
             raise RuntimeError("DynamoDB throttled")
         return [FakeUsage(usage_id) for usage_id in self.rows.get(str(key_value), [])]
 
-    def batch_delete(self, keys: List[str]) -> None:
+    def batch_delete(self, keys: list[str]) -> None:
         """Record and apply one batch delete of usage rows."""
         self.deleted.append(list(keys))
         for part_id, usage_ids in self.rows.items():
@@ -159,13 +161,13 @@ class FakeBuildListParts:
 class FakeAlerts:
     """A part_price_alerts repository deleted by part id, counted."""
 
-    def __init__(self, rows: Dict[str, int]) -> None:
+    def __init__(self, rows: dict[str, int]) -> None:
         """Start from a per part alert count."""
         self.rows = dict(rows)
-        self.calls: List[List[UUID]] = []
+        self.calls: list[list[UUID]] = []
         self.fail_for: set[str] = set()
 
-    def delete_for_parts(self, part_ids: List[UUID]) -> int:
+    def delete_for_parts(self, part_ids: list[UUID]) -> int:
         """Remove and count the alerts for each part, or raise for one marked as failing."""
         self.calls.append(list(part_ids))
         removed = 0
@@ -239,7 +241,7 @@ class TestRecordParsing:
         [{"N": "0"}, {"S": ""}, {"M": {}}, {"L": []}, {"NULL": True}],
         ids=["N-zero", "S-empty", "M-empty", "L-empty", "NULL"],
     )
-    def test_a_falsy_deleted_of_any_type_is_not_a_tombstone(self, falsy_flag: Dict[str, Any]) -> None:
+    def test_a_falsy_deleted_of_any_type_is_not_a_tombstone(self, falsy_flag: dict[str, Any]) -> None:
         """A `deleted` flag decodes to its value whatever its type, so a falsy one never starts a cascade."""
         record = stream_record(deleted=False)
         record["dynamodb"]["NewImage"]["deleted"] = falsy_flag
@@ -501,8 +503,9 @@ class TestIdempotency:
         assert repos.is_empty_for(part_id)
 
     def test_a_bisected_batch_reruns_the_successful_half_safely(self) -> None:
-        """A bisected batch re-delivers the records that already succeeded, and rerunning
-        them must neither fail nor remove anything else.
+        """A bisected batch re-delivers the records that already succeeded.
+
+        Rerunning them must neither fail nor remove anything else.
         """
         good_a, good_b, bad = str(uuid4()), str(uuid4()), str(uuid4())
         repos = FakeRepos(
@@ -744,7 +747,7 @@ class TestEntrypoint:
         from app.domains.catalog.consumers import part_purge_entrypoint as entrypoint
 
         monkeypatch.setattr(entrypoint, "_repos", None)
-        built: List[int] = []
+        built: list[int] = []
 
         class FakeRegistry:
             """Counts bundle builds and returns a placeholder."""
@@ -760,8 +763,9 @@ class TestEntrypoint:
         monkeypatch.setattr(entrypoint, "_repos", None)
 
     def test_the_bundle_carries_the_four_cascade_tables_and_nothing_else(self) -> None:
-        """The consumer declares exactly the four cascade repositories, which is the
-        narrowing this split was for.
+        """The consumer declares exactly the four cascade repositories.
+
+        That is the narrowing this split was for.
         """
         from app.domains.catalog.consumers.part_purge_entrypoint import REPOSITORIES
 
@@ -773,8 +777,9 @@ class TestEntrypoint:
         }
 
     def test_the_domains_that_gave_up_the_cascade_tables_no_longer_carry_them(self) -> None:
-        """The domains that gave up the cascade tables no longer declare them, asserted
-        from their own side.
+        """The domains that gave up the cascade tables no longer declare them.
+
+        This is asserted from their own side.
         """
         from app.common.composition.domains import DOMAINS
 

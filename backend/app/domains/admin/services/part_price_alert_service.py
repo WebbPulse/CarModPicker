@@ -7,7 +7,7 @@ T02 surface: subscribe upsert, list-mine, deactivate.
 import logging
 import time
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 from uuid import UUID
 
 from app.common.api.dependencies.repositories import get_repositories
@@ -41,7 +41,7 @@ def list_active_alerts_for_user(user_id: UUID) -> list[PartPriceAlert]:
     return get_repositories().part_price_alerts.list_active_by_user(user_id)
 
 
-def get_alert_for_owner(alert_id: UUID, user_id: UUID) -> Optional[PartPriceAlert]:
+def get_alert_for_owner(alert_id: UUID, user_id: UUID) -> PartPriceAlert | None:
     """Return the alert if it exists AND belongs to user_id; None otherwise.
 
     Used by PATCH/DELETE endpoints to enforce per-user ownership without
@@ -54,7 +54,7 @@ def get_alert_for_owner(alert_id: UUID, user_id: UUID) -> Optional[PartPriceAler
 
 
 def update_alert(
-    alert: PartPriceAlert, *, threshold_cents: Optional[int] = None, active: Optional[bool] = None
+    alert: PartPriceAlert, *, threshold_cents: int | None = None, active: bool | None = None
 ) -> PartPriceAlert:
     """Apply the provided threshold/active changes to an alert the caller already owns."""
     changes: dict[str, object] = {}
@@ -83,7 +83,7 @@ def deactivate_alert(alert_id: UUID, user_id: UUID) -> bool:
     return True
 
 
-def deactivate_by_id(alert_id: UUID) -> Optional[PartPriceAlert]:
+def deactivate_by_id(alert_id: UUID) -> PartPriceAlert | None:
     """Deactivate an alert regardless of owner (one-click unsubscribe). None when missing."""
     alert = get_repositories().part_price_alerts.get(alert_id)
     if alert is None:
@@ -92,8 +92,10 @@ def deactivate_by_id(alert_id: UUID) -> Optional[PartPriceAlert]:
 
 
 def _ensure_aware(ts: datetime) -> datetime:
-    """Treat naive datetimes as UTC — observation timestamps from the
-    crawler/test paths sometimes come in naive."""
+    """Treat naive datetimes as UTC.
+
+    Observation timestamps from the crawler/test paths sometimes come in naive.
+    """
     if ts.tzinfo is None:
         return ts.replace(tzinfo=UTC)
     return ts
@@ -140,7 +142,7 @@ def evaluate_alerts_for_listing(
     retailer_id: UUID,
     price_cents: int,
     observed_at: datetime,
-    repos: Optional[Any] = None,
+    repos: Any | None = None,
 ) -> None:
     """Evaluate every active alert on `part_id` against this observation and
 

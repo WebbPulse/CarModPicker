@@ -4,7 +4,6 @@ There is a single global manufacturer namespace, unique by case-insensitive
 name. Manufacturers are created by the Chrome extension, the seed script,
 """
 
-from typing import Dict, List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -52,19 +51,19 @@ def _get_part_manufacturer_or_404(repos: Repositories, part_manufacturer_id: UUI
 
 @router.get(
     "/count",
-    response_model=Dict[str, int],
+    response_model=dict[str, int],
     responses={200: {"description": "Part manufacturer count retrieved successfully"}},
 )
-async def count_part_manufacturers(repos: Repositories = Depends(get_repositories)) -> Dict[str, int]:
+async def count_part_manufacturers(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
     """Return the total number of part manufacturers."""
     return {"count": repos.part_manufacturers.count()}
 
 
-@router.get("", response_model=List[PartManufacturerResponse])
+@router.get("", response_model=list[PartManufacturerResponse])
 async def get_part_manufacturers(
     active_only: bool = Query(True, description="Only return active part manufacturers"),
     repos: Repositories = Depends(get_repositories),
-) -> List[PartManufacturerResponse]:
+) -> list[PartManufacturerResponse]:
     """List part manufacturers."""
     manufacturers = repos.part_manufacturers.list_sorted(active_only=active_only)
     return [PartManufacturerResponse.model_validate(pm) for pm in manufacturers]
@@ -219,7 +218,7 @@ async def delete_part_manufacturer(
 async def get_part_manufacturer_parts_count(
     part_manufacturer_id: UUID,
     repos: Repositories = Depends(get_repositories),
-) -> Dict[str, int]:
+) -> dict[str, int]:
     """Count of parts referencing this manufacturer (no UGC/curated filter)."""
     _get_part_manufacturer_or_404(repos, part_manufacturer_id)
     return {"parts_count": repos.parts.count_by_manufacturer(part_manufacturer_id)}
@@ -231,6 +230,6 @@ async def get_part_manufacturer_parts_count(
 )
 async def get_part_manufacturer_counts_by_source(
     repos: Repositories = Depends(get_repositories),
-) -> Dict[str, int]:
+) -> dict[str, int]:
     """Total manufacturer count for the admin dashboard."""
     return {"total": repos.part_manufacturers.count()}

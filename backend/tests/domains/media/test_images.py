@@ -2,7 +2,7 @@
 
 import io
 import os
-from typing import Any, Dict
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -33,14 +33,14 @@ def get_auth_token(client: TestClient, username: str, password: str = "testpassw
     return login_user(client, username, password)
 
 
-def get_auth_headers(token: str) -> Dict[str, str]:
+def get_auth_headers(token: str) -> dict[str, str]:
     """Get Authorization headers with Bearer token."""
     return auth_headers(token)
 
 
 def create_and_login_admin_user(
     client: TestClient, db_session: Any, username_suffix: str = "admin"
-) -> tuple[Dict[str, Any], str]:
+) -> tuple[dict[str, Any], str]:
     """Create an admin user and log them in. Returns (user_dict, token)."""
     username = f"admin_test_{username_suffix}"
     email = f"admin_test_{username_suffix}@example.com"
@@ -348,7 +348,7 @@ class TestImages:
         assert response.status_code in [200, 500, 503], f"Unexpected status: {response.text}"
 
     def test_get_bucket_object_count_admin_only(
-        self, client: TestClient, test_user: DBUser, db_session: Any, mock_s3: Dict[str, Any]
+        self, client: TestClient, test_user: DBUser, db_session: Any, mock_s3: dict[str, Any]
     ) -> None:
         """Test that only admins can get bucket object count; with moto S3 admin gets 200."""
         _ = mock_s3
@@ -366,7 +366,7 @@ class TestImages:
         assert data["count"] == 0
 
     def test_get_bucket_count_by_entity_type_admin_only(
-        self, client: TestClient, test_user: DBUser, db_session: Any, mock_s3: Dict[str, Any]
+        self, client: TestClient, test_user: DBUser, db_session: Any, mock_s3: dict[str, Any]
     ) -> None:
         """Non-admins forbidden; admin gets totals grouped by standard key prefix and other."""
         token = get_auth_token(client, test_user.username)
@@ -927,7 +927,7 @@ class TestFetchImageFromUrl:
         self, client: TestClient, test_user: DBUser, db_session: Any, with_entity_id: bool
     ) -> None:
         """A non-admin cannot fetch a car_generation image whether or not an entity id is given."""
-        body: Dict[str, str] = {"source_url": "https://cdn.example.com/car.jpg", "entity_type": "car_generation"}
+        body: dict[str, str] = {"source_url": "https://cdn.example.com/car.jpg", "entity_type": "car_generation"}
         if with_entity_id:
             body["entity_id"] = str(create_car_in_db(db_session)["id"])
         with patch("app.domains.media.endpoints.images.fetch_remote_image") as mock_fetch:
@@ -943,7 +943,7 @@ class TestFetchImageFromUrl:
         self, client: TestClient, test_admin_user: DBUser, db_session: Any, with_entity_id: bool
     ) -> None:
         """An admin may fetch a car_generation image with or without an entity id."""
-        body: Dict[str, str] = {"source_url": "https://cdn.example.com/car.jpg", "entity_type": "car_generation"}
+        body: dict[str, str] = {"source_url": "https://cdn.example.com/car.jpg", "entity_type": "car_generation"}
         if with_entity_id:
             body["entity_id"] = str(create_car_in_db(db_session)["id"])
         with (

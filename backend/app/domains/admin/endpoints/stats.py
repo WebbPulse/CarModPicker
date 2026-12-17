@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict
+from typing import Any
 
 from fastapi import APIRouter, Depends
 
@@ -18,7 +18,7 @@ router = APIRouter()
 
 @router.get(
     "/table-counts",
-    response_model=Dict[str, Any],
+    response_model=dict[str, Any],
     responses=standard_responses(
         success_description="Supplemental table and polymorphic vote/report counts",
         forbidden=True,
@@ -27,9 +27,8 @@ router = APIRouter()
 async def get_admin_table_counts(
     current_user: DBUser = Depends(get_current_admin_user),
     repos: Repositories = Depends(get_repositories),
-) -> Dict[str, Any]:
-    """
-    Admin-only: counts for internal tables not exposed elsewhere, plus votes/reports by entity_type.
+) -> dict[str, Any]:
+    """Admin-only: counts for internal tables not exposed elsewhere, plus votes/reports by entity_type.
 
     Totals come from scanning each table; these are small internal tables.
     """

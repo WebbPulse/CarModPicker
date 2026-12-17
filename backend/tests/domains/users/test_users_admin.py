@@ -1,6 +1,6 @@
 """Covers the admin facing half of the /api/users router."""
 
-from typing import Any, List
+from typing import Any
 
 from fastapi.testclient import TestClient
 
@@ -160,7 +160,7 @@ class TestAdminUserManagement:
 
     def test_get_all_users_pagination(self, client: TestClient, db_session: Any) -> None:
         """Test pagination for admin get all users."""
-        test_users: List[DBUser] = []
+        test_users: list[DBUser] = []
         for i in range(5):
             user = DBUser(
                 username=f"test_user_pagination_{i}",

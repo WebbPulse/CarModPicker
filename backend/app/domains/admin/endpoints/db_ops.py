@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _init_result(success: bool, message: str) -> Dict[str, Any]:
+def _init_result(success: bool, message: str) -> dict[str, Any]:
     """Standard response for init endpoints."""
     return {"success": success, "message": message}
 
@@ -37,7 +37,7 @@ def _purge_parts(repos: Repositories, parts: list[Part]) -> int:
 
 @router.post(
     "/init/car-generations",
-    response_model=Dict[str, Any],
+    response_model=dict[str, Any],
     responses=standard_responses(
         success_description="Car generations initialized successfully",
         forbidden=True,
@@ -45,7 +45,7 @@ def _purge_parts(repos: Repositories, parts: list[Part]) -> int:
 )
 async def init_car_generations_endpoint(
     current_user: DBUser = Depends(get_current_admin_user),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Initialize car generations from source of truth (admin only).
 
     Syncs makes, car models, and car generations from car_generations_data
@@ -65,7 +65,7 @@ async def init_car_generations_endpoint(
 
 @router.post(
     "/init/part-categories",
-    response_model=Dict[str, Any],
+    response_model=dict[str, Any],
     responses=standard_responses(
         success_description="Part categories initialized successfully",
         forbidden=True,
@@ -73,9 +73,8 @@ async def init_car_generations_endpoint(
 )
 async def init_part_categories_endpoint(
     current_user: DBUser = Depends(get_current_admin_user),
-) -> Dict[str, Any]:
-    """
-    Initialize part categories from source of truth (admin only).
+) -> dict[str, Any]:
+    """Initialize part categories from source of truth (admin only).
 
     Syncs part categories from part_categories_data into the database.
     Run this manually after deploying or when seed data has been updated.
@@ -173,8 +172,7 @@ async def delete_all_parts(
     current_user: DBUser = Depends(get_current_admin_user),
     repos: Repositories = Depends(get_repositories),
 ) -> DeleteAllPartsResponse:
-    """
-    Delete all parts (admin only).
+    """Delete all parts (admin only).
 
     Cascades to part listings, votes, reports, build list parts, and car associations.
     This action cannot be undone.
@@ -209,8 +207,7 @@ async def delete_all_part_manufacturers(
     current_user: DBUser = Depends(get_current_admin_user),
     repos: Repositories = Depends(get_repositories),
 ) -> DeleteAllPartManufacturersResponse:
-    """
-    Delete all part manufacturers (admin only).
+    """Delete all part manufacturers (admin only).
 
     First nullifies part_manufacturer_id on all global parts, then deletes all part_manufacturers.
     This action cannot be undone.

@@ -1,9 +1,6 @@
-"""
-Unified votes endpoint for all entity types.
-"""
+"""Unified votes endpoint for all entity types."""
 
 import logging
-from typing import Dict, List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -35,21 +32,21 @@ vote_service = VoteService()
 
 @router.get(
     "/count",
-    response_model=Dict[str, int],
+    response_model=dict[str, int],
     responses=standard_responses(
         success_description="Count of votes",
     ),
 )
 async def count_votes(
     repos: Repositories = Depends(get_repositories),
-) -> Dict[str, int]:
+) -> dict[str, int]:
     """Get total count of votes."""
     try:
         count = repos.votes.count()
         logger.info(f"Retrieved votes count: {count}")
         return {"count": count}
     except Exception as e:
-        logger.error(f"Error counting votes: {str(e)}")
+        logger.error(f"Error counting votes: {e!s}")
         raise
 
 
@@ -124,7 +121,7 @@ async def remove_vote(
 async def get_vote_summary(
     entity_type: EntityType,
     entity_id: UUID,
-    current_user: Optional[DBUser] = Depends(get_optional_current_user),
+    current_user: DBUser | None = Depends(get_optional_current_user),
 ) -> VoteSummary:
     """Get vote summary for an entity (public endpoint, authentication optional)."""
     user_id = current_user.id if current_user else None
@@ -138,7 +135,7 @@ async def get_vote_summary(
 
 @router.get(
     "/admin/flagged/{entity_type}",
-    response_model=List[FlaggedEntitySummary],
+    response_model=list[FlaggedEntitySummary],
     responses=standard_responses(
         success_description="Flagged entities retrieved successfully",
         unauthorized=True,
@@ -149,7 +146,7 @@ async def get_flagged_entities(
     entity_type: EntityType,
     limit: int = Query(50, ge=1, le=100, description="Maximum number of flagged entities to return"),
     current_user: DBUser = Depends(get_current_admin_user),
-) -> List[FlaggedEntitySummary]:
+) -> list[FlaggedEntitySummary]:
     """Get flagged entities (those with high downvote ratios or reports). Admin only."""
     return vote_service.get_flagged_entities(
         entity_type=entity_type,

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import importlib
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Dict, Tuple
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:  # pragma: no cover
     from app.common.db.dynamo.repository import DynamoRepository
@@ -27,7 +27,7 @@ class RepositorySpec:
     class_name: str
     table: str
 
-    def build(self, *, read_only: bool = False) -> "DynamoRepository[Any]":
+    def build(self, *, read_only: bool = False) -> DynamoRepository[Any]:
         """Import the defining module and construct the repository.
 
         CarModPicker's repositories cannot refuse writes yet, so `read_only` is not
@@ -46,12 +46,12 @@ class RepositorySpec:
         return getattr(module, self.class_name)()
 
 
-def _spec(name: str, module: str, class_name: str, table: str) -> Tuple[str, RepositorySpec]:
+def _spec(name: str, module: str, class_name: str, table: str) -> tuple[str, RepositorySpec]:
     """Build one catalogue entry keyed by its repository name."""
     return name, RepositorySpec(name=name, module=module, class_name=class_name, table=table)
 
 
-REPOSITORY_SPECS: Dict[str, RepositorySpec] = dict(
+REPOSITORY_SPECS: dict[str, RepositorySpec] = dict(
     [
         _spec("users", "users", "UserRepository", "users"),
         _spec("oauth_accounts", "users", "OAuthAccountRepository", "oauth_accounts"),
@@ -91,9 +91,9 @@ REPOSITORY_SPECS: Dict[str, RepositorySpec] = dict(
     ]
 )
 
-ALL_REPOSITORY_NAMES: Tuple[str, ...] = tuple(REPOSITORY_SPECS)
+ALL_REPOSITORY_NAMES: tuple[str, ...] = tuple(REPOSITORY_SPECS)
 
 
-def tables_for(names: "Tuple[str, ...]") -> Tuple[str, ...]:
+def tables_for(names: tuple[str, ...]) -> tuple[str, ...]:
     """The table suffixes a set of repository names touches, sorted."""
     return tuple(sorted({REPOSITORY_SPECS[name].table for name in names}))

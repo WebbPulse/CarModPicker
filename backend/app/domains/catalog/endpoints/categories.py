@@ -1,11 +1,9 @@
-"""
-Categories endpoint - read-only.
+"""Categories endpoint - read-only.
 
 Part categories are hardcoded in part_categories_data.py and seeded into the
 database on startup. The backend source code is the source of truth; no create/update/delete.
 """
 
-from typing import Dict, List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -34,16 +32,16 @@ def _get_category_or_404(repos: Repositories, category_id: UUID) -> Category:
 
 @router.get(
     "/count",
-    response_model=Dict[str, int],
+    response_model=dict[str, int],
     responses={200: {"description": "Category count retrieved successfully"}},
 )
-async def count_categories(repos: Repositories = Depends(get_repositories)) -> Dict[str, int]:
+async def count_categories(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
     """Return the total number of categories."""
     return {"count": repos.categories.count()}
 
 
-@router.get("", response_model=List[CategoryResponse])
-async def get_categories(repos: Repositories = Depends(get_repositories)) -> List[CategoryResponse]:
+@router.get("", response_model=list[CategoryResponse])
+async def get_categories(repos: Repositories = Depends(get_repositories)) -> list[CategoryResponse]:
     """Get all active categories (seeded from backend source code)."""
     return [CategoryResponse.model_validate(c) for c in repos.categories.list_active()]
 
@@ -84,9 +82,7 @@ async def get_parts_by_category(
 )
 async def get_category_parts_count(
     category_id: UUID, repos: Repositories = Depends(get_repositories)
-) -> Dict[str, int]:
-    """
-    Get the count of parts in a specific category.
-    """
+) -> dict[str, int]:
+    """Get the count of parts in a specific category."""
     _get_category_or_404(repos, category_id)
     return {"parts_count": repos.parts.count_by_category(category_id)}

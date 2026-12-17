@@ -1,11 +1,9 @@
-"""
-Build list phases endpoint on DynamoDB.
+"""Build list phases endpoint on DynamoDB.
 
 Phases are created and listed under /build-lists/{id}/phases; this router
 owns the per-phase update and delete routes.
 """
 
-from typing import Dict
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -47,10 +45,10 @@ def _require_build_list(repos: Repositories, build_list_id: UUID) -> BuildList:
 
 @router.get(
     "/count",
-    response_model=Dict[str, int],
+    response_model=dict[str, int],
     responses=standard_responses(success_description="Count of build list phases"),
 )
-async def count_build_list_phases(repos: Repositories = Depends(get_repositories)) -> Dict[str, int]:
+async def count_build_list_phases(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
     """Get total count of build list phases."""
     return {"count": len(repos.build_list_phases.scan_all())}
 

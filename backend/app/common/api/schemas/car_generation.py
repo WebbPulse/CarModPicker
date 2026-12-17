@@ -1,6 +1,5 @@
 """Request and response schemas for car generations."""
 
-from typing import List, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, computed_field, field_serializer
@@ -14,24 +13,24 @@ class CarGenerationCreate(BaseModel):
     car_make_name: str
     car_model_name: str
     generation_name: str
-    display_name: Optional[str] = None
+    display_name: str | None = None
     start_year: int
-    end_year: Optional[int] = None
-    description: Optional[str] = None
-    image_urls: Optional[List[str]] = None
+    end_year: int | None = None
+    description: str | None = None
+    image_urls: list[str] | None = None
 
 
 class CarGenerationUpdate(BaseModel):
     """Request body for updating a car generation."""
 
-    car_make_name: Optional[str] = None
-    car_model_name: Optional[str] = None
-    generation_name: Optional[str] = None
-    display_name: Optional[str] = None
-    start_year: Optional[int] = None
-    end_year: Optional[int] = None
-    description: Optional[str] = None
-    image_urls: Optional[List[str]] = None
+    car_make_name: str | None = None
+    car_model_name: str | None = None
+    generation_name: str | None = None
+    display_name: str | None = None
+    start_year: int | None = None
+    end_year: int | None = None
+    description: str | None = None
+    image_urls: list[str] | None = None
 
 
 class CarGenerationRead(BaseModel):
@@ -40,13 +39,13 @@ class CarGenerationRead(BaseModel):
     id: UUID
     car_make_name: str
     car_model_name: str
-    car_model_display_name: Optional[str] = None
+    car_model_display_name: str | None = None
     generation_name: str
-    display_name: Optional[str] = None
+    display_name: str | None = None
     start_year: int
-    end_year: Optional[int] = None
-    description: Optional[str] = None
-    image_urls: Optional[List[str]] = None
+    end_year: int | None = None
+    description: str | None = None
+    image_urls: list[str] | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -63,6 +62,6 @@ class CarGenerationRead(BaseModel):
         return self.car_model_display_name or self.car_model_name
 
     @field_serializer("image_urls")
-    def serialize_image_urls(self, value: Optional[List[str]]) -> Optional[List[str]]:
+    def serialize_image_urls(self, value: list[str] | None) -> list[str] | None:
         """Convert file keys to presigned URLs when serializing response."""
         return apply_image_url_presigning(value)

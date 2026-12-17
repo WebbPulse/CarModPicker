@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any, Tuple
+from typing import Any
 
 from fastapi import Request
 from fastapi.responses import Response
@@ -27,11 +27,11 @@ from app.common.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-RATE_LIMIT_EXEMPT_EXACT: Tuple[str, ...] = ("/", "/health", "/ready", "/openapi.json")
+RATE_LIMIT_EXEMPT_EXACT: tuple[str, ...] = ("/", "/health", "/ready", "/openapi.json")
 
-RATE_LIMIT_EXEMPT_PREFIXES: Tuple[str, ...] = ("/docs", "/redoc")
+RATE_LIMIT_EXEMPT_PREFIXES: tuple[str, ...] = ("/docs", "/redoc")
 
-RATE_LIMIT_EXEMPT_METHODS: Tuple[str, ...] = ("OPTIONS",)
+RATE_LIMIT_EXEMPT_METHODS: tuple[str, ...] = ("OPTIONS",)
 
 WINDOW_SECONDS = 60
 

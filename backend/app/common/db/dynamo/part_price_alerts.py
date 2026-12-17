@@ -4,8 +4,8 @@ One item per (user, part) pair, so re-subscribing updates the threshold.
 ``user_id-part_id-index`` and ``part_id-index`` serve the two read paths.
 """
 
+from collections.abc import Iterable
 from datetime import datetime
-from typing import Iterable
 from uuid import UUID
 
 from pydantic import Field

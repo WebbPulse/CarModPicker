@@ -162,7 +162,6 @@ describe('M003-S06: no legacy design-system re-entry', () => {
     ];
     const allowlist = new Set<string>([
       GUARD_FILE,
-      resolve(SRC_DIR, 'components/ui/textarea.tsx'),
       resolve(SRC_DIR, 'components/ui/loading-overlay.tsx'),
       resolve(SRC_DIR, 'components/ui/status-badge.tsx'),
     ]);
