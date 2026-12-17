@@ -120,13 +120,30 @@ describe('IdentityTotpSettings when no factor is enrolled', () => {
     ).toBeInTheDocument();
   });
 
-  it('reports a network failure during enrolment', async () => {
-    enrolTotp.mockRejectedValue(new Error('offline'));
+  it('renders a failed enrolment request instead of the session sentence', async () => {
+    enrolTotp.mockResolvedValue({
+      ok: false,
+      reason: 'request-failed',
+      code: undefined,
+      message: 'That request could not be completed. Try again.',
+      error: new Error('offline'),
+    });
     render(<IdentityTotpSettings enabled={false} onChanged={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /set up two-factor/i }));
     expect(
-      await screen.findByText(/check your connection/i)
+      await screen.findByText(/could not be completed/i)
     ).toBeInTheDocument();
+    expect(screen.queryByText(/session has ended/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /set up two-factor/i })
+    ).toBeInTheDocument();
+  });
+
+  it('asks for a fresh sign in when enrolment throws', async () => {
+    enrolTotp.mockRejectedValue(new Error('unauthorized'));
+    render(<IdentityTotpSettings enabled={false} onChanged={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /set up two-factor/i }));
+    expect(await screen.findByText(/session has ended/i)).toBeInTheDocument();
   });
 
   it('abandons an enrolment on cancel without activating it', async () => {
@@ -211,6 +228,25 @@ describe('IdentityTotpSettings when a factor is enrolled', () => {
     typeCode('123456');
     fireEvent.click(screen.getByRole('button', { name: /turn off/i }));
     expect(await screen.findByText(/too many attempts/i)).toBeInTheDocument();
+  });
+
+  it('keeps the factor on when the disable request fails', async () => {
+    const onChanged = vi.fn();
+    disableTotp.mockResolvedValue({
+      ok: false,
+      reason: 'request-failed',
+      code: undefined,
+      message: 'That request could not be completed. Try again.',
+      error: new Error('timeout'),
+    });
+    render(<IdentityTotpSettings enabled={true} onChanged={onChanged} />);
+    typeCode('123456');
+    fireEvent.click(screen.getByRole('button', { name: /turn off/i }));
+    expect(
+      await screen.findByText(/could not be completed/i)
+    ).toBeInTheDocument();
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(screen.queryByText(/session has ended/i)).not.toBeInTheDocument();
   });
 
   it('renders a refusal naming a policy the server enforces', async () => {
