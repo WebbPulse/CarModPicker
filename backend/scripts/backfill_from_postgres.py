@@ -5,11 +5,14 @@ created the tables and before ``api_target`` is flipped to ``lambda``:
 
     uv pip install psycopg2-binary         # not a project dependency
     export DATABASE_URL=postgresql://user:pass@host:5432/carmodpicker?sslmode=require
-    export AWS_PROFILE=CarModPicker-Production/AdministratorAccess
     export APP_ENVIRONMENT=production      # picks the carmodpicker-production-* tables
-    python scripts/backfill_from_postgres.py --dry-run
-    python scripts/backfill_from_postgres.py
-    python scripts/backfill_from_postgres.py --verify
+    AWS_PROFILE=CarModPicker-Production/AgentToolkit python scripts/backfill_from_postgres.py --dry-run
+    AWS_PROFILE=CarModPicker-Production/AdministratorAccess python scripts/backfill_from_postgres.py
+    AWS_PROFILE=CarModPicker-Production/AdministratorAccess python scripts/backfill_from_postgres.py --verify
+
+Profiles: ``--dry-run`` reads Postgres and writes nothing to AWS, so run it as
+``CarModPicker-<Env>/AgentToolkit``. A run without it writes every table, so it
+needs ``CarModPicker-<Env>/AdministratorAccess``.
 
 The copy is idempotent: every row becomes a ``PutItem`` keyed by the same UUID
 it had in Postgres, so re-running overwrites rather than duplicates.  Besides

@@ -11,6 +11,11 @@ rather than a lockout.
 the "CarModPicker identity migration runbook" Standupless document gives the order of operations, and
 `migrate_totp_seeds_to_identity.py` is the other half, for second factors.
 
+## Profiles
+
+A dry run only reads DynamoDB, so run it as `CarModPicker-<Env>/AgentToolkit`.
+`--apply` writes, so it needs `CarModPicker-<Env>/AdministratorAccess`.
+
 ## The hash copies verbatim, and here is why that is safe
 
 The legacy attribute and the identity credential hold **the same bytes produced
@@ -131,6 +136,11 @@ BCRYPT_PREFIXES = ("$2a$", "$2b$", "$2y$")
 BCRYPT_LENGTH = 60
 
 ACTIONS = ("write", "unchanged", "conflict", "skip_oauth_only", "skip")
+
+PROFILES: str = (
+    "Profiles: a dry run only reads DynamoDB, so run it as CarModPicker-<Env>/AgentToolkit."
+    " --apply writes, so it needs CarModPicker-<Env>/AdministratorAccess."
+)
 
 
 class CredentialConflict(Exception):
@@ -362,7 +372,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         description=(
             "Copy each user's bcrypt password hash into the identity "
             "credentials table. Dry run unless --apply is passed."
-        )
+        ),
+        epilog=PROFILES,
     )
     parser.add_argument(
         "--prefix",
