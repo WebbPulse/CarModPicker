@@ -11,6 +11,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+from webbpulse.pagination import FullFetchReason
 
 from app.domains.catalog.consumers.part_purge import (
     MESSAGE_KIND,
@@ -143,9 +144,10 @@ class FakeBuildListParts:
         self.deleted: list[list[str]] = []
         self.fail_for: set[str] = set()
 
-    def query_all(self, index: str, key_value: Any) -> list[FakeUsage]:
+    def query_all(self, index: str, key_value: Any, *, reason: FullFetchReason) -> list[FakeUsage]:
         """The usage rows off the part index, or raise for a part marked as failing."""
         assert index == "part_id-index"
+        assert reason == "cleanup-sweep"
         self.queries.append(key_value)
         if str(key_value) in self.fail_for:
             raise RuntimeError("DynamoDB throttled")
@@ -599,7 +601,7 @@ class TestAgainstRealRepositories:
 
         assert votes.for_entities("part", [part_id]).get(part_id, []) == []
         assert [r for r in reports.for_entity("part", part_id)] == []
-        assert build_list_parts.query_all("part_id-index", part_id) == []
+        assert build_list_parts.query_all("part_id-index", part_id, reason="completeness-check") == []
         assert alerts.list_by_part(part_id) == []
 
     def test_the_replay_against_real_repositories_writes_nothing(self, dynamo_tables: Any) -> None:

@@ -109,13 +109,15 @@ class TestPartPurgeCascade:
         repos.reports.create(Report(user_id=reporter.id, entity_type="part", entity_id=part_id, reason="spam"))
 
         assert repos.votes.for_entities("part", [part_id])[part_id]
-        assert repos.build_list_parts.query_all("part_id-index", part_id)
+        assert repos.build_list_parts.query_all("part_id-index", part_id, reason="completeness-check")
 
         _drain_part_purge(repos, part_id)
 
         assert repos.votes.for_entities("part", [part_id]).get(part_id, []) == [], "votes must not survive"
-        assert repos.build_list_parts.query_all("part_id-index", part_id) == [], "build list usages must be dropped"
-        remaining_reports = [r for r in repos.reports.scan_all() if r.entity_id == part_id]
+        assert repos.build_list_parts.query_all("part_id-index", part_id, reason="completeness-check") == [], (
+            "build list usages must be dropped"
+        )
+        remaining_reports = [r for r in repos.reports.scan_all(reason="completeness-check") if r.entity_id == part_id]
         assert remaining_reports == [], "reports on a purged part must not survive"
 
     def test_deleting_a_part_through_the_api_removes_it_from_build_lists(
@@ -227,4 +229,4 @@ class TestUserDeleteCascade:
         _drain_user_delete(repos, user.id)
 
         assert [v for v in repos.votes.for_entities("part", [part_id]).get(part_id, []) if v.user_id == user.id] == []
-        assert [r for r in repos.reports.scan_all() if r.user_id == user.id] == []
+        assert [r for r in repos.reports.scan_all(reason="completeness-check") if r.user_id == user.id] == []

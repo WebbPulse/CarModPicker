@@ -284,7 +284,7 @@ def verify_counts(plan: Plan, repos: Repositories, tables: Sequence[str] = TABLE
         if table not in tables:
             continue
         repo: DynamoRepository[Any] = getattr(repos, attr)
-        found = len(repo.scan_all())
+        found = len(repo.scan_all(reason="client-side-aggregate"))
         result[table] = (plan.row_count(table), found)
     return result
 

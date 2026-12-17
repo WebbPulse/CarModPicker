@@ -165,7 +165,9 @@ def purge_related_rows(repos: Any, part_id: UUID) -> dict[str, int]:
     reports = repos.reports.delete_for_entities("part", [part_id])
 
     build_list_parts = repos.build_list_parts
-    usage_ids = [str(usage.id) for usage in build_list_parts.query_all("part_id-index", part_id)]
+    usage_ids = [
+        str(usage.id) for usage in build_list_parts.query_all("part_id-index", part_id, reason="cleanup-sweep")
+    ]
     if usage_ids:
         build_list_parts.batch_delete(usage_ids)
 

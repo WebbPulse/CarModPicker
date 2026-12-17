@@ -167,7 +167,7 @@ async def count_build_list_parts(
 ) -> dict[str, int]:
     """Get total count of build list parts."""
     logger = deps["logger"]
-    count = len(repos.build_list_parts.scan_all())
+    count = len(repos.build_list_parts.scan_all(reason="client-side-aggregate"))
     logger.info(f"Retrieved build list parts count: {count}")
     return {"count": count}
 
@@ -565,7 +565,7 @@ async def count_build_lists_containing_part(
 
     _require_part(repos, part_id)
 
-    usages: list[Any] = repos.build_list_parts.query_all("part_id-index", part_id)
+    usages: list[Any] = repos.build_list_parts.query_all("part_id-index", part_id, reason="completeness-check")
     count = len({usage.build_list_id for usage in usages})
 
     logger.info(f"Part {part_id} is contained in {count} build list(s)")
