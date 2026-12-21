@@ -5,7 +5,7 @@ requires-python = ">=3.13"
 license = "LicenseRef-PolyForm-Strict-1.0.0"
 dependencies = [
   "webbpulse[fastapi,otel,dynamodb,aws-otel,security,identity,oauth,passkeys,stripe,safe-http]==0.191.0",
-  "fastapi>=0.165.2",
+  "fastapi>=0.168.0",
   "pydantic[email]>=2.14.4",
   "pydantic-settings>=2.16.4",
   "python-json-logger>=4.2.0",
@@ -15,23 +15,23 @@ dependencies = [
   "PyJWT[crypto]>=2.15.1",
   "bcrypt>=5.1.0",
   "python-multipart>=0.0.34",
-  "pyotp>=2.12.4",
+  "pyotp>=2.12.5",
   "qrcode[pil]>=8.2",
   "webauthn>=3.0.1",
-  "google-auth>=2.63.3",
+  "google-auth>=2.63.5",
   "requests>=2.34.2",
   "httpx>=0.29.0",
   "beautifulsoup4>=4.15.0",
   "defusedxml>=0.7.1",
   "pybreaker>=1.4.1",
-  "boto3>=1.44.19",
+  "boto3>=1.44.23",
   "Pillow>=13.0.0",
 ]
 
 [dependency-groups]
 dev = [
-  "uvicorn>=0.55.0",
-  "curl_cffi>=0.17.0",
+  "uvicorn>=0.57.0",
+  "curl_cffi>=0.17.1",
   "boto3-stubs[s3,sesv2,dynamodb]>=1.44.19",
   "moto[s3,dynamodb]>=5.2.6",
   "pytest>=9.2.0",
@@ -39,7 +39,7 @@ dev = [
   "pytest-xdist>=3.8.0",
   "pytest-cov>=7.1.0",
   "pytest-recording>=0.15.0",
-  "ruff>=0.17.6",
+  "ruff>=0.17.7",
   "pyright>=1.1.407",
   "bandit>=1.8.6",
   "pip-audit>=2.9.0",
