@@ -18,7 +18,7 @@ from app.common.core.config import Settings
 
 HANDOFF_PATH = "/api/auth/extension/handoff"
 
-TOKEN_PATH = "/api/auth/extension/token"
+TOKEN_PATH = "/api/auth/extension/token"  # noqa: S105
 
 HANDOFF_INVALID = "HANDOFF_INVALID"
 
