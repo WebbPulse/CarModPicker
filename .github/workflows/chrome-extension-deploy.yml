@@ -154,6 +154,16 @@ jobs:
             exit 1
           fi
 
+      - name: Fail on unpublished deploy values
+        uses: WebbPulse/.github/actions/require-deploy-values@v3
+        with:
+          environment: production
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          values: |
+            vars.CODEARTIFACT_DOMAIN_OWNER=${{ vars.CODEARTIFACT_DOMAIN_OWNER }}
+            vars.CWS_CLIENT_ID=${{ vars.CWS_CLIENT_ID }}
+            vars.CWS_EXTENSION_ID=${{ vars.CWS_EXTENSION_ID }}
+
       - name: Configure AWS credentials for CodeArtifact
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
