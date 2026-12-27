@@ -37,7 +37,7 @@ _STATIC_PAGES: list[tuple[str, str, str]] = [
 
 
 def _base_url() -> str:
-    """SPA origin without trailing slash, e.g. https://www.carmodpicker.com."""
+    """SPA origin without trailing slash, e.g. https://carmodpicker.com."""
     return settings.frontend_base_url.rstrip("/")
 
 
