@@ -319,10 +319,11 @@ def create_car_for_user_cookie_auth(client: TestClient) -> UUID:
         stacklevel=2,
     )
 
-    raise NotImplementedError(
+    msg = (
         "create_car_for_user_cookie_auth is deprecated. Cars are now centrally managed. "
         "Use create_car_in_db(db_session, ...) for test setup instead."
     )
+    raise NotImplementedError(msg)
 
 
 def _create_car_generation(

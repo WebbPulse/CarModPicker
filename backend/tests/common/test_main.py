@@ -82,7 +82,8 @@ def test_health_contract_is_exactly_what_the_adapter_reads(monkeypatch: pytest.M
         Raises:
             AssertionError: Always.
         """
-        raise AssertionError("/health must not probe the database")
+        msg = "/health must not probe the database"
+        raise AssertionError(msg)
 
     response = _root_app(monkeypatch, probe).get("/health")
 

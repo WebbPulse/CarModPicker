@@ -72,7 +72,8 @@ def test_a_failing_factory_is_retried_on_the_next_use() -> None:
         """Fail on the first call only."""
         attempts.append(1)
         if len(attempts) == 1:
-            raise RuntimeError("no credentials yet")
+            msg = "no credentials yet"
+            raise RuntimeError(msg)
         return RecordingKms()
 
     client = LazyClient(factory)

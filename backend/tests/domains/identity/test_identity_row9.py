@@ -80,7 +80,8 @@ def _build_identity_app(private_key: Any, monkeypatch: pytest.MonkeyPatch) -> It
             return FakeKms(private_key)
         if service == "sesv2":
             return object()
-        raise AssertionError(f"the identity router asked for an unexpected client: {service}")
+        msg = f"the identity router asked for an unexpected client: {service}"
+        raise AssertionError(msg)
 
     monkeypatch.setattr(boto3, "client", fake_client)
 

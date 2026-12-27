@@ -447,7 +447,8 @@ class Settings(BaseServiceSettings):
             return
         unknown = sorted(name for name in names if name not in SECRET_FIELDS)
         if unknown:
-            raise ValueError(f"Unknown secret(s): {', '.join(unknown)}")
+            msg = f"Unknown secret(s): {', '.join(unknown)}"
+            raise ValueError(msg)
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -91,7 +91,7 @@ async def update_build_list_labor_estimate(
         _validate_phase_belongs_to_build_list(repos, update_data["build_list_phase_id"], estimate.build_list_id)
     updated = repos.build_list_labor_estimates.update(estimate.id, **update_data) if update_data else estimate
 
-    logger.info(f"User {current_user.id} updated labor estimate {labor_estimate_id}")
+    logger.info("User %s updated labor estimate %s", current_user.id, labor_estimate_id)
     return BuildListLaborEstimateRead.model_validate(updated)
 
 
@@ -119,5 +119,5 @@ async def delete_build_list_labor_estimate(
     deleted_data = BuildListLaborEstimateRead.model_validate(estimate)
     repos.build_list_labor_estimates.delete(estimate.id)
 
-    logger.info(f"User {current_user.id} deleted labor estimate {labor_estimate_id}")
+    logger.info("User %s deleted labor estimate %s", current_user.id, labor_estimate_id)
     return deleted_data

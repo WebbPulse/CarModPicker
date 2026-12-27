@@ -72,7 +72,8 @@ def to_dynamo_value(value: Any) -> Any:
         return [to_dynamo_value(item) for item in value]
     if isinstance(value, BaseModel):
         return to_dynamo_value(value.model_dump())
-    raise TypeError(f"cannot serialize {type(value).__name__} for DynamoDB")
+    msg = f"cannot serialize {type(value).__name__} for DynamoDB"
+    raise TypeError(msg)
 
 
 def from_dynamo_value(value: Any) -> Any:

@@ -87,8 +87,13 @@ async def search_all(
     part_page = PartService(repos).search_parts(search_term, limit=limit, cursor=parts_cursor)
 
     logger.info(
-        f"Search for '{search_term}' returned {len(build_list_page.items)}/{len(build_lists)} build lists, "
-        f"{len(user_page.items)}/{len(matched_users)} users, and {len(part_page.items)} parts"
+        "Search for '%s' returned %s/%s build lists, %s/%s users, and %s parts",
+        search_term,
+        len(build_list_page.items),
+        len(build_lists),
+        len(user_page.items),
+        len(matched_users),
+        len(part_page.items),
     )
 
     return {

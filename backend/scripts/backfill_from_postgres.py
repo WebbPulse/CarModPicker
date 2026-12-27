@@ -131,7 +131,8 @@ def connect(database_url: str) -> Any:
     try:
         import psycopg2  # type: ignore[import-not-found]
     except ImportError as exc:  # pragma: no cover - depends on the operator's environment
-        raise BackfillError("psycopg2 is required: pip install psycopg2-binary") from exc
+        msg = "psycopg2 is required: pip install psycopg2-binary"
+        raise BackfillError(msg) from exc
     return psycopg2.connect(database_url)
 
 
@@ -244,7 +245,8 @@ def _lookup_items(table: str, repo: DynamoRepository[Any], models: Sequence[Dyna
     collisions = {pair: ids for pair, ids in owners.items() if len(ids) > 1}
     if collisions:
         detail = "; ".join(f"{attribute}={value!r} -> {ids}" for (attribute, value), ids in sorted(collisions.items()))
-        raise BackfillError(f"{table}: rows collide on a unique attribute, fix them in Postgres first: {detail}")
+        msg = f"{table}: rows collide on a unique attribute, fix them in Postgres first: {detail}"
+        raise BackfillError(msg)
     return items
 
 
@@ -328,7 +330,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         plan = build_plan(rows, repos)
     except BackfillError as exc:
-        logger.error("%s", exc)
+        logger.error("%s", exc)  # noqa: TRY400
         return 1
     if plan.created_build_logs:
         logger.info("creating %d build logs for build lists that had none", plan.created_build_logs)

@@ -48,7 +48,7 @@ def canonicalize_url(url: str) -> str:
     """Normalise a product URL so the same page yields one key, dropping tracking params."""
     try:
         parsed = urlparse(url)
-    except Exception:
+    except ValueError:
         return url
 
     scheme = (parsed.scheme or "https").lower()
@@ -154,7 +154,7 @@ async def scrape_page_from_extension(
 
     try:
         payload = parse_page(sanitized_html, url)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning("Generic parser failed on %s: %s", url, exc)
         payload = None
 

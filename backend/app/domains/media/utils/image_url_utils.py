@@ -28,7 +28,7 @@ def get_canonical_image_url(url: str) -> str:
         filtered = {k: v for k, v in params.items() if k.lower() not in SIZE_PARAMS}
         new_query = urlencode(filtered, doseq=True)
         return urlunparse((scheme, netloc, parsed.path or "/", parsed.params, new_query, ""))
-    except Exception:
+    except ValueError:
         return url
 
 
@@ -51,5 +51,5 @@ def get_high_res_image_url(url: str) -> str:
         params["width"] = [str(PREFERRED_WIDTH)]
         new_query = urlencode(params, doseq=True)
         return urlunparse((scheme, netloc, parsed.path or "/", parsed.params, new_query, ""))
-    except Exception:
+    except ValueError:
         return url

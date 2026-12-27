@@ -53,8 +53,8 @@ class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
         """Fetch an entity, enforcing ownership unless public access is allowed."""
         try:
             entity = self.repository.get_or_raise(entity_id)
-        except ItemNotFound:
-            raise self.not_found()
+        except ItemNotFound as exc:
+            raise self.not_found() from exc
         if not allow_public:
             if current_user is None or not self.can_modify(entity, current_user):
                 raise self.forbidden()
@@ -81,7 +81,8 @@ class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
         """Apply an update to an entity the caller is allowed to modify."""
         entity = self.get_by_id(entity_id, allow_public=True)
         if not self.can_modify(entity, current_user):
-            raise self.forbidden("update")
+            msg = "update"
+            raise self.forbidden(msg)
         changes = data.model_dump(exclude_unset=True)
         if not changes:
             return entity
@@ -95,7 +96,8 @@ class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
         """Delete an entity the caller is allowed to modify and return it."""
         entity = self.get_by_id(entity_id, allow_public=True)
         if not self.can_modify(entity, current_user):
-            raise self.forbidden("delete")
+            msg = "delete"
+            raise self.forbidden(msg)
         self.repository.delete(entity_id)
         return entity
 

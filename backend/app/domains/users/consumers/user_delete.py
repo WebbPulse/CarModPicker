@@ -309,9 +309,8 @@ def queue_url() -> str:
     """
     url = os.environ.get(QUEUE_URL_VARIABLE)
     if not url:
-        raise RuntimeError(
-            f"{QUEUE_URL_VARIABLE} is not set; the user delete consumer cannot enqueue a cascade without it."
-        )
+        msg = f"{QUEUE_URL_VARIABLE} is not set; the user delete consumer cannot enqueue a cascade without it."
+        raise RuntimeError(msg)
     return url
 
 

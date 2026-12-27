@@ -288,7 +288,8 @@ def test_exception_in_one_alert_does_not_block_another(db_session: Any, monkeypa
     def flaky_send(to_email: str, part: Any, retailer: Any, price_cents: int, alert: Any) -> bool:
         """Raise for the first alert and record the rest."""
         if alert.id == bad_alert.id:
-            raise RuntimeError("simulated SES blowup for the first alert")
+            msg = "simulated SES blowup for the first alert"
+            raise RuntimeError(msg)
         calls.append({"alert_id": alert.id})
         return True
 

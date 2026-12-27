@@ -68,7 +68,8 @@ class ExplodingSender(EmailSender):
 
     def send(self, message: EmailMessage) -> str:
         """Raise an error no SES wrapper translated."""
-        raise RuntimeError(f"connection reset while mailing {message.to}")
+        msg = f"connection reset while mailing {message.to}"
+        raise RuntimeError(msg)
 
 
 def _capped_sender(client: Any) -> EmailSender:

@@ -32,7 +32,8 @@ def parse_window(window: str) -> datetime | None:
     outside the whitelist — the endpoint layer turns this into HTTP 422.
     """
     if window not in _VALID_WINDOWS:
-        raise ValueError(f"Invalid window {window!r}; expected one of {sorted(_VALID_WINDOWS)}")
+        msg = f"Invalid window {window!r}; expected one of {sorted(_VALID_WINDOWS)}"
+        raise ValueError(msg)
     if window == "all":
         return None
     now = datetime.now(UTC)

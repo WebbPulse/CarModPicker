@@ -521,6 +521,7 @@ def domain_from_url(url: str) -> str | None:
         parsed = urlparse(url.strip())
         if parsed.netloc:
             return parsed.netloc.lower()
+    except ValueError:
         return None
-    except Exception:
+    else:
         return None

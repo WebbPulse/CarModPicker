@@ -46,7 +46,8 @@ def __getattr__(name: str) -> Any:
     """
     if name == "CAR_GENERATIONS":
         return load_car_generations()
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    msg = f"module {__name__!r} has no attribute {name!r}"
+    raise AttributeError(msg)
 
 
 def get_all_car_generations() -> list[dict[str, str | int | None]]:

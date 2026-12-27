@@ -181,7 +181,8 @@ def _token_mailed_to(sender: RecordingEmailSender, address: str) -> str:
     for line in message.text.splitlines():
         if line.startswith("http"):
             return parse_qs(urlsplit(line).query)["token"][0]
-    raise AssertionError("the message carried no link")
+    msg = "the message carried no link"
+    raise AssertionError(msg)
 
 
 def test_confirm_answers_409_when_another_account_wins_the_address_race(

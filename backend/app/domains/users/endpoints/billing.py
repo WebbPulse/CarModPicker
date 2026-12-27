@@ -100,7 +100,7 @@ def create_checkout_session(
     try:
         url = start_checkout(current_user, repos.users, gateway)
     except PriceNotFound:
-        logger.error("No active Stripe price carries the premium lookup key")
+        logger.exception("No active Stripe price carries the premium lookup key")
         ResponsePatterns.raise_http_exception(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "Billing is not available right now",

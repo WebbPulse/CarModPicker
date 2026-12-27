@@ -263,7 +263,8 @@ def test_a_request_with_no_bearer_header_never_builds_a_verifier(monkeypatch: py
     monkeypatch.setattr(app_settings, "IDENTITY_AUDIENCE", AUDIENCE)
 
     def explode(*args: Any, **kwargs: Any) -> Any:
-        raise AssertionError("a verifier was built for a request carrying no bearer token")
+        msg = "a verifier was built for a request carrying no bearer token"
+        raise AssertionError(msg)
 
     monkeypatch.setattr("webbpulse.identity.cached_verifier", explode)
 
@@ -297,7 +298,8 @@ def test_the_identity_function_verifies_through_the_token_service(monkeypatch: p
     )
 
     def explode(*args: Any, **kwargs: Any) -> Any:
-        raise AssertionError("the JWKS verifier was built on a function holding signing keys")
+        msg = "the JWKS verifier was built on a function holding signing keys"
+        raise AssertionError(msg)
 
     monkeypatch.setattr("webbpulse.identity.cached_verifier", explode)
 

@@ -85,7 +85,8 @@ def first_body_line(cls: ast.ClassDef) -> int:
     """
     body = cls.body
     if not body:
-        raise RuntimeError(f"class {cls.name} has empty body")
+        msg = f"class {cls.name} has empty body"
+        raise RuntimeError(msg)
     first = body[0]
     if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
         if len(body) > 1:
