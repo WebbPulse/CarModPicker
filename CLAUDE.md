@@ -17,7 +17,7 @@ Backend is nine Lambda container images from one tree (Python 3.13); frontend is
 
 ## Local setup
 
-Backend: `docker-compose up -d` (DynamoDB Local :8001, S3Mock :9000 with both local buckets), `uv run python scripts/create_dynamo_tables.py` (`webbpulse-tables create-local` bound to the `.env` prefix and endpoint), `uvicorn app.main:app --reload --port 8000`.
+Backend: `docker-compose up -d` (DynamoDB Local :8001, S3Mock :9000 with both local buckets), `python scripts/create_dynamo_tables.py`, `uvicorn app.main:app --reload --port 8000`.
 
 Never fetch a CodeArtifact token on the command line, never `export` one, and never hold one in a shell variable. uv authenticates to CodeArtifact through the `keyrings.codeartifact` keyring backend, so no token ever appears on a command line. Once per machine: `uv tool install keyring --with keyrings.codeartifact`, and in `~/.config/python_keyring/keyringrc.cfg` set `default-keyring=keyrings.codeartifact.CodeArtifactBackend` under `[backend]` and `profile_name=WebbPulse-Artifacts/AgentToolkit` under `[codeartifact]`. The index URL in `pyproject.toml` already carries the `aws` username, so every uv command only needs `UV_KEYRING_PROVIDER=subprocess`.
 
@@ -53,7 +53,7 @@ A read-only SSO profile cannot mint it: managed `ReadOnlyAccess` omits `sts:GetS
 
 ## Conventions
 
-- Tables: declare every table and GSI in `backend/app/common/db/dynamo/tables.py`, then `uv run webbpulse-tables export-json --specs app.common.db.dynamo.tables:TABLES --out ../terraform/dynamodb_tables.json --no-stream-view-type` from `backend/` to regenerate `terraform/dynamodb_tables.json`; a test fails on drift. No migrations: schema changes are additive attributes on the Pydantic item models.
+- Tables: declare every table and GSI in `backend/app/common/db/dynamo/tables.py`, then `python scripts/export_dynamo_tables.py` to regenerate `terraform/dynamodb_tables.json`; a test fails on drift. No migrations: schema changes are additive attributes on the Pydantic item models.
 - New CRUD: extend `BaseDynamoEndpointRouter` + `BaseDynamoCRUDService`, then register the router in its domain's loader in `composition/domains.py`.
 - New or changed routes: regenerate `backend/tests/fixtures/route_contract.json` and bump that domain's count in `tests/entrypoints/test_route_split.py`.
 - CORS is built only in `Settings.allowed_origins_list` and applied by `add_shared_middleware`. Extension origins come from explicit `CHROME_EXTENSION_IDS`; no `chrome-extension://.*` regex, no `null` origin.
