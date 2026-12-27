@@ -1,62 +1,18 @@
 /** Type definitions for the CarModPicker API. */
 
-export interface User {
-  id: string;
-  username: string;
-  email: string;
-  image_urls?: string[] | null;
-  email_verified: boolean;
-  disabled: boolean;
-  created_at: string;
-  updated_at: string;
-  is_superuser: boolean;
-  is_admin: boolean;
-  subscription_tier: string;
-  subscription_expires_at?: string | null;
-  subscription_status: string;
-}
+import type { User } from '../utils/apiSchemas';
 
-export interface Category {
-  id: string;
-  name: string;
-  display_name?: string | null;
-  description?: string | null;
-  icon?: string | null;
-  is_active: boolean;
-  sort_order: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface Car {
-  id: string;
-  car_make_name: string;
-  car_model_name: string;
-  generation_name: string;
-  start_year: number;
-  end_year?: number | null;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface PartManufacturer {
-  id: string;
-  name: string;
-  description?: string | null;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface Retailer {
-  id: string;
-  name: string;
-  domain?: string | null;
-  base_url?: string | null;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-}
+export type {
+  Car,
+  Category,
+  ImageUploadResponse,
+  PartListing,
+  PartManufacturer,
+  PartRead,
+  Retailer,
+  ScrapeResponse,
+  User,
+} from '../utils/apiSchemas';
 
 export interface PartCreate {
   name: string;
@@ -71,25 +27,6 @@ export interface PartCreate {
   part_number?: string | null;
   retailer_id?: string | null;
   price_cents?: number | null;
-}
-
-export interface PartRead {
-  id: string;
-  name: string;
-  description?: string | null;
-  price?: number | null;
-  image_urls?: string[] | null;
-  category_id: string;
-  user_id: string;
-  car_ids: string[];
-  is_universal: boolean;
-  part_manufacturer_id?: string | null;
-  part_number?: string | null;
-  is_verified: boolean;
-  source: string;
-  edit_count: number;
-  created_at: string;
-  updated_at: string;
 }
 
 export interface ScrapedProductData {
@@ -117,12 +54,6 @@ export interface ApiResponse<T> {
   status?: number;
   errorData?: Record<string, unknown>;
   requires2FA?: boolean;
-}
-
-export interface ImageUploadResponse {
-  file_key: string;
-  presigned_url: string;
-  message: string;
 }
 
 export interface PartListingCreate {
