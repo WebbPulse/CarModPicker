@@ -179,8 +179,13 @@ def test_a_configured_null_origin_is_dropped() -> None:
     assert s.cors_allow_origins == ["https://a.example", STORE_ORIGIN]
 
 
-def test_the_default_origins_cover_every_carmodpicker_host() -> None:
-    """With nothing set, the defaults admit local, staging and production hosts."""
+def test_the_default_origins_cover_every_carmodpicker_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With nothing set, the defaults admit local, staging and production hosts.
+
+    Args:
+        monkeypatch: Clears any `ALLOWED_ORIGINS` the runner sets.
+    """
+    monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
     origins = _settings().cors_allow_origins
     for origin in (
         "http://localhost:4000",
