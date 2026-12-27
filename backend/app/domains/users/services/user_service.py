@@ -70,9 +70,9 @@ class UserService:
         log = logger if logger is not None else get_logger()
         user = self.repos.users.get(user_id)
         if user:
-            log.info(f"Retrieved user by id: {user_id}")
+            log.info("Retrieved user by id: %s", user_id)
         else:
-            log.info(f"No user found with id: {user_id}")
+            log.info("No user found with id: %s", user_id)
         return user
 
     def get_by_username(self, username: str, logger: logging.Logger | None = None) -> DBUser | None:
@@ -80,9 +80,9 @@ class UserService:
         log = logger if logger is not None else get_logger()
         user = self.repos.users.get_by_username(username)
         if user:
-            log.info(f"Retrieved user by username: {username}")
+            log.info("Retrieved user by username: %s", username)
         else:
-            log.info(f"No user found with username: {username}")
+            log.info("No user found with username: %s", username)
         return user
 
     def get_by_email(self, email: str, logger: logging.Logger | None = None) -> DBUser | None:
@@ -90,9 +90,9 @@ class UserService:
         log = logger if logger is not None else get_logger()
         user = self.repos.users.get_by_email(email)
         if user:
-            log.info(f"Retrieved user by email: {email}")
+            log.info("Retrieved user by email: %s", email)
         else:
-            log.info(f"No user found with email: {email}")
+            log.info("No user found with email: %s", email)
         return user
 
     def get_all_users(
@@ -104,12 +104,12 @@ class UserService:
         """Return every user, optionally filtered by username, or also by email when `include_email` is set."""
         log = logger if logger is not None else get_logger()
         users = self.repos.users.search(search, include_email=include_email) if search else self.repos.users.list_all()
-        log.info(f"Retrieved {len(users)} users")
+        log.info("Retrieved %s users", len(users))
         return users
 
     def count_all(self, logger: logging.Logger | None = None) -> int:
         """Return the total number of users."""
         log = logger if logger is not None else get_logger()
         count = self.repos.users.count()
-        log.info(f"Total user count: {count}")
+        log.info("Total user count: %s", count)
         return count

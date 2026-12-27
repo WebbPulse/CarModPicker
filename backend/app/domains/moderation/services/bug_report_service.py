@@ -34,7 +34,7 @@ class BugReportService:
         """Create a new bug report (``user_id`` is None for anonymous reports)."""
         bug_report = self.repos.bug_reports.create(BugReport(user_id=user_id, **bug_report_data.model_dump()))
         if logger:
-            logger.info(f"Bug report created: {bug_report.id} by user {user_id or 'anonymous'}")
+            logger.info("Bug report created: %s by user %s", bug_report.id, user_id or "anonymous")
         return bug_report
 
     def _list(self, status: str | None, priority: str | None, skip: int, limit: int) -> tuple[list[BugReport], int]:
@@ -106,7 +106,7 @@ class BugReportService:
 
         bug_report = self.repos.bug_reports.update(bug_report_id, updated_at=utc_now(), **changes)
         if logger:
-            logger.info(f"Bug report updated: {bug_report_id}")
+            logger.info("Bug report updated: %s", bug_report_id)
         return bug_report
 
     def delete_bug_report(
@@ -118,7 +118,7 @@ class BugReportService:
         self._require(bug_report_id)
         self.repos.bug_reports.delete(bug_report_id)
         if logger:
-            logger.info(f"Bug report deleted: {bug_report_id}")
+            logger.info("Bug report deleted: %s", bug_report_id)
 
     def get_bug_report_by_id(
         self,

@@ -112,10 +112,11 @@ async def count_users() -> dict[str, int]:
     """Get total count of users."""
     try:
         count = user_service.count_all(logger=logger)
-        return {"count": count}
-    except Exception as e:
-        logger.error(f"Error counting users: {e!s}")
+    except Exception:
+        logger.exception("Error counting users")
         raise
+    else:
+        return {"count": count}
 
 
 @router.post("/me/profile-picture")
@@ -142,23 +143,23 @@ async def upload_profile_picture(
         if old_key:
             try:
                 storage_service.delete_owned_image(old_key, current_user.id)
-                logger.info(f"Deleted old profile picture for user {current_user.id}: {old_key}")
-            except Exception as e:
-                logger.warning(f"Failed to delete old profile picture for user {current_user.id}: {e!s}")
+                logger.info("Deleted old profile picture for user %s: %s", current_user.id, old_key)
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Failed to delete old profile picture for user %s: %s", current_user.id, e)
 
         updated = repos.users.update(current_user.id, image_urls=[file_key])
 
-        logger.info(f"User {current_user.id} uploaded new profile picture: {file_key}")
+        logger.info("User %s uploaded new profile picture: %s", current_user.id, file_key)
         return user_read(updated, repos)
 
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Unexpected error during profile picture upload: {e!s}")
+        logger.exception("Unexpected error during profile picture upload")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred during profile picture upload",
-        )
+        ) from e
 
 
 @router.delete("/me/profile-picture")
@@ -182,17 +183,17 @@ async def delete_profile_picture(
         storage_service.delete_owned_image(old_file_key, current_user.id)
         updated = repos.users.update(current_user.id, image_urls=None)
 
-        logger.info(f"User {current_user.id} deleted profile picture: {old_file_key}")
+        logger.info("User %s deleted profile picture: %s", current_user.id, old_file_key)
         return user_read(updated, repos)
 
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Unexpected error during profile picture deletion: {e!s}")
+        logger.exception("Unexpected error during profile picture deletion")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred during profile picture deletion",
-        )
+        ) from e
 
 
 @router.get(
@@ -216,11 +217,11 @@ async def get_user(
 
     if current_user is not None and (current_user.id == user_id or current_user.is_admin or current_user.is_superuser):
         assert current_user is not None
-        logger.info(f"User {current_user.id} retrieved full user data for user {user_id}")
+        logger.info("User %s retrieved full user data for user %s", current_user.id, user_id)
         return user_read(db_user, repos)
     else:
         user_id_str = "anonymous" if current_user is None else str(current_user.id)
-        logger.info(f"User {user_id_str} retrieved public user data for user {user_id}")
+        logger.info("User %s retrieved public user data for user %s", user_id_str, user_id)
         return PublicUserRead.model_validate(db_user)
 
 
@@ -248,10 +249,10 @@ async def list_users(
 
     if can_see_sensitive_fields:
         assert current_user is not None
-        logger.info(f"Admin/superuser {current_user.id} retrieved {len(page.items)} users with full data")
+        logger.info("Admin/superuser %s retrieved %s users with full data", current_user.id, len(page.items))
     else:
         user_id_str = "anonymous" if current_user is None else str(current_user.id)
-        logger.info(f"User {user_id_str} retrieved {len(page.items)} users with public data")
+        logger.info("User %s retrieved %s users with public data", user_id_str, len(page.items))
     return page
 
 
@@ -269,11 +270,11 @@ async def update_user(
     db_user = repos.users.get(user_id)
 
     if not db_user:
-        logger.warning(f"Attempt to update non-existent user {user_id}.")
+        logger.warning("Attempt to update non-existent user %s.", user_id)
         ResponsePatterns.raise_not_found("User", user_id)
 
     if db_user.id != current_user.id:
-        logger.warning(f"User {current_user.id} attempt to update user {user_id} without authorization.")
+        logger.warning("User %s attempt to update user %s without authorization.", current_user.id, user_id)
         ResponsePatterns.raise_forbidden("Not authorized to update this user")
 
     update_data = user.model_dump(exclude_unset=True)
@@ -314,15 +315,15 @@ async def update_user(
 
     try:
         db_user = repos.users.update_user(user_id, **changes) if changes else db_user
-        logger.info(f"User {user_id} updated successfully by user {current_user.id}.")
+        logger.info("User %s updated successfully by user %s.", user_id, current_user.id)
 
         if username_changed:
-            logger.info(f"Username for user {user_id} changed to '{db_user.username}'.")
+            logger.info("Username for user %s changed to '%s'.", user_id, db_user.username)
         if session_expire_minutes_changed:
-            logger.info(f"Session expiry preference updated for user {user_id}.")
+            logger.info("Session expiry preference updated for user %s.", user_id)
 
     except UniqueAttributeTaken as e:
-        logger.warning(f"Duplicate {e.attribute} during user update for user {user_id}")
+        logger.warning("Duplicate %s during user update for user %s", e.attribute, user_id)
         _raise_duplicate(e)
     return user_read(db_user, repos)
 
@@ -338,7 +339,7 @@ async def delete_user(
 ) -> UserRead:
     """Delete a user account. Users can only delete their own account."""
     if user_id != current_user.id:
-        logger.warning(f"User {current_user.id} attempted to delete user {user_id} without authorization.")
+        logger.warning("User %s attempted to delete user %s without authorization.", current_user.id, user_id)
         ResponsePatterns.raise_forbidden("Not authorized to delete this user")
 
     db_user = repos.users.get(user_id)
@@ -348,7 +349,7 @@ async def delete_user(
     deleted_user_data = user_read(db_user, repos)
 
     _delete_user_everywhere(repos, db_user)
-    logger.info(f"User {current_user.id} deleted their own account")
+    logger.info("User %s deleted their own account", current_user.id)
     return deleted_user_data
 
 
@@ -367,8 +368,11 @@ async def get_all_users(
     page = _full_user_page(users, params, repos)
 
     logger.info(
-        f"Admin {current_user.id} retrieved {len(page.items)} users (total: {len(users)})"
-        + (f" with search: '{search}'" if search else "")
+        "Admin %s retrieved %s users (total: %s)%s",
+        current_user.id,
+        len(page.items),
+        len(users),
+        f" with search: '{search}'" if search else "",
     )
     return page
 
@@ -406,10 +410,10 @@ async def admin_update_user(
 
     try:
         updated = repos.users.update_user(user_id, **update_data) if update_data else db_user
-        logger.info(f"Admin {current_user.id} updated user {user_id}")
+        logger.info("Admin %s updated user %s", current_user.id, user_id)
         return user_read(updated, repos)
     except UniqueAttributeTaken as e:
-        logger.warning(f"Duplicate {e.attribute} during admin user update")
+        logger.warning("Duplicate %s during admin user update", e.attribute)
         ResponsePatterns.raise_conflict("Username or email already exists", "USERNAME_EMAIL_EXISTS")
 
 
@@ -433,5 +437,5 @@ async def admin_delete_user(
     deleted_user_data = user_read(db_user, repos)
 
     _delete_user_everywhere(repos, db_user)
-    logger.info(f"Admin {current_user.id} deleted user {user_id}")
+    logger.info("Admin %s deleted user %s", current_user.id, user_id)
     return deleted_user_data

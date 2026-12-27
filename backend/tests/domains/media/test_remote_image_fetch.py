@@ -82,7 +82,8 @@ def never_connect(request: httpx.Request) -> httpx.Response:
     Raises:
         AssertionError: Always.
     """
-    raise AssertionError(f"guard let a request through to {request.url}")
+    msg = f"guard let a request through to {request.url}"
+    raise AssertionError(msg)
 
 
 class Upstream:
@@ -240,7 +241,8 @@ class TestDestinationGuard:
         """A host that fails DNS resolution is refused rather than fetched."""
 
         def fail() -> Sequence[str]:
-            raise OSError("nope")
+            msg = "nope"
+            raise OSError(msg)
 
         upstream.answers["nowhere.example.com"] = fail
         upstream.handler = never_connect
@@ -436,7 +438,8 @@ class TestResponses:
         """A connection failure or upstream timeout surfaces as a 502."""
 
         def handler(request: httpx.Request) -> httpx.Response:
-            raise error("upstream failed", request=request)
+            msg = "upstream failed"
+            raise error(msg, request=request)
 
         upstream.handler = handler
         with pytest.raises(RemoteImageError) as exc:

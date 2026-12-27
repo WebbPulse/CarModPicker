@@ -62,17 +62,20 @@ def build_app() -> FastAPI:
     @app.get("/missing")
     def missing() -> None:
         """Raise ItemNotFound."""
-        raise ItemNotFound("test-users", {"id": "abc"})
+        msg = "test-users"
+        raise ItemNotFound(msg, {"id": "abc"})
 
     @app.get("/duplicate")
     def duplicate() -> None:
         """Raise ConditionFailed."""
-        raise ConditionFailed("test-users", "attribute_not_exists(id)", {"id": "abc"})
+        msg = "test-users"
+        raise ConditionFailed(msg, "attribute_not_exists(id)", {"id": "abc"})
 
     @app.get("/taken")
     def taken() -> None:
         """Raise UniqueAttributeTaken."""
-        raise UniqueAttributeTaken("username")
+        msg = "username"
+        raise UniqueAttributeTaken(msg)
 
     @app.get("/canceled-conditional")
     def canceled_conditional() -> None:

@@ -102,7 +102,8 @@ class FakeSqs:
         """Record the send, or raise for a user marked as failing."""
         payload = json.loads(MessageBody)
         if payload["user_id"] in self.fail_for:
-            raise RuntimeError("SQS is unavailable")
+            msg = "SQS is unavailable"
+            raise RuntimeError(msg)
         self.sent.append({"QueueUrl": QueueUrl, "MessageBody": MessageBody})
         return {"MessageId": "sent"}
 
@@ -135,7 +136,8 @@ class FakeDeleteForUser:
         """Remove and count the user's rows, or raise for a user marked as failing."""
         self.calls.append(user_id)
         if str(user_id) in self.fail_for:
-            raise RuntimeError("DynamoDB throttled")
+            msg = "DynamoDB throttled"
+            raise RuntimeError(msg)
         return self.rows.pop(str(user_id), 0)
 
 
@@ -150,7 +152,8 @@ class FakeParts:
     def list_by_user(self, user_id: UUID) -> list[FakeRow]:
         """The user's remaining parts, or raise for a user marked as failing."""
         if str(user_id) in self.fail_for:
-            raise RuntimeError("DynamoDB throttled")
+            msg = "DynamoDB throttled"
+            raise RuntimeError(msg)
         return [FakeRow(part_id, user_id) for part_id in self.rows.get(str(user_id), [])]
 
     def forget(self, part_id: str) -> None:
@@ -173,7 +176,8 @@ class FakeBuildLists:
         assert index == "user_id-created_at-index"
         assert reason == "cleanup-sweep"
         if str(key_value) in self.fail_for:
-            raise RuntimeError("DynamoDB throttled")
+            msg = "DynamoDB throttled"
+            raise RuntimeError(msg)
         return [FakeRow(list_id, key_value) for list_id in self.rows.get(str(key_value), [])]
 
     def forget(self, list_id: str) -> None:
@@ -217,7 +221,8 @@ class FakeIdentityRows:
     def list_by_user(self, user_id: UUID) -> list[FakeRow]:
         """The user's identity rows, or raise for a user marked as failing."""
         if str(user_id) in self.fail_for:
-            raise RuntimeError("DynamoDB throttled")
+            msg = "DynamoDB throttled"
+            raise RuntimeError(msg)
         return [FakeRow(f"row-{n}", user_id) for n in range(self.rows.get(str(user_id), 0))]
 
     def delete_all_for_user(self, user_id: UUID) -> None:
@@ -317,15 +322,18 @@ def stub_the_two_borrowed_helpers(request: pytest.FixtureRequest, monkeypatch: p
     def fake_purge(self: Any, part: Any) -> None:
         """Forget the part, raise ItemNotFound when it is already gone, or fail on demand."""
         if part.id in state["purge_failures"]:
-            raise RuntimeError("DynamoDB throttled")
+            msg = "DynamoDB throttled"
+            raise RuntimeError(msg)
         if part.id not in self.repos.parts.rows.get(str(part.user_id), []):
-            raise ItemNotFound("parts", {"id": str(part.id)})
+            msg = "parts"
+            raise ItemNotFound(msg, {"id": str(part.id)})
         self.repos.parts.forget(part.id)
 
     def fake_cascade(build_list_id: Any, *, build_lists: Any, **kwargs: Any) -> None:
         """Forget the build list, or fail on demand."""
         if build_list_id in state["cascade_failures"]:
-            raise RuntimeError("DynamoDB throttled")
+            msg = "DynamoDB throttled"
+            raise RuntimeError(msg)
         build_lists.forget(build_list_id)
 
     monkeypatch.setattr("app.common.api.services.part_service.PartService.purge", fake_purge, raising=True)
@@ -616,7 +624,8 @@ class FailingStripeGateway(FakeStripeGateway):
 
     def cancel_owner_subscriptions(self, owner_key: str, owner_id: str) -> list[str]:
         """Raise instead of cancelling."""
-        raise RuntimeError("Stripe is unavailable")
+        msg = "Stripe is unavailable"
+        raise RuntimeError(msg)
 
 
 class TestBillingCancel:
@@ -1034,7 +1043,8 @@ class TestEntrypoint:
         def missing() -> Any:
             """Count the attempt and report the keys missing."""
             calls.append(1)
-            raise StripeNotConfigured("the Stripe configuration is missing STRIPE_API_KEY")
+            msg = "the Stripe configuration is missing STRIPE_API_KEY"
+            raise StripeNotConfigured(msg)
 
         monkeypatch.setattr("app.domains.users.services.billing_service.load_billing_settings", missing)
         monkeypatch.setattr(entrypoint, "_billing", None)
@@ -1064,7 +1074,8 @@ class TestEntrypoint:
 
         def explode() -> Any:
             """Fail while building the bundle."""
-            raise RuntimeError("the bundle could not be built")
+            msg = "the bundle could not be built"
+            raise RuntimeError(msg)
 
         monkeypatch.setattr(entrypoint, "repositories", explode)
         client = TestClient(entrypoint.app, raise_server_exceptions=False)

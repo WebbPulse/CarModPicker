@@ -48,7 +48,8 @@ def _require_keys(d: dict, keys: Iterable[str], *, context: str) -> None:
     """Raise BaselineSchemaError naming every required key absent from the dict."""
     missing = [k for k in keys if k not in d]
     if missing:
-        raise BaselineSchemaError(f"baseline {context} missing required field(s): {missing!r}")
+        msg = f"baseline {context} missing required field(s): {missing!r}"
+        raise BaselineSchemaError(msg)
 
 
 def _require_type(d: dict, key: str, expected: type | tuple[type, ...], *, context: str) -> None:
@@ -59,9 +60,8 @@ def _require_type(d: dict, key: str, expected: type | tuple[type, ...], *, conte
     else:
         ok = isinstance(value, expected) and not (expected is int and isinstance(value, bool))
     if not ok:
-        raise BaselineSchemaError(
-            f"baseline {context}: field {key!r} must be {expected!r}, got {type(value).__name__}={value!r}"
-        )
+        msg = f"baseline {context}: field {key!r} must be {expected!r}, got {type(value).__name__}={value!r}"
+        raise BaselineSchemaError(msg)
 
 
 def _require_metric(d: dict, key: str, *, context: str) -> None:
@@ -69,7 +69,8 @@ def _require_metric(d: dict, key: str, *, context: str) -> None:
     _require_type(d, key, (int, float), context=context)
     v = d[key]
     if not (0.0 <= float(v) <= 1.0):
-        raise BaselineSchemaError(f"baseline {context}: metric {key!r} must be in [0, 1], got {v!r}")
+        msg = f"baseline {context}: metric {key!r} must be in [0, 1], got {v!r}"
+        raise BaselineSchemaError(msg)
 
 
 def validate_baseline(d: dict[str, Any]) -> None:
@@ -79,34 +80,40 @@ def validate_baseline(d: dict[str, Any]) -> None:
       - car, manufacturer, category: precision/recall/f1
     """
     if not isinstance(d, dict):
-        raise BaselineSchemaError(f"baseline must be a dict, got {type(d).__name__}")
+        msg = f"baseline must be a dict, got {type(d).__name__}"
+        raise BaselineSchemaError(msg)
 
     _require_keys(d, _COMMON_REQUIRED, context="envelope")
 
     if not isinstance(d["harness_version"], int) or isinstance(d["harness_version"], bool):
-        raise BaselineSchemaError(
+        msg = (
             f"baseline envelope: harness_version must be int, "
             f"got {type(d['harness_version']).__name__}={d['harness_version']!r}"
         )
+        raise BaselineSchemaError(msg)
     if d["harness_version"] != HARNESS_VERSION:
-        raise BaselineSchemaError(
+        msg = (
             f"baseline envelope: harness_version mismatch — "
             f"file says {d['harness_version']!r}, current HARNESS_VERSION={HARNESS_VERSION}. "
             f"Re-run the harness with --baseline-out to regenerate, "
             f"or upgrade the schema reader."
         )
+        raise BaselineSchemaError(msg)
 
     signal = d["signal"]
     if signal not in VALID_SIGNALS:
-        raise BaselineSchemaError(f"baseline envelope: signal must be one of {VALID_SIGNALS!r}, got {signal!r}")
+        msg = f"baseline envelope: signal must be one of {VALID_SIGNALS!r}, got {signal!r}"
+        raise BaselineSchemaError(msg)
 
     _require_type(d, "sample_size", int, context="envelope")
     if d["sample_size"] < 0:
-        raise BaselineSchemaError(f"baseline envelope: sample_size must be >= 0, got {d['sample_size']!r}")
+        msg = f"baseline envelope: sample_size must be >= 0, got {d['sample_size']!r}"
+        raise BaselineSchemaError(msg)
 
     _require_type(d, "generated_at", str, context="envelope")
     if not d["generated_at"]:
-        raise BaselineSchemaError("baseline envelope: generated_at must be a non-empty ISO8601 string")
+        msg = "baseline envelope: generated_at must be a non-empty ISO8601 string"
+        raise BaselineSchemaError(msg)
 
     ctx = f"signal={signal!r}"
     if signal in _F1_SHAPED_SIGNALS:
@@ -114,4 +121,5 @@ def validate_baseline(d: dict[str, Any]) -> None:
         for k in _F1_REQUIRED:
             _require_metric(d, k, context=ctx)
     else:  # pragma: no cover — defensive; VALID_SIGNALS check above is the gate
-        raise BaselineSchemaError(f"baseline {ctx}: unhandled signal (schema bug — extend validate_baseline)")
+        msg = f"baseline {ctx}: unhandled signal (schema bug — extend validate_baseline)"
+        raise BaselineSchemaError(msg)

@@ -80,7 +80,8 @@ def _block(source: str, name: str) -> str:
             depth -= 1
             if depth == 0:
                 return source[start : index + 1]
-    raise AssertionError(f"local.{name} is not brace balanced in {APIGATEWAY_TF}")
+    msg = f"local.{name} is not brace balanced in {APIGATEWAY_TF}"
+    raise AssertionError(msg)
 
 
 def terraform_domain_route_keys() -> dict[str, str]:
@@ -114,7 +115,8 @@ def _conditional_block(source: str, name: str) -> str:
             depth -= 1
             if depth == 0:
                 return source[start : index + 1]
-    raise AssertionError(f"local.{name} is not brace balanced in {APIGATEWAY_TF}")
+    msg = f"local.{name} is not brace balanced in {APIGATEWAY_TF}"
+    raise AssertionError(msg)
 
 
 def terraform_ephemeral_route_keys() -> dict[str, tuple[str, str]]:
@@ -470,5 +472,6 @@ def test_the_stripe_webhook_is_open_and_anonymous() -> None:
             assert not names & REQUIRES_CALLER
             break
     else:
-        raise AssertionError("the application serves no POST /api/billing/stripe/webhook")
+        msg = "the application serves no POST /api/billing/stripe/webhook"
+        raise AssertionError(msg)
     assert "local.public_webhook_route_keys" in _terraform_source()

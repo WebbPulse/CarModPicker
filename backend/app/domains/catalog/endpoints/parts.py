@@ -220,12 +220,13 @@ async def check_product_url_exists(
         existing_part = repos.parts.get(str(listing.part_id)) if listing else None
 
         if existing_part:
-            logger.info(f"URL check: Found existing part {existing_part.id} for URL: {normalized_url[:50]}...")
+            logger.info("URL check: Found existing part %s for URL: %s...", existing_part.id, normalized_url[:50])
             return {"existing_part_id": existing_part.id}
-        logger.debug(f"URL check: No existing part found for URL: {normalized_url[:50]}...")
+        logger.debug("URL check: No existing part found for URL: %s...", normalized_url[:50])
+    except Exception:
+        logger.exception("Error checking product URL")
         return {"existing_part_id": None}
-    except Exception as e:
-        logger.error(f"Error checking product URL: {e!s}", exc_info=True)
+    else:
         return {"existing_part_id": None}
 
 
@@ -385,7 +386,7 @@ async def remove_image_from_part(
     if removed_key and is_file_key(removed_key):
         try:
             storage_service.delete_owned_image(removed_key, current_user.id)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logging.getLogger(__name__).warning(
                 "Failed to delete image from storage for part %s: %s",
                 part_id,
@@ -503,8 +504,8 @@ async def get_part_price_history(
 
     try:
         parse_window(window)
-    except ValueError:
-        raise _invalid_window(window)
+    except ValueError as exc:
+        raise _invalid_window(window) from exc
 
     started = time.perf_counter()
     result = aggregate_single_part(part_id, window)
@@ -543,8 +544,8 @@ async def post_batch_price_history(
 
     try:
         parse_window(body.window)
-    except ValueError:
-        raise _invalid_window(body.window)
+    except ValueError as exc:
+        raise _invalid_window(body.window) from exc
 
     started = time.perf_counter()
     summaries = aggregate_batch(body.part_ids, body.window)

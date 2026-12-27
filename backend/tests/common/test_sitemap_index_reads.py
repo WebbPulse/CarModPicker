@@ -22,7 +22,8 @@ def no_part_scans(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def refuse(*args: Any, **kwargs: Any) -> Any:
         """Stand in for a Scan the sitemap must never issue."""
-        raise AssertionError("the parts table was scanned")
+        msg = "the parts table was scanned"
+        raise AssertionError(msg)
 
     monkeypatch.setattr(PartRepository, "scan_all", refuse)
     monkeypatch.setattr(PartRepository, "scan", refuse)
@@ -143,7 +144,8 @@ def test_list_canonical_falls_back_to_a_scan_while_the_index_backfills(
 
     def backfilling(*args: Any, **kwargs: Any) -> Any:
         """Stand in for a Query on an index that is still backfilling."""
-        raise _query_error("Cannot read from backfilling global secondary index: canonical_listing-created_at-index")
+        msg = "Cannot read from backfilling global secondary index: canonical_listing-created_at-index"
+        raise _query_error(msg)
 
     monkeypatch.setattr(PartRepository, "query_all", backfilling)
     assert [p.id for p in PartRepository().list_canonical()] == [canonical.id]
@@ -154,7 +156,8 @@ def test_list_canonical_raises_other_query_errors(monkeypatch: pytest.MonkeyPatc
 
     def broken(*args: Any, **kwargs: Any) -> Any:
         """Stand in for a Query failing for an unrelated reason."""
-        raise _query_error("One or more parameter values were invalid")
+        msg = "One or more parameter values were invalid"
+        raise _query_error(msg)
 
     monkeypatch.setattr(PartRepository, "query_all", broken)
     with pytest.raises(ClientError):

@@ -35,7 +35,8 @@ def _normalize_string(value: Optional[str]) -> Optional[str]:
     if value is None:
         return None
     if not isinstance(value, str):
-        raise TypeError(f"expected str or None for normalization, got {type(value).__name__}={value!r}")
+        msg = f"expected str or None for normalization, got {type(value).__name__}={value!r}"
+        raise TypeError(msg)
     collapsed = _WHITESPACE_RE.sub(" ", value).strip().lower()
     return collapsed
 
@@ -62,13 +63,16 @@ def _now_iso() -> str:
 def _normalize_triple(t: Any) -> tuple[str, str, str]:
     """Coerce a (make, model, generation) tuple to three strings, raising TypeError otherwise."""
     if not isinstance(t, tuple):
-        raise TypeError(f"car triple must be a tuple of (make, model, generation), got {type(t).__name__}={t!r}")
+        msg = f"car triple must be a tuple of (make, model, generation), got {type(t).__name__}={t!r}"
+        raise TypeError(msg)
     if len(t) != 3:
-        raise TypeError(f"car triple must have exactly 3 elements (make, model, generation), got {len(t)} in {t!r}")
+        msg = f"car triple must have exactly 3 elements (make, model, generation), got {len(t)} in {t!r}"
+        raise TypeError(msg)
     out: list[str] = []
     for i, part in enumerate(t):
         if not isinstance(part, str):
-            raise TypeError(f"car triple element {i} must be str, got {type(part).__name__}={part!r}")
+            msg = f"car triple element {i} must be str, got {type(part).__name__}={part!r}"
+            raise TypeError(msg)
         out.append(_normalize_string(part) or "")
     return (out[0], out[1], out[2])
 
@@ -87,10 +91,11 @@ def score_car(
     Empty predicted + empty truth → 0/0/0 (not NaN).
     """
     if predicted is None or truth is None:
-        raise TypeError(
+        msg = (
             "score_car: predicted and truth must both be sequences of tuples, "
             f"got predicted={predicted!r} truth={truth!r}"
         )
+        raise TypeError(msg)
 
     pred_norm = Counter(_normalize_triple(t) for t in predicted)
     truth_norm = Counter(_normalize_triple(t) for t in truth)
@@ -120,9 +125,11 @@ def _score_single_value(predicted: Optional[str], truth: Optional[str]) -> dict[
     precision/recall over the universe of ``{parts where truth is non-null}``.
     """
     if predicted is not None and not isinstance(predicted, str):
-        raise TypeError(f"predicted must be Optional[str], got {type(predicted).__name__}={predicted!r}")
+        msg = f"predicted must be Optional[str], got {type(predicted).__name__}={predicted!r}"
+        raise TypeError(msg)
     if truth is not None and not isinstance(truth, str):
-        raise TypeError(f"truth must be Optional[str], got {type(truth).__name__}={truth!r}")
+        msg = f"truth must be Optional[str], got {type(truth).__name__}={truth!r}"
+        raise TypeError(msg)
 
     pred_norm = _normalize_string(predicted) or None
     truth_norm = _normalize_string(truth) or None

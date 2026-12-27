@@ -35,6 +35,6 @@ def get_presigned_url_from_file_key(file_key: str | None) -> str | None:
 
     try:
         return storage_service.get_presigned_url(file_key)
-    except Exception as e:
-        logger.warning(f"Failed to generate presigned URL for {file_key}: {e!s}")
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Failed to generate presigned URL for %s: %s", file_key, e)
         return file_key

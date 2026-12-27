@@ -274,7 +274,8 @@ class TestBatchHandling:
             def counts(self, entity_type: str, entity_id: UUID) -> tuple[int, int]:
                 """Raise for the failing part and delegate for the rest."""
                 if str(entity_id) == part_bad:
-                    raise RuntimeError("ProvisionedThroughputExceededException")
+                    msg = "ProvisionedThroughputExceededException"
+                    raise RuntimeError(msg)
                 return super().counts(entity_type, entity_id)
 
         parts = FakeParts({part_ok: FakePart(), part_bad: FakePart()})
@@ -435,7 +436,8 @@ class TestEntrypoint:
             def counts(self, entity_type: str, entity_id: UUID) -> tuple[int, int]:
                 """Raise for the failing part and delegate for the rest."""
                 if str(entity_id) == bad:
-                    raise RuntimeError("ProvisionedThroughputExceededException")
+                    msg = "ProvisionedThroughputExceededException"
+                    raise RuntimeError(msg)
                 return super().counts(entity_type, entity_id)
 
         parts = FakeParts({good: FakePart(), bad: FakePart()})
@@ -549,7 +551,8 @@ class TestDeliveredShape:
             def counts(self, entity_type: str, entity_id: UUID) -> tuple[int, int]:
                 """Raise for the failing part and delegate for the rest."""
                 if str(entity_id) == part_bad:
-                    raise RuntimeError("ProvisionedThroughputExceededException")
+                    msg = "ProvisionedThroughputExceededException"
+                    raise RuntimeError(msg)
                 return super().counts(entity_type, entity_id)
 
         parts = FakeParts({part_ok: FakePart(), part_bad: FakePart()})

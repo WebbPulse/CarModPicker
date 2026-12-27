@@ -56,7 +56,8 @@ def encode_position(position: dict[str, str]) -> str:
     """
     cursor = encode_start_key(position, scope=POSITION_CURSOR_SCOPE)
     if cursor is None:
-        raise ValueError("a pagination position needs at least one attribute")
+        msg = "a pagination position needs at least one attribute"
+        raise ValueError(msg)
     return cursor
 
 

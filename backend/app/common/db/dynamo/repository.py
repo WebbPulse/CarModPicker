@@ -221,7 +221,8 @@ class DynamoRepository(Generic[TModel]):
         key = {self.spec.partition_key.name: to_dynamo_value(partition_value)}
         if self.spec.sort_key is not None:
             if sort_value is None:
-                raise ValueError(f"{self.spec.logical_name} requires a sort key value")
+                msg = f"{self.spec.logical_name} requires a sort key value"
+                raise ValueError(msg)
             key[self.spec.sort_key.name] = to_dynamo_value(sort_value)
         return key
 
@@ -299,7 +300,8 @@ class DynamoRepository(Generic[TModel]):
             changes["updated_at"] = utc_now()
         for key_name in self.spec.key_attribute_names:
             if key_name in changes:
-                raise ValueError(f"cannot update key attribute {key_name!r}")
+                msg = f"cannot update key attribute {key_name!r}"
+                raise ValueError(msg)
         set_values, remove_names = self._split_changes(changes)
         key = self.key(partition_value, sort_value)
         try:
@@ -372,18 +374,20 @@ class DynamoRepository(Generic[TModel]):
                 derived[target] = value.lower() if isinstance(value, str) else None
         for target, sources in self.spec.composite_keys:
             if any(source in changes for source in sources):
-                raise ValueError(f"updating {sources} requires a full put because {target!r} is derived from them")
+                msg = f"updating {sources} requires a full put because {target!r} is derived from them"
+                raise ValueError(msg)
         for target, sources in self.spec.coalesced_keys:
             if any(source in changes for source in sources):
-                raise ValueError(f"updating {sources} requires a full put because {target!r} is derived from them")
+                msg = f"updating {sources} requires a full put because {target!r} is derived from them"
+                raise ValueError(msg)
         for target, _, absent_source in self.spec.sparse_constants:
             if absent_source in changes:
-                raise ValueError(f"updating {absent_source!r} requires a full put because {target!r} depends on it")
+                msg = f"updating {absent_source!r} requires a full put because {target!r} depends on it"
+                raise ValueError(msg)
             if DELETED_ATTRIBUTE in changes:
                 if not changes[DELETED_ATTRIBUTE]:
-                    raise ValueError(
-                        f"clearing {DELETED_ATTRIBUTE!r} requires a full put because {target!r} depends on it"
-                    )
+                    msg = f"clearing {DELETED_ATTRIBUTE!r} requires a full put because {target!r} depends on it"
+                    raise ValueError(msg)
                 derived[target] = None
         return derived
 
@@ -439,7 +443,8 @@ class DynamoRepository(Generic[TModel]):
         if range_condition is None:
             return condition
         if range_name is None:
-            raise ValueError(f"{self.spec.logical_name} index {index!r} has no range key")
+            msg = f"{self.spec.logical_name} index {index!r} has no range key"
+            raise ValueError(msg)
         return condition & range_condition.to_key_condition(range_name)
 
     def query_all(
@@ -604,9 +609,8 @@ class DynamoRepository(Generic[TModel]):
         key has no meaning.
         """
         if self.spec.is_composite:
-            raise ValueError(
-                f"{self.spec.logical_name} has a composite key; unique lookups need a single-attribute key"
-            )
+            msg = f"{self.spec.logical_name} has a composite key; unique lookups need a single-attribute key"
+            raise ValueError(msg)
         item: dict[str, Any] = {self.spec.partition_key.name: unique_lookup_key(attribute, value)}
         if owner_id is not None:
             item["owner_id"] = owner_id

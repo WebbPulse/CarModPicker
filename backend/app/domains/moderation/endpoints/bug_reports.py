@@ -42,11 +42,12 @@ async def count_bug_reports(repos: RepositoriesDep) -> dict[str, int]:
     """Get total count of bug reports."""
     try:
         count = repos.bug_reports.count()
-        logger.info(f"Retrieved bug reports count: {count}")
-        return {"count": count}
-    except Exception as e:
-        logger.error(f"Error counting bug reports: {e!s}")
+        logger.info("Retrieved bug reports count: %s", count)
+    except Exception:
+        logger.exception("Error counting bug reports")
         raise
+    else:
+        return {"count": count}
 
 
 @router.post(

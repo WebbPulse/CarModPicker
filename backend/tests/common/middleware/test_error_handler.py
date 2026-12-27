@@ -56,17 +56,20 @@ def envelope_app() -> TestClient:
     @app.get("/boom-unhandled")
     def boom_unhandled() -> None:
         """Raise an unhandled exception."""
-        raise RuntimeError("a leaked stack trace would be bad")
+        msg = "a leaked stack trace would be bad"
+        raise RuntimeError(msg)
 
     @app.get("/boom-item-not-found")
     def boom_item_not_found() -> None:
         """Raise the repository's item not found error."""
-        raise ItemNotFound("parts", {"id": "abc"})
+        msg = "parts"
+        raise ItemNotFound(msg, {"id": "abc"})
 
     @app.get("/boom-condition-failed")
     def boom_condition_failed() -> None:
         """Raise the repository's condition failed error."""
-        raise ConditionFailed("parts", "attribute_not_exists(id)", {"id": "abc"})
+        msg = "parts"
+        raise ConditionFailed(msg, "attribute_not_exists(id)", {"id": "abc"})
 
     @app.get("/boom-txn-conflict")
     def boom_txn_conflict() -> None:

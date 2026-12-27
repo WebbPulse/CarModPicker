@@ -84,28 +84,8 @@ def _verifier() -> Callable[[str], Mapping[str, Any]] | None:
     if _verifier_failed:
         return None
 
-    from app.common.core.config import settings as app_settings
-
     try:
-        if _signing_key_arns_present():
-            import boto3
-            from webbpulse.identity import TokenService
-
-            from app.domains.identity.package_glue import build_identity_settings
-
-            service = TokenService(build_identity_settings(app_settings), boto3.client("kms"))
-            _verifier_cache = service.verify_access_token
-        else:
-            from webbpulse.identity import cached_verifier
-
-            verifier = cached_verifier(
-                app_settings.IDENTITY_ISSUER,
-                app_settings.IDENTITY_AUDIENCE,
-                jwks_uri=app_settings.IDENTITY_JWKS_URL,
-            )
-            if verifier is None:
-                raise ValueError("IDENTITY_ISSUER and IDENTITY_AUDIENCE are required to verify a token in process")
-            _verifier_cache = verifier.verify
+        _verifier_cache = _build_verifier()
     except Exception:
         _verifier_failed = True
         logger.debug(
@@ -115,6 +95,39 @@ def _verifier() -> Callable[[str], Mapping[str, Any]] | None:
         )
         return None
     return _verifier_cache
+
+
+def _build_verifier() -> Callable[[str], Mapping[str, Any]]:
+    """Build the callable that verifies a token in this process.
+
+    Returns:
+        `TokenService.verify_access_token` where this function signs, otherwise the
+        `verify` of the process-wide `cached_verifier`.
+
+    Raises:
+        ValueError: Neither signing keys nor an issuer and audience are configured.
+    """
+    from app.common.core.config import settings as app_settings
+
+    if _signing_key_arns_present():
+        import boto3
+        from webbpulse.identity import TokenService
+
+        from app.domains.identity.package_glue import build_identity_settings
+
+        service = TokenService(build_identity_settings(app_settings), boto3.client("kms"))
+        return service.verify_access_token
+    from webbpulse.identity import cached_verifier
+
+    verifier = cached_verifier(
+        app_settings.IDENTITY_ISSUER,
+        app_settings.IDENTITY_AUDIENCE,
+        jwks_uri=app_settings.IDENTITY_JWKS_URL,
+    )
+    if verifier is None:
+        msg = "IDENTITY_ISSUER and IDENTITY_AUDIENCE are required to verify a token in process"
+        raise ValueError(msg)
+    return verifier.verify
 
 
 def _signing_key_arns_present() -> bool:

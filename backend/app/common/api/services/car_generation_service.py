@@ -63,7 +63,7 @@ class CarGenerationService(BaseDynamoCRUDService[CarGeneration, CarGenerationCre
         """Fetch one generation with its make and model names resolved."""
         gen = self.get_by_id(entity_id, allow_public=True)
         if logger:
-            logger.info(f"Retrieved {self.entity_name} {entity_id}")
+            logger.info("Retrieved %s %s", self.entity_name, entity_id)
         return self.hydrate_one(gen)
 
     def get_by_ids(self, ids: list[UUID], logger: logging.Logger | None = None) -> list[CarGenerationRead]:
@@ -73,7 +73,7 @@ class CarGenerationService(BaseDynamoCRUDService[CarGeneration, CarGenerationCre
         found = self.repos.car_generations.get_many(ids)
         ordered = [found[gen_id] for gen_id in dict.fromkeys(ids) if gen_id in found]
         if logger:
-            logger.info(f"Retrieved {len(ordered)} car_generations by ID batch")
+            logger.info("Retrieved %s car_generations by ID batch", len(ordered))
         return self.hydrate(ordered)
 
     def _paginate(
@@ -125,7 +125,7 @@ class CarGenerationService(BaseDynamoCRUDService[CarGeneration, CarGenerationCre
                 models = self.repos.car_models.list_by_make(make.id)
             generations = self._generations_for_models(models)
         if logger:
-            logger.info(f"Retrieved {len(generations)} car_generations by car_make/car_model")
+            logger.info("Retrieved %s car_generations by car_make/car_model", len(generations))
         return self._paginate(generations, limit=limit, cursor=cursor)
 
     def search_car_generations(
@@ -139,7 +139,7 @@ class CarGenerationService(BaseDynamoCRUDService[CarGeneration, CarGenerationCre
         """Search car generations by car_make, car_model, or generation name."""
         generations = self.matching_generations(search_term)
         if logger:
-            logger.info(f"Retrieved {len(generations)} car_generations for search")
+            logger.info("Retrieved %s car_generations for search", len(generations))
         return self._paginate(generations, limit=limit, cursor=cursor)
 
     def matching_generations(self, search_term: str, *, include_years: bool = False) -> list[CarGeneration]:

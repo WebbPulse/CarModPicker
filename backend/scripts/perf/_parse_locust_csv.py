@@ -75,22 +75,26 @@ def _coerce_float(row: Dict[str, str], column: str) -> float:
     """Read one CSV column as a float, raising ValueError when empty or non-numeric."""
     raw = row.get(column, "").strip()
     if raw in ("", "N/A"):
-        raise ValueError(f"column {column!r} is empty in row {row!r}")
+        msg = f"column {column!r} is empty in row {row!r}"
+        raise ValueError(msg)
     try:
         return float(raw)
     except ValueError as exc:
-        raise ValueError(f"column {column!r} not numeric ({raw!r}) in row {row!r}") from exc
+        msg = f"column {column!r} not numeric ({raw!r}) in row {row!r}"
+        raise ValueError(msg) from exc
 
 
 def _coerce_int(row: Dict[str, str], column: str) -> int:
     """Read one CSV column as an int, raising ValueError when empty or non-numeric."""
     raw = row.get(column, "").strip()
     if raw in ("", "N/A"):
-        raise ValueError(f"column {column!r} is empty in row {row!r}")
+        msg = f"column {column!r} is empty in row {row!r}"
+        raise ValueError(msg)
     try:
         return int(float(raw))
     except ValueError as exc:
-        raise ValueError(f"column {column!r} not integer ({raw!r}) in row {row!r}") from exc
+        msg = f"column {column!r} not integer ({raw!r}) in row {row!r}"
+        raise ValueError(msg) from exc
 
 
 def _extract_endpoint_stats(rows: List[Dict[str, str]], type_: str, name: str) -> Dict[str, Any]:
@@ -103,7 +107,8 @@ def _extract_endpoint_stats(rows: List[Dict[str, str]], type_: str, name: str) -
     """
     row = _find_row(rows, type_, name)
     if row is None:
-        raise LookupError(f"no stats row for Type={type_!r} Name={name!r}")
+        msg = f"no stats row for Type={type_!r} Name={name!r}"
+        raise LookupError(msg)
     return {
         "requests": _coerce_int(row, "Request Count"),
         "failures": _coerce_int(row, "Failure Count"),

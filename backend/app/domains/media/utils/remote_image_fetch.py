@@ -156,7 +156,8 @@ def _content_type_extension(content_type: str | None) -> str:
     base = (content_type or "").split(";")[0].strip().lower()
     extension = ALLOWED_CONTENT_TYPES.get(base)
     if extension is None:
-        raise RemoteImageError(f"Unsupported image content type: {base or 'unknown'}")
+        msg = f"Unsupported image content type: {base or 'unknown'}"
+        raise RemoteImageError(msg)
     return extension
 
 
@@ -175,16 +176,19 @@ def _read_image(response: httpx.Response) -> tuple[bytes, str]:
         httpx.HTTPError: Reading the body failed or ran past the client's caps.
     """
     if response.status_code // 100 == 3:
-        raise RemoteImageError("Image URL redirected without a destination")
+        msg = "Image URL redirected without a destination"
+        raise RemoteImageError(msg)
     if response.status_code != 200:
+        msg = f"Image host returned status {response.status_code}"
         raise RemoteImageError(
-            f"Image host returned status {response.status_code}",
+            msg,
             status_code=status.HTTP_502_BAD_GATEWAY,
         )
     extension = _content_type_extension(response.headers.get("content-type"))
     content = response.read()
     if not content:
-        raise RemoteImageError("Image host returned an empty body")
+        msg = "Image host returned an empty body"
+        raise RemoteImageError(msg)
     return content, extension
 
 

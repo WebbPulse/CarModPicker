@@ -53,7 +53,7 @@ async def count_car_makes(
     """Get total count of CarMake entities (e.g. Honda, Toyota)."""
     logger = deps["logger"]
     count = repos.car_makes.count()
-    logger.info(f"Retrieved car_makes count: {count}")
+    logger.info("Retrieved car_makes count: %s", count)
     return {"count": count}
 
 
@@ -68,7 +68,7 @@ async def count_car_models(
     """Get total count of CarModel entities (e.g. Civic, Camry under a CarMake)."""
     logger = deps["logger"]
     count = repos.car_models.count()
-    logger.info(f"Retrieved car_models count: {count}")
+    logger.info("Retrieved car_models count: %s", count)
     return {"count": count}
 
 
@@ -115,7 +115,7 @@ async def get_car_make_stats(
     """Get statistics of car generations by car make."""
     logger = deps["logger"]
     result = car_generation_service.count_by_make()
-    logger.info(f"Retrieved car_make statistics: {len(result)} car_makes")
+    logger.info("Retrieved car_make statistics: %s car_makes", len(result))
     return result
 
 

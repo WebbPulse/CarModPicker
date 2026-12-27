@@ -97,7 +97,7 @@ def _authorize_post_change(repos: Repositories, post: BuildLogPost, current_user
         or current_user.is_superuser
     )
     if not allowed:
-        logger.warning(f"Access denied: User {current_user.id} attempted to {action} build log post {post.id}")
+        logger.warning("Access denied: User %s attempted to %s build log post %s", current_user.id, action, post.id)
         ResponsePatterns.raise_forbidden(f"Not authorized to {action} this build log post")
 
 
@@ -117,7 +117,7 @@ async def count_build_log_posts(
     """
     logger = deps["logger"]
     count = repos.build_log_posts.count()
-    logger.info(f"Retrieved build log posts count: {count}")
+    logger.info("Retrieved build log posts count: %s", count)
     return {"count": count}
 
 
@@ -183,7 +183,12 @@ async def get_build_log_by_build_list(
 
     user_info = f"User {current_user.id}" if current_user else "Anonymous user"
     logger.info(
-        f"{user_info}: Retrieved build log {build_log.id} for build list {build_list_id} (skip: {skip}, limit: {limit})"
+        "%s: Retrieved build log %s for build list %s (skip: %s, limit: %s)",
+        user_info,
+        build_log.id,
+        build_list_id,
+        skip,
+        limit,
     )
 
     return build_log_paginated
@@ -214,7 +219,7 @@ async def create_build_log_post(
         BuildLogPost(build_log_id=build_log.id, user_id=current_user.id, content=post_data.content)
     )
 
-    logger.info(f"User {current_user.id} created post {post.id} in build log {build_log.id}")
+    logger.info("User %s created post %s in build log %s", current_user.id, post.id, build_log.id)
 
     return _post_with_author(post, current_user)
 
@@ -245,7 +250,7 @@ async def update_build_log_post(
 
     author = repos.users.get(post.user_id) if post.user_id is not None else None
 
-    logger.info(f"User {current_user.id} updated post {post.id}")
+    logger.info("User %s updated post %s", current_user.id, post.id)
 
     return _post_with_author(post, author)
 
@@ -272,6 +277,6 @@ async def delete_build_log_post(
 
     repos.build_log_posts.delete(post.id)
 
-    logger.info(f"User {current_user.id} deleted post {post_id}")
+    logger.info("User %s deleted post %s", current_user.id, post_id)
 
     return {"message": "Build log post deleted successfully"}
