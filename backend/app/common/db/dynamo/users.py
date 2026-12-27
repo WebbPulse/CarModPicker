@@ -1,7 +1,7 @@
 """Users, their OAuth links and their WebAuthn credentials, with uniqueness enforced by transaction."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from boto3.dynamodb.conditions import Attr
@@ -15,8 +15,8 @@ from app.common.db.dynamo.serialization import composite_key, encode_bytes
 from app.common.db.dynamo.tables import OAUTH_ACCOUNTS, USERS, WEBAUTHN_CREDENTIALS
 from app.common.db.dynamo.tombstones import DELETED_ATTRIBUTE
 
-USERNAME = "username"
-EMAIL = "email"
+USERNAME: Final = "username"
+EMAIL: Final = "email"
 PROVIDER_ACCOUNT = "provider_account"
 USER_PROVIDER = "user_provider"
 CREDENTIAL_ID = "credential_id"
@@ -129,14 +129,55 @@ class UserRepository(DynamoRepository[User]):
         super().__init__(User, USERS, read_only=read_only)
 
     def get_by_username(self, username: str) -> User | None:
-        """The user with this username, matched case insensitively."""
-        page = self.query("username_lower-index", username.lower(), limit=1)
-        return page.items[0] if page.items else None
+        """The user with this username, matched case insensitively.
+
+        Args:
+            username: The username, in any casing.
+
+        Returns:
+            The user, visible as soon as the write that claimed the username commits,
+            or None.
+        """
+        return self._get_by_unique(USERNAME, username)
 
     def get_by_email(self, email: str) -> User | None:
-        """The user with this email, matched case insensitively."""
-        page = self.query("email_lower-index", email.lower(), limit=1)
-        return page.items[0] if page.items else None
+        """The user with this email, matched case insensitively.
+
+        Args:
+            email: The address, in any casing.
+
+        Returns:
+            The user, visible as soon as the write that claimed the address commits,
+            or None.
+        """
+        return self._get_by_unique(EMAIL, email)
+
+    def _get_by_unique(self, attribute: Literal["username", "email"], value: str) -> User | None:
+        """The user holding a unique value, read consistently through its reservation row.
+
+        The reservation is written in the same transaction as the user, so two consistent
+        reads see a committed user that the eventually consistent index can still miss.
+        The index is consulted only when no reservation names an owner. An owner whose
+        stored value no longer matches is not returned, so a reservation that moved
+        between the two reads never resolves to the wrong address.
+
+        Args:
+            attribute: The unique attribute to look up.
+            value: The value to match, in any casing.
+
+        Returns:
+            The user, or None.
+        """
+        lowered = value.lower()
+        reservation = self.shared.get(self._unique_key(attribute, lowered), consistent=True)
+        owner_id = reservation.get("owner_id") if reservation is not None else None
+        if owner_id is None:
+            page = self.query(f"{attribute}_lower-index", lowered, limit=1)
+            return page.items[0] if page.items else None
+        user = self.get(owner_id, consistent=True)
+        if user is None or getattr(user, attribute).lower() != lowered:
+            return None
+        return user
 
     def get_by_stripe_customer_id(self, customer_id: str) -> User | None:
         """The user linked to this Stripe customer, or None."""
@@ -198,8 +239,23 @@ class UserRepository(DynamoRepository[User]):
         return user
 
     def update_user(self, user_id: UUID, **changes: Any) -> User:
-        """Apply changes, moving the username and email reservations when either changes."""
-        current = self.get_or_raise(user_id)
+        """Apply changes, moving the username and email reservations when either changes.
+
+        The current row is read consistently, so the reservation released is always the
+        one the user holds, even straight after an earlier change.
+
+        Args:
+            user_id: The user to change.
+            **changes: The attribute names and new values.
+
+        Returns:
+            The user as stored after the change.
+
+        Raises:
+            ItemNotFound: No user has this id.
+            UniqueAttributeTaken: Another account holds the new username or email.
+        """
+        current = self.get_or_raise(user_id, consistent=True)
         actions: list[dict[str, Any]] = []
         labels: list[str | None] = []
         for attribute in (USERNAME, EMAIL):
@@ -218,7 +274,7 @@ class UserRepository(DynamoRepository[User]):
         actions.append(self.update_action(user_id, **changes))
         labels.append(None)
         run_unique_transaction(actions, labels)
-        return self.get_or_raise(user_id)
+        return self.get_or_raise(user_id, consistent=True)
 
     def delete_user(self, user: User) -> None:
         """Hard delete a user and release its username and email reservations."""

@@ -81,11 +81,10 @@ class CarModPickerIdentityHooks:
     def load_user_by_email(self, email: str) -> Mapping[str, Any] | None:
         """The user with this address or username, or `None`.
 
-        The login form accepts either. A value containing `@` is tried on the
-        `email_lower-index` first and then on the `username_lower-index`, because
-        some accounts have a username that is itself an address; anything else is
-        a username only. Both repository methods lowercase, so casing never
-        matters.
+        The login form accepts either. A value containing `@` is tried as an
+        address first and then as a username, because some accounts have a
+        username that is itself an address; anything else is a username only.
+        Both repository methods lowercase, so casing never matters.
         """
         identifier = email.strip()
         user = self._users.get_by_email(identifier) if "@" in identifier else None
