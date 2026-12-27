@@ -57,6 +57,7 @@ jobs:
       pytest-args: "--no-cov -n auto --dist loadgroup"
       codeartifact-domain: webbpulse
       terraform-workspaces: CarModPicker-staging
+      live-alias-targets: '{"carmodpicker-staging-api":["live"],"carmodpicker-staging-worker":["live","identity-purge"]}'
     secrets:
       E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
 
@@ -77,6 +78,7 @@ jobs:
       pytest-args: "--no-cov"
       codeartifact-domain: webbpulse
       terraform-workspaces: CarModPicker
+      live-alias-targets: '{"carmodpicker-production-api":["live"],"carmodpicker-production-worker":["live","identity-purge"]}'
       terraform-timeout-minutes: 45
     secrets:
       E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
