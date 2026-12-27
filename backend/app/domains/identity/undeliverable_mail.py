@@ -31,12 +31,16 @@ SKIPPED_MESSAGE_ID: Final = "skipped-reserved-recipient"
 """The message id answered for a send that was skipped."""
 
 LINK_LOGGER: Final = "webbpulse.identity.verification"
-"""The package logger that records a link as mailed once the sender returns."""
+"""The package logger that reports a verification email once the sender returns."""
 
-LINK_MAILED_EVENTS: Final = frozenset({"email.verification_sent", "password.reset_requested", "email.change_requested"})
-"""The events `LINK_LOGGER` writes for a mailed link, which a skipped send must not produce."""
+VERIFICATION_SENT_EVENT: Final = "email.verification_sent"
+"""The one event a skipped send must not produce, since sign-up counts read it."""
 
-_last_send_skipped: ContextVar[bool] = ContextVar("identity_last_send_skipped", default=False)
+VERIFICATION_PURPOSE: Final = "verify_email"
+"""The purpose tag on the message whose send `VERIFICATION_SENT_EVENT` reports."""
+
+_unreported_skip: ContextVar[bool] = ContextVar("identity_unreported_skip", default=False)
+"""Whether this context's latest send was a skipped verification email not yet reported."""
 
 
 def is_reserved_recipient(address: str) -> bool:
@@ -52,22 +56,30 @@ def is_reserved_recipient(address: str) -> bool:
     return bool(at) and domain.rpartition(".")[2].lower() == RESERVED_TLD
 
 
-class SkippedLinkFilter(logging.Filter):
-    """Drops the package's "link mailed" events when the send before them was skipped."""
+class SkippedVerificationFilter(logging.Filter):
+    """Drops the one `email.verification_sent` record that reports a skipped send.
+
+    The package logs that event right after the sender returns, in the same context, so the
+    sender cannot suppress it itself. The mark a skip leaves lives in a context variable,
+    which other requests never see, and the first matching record resets it.
+    """
 
     def filter(self, record: logging.LogRecord) -> bool:
-        """Decide whether a record is logged.
+        """Decide whether a record is logged, using up the mark when it is dropped.
 
         Args:
             record: The record `LINK_LOGGER` is about to handle.
 
         Returns:
-            False for a mailed event that follows a skipped send in the same request.
+            False only for the record that reports this context's skipped send.
         """
-        return not (_last_send_skipped.get() and getattr(record, "event", None) in LINK_MAILED_EVENTS)
+        if getattr(record, "event", None) != VERIFICATION_SENT_EVENT or not _unreported_skip.get():
+            return True
+        _unreported_skip.set(False)
+        return False
 
 
-_SKIPPED_LINK_FILTER: Final = SkippedLinkFilter()
+_SKIPPED_VERIFICATION_FILTER: Final = SkippedVerificationFilter()
 
 
 class ReservedRecipientSkippingSender(EmailSender):
@@ -94,7 +106,7 @@ class ReservedRecipientSkippingSender(EmailSender):
             webbpulse.identity.email.EmailSendFailed: When the provider refuses the send.
         """
         skipped = is_reserved_recipient(message.to)
-        _last_send_skipped.set(skipped)
+        _unreported_skip.set(skipped and message.tags.get("purpose") == VERIFICATION_PURPOSE)
         if skipped:
             logger.info("Skipped identity mail to a reserved address.", extra={"event": SKIPPED_EVENT})
             return SKIPPED_MESSAGE_ID
@@ -113,5 +125,5 @@ def skip_reserved_recipients(sender: EmailSender | None) -> EmailSender | None:
     """
     if sender is None:
         return None
-    logging.getLogger(LINK_LOGGER).addFilter(_SKIPPED_LINK_FILTER)
+    logging.getLogger(LINK_LOGGER).addFilter(_SKIPPED_VERIFICATION_FILTER)
     return ReservedRecipientSkippingSender(sender)
