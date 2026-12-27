@@ -29,6 +29,58 @@ body {
   overflow-x: hidden;
 }
 
+.wp-skeleton {
+  display: block;
+  height: 1em;
+  width: 100%;
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    90deg,
+    hsl(var(--muted)) 0%,
+    hsl(var(--border)) 50%,
+    hsl(var(--muted)) 100%
+  );
+  background-size: 200% 100%;
+  animation: cmp-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.wp-skeleton--circle {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+}
+
+.wp-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+}
+
+.wp-skeleton-title {
+  flex: 1;
+}
+
+.wp-skeleton-meta {
+  width: 5rem;
+  flex: none;
+}
+
+@keyframes cmp-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wp-skeleton {
+    animation: none;
+  }
+}
+
 /* Enhanced Scrollbar Styling */
 ::-webkit-scrollbar {
   width: 10px;
