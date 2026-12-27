@@ -81,7 +81,7 @@ jobs:
       codeartifact-domain: webbpulse
       terraform-workspaces: CarModPicker-staging
       live-alias-targets: '{"carmodpicker-staging-api":["live"],"carmodpicker-staging-worker":["live","identity-purge"]}'
-      enforce-page-budget: false
+      enforce-page-budget: true
     secrets:
       E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
 
