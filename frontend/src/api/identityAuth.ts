@@ -8,12 +8,26 @@ import {
   getAuthErrorCode,
   type AuthErrorCode,
 } from '@webbpulse/auth';
-import { errorMessage } from '@webbpulse/api-client';
+import { errorMessage, getErrorCode } from '@webbpulse/api-client';
 import { apiClient } from './client';
 import { getIdentityClient } from './identityClient';
 
 /** Shown when the identity client could not be built. One wording, one cause. */
 const CLIENT_UNAVAILABLE = 'Sign in is unavailable in this deployment.';
+
+/**
+ * Shown when a verification email was asked for and the server gave no wording.
+ * The server answers the same for every address, sent or not, so this neither
+ * claims delivery nor says whether an account exists.
+ */
+const VERIFICATION_REQUESTED =
+  'If that address has an account waiting to be confirmed, a new link is on its way.';
+
+/**
+ * The code a registration answers when its email could not be sent.
+ * `@webbpulse/auth` does not list it yet, so `getAuthErrorCode` misses it.
+ */
+const EMAIL_UNAVAILABLE = 'EMAIL_UNAVAILABLE';
 
 /**
  * True when the code field should also accept a recovery code. A function, not
@@ -89,7 +103,7 @@ export const requestVerificationEmail = async (
   }
   const outcome = await identity.requestEmailVerification({ email });
   return outcome.ok
-    ? { ok: true, message: outcome.detail ?? 'Verification email sent.' }
+    ? { ok: true, message: outcome.detail ?? VERIFICATION_REQUESTED }
     : { ok: false, message: outcome.message };
 };
 
@@ -121,11 +135,14 @@ export const requestPasswordReset = async (
 /**
  * What a registration attempt produced. `verification_required` is the success
  * answer of a deployment that withholds sessions until the address is
- * confirmed, and is given identically for a taken address.
+ * confirmed, and is given identically for a taken address. `email_unavailable`
+ * is that same answer when the email could not be sent, also identical for a
+ * taken address, so a fresh link has to be asked for.
  */
 export type RegisterResult =
   | { status: 'registered' }
   | { status: 'verification_required' }
+  | { status: 'email_unavailable' }
   | { status: 'failed'; error: string };
 
 /**
@@ -138,7 +155,7 @@ export type RegisterResult =
  * @param email - The account's email address.
  * @param password - The password for the new credential.
  * @returns Whether the registration succeeded, needs the address confirmed,
- *   or failed with a message.
+ *   could not send its email, or failed with a message.
  */
 export const register = async (
   username: string,
@@ -155,6 +172,9 @@ export const register = async (
   } catch (error) {
     if (getAuthErrorCode(error) === 'EMAIL_VERIFICATION_REQUIRED') {
       return { status: 'verification_required' };
+    }
+    if (getErrorCode(error) === EMAIL_UNAVAILABLE) {
+      return { status: 'email_unavailable' };
     }
     return { status: 'failed', error: describeRegistrationFailure(error) };
   }
