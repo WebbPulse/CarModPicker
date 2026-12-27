@@ -35,11 +35,12 @@ def _settings(**overrides: object) -> Settings:
         ("development", True, False, False),
         ("local", False, False, False),
         ("test", False, False, False),
-        ("staging", True, False, False),
+        ("staging", True, False, True),
+        ("production", True, True, True),
     ],
 )
 def test_environment_flags(app_environment: str, debug: bool, is_production: bool, is_deployed: bool) -> None:
-    """Only production is production; staging and production are both deployments."""
+    """Only production is production; staging and production are deployments even with DEBUG on."""
     s = _settings(APP_ENVIRONMENT=app_environment, DEBUG=debug)
     assert s.is_production is is_production
     assert s.is_deployed is is_deployed

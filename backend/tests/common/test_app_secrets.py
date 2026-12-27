@@ -15,6 +15,7 @@ from types import ModuleType
 
 import boto3
 import pytest
+import webbpulse.security as security_module
 from botocore.exceptions import ClientError
 from moto import mock_aws
 from webbpulse.config import SecretNotJsonObjectError
@@ -196,7 +197,7 @@ def test_require_secret_sources_passes_on_the_arn_without_reading_it(
 
     reads: list[str] = []
     monkeypatch.setenv("APP_SECRETS_ARN", MISSING_SECRET_ARN)
-    monkeypatch.setattr(config_module, "app_secrets", lambda arn, **kwargs: reads.append(arn) or {})
+    monkeypatch.setattr(security_module, "app_secrets", lambda arn, **kwargs: reads.append(arn) or {})
 
     Settings().require_secret_sources("SECRET_KEY")
 
@@ -226,7 +227,7 @@ def test_an_empty_signing_key_refuses_on_a_deployment(clean_env: None, monkeypat
     monkeypatch.setenv("APP_ENVIRONMENT", "staging")
     monkeypatch.setenv("DEBUG", "false")
     monkeypatch.setenv("APP_SECRETS_ARN", MISSING_SECRET_ARN)
-    monkeypatch.setattr(config_module, "app_secrets", lambda arn, **kwargs: {})
+    monkeypatch.setattr(security_module, "app_secrets", lambda arn, **kwargs: {})
 
     with pytest.raises(ValueError, match="SECRET_KEY"):
         _ = Settings().SECRET_KEY
@@ -249,7 +250,7 @@ def test_the_deployed_startup_check_reads_no_secret(clean_env: None, monkeypatch
     monkeypatch.setenv("APP_ENVIRONMENT", "staging")
     monkeypatch.setenv("DEBUG", "false")
     monkeypatch.setenv("APP_SECRETS_ARN", MISSING_SECRET_ARN)
-    monkeypatch.setattr(config_module, "app_secrets", lambda arn, **kwargs: reads.append(arn) or {})
+    monkeypatch.setattr(security_module, "app_secrets", lambda arn, **kwargs: reads.append(arn) or {})
     monkeypatch.setattr(wiring, "settings", Settings())
 
     wiring.check_signing_key(list(DOMAINS.values()))
@@ -486,3 +487,44 @@ def test_no_arn_makes_no_call_at_all(clean_env: None, counting_client) -> None:
     assert Settings().SECRET_KEY == ""
     assert fetch_app_secrets() == {}
     assert client.calls == 0
+
+
+def test_a_constructor_value_resolves_without_the_environment(clean_env: None) -> None:
+    """A value given to the aliased field, as a `.env` file gives it, resolves the secret."""
+    from app.common.core.config import Settings
+
+    built = Settings(_env_file=None, SECRET_KEY="from-dotenv", EXTENSION_API_KEY="ext-dotenv")  # type: ignore[call-arg]
+
+    assert built.resolve_secret("SECRET_KEY") == "from-dotenv"
+    assert built.SECRET_KEY == "from-dotenv"
+    assert built.EXTENSION_API_KEY == "ext-dotenv"
+
+
+def test_the_environment_wins_over_a_constructor_value(clean_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A variable set after construction still takes precedence over the field value."""
+    from app.common.core.config import Settings
+
+    built = Settings(_env_file=None, SECRET_KEY="from-dotenv")  # type: ignore[call-arg]
+    monkeypatch.setenv("SECRET_KEY", "from-env")
+
+    assert built.resolve_secret("SECRET_KEY") == "from-env"
+
+
+def test_an_unresolved_secret_is_none(clean_env: None) -> None:
+    """With no environment value, field value or ARN, the secret resolves to nothing."""
+    from app.common.core.config import Settings
+
+    built = Settings(_env_file=None)  # type: ignore[call-arg]
+
+    assert built.resolve_secret("EXTENSION_API_KEY") is None
+    assert built.EXTENSION_API_KEY == ""
+
+
+def test_the_app_secret_fills_what_the_environment_lacks(clean_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With only an ARN set, the secret is read from the app secret blob."""
+    from app.common.core.config import Settings
+
+    monkeypatch.setenv("APP_SECRETS_ARN", MISSING_SECRET_ARN)
+    monkeypatch.setattr(security_module, "app_secrets", lambda arn, **kwargs: {"EXTENSION_API_KEY": "from-blob"})
+
+    assert Settings(_env_file=None).EXTENSION_API_KEY == "from-blob"  # type: ignore[call-arg]

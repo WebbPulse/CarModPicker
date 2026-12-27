@@ -20,7 +20,7 @@ def _settings(**overrides: object) -> Settings:
 def test_store_extension_origin_is_allowed_by_default() -> None:
     """No Terraform or Lambda env change is needed for the shipped extension."""
     s = _settings()
-    assert STORE_ORIGIN in s.allowed_origins_list
+    assert STORE_ORIGIN in s.cors_allow_origins
     assert s.chrome_extension_origins_list == [STORE_ORIGIN]
 
 
@@ -28,13 +28,13 @@ def test_null_origin_is_not_allowed() -> None:
     """The literal null origin is never allowed, in any environment."""
     for environment in ("development", "staging", "production"):
         s = _settings(APP_ENVIRONMENT=environment)
-        assert "null" not in s.allowed_origins_list
+        assert "null" not in s.cors_allow_origins
 
 
 def test_unknown_extension_id_is_not_allowed() -> None:
     """An extension id that is not configured is not an allowed origin."""
     s = _settings()
-    assert "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" not in s.allowed_origins_list
+    assert "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" not in s.cors_allow_origins
 
 
 def test_additional_ids_can_be_added_for_an_unpacked_build() -> None:
@@ -54,7 +54,7 @@ def test_empty_extension_ids_yields_no_extension_origins() -> None:
     """An empty id list yields no extension origins at all."""
     s = _settings(CHROME_EXTENSION_IDS="")
     assert s.chrome_extension_origins_list == []
-    assert not any(o.startswith("chrome-extension://") for o in s.allowed_origins_list)
+    assert not any(o.startswith("chrome-extension://") for o in s.cors_allow_origins)
 
 
 def _preflight(client: TestClient, origin: str) -> "object":
@@ -98,7 +98,7 @@ def test_preflight_from_an_unrelated_site_is_refused(client: TestClient) -> None
 @pytest.mark.parametrize("origin", ["http://localhost:4000", "http://localhost:3000"])
 def test_preflight_from_the_configured_frontend_origins_succeeds(client: TestClient, origin: str) -> None:
     """Configured frontend origins pass preflight with credentials allowed."""
-    if origin not in settings.allowed_origins_list:
+    if origin not in settings.cors_allow_origins:
         pytest.skip(f"{origin} is not in this environment's ALLOWED_ORIGINS")
     response = _preflight(client, origin)
     assert response.status_code == 200
@@ -142,3 +142,55 @@ def test_full_api_client_header_set_passes_preflight(client: TestClient) -> None
     assert response.status_code == 200
     allowed = {h.strip().lower() for h in response.headers["access-control-allow-headers"].split(",")}
     assert {"content-type", "authorization", *API_CLIENT_HEADERS} <= allowed
+
+
+def test_allowed_origins_csv_feeds_the_base_cors_origins() -> None:
+    """`ALLOWED_ORIGINS` as CSV becomes the base's `cors_allow_origins`, extension last."""
+    s = _settings(ALLOWED_ORIGINS=" https://a.example , ,https://b.example")
+    assert s.cors_allow_origins == ["https://a.example", "https://b.example", STORE_ORIGIN]
+
+
+def test_allowed_origins_json_list_is_accepted() -> None:
+    """`ALLOWED_ORIGINS` may also be a JSON list of strings, as the base parses it."""
+    s = _settings(ALLOWED_ORIGINS='["https://a.example", "https://b.example"]')
+    assert s.cors_allow_origins == ["https://a.example", "https://b.example", STORE_ORIGIN]
+
+
+def test_allowed_origins_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The deployed functions set `ALLOWED_ORIGINS` in the environment, and it is honoured."""
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://staging.carmodpicker.com,https://api.staging.carmodpicker.com")
+    s = Settings(_env_file=None, SECRET_KEY="x")  # type: ignore[call-arg]
+    assert s.cors_allow_origins == [
+        "https://staging.carmodpicker.com",
+        "https://api.staging.carmodpicker.com",
+        STORE_ORIGIN,
+    ]
+
+
+def test_a_configured_extension_origin_is_not_duplicated() -> None:
+    """An extension origin already listed in `ALLOWED_ORIGINS` appears once."""
+    s = _settings(ALLOWED_ORIGINS=f"https://a.example,{STORE_ORIGIN}")
+    assert s.cors_allow_origins == ["https://a.example", STORE_ORIGIN]
+
+
+def test_a_configured_null_origin_is_dropped() -> None:
+    """A literal `null` written into `ALLOWED_ORIGINS` never reaches CORS."""
+    s = _settings(ALLOWED_ORIGINS="null,https://a.example")
+    assert s.cors_allow_origins == ["https://a.example", STORE_ORIGIN]
+
+
+def test_the_default_origins_cover_every_carmodpicker_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With nothing set, the defaults admit local, staging and production hosts.
+
+    Args:
+        monkeypatch: Clears any `ALLOWED_ORIGINS` the runner sets.
+    """
+    monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+    origins = _settings().cors_allow_origins
+    for origin in (
+        "http://localhost:4000",
+        "https://carmodpicker.com",
+        "https://www.carmodpicker.com",
+        "https://staging.carmodpicker.com",
+    ):
+        assert origin in origins

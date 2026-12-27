@@ -163,7 +163,12 @@ api.main(serve=built.append)
 app = built[0]
 with TestClient(app) as client:
     health = client.get("/health").status_code
-paths = [getattr(route, "path", None) or type(route).__name__ for route in app.routes]
+def describe(route):
+    included = getattr(route, "original_router", None)
+    if included is not None:
+        return "included:" + ",".join(str(getattr(inner, "path", "")) for inner in included.routes)
+    return getattr(route, "path", None) or type(route).__name__
+paths = [describe(route) for route in app.routes]
 print(json.dumps({"clients": clients, "network": network, "health": health, "paths": paths}))
 """
 
@@ -204,8 +209,10 @@ def test_init_and_the_readiness_probe_make_no_network_call(deployed_init: dict[s
 
 
 def test_health_is_matched_before_any_domain_route(deployed_init: dict[str, object]) -> None:
-    """`/health` precedes every included domain router, so the probe builds no domain route's models."""
+    """The `health_router` is the first router included, so the probe builds no domain route's models."""
     paths = deployed_init["paths"]
     assert isinstance(paths, list)
-    first_domain = next(index for index, path in enumerate(paths) if not str(path).startswith("/"))
-    assert paths.index("/health") < first_domain
+    included = [str(path) for path in paths if str(path).startswith("included:")]
+    assert included, paths
+    assert "/health" in included[0].removeprefix("included:").split(",")
+    assert "/ready" in included[0].removeprefix("included:").split(",")
