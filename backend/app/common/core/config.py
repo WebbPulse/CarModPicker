@@ -1,23 +1,32 @@
 """CarModPicker's settings, layered on `webbpulse.config.BaseServiceSettings`.
 
 `case_sensitive` is overridden because `SECRET_KEY` aliases the `SECRET_KEY_SETTING`
-field and would otherwise collide with it. `_resolve_secret` resolves one at a time.
+field and would otherwise collide with it. Secret resolution, the secret check, CORS
+origin parsing, the base URLs and `is_deployed` are the base's; this module adds the
+`_SETTING` fields a `.env` file fills, the Chrome extension origins and the startup
+source check.
 """
 
 import os
+from collections.abc import Mapping
 from functools import lru_cache
+from typing import ClassVar
 from urllib.parse import urlparse
 
 from pydantic import Field, model_validator
 from pydantic_settings import SettingsConfigDict
-from webbpulse.config import BaseServiceSettings
-from webbpulse.security import app_secrets
+from webbpulse.config import APP_SECRETS_ARN_ENV, BaseServiceSettings, BaseUrls, MissingSecretsError
 
 SECRET_FIELDS = ("SECRET_KEY", "EXTENSION_API_KEY")
+
+PRODUCTION_HOST = "carmodpicker.com"
 
 
 class Settings(BaseServiceSettings):
     """Every setting CarModPicker reads, from the environment or a `.env` file."""
+
+    secret_names: ClassVar[frozenset[str] | None] = frozenset(SECRET_FIELDS)
+    legacy_field_map: ClassVar[Mapping[str, str]] = {"ALLOWED_ORIGINS": "cors_allow_origins"}
 
     API_STR: str = "/api"
     PROJECT_NAME: str = "CarModPicker"
@@ -107,6 +116,14 @@ class Settings(BaseServiceSettings):
         ]
 
     @property
+    def _derived_base_urls(self) -> BaseUrls:
+        """The SPA and API origins the base derives for this environment.
+
+        Production serves the SPA at `www.`; a local run's API is on `PORT`.
+        """
+        return self.base_urls(PRODUCTION_HOST, frontend_prefix="www.", local_api=f"http://localhost:{self.PORT}")
+
+    @property
     def frontend_base_url(self) -> str:
         """Public origin of the SPA, for absolute links in sitemaps and email.
 
@@ -115,11 +132,7 @@ class Settings(BaseServiceSettings):
         """
         if self.FRONTEND_URL:
             return self.FRONTEND_URL.strip().rstrip("/")
-        if not self.is_deployed:
-            return "http://localhost:4000"
-        if self.APP_ENVIRONMENT.lower() == "staging":
-            return "https://staging.carmodpicker.com"
-        return "https://www.carmodpicker.com"
+        return self._derived_base_urls.frontend
 
     @property
     def api_base_url(self) -> str:
@@ -130,11 +143,7 @@ class Settings(BaseServiceSettings):
         """
         if self.API_URL:
             return self.API_URL.strip().rstrip("/")
-        if not self.is_deployed:
-            return f"http://localhost:{self.PORT}"
-        if self.APP_ENVIRONMENT.lower() == "staging":
-            return "https://api.staging.carmodpicker.com"
-        return "https://api.carmodpicker.com"
+        return self._derived_base_urls.api
 
     @model_validator(mode="after")
     def validate_and_normalize_settings(self) -> "Settings":
@@ -182,7 +191,9 @@ class Settings(BaseServiceSettings):
         )
         object.__setattr__(self, "service_name", self.PROJECT_NAME)
         object.__setattr__(self, "app_secrets_arn", self.APP_SECRETS_ARN)
-        object.__setattr__(self, "cors_allow_origins", self.allowed_origins_list)
+        origins = [origin for origin in self.cors_allow_origins if origin != "null"]
+        extension = [origin for origin in self.chrome_extension_origins_list if origin not in origins]
+        object.__setattr__(self, "cors_allow_origins", [*origins, *extension])
         object.__setattr__(self, "cors_allow_credentials", True)
 
     ALLOWED_ORIGINS: str = Field(
@@ -194,7 +205,10 @@ class Settings(BaseServiceSettings):
             "https://staging.carmodpicker.com,"
             "https://api.staging.carmodpicker.com"
         ),
-        description="Comma-separated list of allowed origins",
+        description=(
+            "Comma-separated or JSON list of allowed origins. Feeds the base's "
+            "`cors_allow_origins`, which adds the extension origins."
+        ),
     )
 
     CHROME_EXTENSION_IDS: str = Field(
@@ -220,23 +234,6 @@ class Settings(BaseServiceSettings):
             )
             if origin not in origins:
                 origins.append(origin)
-        return origins
-
-    @property
-    def allowed_origins_list(self) -> list[str]:
-        """Every origin CORS admits: `ALLOWED_ORIGINS` plus the extension origins.
-
-        The literal `"null"` origin is excluded on purpose, since sandboxed iframes and
-        `file://` pages send it and would otherwise get credentialed access.
-        """
-        origins = []
-        if self.ALLOWED_ORIGINS:
-            origins = [origin.strip() for origin in self.ALLOWED_ORIGINS.split(",") if origin.strip()]
-
-        for origin in self.chrome_extension_origins_list:
-            if origin not in origins:
-                origins.append(origin)
-
         return origins
 
     PORT: int = 8000
@@ -297,15 +294,6 @@ class Settings(BaseServiceSettings):
     def dynamodb_table_prefix(self) -> str:
         """The DynamoDB table name prefix, defaulting to `carmodpicker-<environment>`."""
         return self.DYNAMODB_TABLE_PREFIX or f"carmodpicker-{self.APP_ENVIRONMENT.lower()}"
-
-    @property
-    def is_deployed(self) -> bool:
-        """True on a real deployment, staging or production, with debug mode off.
-
-        Hardening that staging must share with production branches on this.
-        `is_production`, inherited from the base, is true in production only.
-        """
-        return not self.DEBUG and self.environment in ("staging", "production")
 
     @property
     def secure_cookies(self) -> bool:
@@ -401,18 +389,21 @@ class Settings(BaseServiceSettings):
         ),
     )
 
-    def _resolve_secret(self, name: str) -> str:
-        """Resolve one secret, preferring the environment over the `APP_SECRETS_ARN` blob.
+    def resolve_secret(self, name: str) -> str | None:
+        """Resolve one secret: the environment, then the `.env` field, then the app secret.
 
-        Returns an empty string when neither supplies it.
+        The base reads the process environment and the `APP_SECRETS_ARN` blob. A `.env`
+        file only reaches the aliased `<name>_SETTING` field, so that field is read
+        between the two.
+
+        Args:
+            name: The secret's name.
+
+        Returns:
+            The value, or `None` when nothing supplies a non-empty one.
         """
-        from_env = os.environ.get(name, "") or getattr(self, f"{name}_SETTING", "")
-        if from_env:
-            return from_env
-        arn = os.environ.get("APP_SECRETS_ARN", "") or self.APP_SECRETS_ARN
-        if not arn:
-            return ""
-        return app_secrets(arn).get(name, "")
+        configured = "" if os.environ.get(name) else str(getattr(self, f"{name}_SETTING", ""))
+        return configured or super().resolve_secret(name)
 
     @property
     def SECRET_KEY(self) -> str:
@@ -425,60 +416,38 @@ class Settings(BaseServiceSettings):
             ValueError: On a deployment, when neither the environment nor the app secret
                 supplies the key.
         """
-        value = self._resolve_secret("SECRET_KEY")
+        value = self.resolve_secret("SECRET_KEY")
         if not value and self.is_deployed:
-            raise ValueError(
-                "Missing required secret(s) (set them as environment variables or "
-                "as keys of the APP_SECRETS_ARN secret): SECRET_KEY"
-            )
-        return value
+            raise MissingSecretsError(["SECRET_KEY"])
+        return value or ""
 
     @property
     def EXTENSION_API_KEY(self) -> str:
         """The shared X-API-Key secret for ingestion routes, resolved on access."""
-        return self._resolve_secret("EXTENSION_API_KEY")
-
-    def require_secrets(self, *names: str) -> None:
-        """Raise unless every named secret resolves to a non-empty value.
-
-        Called at the point of use rather than at import, so a read-only domain that
-        never signs a token needs neither the secret nor the IAM grant.
-        """
-        unknown = [name for name in names if name not in SECRET_FIELDS]
-        if unknown:
-            raise ValueError(f"Unknown secret(s): {', '.join(sorted(unknown))}")
-        missing = [name for name in names if not self._resolve_secret(name)]
-        if missing:
-            raise ValueError(
-                "Missing required secret(s) (set them as environment variables or "
-                f"as keys of the APP_SECRETS_ARN secret): {', '.join(missing)}"
-            )
+        return self.resolve_secret("EXTENSION_API_KEY") or ""
 
     def require_secret_sources(self, *names: str) -> None:
         """Raise unless every named secret has a source, without reading Secrets Manager.
 
-        A secret set in the environment is checked for a value; one left to the
-        `APP_SECRETS_ARN` blob passes on the ARN alone, so a cold start makes no network
-        call and the blob is read on the first request that needs it.
+        With an `APP_SECRETS_ARN` the names are only checked against `secret_names`, so a
+        cold start makes no network call and the blob is read on the first request that
+        needs it. Without one, the base's `require_secrets` resolves them from the
+        environment alone.
 
         Args:
             names: The secrets the served domains require.
 
         Raises:
-            ValueError: When a name is unknown, or a secret has neither an environment
-                value nor an `APP_SECRETS_ARN` to come from.
+            ValueError: When a name is not one of `SECRET_FIELDS`.
+            MissingSecretsError: When a secret has neither an environment value nor an
+                `APP_SECRETS_ARN` to come from.
         """
-        unknown = [name for name in names if name not in SECRET_FIELDS]
-        if unknown:
-            raise ValueError(f"Unknown secret(s): {', '.join(sorted(unknown))}")
-        if os.environ.get("APP_SECRETS_ARN", "") or self.APP_SECRETS_ARN:
+        if not (self.app_secrets_arn or os.environ.get(APP_SECRETS_ARN_ENV, "")):
+            self.require_secrets(*names)
             return
-        missing = [name for name in names if not self._resolve_secret(name)]
-        if missing:
-            raise ValueError(
-                "Missing required secret(s) (set them as environment variables or "
-                f"as keys of the APP_SECRETS_ARN secret): {', '.join(missing)}"
-            )
+        unknown = sorted(name for name in names if name not in SECRET_FIELDS)
+        if unknown:
+            raise ValueError(f"Unknown secret(s): {', '.join(unknown)}")
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -82,15 +82,17 @@ def test_validation_error_returns_the_envelope_with_details() -> None:
     assert set(body["details"][0]) == {"field", "message", "type"}
 
 
-def test_domain_apps_declare_no_package_health_route(media_client: TestClient) -> None:
-    """The health route stays this product's own rather than the package's."""
+def test_domain_apps_serve_one_package_health_route(media_client: TestClient) -> None:
+    """`/health` is the package's `health_router`, reporting this product's name and the commit."""
     response = media_client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {
+    body = response.json()
+    assert {key: body[key] for key in ("status", "service", "version")} == {
         "status": "healthy",
         "service": "CarModPicker API",
         "version": "1.0.0",
     }
+    assert "commit" in body
 
 
 def test_configure_tracing_is_a_noop_without_an_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -168,7 +170,7 @@ def test_settings_inherit_the_package_base_and_keep_lazy_secrets() -> None:
     from app.common.core.config import Settings, settings
 
     assert issubclass(Settings, BaseServiceSettings)
-    assert callable(settings._resolve_secret)
+    assert callable(settings.resolve_secret)
     assert callable(settings.require_secrets)
     assert Settings(APP_SECRETS_ARN="").SECRET_KEY == "" or True
 
@@ -179,7 +181,7 @@ def test_settings_mirror_the_base_lower_case_fields() -> None:
 
     resolved = Settings(APP_ENVIRONMENT="staging")
     assert resolved.environment == "staging"
-    assert resolved.cors_allow_origins == resolved.allowed_origins_list
+    assert "chrome-extension://dbglgmnnfandmnacdpibkfggkadjikkg" in resolved.cors_allow_origins
     assert resolved.log_level == "INFO"
 
     assert Settings(APP_ENVIRONMENT="not-a-real-environment").environment == "local"
