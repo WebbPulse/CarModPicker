@@ -51,6 +51,7 @@ class FakeSes:
         status: The account's enforcement status.
         sent: The recipients of accepted messages.
         bodies: The plain text of accepted messages.
+        configuration_sets: The configuration set of each accepted message.
         failures: Exceptions the next sends raise, in order.
         on_send: Called with each accepted recipient.
         list_error: Raised by every suppression list read when set.
@@ -61,6 +62,7 @@ class FakeSes:
     status: str = "HEALTHY"
     sent: list[str] = field(default_factory=list)
     bodies: list[str] = field(default_factory=list)
+    configuration_sets: list[str | None] = field(default_factory=list)
     failures: list[Exception] = field(default_factory=list)
     on_send: Callable[[str], object] | None = None
     list_error: Exception | None = None
@@ -78,6 +80,7 @@ class FakeSes:
             raise self.failures.pop(0)
         address = kwargs["Destination"]["ToAddresses"][0]
         self.sent.append(address)
+        self.configuration_sets.append(kwargs.get("ConfigurationSetName"))
         self.bodies.append(kwargs["Content"]["Simple"]["Body"]["Text"]["Data"])
         if self.on_send is not None:
             self.on_send(address)
@@ -876,12 +879,93 @@ def test_report_prints_counts_and_writes_nothing(
 
 
 @pytest.mark.parametrize(
-    "extra", [["--report", "--send"], [], ["--mail-working-since", "2026-12-27T20:58:50"], ["--created-from", "x"]]
+    "extra",
+    [
+        ["--report", "--send"],
+        ["--alert-test", "--send"],
+        ["--alert-test", "--report"],
+        [],
+        ["--mail-working-since", "2026-12-27T20:58:50"],
+        ["--created-from", "x"],
+    ],
 )
 def test_incomplete_command_lines_are_refused(extra: list[str]) -> None:
     """A missing window or start time, or a time without an offset, is a usage error."""
     with pytest.raises(SystemExit):
         script.parse_args(["--environment", "staging", *extra])
+
+
+def test_alert_test_sends_one_simulated_bounce_and_touches_no_user(
+    cli: Harness, capsys: pytest.CaptureFixture[str], aws_operations: RecordedOperations
+) -> None:
+    """The alert test mails only the simulator, through the transactional configuration set."""
+    cli.add()
+    aws_operations.clear()
+
+    status = script.main(["--environment", "staging", "--region", REGION, "--alert-test"])
+
+    printed = capsys.readouterr()
+    assert status == 0
+    assert cli.ses.sent == ["bounce@simulator.amazonses.com"]
+    assert cli.ses.configuration_sets == [CONFIGURATION_SET]
+    assert "simulated bounces sent: 1" in printed.out
+    assert "@" not in printed.out + printed.err
+    assert aws_operations.calls == []
+
+
+def test_a_refused_alert_test_fails_with_only_the_code(cli: Harness, capsys: pytest.CaptureFixture[str]) -> None:
+    """SES's message can quote an address, so only its code is printed."""
+    cli.ses.failures = [client_error("AccessDeniedException", 403)]
+
+    status = script.main(["--environment", "staging", "--region", REGION, "--alert-test"])
+
+    printed = capsys.readouterr()
+    assert status == 1
+    assert "AccessDeniedException" in printed.err
+    assert "@" not in printed.out + printed.err
+    assert cli.ses.sent == []
+
+
+@pytest.mark.parametrize("mode", [["--alert-test"], [*ARGS[2:], "--send", "--expect", "1"]])
+def test_mail_goes_through_a_client_that_never_retries(
+    cli: Harness, monkeypatch: pytest.MonkeyPatch, mode: list[str]
+) -> None:
+    """A retry after a timeout could mail the same person twice."""
+    import boto3
+
+    cli.add()
+    retrying = FakeSes(failures=[AssertionError("sent through a client that retries")])
+
+    def client(name: str, **kwargs: Any) -> FakeSes | FakeLogs:
+        """The mailing account only for a single-attempt client."""
+        if name == "logs":
+            return cli.logs
+        config = kwargs.get("config")
+        return cli.ses if config is not None and config.retries == {"total_max_attempts": 1} else retrying
+
+    monkeypatch.setattr(boto3, "client", client)
+
+    assert script.main(["--environment", "staging", "--region", REGION, *mode]) == 0
+    assert len(cli.ses.sent) == 1
+    assert retrying.sent == []
+
+
+def test_send_calls_only_what_the_campaign_role_allows(cli: Harness, aws_operations: RecordedOperations) -> None:
+    """A new DynamoDB call needs a matching grant in `iam_verification_campaign.tf`.
+
+    `DescribeTable` is left out because only `webbpulse.testing` makes it, to check a
+    write's keys against the moto table.
+    """
+    cli.add()
+    aws_operations.clear()
+
+    assert script.main([*ARGS, "--region", REGION, "--send", "--expect", "1"]) == 0
+    assert set(aws_operations.calls) - {("dynamodb", "DescribeTable")} == {
+        ("dynamodb", "Scan"),
+        ("dynamodb", "GetItem"),
+        ("dynamodb", "UpdateItem"),
+        ("dynamodb", "PutItem"),
+    }
 
 
 def test_an_unexpected_error_prints_only_its_type(

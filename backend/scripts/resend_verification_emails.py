@@ -30,9 +30,13 @@ feedback that cannot be read, also stops it.
 
 `--report` only reads, and prints how many sends were delivered, bounced and confirmed.
 
-Profiles: a dry run and `--report` only read, so run them as
-`CarModPicker-<Env>/AgentToolkit`. `--send` writes to DynamoDB and sends mail, so it needs
-`CarModPicker-<Env>/AdministratorAccess`.
+`--alert-test` mails nobody: it sends one message to the SES bounce simulator through the
+transactional configuration set, so the bounce alert can be seen to fire (CAR-195).
+
+Credentials: `.github/workflows/verification-campaign.yml` runs every mode as
+`carmodpicker-<env>-verification-campaign`, a role that can do only what this script does.
+Send only through that workflow, never with an administrator profile. A dry run and
+`--report` only read, so `CarModPicker-<Env>/AgentToolkit` can run them locally.
 """
 
 from __future__ import annotations
@@ -70,6 +74,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 LEDGER_FIELD: Final = "verification_resent_at"
 MESSAGE_FIELD: Final = "verification_resent_message_id"
 DEFAULT_REGION: Final = "us-west-2"
+SIMULATED_BOUNCE: Final = "bounce@simulator.amazonses.com"
 
 MAX_PENDING: Final = 120
 """More pending users than this means the window or the data is not what was approved."""
@@ -743,6 +748,33 @@ def render(settings: IdentitySettings, *, to: str, link: str) -> EmailMessage:
     )
 
 
+def send_alert_test(settings: IdentitySettings, sender: EmailSender) -> int:
+    """Send one message to the SES bounce simulator, which mails no person.
+
+    Args:
+        settings: The identity settings naming the product.
+        sender: The sender bound to the transactional configuration set.
+
+    Returns:
+        0 when SES accepted the message, else 1.
+    """
+    message = render_branded(
+        email_brand(settings),
+        to=SIMULATED_BOUNCE,
+        subject=f"{settings.product_name} bounce alert test",
+        preheader="",
+        blocks=[Paragraph("This message tests the bounce alert. It is addressed to the SES mailbox simulator.")],
+        tags={"purpose": "bounce_alert_test"},
+    )
+    try:
+        sender.send(message)
+    except EmailSendFailed as error:
+        print(f"  STOPPED: the simulated bounce was not accepted ({error_code(error)})", file=sys.stderr)
+        return 1
+    print("  simulated bounces sent: 1")
+    return 0
+
+
 def error_code(error: BaseException) -> str:
     """The provider's code for a failure, never its message, which can quote an address.
 
@@ -1038,6 +1070,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--region", default=DEFAULT_REGION, help=f"AWS region (default: {DEFAULT_REGION})")
     parser.add_argument("--report", action="store_true", help="only print what became of earlier sends")
+    parser.add_argument("--alert-test", action="store_true", help="only send one message to the SES bounce simulator")
     parser.add_argument("--send", action="store_true", help="actually send; without it only counts are printed")
     parser.add_argument("--expect", type=int, help="the pending count the dry run printed; required with --send")
     parser.add_argument("--per-minute", type=int, default=defaults.per_minute, help="send rate cap")
@@ -1056,12 +1089,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--bounce-rate", type=float, default=defaults.bounce_rate, help="share that must be passed too")
     parser.add_argument("--max-complaints", type=int, default=defaults.max_complaints, help="complaints tolerated")
     args = parser.parse_args(argv)
-    if args.report:
-        if args.send:
-            parser.error("--report only reads, so it cannot be combined with --send")
+    if args.report + args.alert_test + args.send > 1:
+        parser.error("--report, --alert-test and --send cannot be combined")
+    if args.report or args.alert_test:
         return args
     if None in (args.created_from, args.created_through, args.mail_working_since):
-        parser.error("--created-from, --created-through and --mail-working-since are required without --report")
+        parser.error("--created-from, --created-through and --mail-working-since are required to select users")
     if args.send and args.expect is None:
         parser.error("--send needs --expect, the pending count a dry run printed")
     try:
@@ -1108,7 +1141,7 @@ def report(users: Repository, feedback: Feedback) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Count the pending users and, with `--send`, mail them.
+    """Count the pending users and, with `--send`, mail them, or run a report or alert test.
 
     Args:
         argv: The arguments, or None for `sys.argv`.
@@ -1131,6 +1164,9 @@ def main(argv: list[str] | None = None) -> int:
 def run(args: argparse.Namespace) -> int:
     """Do what the parsed command line asks for.
 
+    Mail goes through a client that never retries, since a retry after a timeout could
+    deliver the same message twice.
+
     Args:
         args: The arguments from `parse_args`.
 
@@ -1141,12 +1177,21 @@ def run(args: argparse.Namespace) -> int:
         LogsUnavailableError: When the logs cannot say who has a working link.
     """
     import boto3  # noqa: PLC0415
+    from botocore.config import Config  # noqa: PLC0415
     from webbpulse.dynamodb import Repository  # noqa: PLC0415
     from webbpulse.identity import dynamo_stores  # noqa: PLC0415
     from webbpulse.identity.email import SesV2EmailSender  # noqa: PLC0415
     from webbpulse.identity.verification import LinkService  # noqa: PLC0415
 
     settings, prefix = build_settings(args.environment)
+    single_attempt = Config(retries={"total_max_attempts": 1})
+    sender = SesV2EmailSender.from_settings(
+        settings, boto3.client("sesv2", region_name=args.region, config=single_attempt)
+    )
+    if args.alert_test:
+        print(f"verification resend, {args.environment} (alert test, no user mailed)")
+        return send_alert_test(settings, sender)
+
     users = Repository(USERS.logical_name, prefix=prefix, region_name=args.region)
     stores = dynamo_stores(prefix, region_name=args.region)
     if stores.credentials is None or stores.identity_tokens is None:
@@ -1183,9 +1228,10 @@ def run(args: argparse.Namespace) -> int:
         users=users,
         links=LinkService(settings, stores.identity_tokens),
         settings=settings,
-        sender=SesV2EmailSender.from_settings(settings, client),
+        sender=sender,
         feedback=feedback,
         limits=args.limits,
+        sleep=time.sleep,
         mailed=selection.mailed,
     )
     try:
