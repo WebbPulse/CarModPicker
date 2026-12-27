@@ -21,7 +21,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: e2e-${{ github.event_name }}-${{ github.event.workflow_run.head_branch || github.ref_name }}${{ github.event_name != 'workflow_dispatch' && format('-{0}', github.event.workflow_run.head_sha || github.sha) || '' }}
+  group: e2e-${{ github.event_name }}-${{ github.event.workflow_run.head_branch || github.ref_name }}${{ github.event_name != 'workflow_dispatch' && format('-{0}-{1}', github.event.workflow_run.head_sha || github.sha, github.event.workflow_run.id) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -39,14 +39,26 @@ jobs:
           persist-credentials: false
           sparse-checkout: scripts
 
-      - name: Dispatch this workflow on staging for the deployed commit unless a newer deploy supersedes it
+      - name: Dispatch this workflow on staging once the last deploy of the newest commit finishes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          DEPLOY_RUN_ID: ${{ github.event.workflow_run.id }}
           DEPLOY_WORKFLOWS: "Deploy Backend, Frontend Deploy"
         run: |
           set -euo pipefail
+
+          cancel_this_run() {
+            echo "::notice::$1 This run verifies nothing, so it cancels itself instead of reporting success."
+            gh run cancel "$GITHUB_RUN_ID"
+            for _ in $(seq 1 24); do
+              sleep 5
+            done
+            echo "::error::GitHub did not cancel this run, so it fails rather than report a suite that never ran as a success."
+            exit 1
+          }
+
           NEWER=""
           if RUNS=$(gh api "repos/${GH_REPO}/actions/runs?branch=staging&per_page=100"); then
             NEWER=$(python3 scripts/e2e_superseding_deploy.py "$HEAD_SHA" "$DEPLOY_WORKFLOWS" <<<"$RUNS" || true)
@@ -56,10 +68,35 @@ jobs:
           if [ -n "$NEWER" ]; then
             RELATION=$(gh api "repos/${GH_REPO}/compare/${HEAD_SHA}...${NEWER}" --jq '.status' || true)
             if [ "$RELATION" = "ahead" ]; then
-              echo "::notice::A deploy of ${NEWER} started after ${HEAD_SHA}'s, so ${HEAD_SHA} is superseded. That deploy's completion dispatches the suite for ${NEWER}."
-              exit 0
+              cancel_this_run "A deploy of ${NEWER} started after ${HEAD_SHA}'s, so ${HEAD_SHA} is superseded. That deploy's completion dispatches the suite for ${NEWER}."
             fi
           fi
+
+          VERDICT=dispatch
+          REASON="GitHub did not list the deploys of this commit"
+          for ATTEMPT in 1 2; do
+            if RUNS=$(gh api "repos/${GH_REPO}/actions/runs?head_sha=${HEAD_SHA}&per_page=100"); then
+              DECISION=$(python3 scripts/e2e_dispatch_decision.py "$HEAD_SHA" "$DEPLOY_RUN_ID" "$DEPLOY_WORKFLOWS" <<<"$RUNS")
+              IFS=$'\t' read -r VERDICT REASON <<<"$DECISION"
+            else
+              echo "::warning::GitHub did not list the deploys of ${HEAD_SHA}, so this run cannot tell whether another deploy owns the suite."
+            fi
+            if [ "$VERDICT" != "yield" ] || [ "$ATTEMPT" = 2 ]; then
+              break
+            fi
+            sleep 30
+          done
+
+          case "$VERDICT" in
+            yield)
+              cancel_this_run "${REASON}, so that deploy's completion dispatches the suite for ${HEAD_SHA}."
+              ;;
+            failed)
+              echo "::error::${REASON}, so staging does not hold ${HEAD_SHA} and the suite is not dispatched. Re-run that deploy to green."
+              exit 1
+              ;;
+          esac
+          echo "Dispatching the suite for ${HEAD_SHA}: ${REASON}."
           gh workflow run e2e.yml --ref staging -f sha="$HEAD_SHA"
 
   staging:

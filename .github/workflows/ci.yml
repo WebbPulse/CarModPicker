@@ -75,6 +75,9 @@ jobs:
       - name: Test the staging e2e superseding deploy finder
         run: .venv/bin/python -m pytest scripts/test_e2e_superseding_deploy.py -q
 
+      - name: Test the staging e2e dispatch decision
+        run: .venv/bin/python -m pytest scripts/test_e2e_dispatch_decision.py -q
+
   affected:
     name: Resolve the affected domains
     needs: changes
