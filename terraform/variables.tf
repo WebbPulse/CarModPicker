@@ -88,6 +88,18 @@ variable "api_throttle_rate_limit" {
   default     = 500
 }
 
+variable "api_reserved_concurrency" {
+  description = "Reserved concurrent executions for the API Lambda, a hard ceiling on how far it scales and so on what a request flood can cost, whatever the HTTP API stage throttle allows. Invocations past it are throttled and the API answers 429; the account-wide lambda_account_throttles alarm fires on the first one. Must leave the account's required 100 unreserved, so at most 900 against the default 1000 limit."
+  type        = number
+  default     = 50
+  nullable    = false
+
+  validation {
+    condition     = var.api_reserved_concurrency >= 1 && var.api_reserved_concurrency <= 900 && floor(var.api_reserved_concurrency) == var.api_reserved_concurrency
+    error_message = "api_reserved_concurrency must be a whole number from 1 to 900."
+  }
+}
+
 variable "email_from" {
   description = "Sender address for transactional email. null = no-reply@ the domain SES is verified for (the served domain with a custom domain, the apex otherwise)."
   type        = string

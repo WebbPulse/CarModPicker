@@ -245,6 +245,8 @@ module "lambda_api" {
   memory_size = 1024
   timeout     = 29
 
+  reserved_concurrent_executions = var.api_reserved_concurrency
+
   alias_name                     = local.lambda_api_alias
   lambda_permission_statement_id = "AllowHttpApiInvokeLambdaApiLive"
 
