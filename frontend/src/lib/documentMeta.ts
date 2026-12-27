@@ -12,7 +12,7 @@ import {
 
 const documentMeta: DocumentMetaKit = createDocumentMeta({
   name: 'CarModPicker',
-  origin: 'https://www.carmodpicker.com',
+  origin: 'https://carmodpicker.com',
   defaultDescription:
     'CarModPicker helps car enthusiasts discover parts, plan modifications, track build progress, and share their builds with a community of builders.',
 });

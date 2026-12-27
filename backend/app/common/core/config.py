@@ -121,9 +121,9 @@ class Settings(BaseServiceSettings):
     def _derived_base_urls(self) -> BaseUrls:
         """The SPA and API origins the base derives for this environment.
 
-        Production serves the SPA at `www.`; a local run's API is on `PORT`.
+        Production serves the SPA at the apex; a local run's API is on `PORT`.
         """
-        return self.base_urls(PRODUCTION_HOST, frontend_prefix="www.", local_api=f"http://localhost:{self.PORT}")
+        return self.base_urls(PRODUCTION_HOST, local_api=f"http://localhost:{self.PORT}")
 
     @property
     def frontend_base_url(self) -> str:
