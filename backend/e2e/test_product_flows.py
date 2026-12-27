@@ -17,6 +17,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from eventual_reads import eventually
 from undeliverable_mail import mailed_ephemeral_email
 from webbpulse.e2e.ephemeral import (
     Credentials,
@@ -38,6 +39,18 @@ def _created(response: Any, what: str) -> dict[str, Any]:
     if response.status_code not in (200, 201):
         pytest.fail(f"creating the {what} answered {response.status_code}: {response.text[:400]}")
     return dict(response.json())
+
+
+def _listed_ids(response: Any) -> list[str]:
+    """The ids in a list response, whether the body is a bare list or an `items` page."""
+    body = response.json()
+    rows = body.get("items", body) if isinstance(body, dict) else body
+    return [str(row["id"]) for row in rows]
+
+
+def _post_contents(response: Any) -> list[str]:
+    """The content of every post in a build log response."""
+    return [str(post.get("content", "")) for post in response.json().get("posts", [])]
 
 
 def _seed_car_id(api: Any) -> str:
@@ -180,19 +193,31 @@ class TestBuildLogsDomain:
 
     @pytest.mark.xdist_group(BUILD_LIST_CAP_GROUP)
     def test_build_log_post_round_trips(self, api: Any, e2e_env: Any, build_list: dict[str, Any], track: Any) -> None:
-        """A post created on a build list appears in that list's log and then deletes."""
+        """A post created on a build list appears in that list's log and then deletes.
+
+        The log is found by its build list, and its posts by their log, through secondary
+        indexes, so both the post onto a new list and the read back are polled.
+        """
         list_id = build_list["id"]
         body = {"content": _name(e2e_env, "build-log-post")}
         created = _created(
-            api.post(f"/api/build-logs/build-list/{list_id}/posts", json=body),
+            eventually(
+                lambda: api.post(f"/api/build-logs/build-list/{list_id}/posts", json=body),
+                lambda response: response.status_code != 404,
+            ),
             "build log post",
         )
         post_path = track(f"/api/build-logs/posts/{created['id']}")
 
-        readback = api.get(f"/api/build-logs/build-list/{list_id}")
+        readback = eventually(
+            lambda: api.get(f"/api/build-logs/build-list/{list_id}"),
+            lambda response: (
+                response.status_code not in (200, 404)
+                or (response.status_code == 200 and body["content"] in _post_contents(response))
+            ),
+        )
         assert readback.status_code == 200, readback.text[:400]
-        contents = [str(post.get("content", "")) for post in readback.json().get("posts", [])]
-        assert body["content"] in contents
+        assert body["content"] in _post_contents(readback)
 
         deleted = api.delete(post_path)
         assert deleted.status_code in (200, 204), deleted.text[:400]
@@ -212,21 +237,36 @@ class TestModerationDomain:
         optional auth route, where no authorizer publishes claims. It is what the in
         process bearer verification exists to make work, so it is asserted here in both
         directions: the caller's own vote after the cast, and null after the withdrawal.
+
+        Votes are found by entity through a secondary index, so the tallies and the
+        withdrawal are polled until they see the write before them.
         """
         target = f"/api/votes/build_list/{build_list['id']}"
         cast = api.post(target, json={"vote_type": "upvote"})
         assert cast.status_code in (200, 201), cast.text[:400]
         assert cast.json()["vote"]["vote_type"] == "upvote", cast.text[:400]
 
-        summary = api.get(f"{target}/summary")
+        summary = eventually(
+            lambda: api.get(f"{target}/summary"),
+            lambda response: (
+                response.status_code != 200
+                or (response.json()["upvotes"] == 1 and response.json()["user_vote"] == "upvote")
+            ),
+        )
         assert summary.status_code == 200, summary.text[:400]
         assert summary.json()["upvotes"] == 1, summary.text[:400]
         assert summary.json()["user_vote"] == "upvote", summary.text[:400]
 
-        withdrawn = api.delete(target)
+        withdrawn = eventually(lambda: api.delete(target), lambda response: response.status_code != 404)
         assert withdrawn.status_code in (200, 204), withdrawn.text[:400]
 
-        cleared = api.get(f"{target}/summary")
+        cleared = eventually(
+            lambda: api.get(f"{target}/summary"),
+            lambda response: (
+                response.status_code != 200
+                or (response.json()["upvotes"] == 0 and response.json()["user_vote"] is None)
+            ),
+        )
         assert cleared.status_code == 200, cleared.text[:400]
         assert cleared.json()["upvotes"] == 0, cleared.text[:400]
         assert cleared.json()["user_vote"] is None, cleared.text[:400]
@@ -259,7 +299,10 @@ class TestAdminDomain:
     """The admin domain: a price alert, which a non admin user owns on their own behalf."""
 
     def test_price_alert_round_trips(self, api: Any, e2e_env: Any, track: Any) -> None:
-        """An alert on a part this run created appears in the user's own list and deletes."""
+        """An alert on a part this run created appears in the user's own list and deletes.
+
+        The list is served from a secondary index, so it is polled until it shows the alert.
+        """
         part_body = {"name": _name(e2e_env, "alert-part"), "category_id": _seed_category_id(api)}
         part = _created(api.post("/api/parts", json=part_body), "part")
         part_path = track(f"/api/parts/{part['id']}")
@@ -270,11 +313,12 @@ class TestAdminDomain:
         )
         alert_path = track(f"/api/part-price-alerts/{alert['id']}")
 
-        mine = api.get("/api/part-price-alerts/me")
+        mine = eventually(
+            lambda: api.get("/api/part-price-alerts/me"),
+            lambda response: response.status_code != 200 or alert["id"] in _listed_ids(response),
+        )
         assert mine.status_code == 200, mine.text[:400]
-        rows = mine.json()
-        rows = rows.get("items", rows) if isinstance(rows, dict) else rows
-        assert alert["id"] in [str(row["id"]) for row in rows]
+        assert alert["id"] in _listed_ids(mine)
 
         deleted = api.delete(alert_path)
         assert deleted.status_code in (200, 204), deleted.text[:400]
@@ -378,7 +422,7 @@ class TestPublicRegistration:
         )
         assert accepted, f"registration answered {response.status_code}: {response.text[:400]}"
 
-        matches = _find_by_username(anon, signup["username"])
+        matches = eventually(lambda: _find_by_username(anon, signup["username"]), bool)
         assert len(matches) == 1, f"expected one user named {signup['username']}, found {len(matches)}"
         profile = matches[0]
         assert profile["username"] == signup["username"]
