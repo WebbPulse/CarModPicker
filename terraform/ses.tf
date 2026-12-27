@@ -115,3 +115,8 @@ resource "aws_sns_topic_subscription" "ses_email" {
   protocol  = "email"
   endpoint  = "tyler@webbpulse.com"
 }
+
+moved {
+  from = aws_sns_topic_subscription.ses_email
+  to   = aws_sns_topic_subscription.ses_email[0]
+}
