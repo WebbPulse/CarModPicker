@@ -689,7 +689,7 @@ class TestImages:
             response = client.post(f"{settings.API_STR}/images/upload", files=files, data=data, headers=headers)
 
             assert response.status_code in [200, 400, 422, 503], f"Unexpected status: {response.text}"
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S110
             pass
 
     def test_upload_image_corrupted_file(self, client: TestClient, test_user: DBUser) -> None:

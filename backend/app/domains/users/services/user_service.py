@@ -99,6 +99,7 @@ class UserService:
         self,
         search: str | None = None,
         logger: logging.Logger | None = None,
+        *,
         include_email: bool = False,
     ) -> list[DBUser]:
         """Return every user, optionally filtered by username, or also by email when `include_email` is set."""

@@ -25,6 +25,8 @@ if TYPE_CHECKING:
 
     from app.common.db.dynamo.catalog import PartPriceHistory, Retailer
 
+MIN_PRICES_FOR_TREND: int = 2
+
 _VALID_WINDOWS = {"7d", "30d", "90d", "180d", "1y", "all"}
 ALLOWED_WINDOWS: list[str] = sorted(_VALID_WINDOWS)
 
@@ -83,7 +85,7 @@ def _compute_trend(prices_chronological: list[int]) -> PriceTrend:
     to ±1% of the mean. With <2 observations or zero mean, trend is flat.
     """
     n = len(prices_chronological)
-    if n < 2:
+    if n < MIN_PRICES_FOR_TREND:
         return "flat"
     mean = statistics.fmean(prices_chronological)
     if mean == 0:

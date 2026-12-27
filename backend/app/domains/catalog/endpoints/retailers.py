@@ -33,7 +33,6 @@ def _get_retailer_or_404(repos: Repositories, retailer_id: UUID) -> Retailer:
     retailer = repos.retailers.get(str(retailer_id))
     if retailer is None:
         ResponsePatterns.raise_not_found("Retailer")
-    assert retailer is not None
     return retailer
 
 

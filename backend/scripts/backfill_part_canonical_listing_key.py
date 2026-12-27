@@ -101,7 +101,7 @@ def iter_missing_ids(table: Any) -> Iterator[str]:
         table,
         Attr(PART_CANONICAL_LISTING_ATTRIBUTE).not_exists()
         & Attr(CANONICAL_PART_ID).not_exists()
-        & (Attr(DELETED_ATTRIBUTE).not_exists() | Attr(DELETED_ATTRIBUTE).eq(False)),
+        & (Attr(DELETED_ATTRIBUTE).not_exists() | Attr(DELETED_ATTRIBUTE).eq(False)),  # noqa: FBT003
     )
 
 
@@ -109,7 +109,7 @@ def iter_tombstoned_ids(table: Any) -> Iterator[str]:
     """The ids of tombstoned part rows still carrying the canonical index attribute."""
     from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
 
-    return iter_ids(table, Attr(PART_CANONICAL_LISTING_ATTRIBUTE).exists() & Attr(DELETED_ATTRIBUTE).eq(True))
+    return iter_ids(table, Attr(PART_CANONICAL_LISTING_ATTRIBUTE).exists() & Attr(DELETED_ATTRIBUTE).eq(True))  # noqa: FBT003
 
 
 def backfill(table: Any, *, apply: bool) -> dict[str, int]:

@@ -1,6 +1,6 @@
-"""Generic page-parsing helpers for the Chrome extension's `POST /crawled-pages/scrape`
+"""Generic page-parsing helpers for the Chrome extension's `POST /crawled-pages/scrape` flow.
 
-flow. Extracts product details from a fetched HTML payload using JSON-LD Product
+Extracts product details from a fetched HTML payload using JSON-LD Product
 schema first, then OpenGraph / DOM fallbacks for price and image. No retailer-
 """
 
@@ -15,6 +15,10 @@ from urllib.parse import urlparse
 
 if TYPE_CHECKING:  # pragma: no cover
     from bs4 import BeautifulSoup, Tag
+
+MIN_CANONICAL_IDENTIFIER_LENGTH: int = 4
+LAST_ASCII_CONTROL_CODE_POINT: int = 0x1F
+MIN_DESCRIPTION_LENGTH: int = 10
 
 
 @dataclass
@@ -120,7 +124,7 @@ def part_number_canonical(raw: str | None) -> str | None:
     if not normalized:
         return None
     canonical = re.sub(r"[^A-Za-z0-9]", "", normalized).upper()
-    if not canonical or len(canonical) < 4:
+    if not canonical or len(canonical) < MIN_CANONICAL_IDENTIFIER_LENGTH:
         return None
     if canonical.lower() in _PART_NUMBER_CAR_MODEL_BLACKLIST:
         return None
@@ -206,7 +210,7 @@ def _escape_json_control_chars(raw: str) -> str:
                 in_str = False
                 out.append(ch)
                 continue
-            if cp <= 0x1F:
+            if cp <= LAST_ASCII_CONTROL_CODE_POINT:
                 out.append(f"\\u{cp:04x}")
                 continue
             out.append(ch)
@@ -371,7 +375,7 @@ def parse_page(html: str, product_url: str) -> ParsedPage | None:
             name = html_module.unescape(name)
             desc_val = item.get("description")
             description: str | None = None
-            if isinstance(desc_val, str) and len(desc_val.strip()) > 10:
+            if isinstance(desc_val, str) and len(desc_val.strip()) > MIN_DESCRIPTION_LENGTH:
                 description = normalize_description_text(desc_val, max_len=2000)
             sku_val = item.get("sku") or item.get("mpn")
             part_number = normalize_part_number(sku_val) if isinstance(sku_val, str) else None

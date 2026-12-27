@@ -45,7 +45,8 @@ def _api_base_url() -> str:
     """Origin the sitemap files themselves are served from (this backend).
 
     The index must reference child sitemaps by absolute URL, and they live on
-    the API host, not the SPA host."""
+    the API host, not the SPA host.
+    """
     return settings.api_base_url.rstrip("/")
 
 
@@ -183,9 +184,9 @@ def _dynamo_sitemap(
 def generate_child_sitemap(name: str, page: int) -> str | None:
     """Render child sitemap ``name`` page ``page`` (1-based).
 
-    Returns None for an unknown name so the route can 404."""
-    if page < 1:
-        page = 1
+    Returns None for an unknown name so the route can 404.
+    """
+    page = max(page, 1)
     if name == SITEMAP_STATIC:
         return generate_static_sitemap()
     if name == SITEMAP_PARTS:

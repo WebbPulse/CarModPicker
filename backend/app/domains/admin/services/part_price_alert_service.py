@@ -144,9 +144,8 @@ def evaluate_alerts_for_listing(
     observed_at: datetime,
     repos: Any | None = None,
 ) -> None:
-    """Evaluate every active alert on `part_id` against this observation and
+    """Evaluate every active alert on `part_id` and fire emails for those whose threshold is breached.
 
-    fire emails for those whose threshold is breached.
     Split plan row 25 moved the only caller. This is no longer invoked from
     """
     from app.domains.admin.services import price_drop_alert_email  # noqa: PLC0415

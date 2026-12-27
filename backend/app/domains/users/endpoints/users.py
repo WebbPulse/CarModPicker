@@ -216,7 +216,6 @@ async def get_user(
         ResponsePatterns.raise_not_found("User", user_id)
 
     if current_user is not None and (current_user.id == user_id or current_user.is_admin or current_user.is_superuser):
-        assert current_user is not None
         logger.info("User %s retrieved full user data for user %s", current_user.id, user_id)
         return user_read(db_user, repos)
     user_id_str = "anonymous" if current_user is None else str(current_user.id)
@@ -246,8 +245,7 @@ async def list_users(
 
     page = _user_page(users, params, repos, full=can_see_sensitive_fields)
 
-    if can_see_sensitive_fields:
-        assert current_user is not None
+    if can_see_sensitive_fields and current_user is not None:
         logger.info("Admin/superuser %s retrieved %s users with full data", current_user.id, len(page.items))
     else:
         user_id_str = "anonymous" if current_user is None else str(current_user.id)

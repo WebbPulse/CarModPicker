@@ -48,7 +48,6 @@ def _get_part_manufacturer_or_404(repos: Repositories, part_manufacturer_id: UUI
     pm = repos.part_manufacturers.get(str(part_manufacturer_id))
     if pm is None:
         ResponsePatterns.raise_not_found("Part Manufacturer")
-    assert pm is not None
     return pm
 
 
@@ -138,7 +137,6 @@ async def create_part_manufacturer(
 
     if pm is None:
         ResponsePatterns.raise_bad_request("Part manufacturer name is required", "PART_MANUFACTURER_NAME_REQUIRED")
-    assert pm is not None
 
     if part_manufacturer.description and not pm.description:
         pm = repos.part_manufacturers.update_unique(pm, description=part_manufacturer.description)

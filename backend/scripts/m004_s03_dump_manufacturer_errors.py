@@ -1,4 +1,4 @@
-"""S03 T05 helper: dump per-row manufacturer predictions for error analysis.
+r"""S03 T05 helper: dump per-row manufacturer predictions for error analysis.
 
 The accuracy harness (`m004_accuracy_harness`) only emits aggregate envelopes
 via ``--output-json``; this helper re-runs the manufacturer signal one row at a
@@ -12,7 +12,7 @@ This script is intentionally NOT shipped to production — see MEM212.
 
 Usage (from ``backend/``)::
 
-    python -m scripts.m004_s03_dump_manufacturer_errors \\
+    python -m scripts.m004_s03_dump_manufacturer_errors \
         --output ../.gsd/milestones/M004/slices/S03/S03-ERROR-ANALYSIS.json
 
 The output JSON has shape::

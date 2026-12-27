@@ -323,9 +323,8 @@ def find_existing_part_for_create(
     creator_id: UUID,
     product_url: str | None = None,
 ) -> tuple[Part, str] | None:
-    """Decide whether a part-create attempt should be denied in favor of an
+    """Decide whether a part-create attempt should be denied in favor of an existing part the user owns.
 
-    existing part the same user already owns.
     Policy — URL-only, per-user matching: if the creator already has a part
     """
     if not product_url or not product_url.strip():

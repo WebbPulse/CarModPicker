@@ -164,6 +164,7 @@ class ReportService:
         self,
         report_id: UUID,
         current_user_id: UUID,
+        *,
         is_admin: bool = False,
     ) -> ReportWithDetails | None:
         """One report with details, or None when missing or not visible to this user."""

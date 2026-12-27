@@ -20,7 +20,7 @@ from app.common.db.dynamo.streams import stream_images
 logger = logging.getLogger(__name__)
 
 
-class PriceDrop:
+class PriceDrop:  # noqa: PLW1641
     """One evaluated listing record: what to evaluate its part's alerts against.
 
     An object rather than a tuple, because two UUIDs and an int in a row is the

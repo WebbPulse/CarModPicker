@@ -88,7 +88,6 @@ async def list_bug_reports(
     limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of bug reports to return")] = 100,
 ) -> list[BugReportRead]:
     """List bug reports with optional filtering. Admin only."""
-
     return bug_report_service.get_bug_reports(
         status=status,
         priority=priority,
@@ -114,7 +113,6 @@ async def list_bug_reports_with_details(
     limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of bug reports to return")] = 100,
 ) -> dict[str, Any]:
     """List bug reports with detailed information. Admin only."""
-
     bug_reports, total_count = bug_report_service.get_bug_reports_with_details(
         status=status,
         priority=priority,

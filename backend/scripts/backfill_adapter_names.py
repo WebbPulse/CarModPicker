@@ -20,6 +20,8 @@ import re
 import sys
 from pathlib import Path
 
+EXPECTED_ADAPTER_DECLARATIONS: int = 108
+
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 ADAPTERS_ROOT = BACKEND_ROOT / "app" / "crawlers" / "adapters"
 INIT_PY = ADAPTERS_ROOT / "__init__.py"
@@ -148,8 +150,9 @@ def insert_adapter_name(path: Path, slug: str) -> tuple[bool, str]:
     source = ensure_classvar_import(source)
     tree = ast.parse(source)
     cls = find_adapter_class(tree)
-    assert cls is not None
-
+    if cls is None:
+        msg = f"{path} has no adapter class after re-parsing"
+        raise ValueError(msg)
     insert_line_1based = first_body_line(cls)
     insert_line_0based = insert_line_1based - 1
 
@@ -216,7 +219,7 @@ def main() -> int:
 
     total = count_adapter_name_declarations()
     print(f"\nChanged: {changed} file(s); Skipped: {skipped} file(s); Total declarations: {total}", file=sys.stderr)
-    if total != 108:
+    if total != EXPECTED_ADAPTER_DECLARATIONS:
         print(
             f"ERROR: expected 108 ADAPTER_NAME declarations across tier0/1/2 after backfill; got {total}",
             file=sys.stderr,

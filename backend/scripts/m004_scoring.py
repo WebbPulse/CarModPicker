@@ -30,6 +30,8 @@ from scripts.m004_baseline_schema import HARNESS_VERSION
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
+CAR_TRIPLE_LENGTH: int = 3
+
 _WHITESPACE_RE = re.compile(r"\s+")
 
 
@@ -67,7 +69,7 @@ def _normalize_triple(t: Any) -> tuple[str, str, str]:
     if not isinstance(t, tuple):
         msg = f"car triple must be a tuple of (make, model, generation), got {type(t).__name__}={t!r}"
         raise TypeError(msg)
-    if len(t) != 3:
+    if len(t) != CAR_TRIPLE_LENGTH:
         msg = f"car triple must have exactly 3 elements (make, model, generation), got {len(t)} in {t!r}"
         raise TypeError(msg)
     out: list[str] = []
