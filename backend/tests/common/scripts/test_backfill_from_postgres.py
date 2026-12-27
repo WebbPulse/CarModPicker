@@ -12,6 +12,7 @@ from uuid6 import uuid7
 from app.common.api.dependencies.repositories import get_repositories
 from app.common.db.dynamo.users import CREDENTIAL_ID, EMAIL, USERNAME
 from scripts import backfill_from_postgres as backfill
+from tests.common.scripts.conftest import RecordedOperations
 
 NOW = datetime(2026, 9, 1, 12, 0, tzinfo=UTC)
 
@@ -300,3 +301,30 @@ class TestCli:
         monkeypatch.setattr(backfill, "fetch_rows", lambda conn: rows)
 
         assert backfill.main(["--database-url", "postgresql://example"]) == 1
+
+
+def test_a_dry_run_makes_no_write_call(
+    dynamo_tables: Any, monkeypatch: pytest.MonkeyPatch, aws_operations: RecordedOperations
+) -> None:
+    """A dry run over a full row set sends AWS no write, where the same run without it batch writes."""
+    rows = sample_rows()
+    monkeypatch.setattr(backfill, "connect", lambda url: FakeConnection())
+    monkeypatch.setattr(backfill, "fetch_rows", lambda conn: rows)
+    aws_operations.clear()
+
+    assert backfill.main(["--database-url", "postgresql://example", "--dry-run"]) == 0
+    assert aws_operations.writes() == []
+
+    assert backfill.main(["--database-url", "postgresql://example"]) == 0
+    assert ("dynamodb", "BatchWriteItem") in aws_operations.writes()
+
+
+def test_help_names_the_profile_for_each_mode(capsys: pytest.CaptureFixture[str]) -> None:
+    """`--help` says which AWS profile a dry run and a writing run need."""
+    with pytest.raises(SystemExit):
+        backfill.main(["--help"])
+
+    out = capsys.readouterr().out
+    assert "AWS_PROFILE=CarModPicker-Production/AgentToolkit python scripts/backfill_from_postgres.py --dry-run" in out
+    assert "CarModPicker-<Env>/AgentToolkit" in out
+    assert "CarModPicker-<Env>/AdministratorAccess" in out

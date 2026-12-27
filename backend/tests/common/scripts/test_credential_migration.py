@@ -16,7 +16,7 @@ from app.common.db.dynamo import client as dynamo_client
 from app.common.db.dynamo.serialization import unique_lookup_key
 from app.common.db.dynamo.tables import USERS
 from scripts import migrate_credentials_to_identity as script
-from tests.common.scripts.conftest import PREFIX
+from tests.common.scripts.conftest import PREFIX, RecordedOperations
 
 
 @pytest.fixture
@@ -305,3 +305,29 @@ def test_main_returns_one_on_a_conflict(store: Any, users: Any, capsys: Any) -> 
 
     assert exit_code == 1
     assert "--replace" in capsys.readouterr().err
+
+
+def test_a_dry_run_makes_no_write_call(store: Any, users: Any, aws_operations: RecordedOperations) -> None:
+    """With credentials to copy and one to replace, a dry run sends AWS no write."""
+    make_user(users)
+    stale = make_user(users)
+    store.put(CredentialRecord(user_id=stale, credential_type=PASSWORD_CREDENTIAL_TYPE, secret=hash_password("old")))
+    aws_operations.clear()
+
+    assert script.main(["--prefix", PREFIX, "--replace"]) == 0
+
+    assert aws_operations.reads()
+    assert aws_operations.writes() == []
+
+    assert script.main(["--prefix", PREFIX, "--replace", "--apply"]) == 0
+    assert ("dynamodb", "PutItem") in aws_operations.writes()
+
+
+def test_help_names_the_profile_for_each_mode(capsys: pytest.CaptureFixture[str]) -> None:
+    """`--help` says which AWS profile a dry run and a writing run need."""
+    with pytest.raises(SystemExit):
+        script.main(["--help"])
+
+    out = " ".join(capsys.readouterr().out.split())
+    assert "CarModPicker-<Env>/AgentToolkit" in out
+    assert "CarModPicker-<Env>/AdministratorAccess" in out

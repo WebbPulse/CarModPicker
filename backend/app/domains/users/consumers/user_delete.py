@@ -191,7 +191,7 @@ def purge_owned_build_lists(repos: Any, user_id: UUID) -> dict[str, int]:
     from app.common.db.dynamo.build_lists import delete_build_list_cascade
     from app.common.db.dynamo.build_logs import build_log_delete_actions
 
-    owned = repos.build_lists.query_all("user_id-created_at-index", user_id)
+    owned = repos.build_lists.query_all("user_id-created_at-index", user_id, reason="cleanup-sweep")
     for build_list in owned:
         delete_build_list_cascade(
             build_list.id,
@@ -203,7 +203,9 @@ def purge_owned_build_lists(repos: Any, user_id: UUID) -> dict[str, int]:
                 build_list.id, build_logs=repos.build_logs, posts=repos.build_log_posts
             ),
         )
-    added_elsewhere = [str(usage.id) for usage in repos.build_list_parts.scan_all() if usage.added_by == user_id]
+    added_elsewhere = [
+        str(usage.id) for usage in repos.build_list_parts.scan_all(reason="cleanup-sweep") if usage.added_by == user_id
+    ]
     if added_elsewhere:
         repos.build_list_parts.batch_delete(added_elsewhere)
     return {

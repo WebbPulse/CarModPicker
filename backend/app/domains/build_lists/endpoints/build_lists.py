@@ -417,7 +417,7 @@ async def read_build_lists_by_car(
     term = search.normalize_term(search_term)
     matching = [
         bl
-        for bl in repos.build_lists.query_all("car_id-created_at-index", car_id)
+        for bl in repos.build_lists.query_all("car_id-created_at-index", car_id, reason="completeness-check")
         if not term or _matches_search(term, bl)
     ]
     build_lists = matching[skip : skip + limit]
@@ -451,7 +451,7 @@ async def read_my_build_lists(
 
     skip, limit = validate_pagination_params(skip=skip, limit=limit)
 
-    owned = repos.build_lists.query_all("user_id-created_at-index", current_user.id)
+    owned = repos.build_lists.query_all("user_id-created_at-index", current_user.id, reason="completeness-check")
     build_lists = owned[skip : skip + limit]
     if not build_lists:
         logger.info(f"No Build Lists found for user with id {current_user.id}")

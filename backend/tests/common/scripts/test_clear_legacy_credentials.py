@@ -25,7 +25,7 @@ from app.common.db.dynamo import client as dynamo_client
 from app.common.db.dynamo.serialization import unique_lookup_key
 from app.common.db.dynamo.tables import USERS
 from scripts import clear_legacy_credentials as script
-from tests.common.scripts.conftest import PREFIX
+from tests.common.scripts.conftest import PREFIX, RecordedOperations
 
 
 @pytest.fixture
@@ -322,3 +322,32 @@ def test_no_secret_reaches_the_report(
     output = capsys.readouterr()
     assert password_hash not in output.out + output.err
     assert seed not in output.out + output.err
+
+
+def test_a_dry_run_makes_no_write_call(
+    users: Any, credentials: Any, totp_factors: Any, factors_table: Any, aws_operations: RecordedOperations
+) -> None:
+    """With both columns ready to clear, the default command line run sends AWS no write."""
+    hashed = hash_password("legacy-password")
+    user_id = make_user(users, hashed_password=hashed, totp_secret="JBSWY3DPEHPK3PXP")
+    give_credential(credentials, user_id, hashed)
+    give_sealed_factor(factors_table, user_id)
+    aws_operations.clear()
+
+    assert script.main(["--prefix", PREFIX]) == 0
+
+    assert aws_operations.reads()
+    assert aws_operations.writes() == []
+
+    assert script.main(["--prefix", PREFIX, "--apply"]) == 0
+    assert aws_operations.writes() == [("dynamodb", "UpdateItem")]
+
+
+def test_help_names_the_profile_for_each_mode(capsys: pytest.CaptureFixture[str]) -> None:
+    """`--help` says which AWS profile a dry run and a writing run need."""
+    with pytest.raises(SystemExit):
+        script.main(["--help"])
+
+    out = " ".join(capsys.readouterr().out.split())
+    assert "CarModPicker-<Env>/AgentToolkit" in out
+    assert "CarModPicker-<Env>/AdministratorAccess" in out

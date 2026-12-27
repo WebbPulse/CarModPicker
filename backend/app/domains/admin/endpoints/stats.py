@@ -38,7 +38,7 @@ async def get_admin_table_counts(
     reports_by_entity_type = repos.reports.count_by_entity_type()
 
     return {
-        "build_list_phases": len(repos.build_list_phases.scan_all()),
+        "build_list_phases": len(repos.build_list_phases.scan_all(reason="client-side-aggregate")),
         "part_listings": repos.part_listings.count(),
         "part_price_histories": repos.part_price_history.count(),
         "image_source_mappings": repos.image_source_mappings.count(),

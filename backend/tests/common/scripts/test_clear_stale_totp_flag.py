@@ -11,7 +11,7 @@ from app.common.db.dynamo import client as dynamo_client
 from app.common.db.dynamo.serialization import unique_lookup_key
 from app.common.db.dynamo.tables import USERS
 from scripts import clear_stale_totp_flag as script
-from tests.common.scripts.conftest import PREFIX
+from tests.common.scripts.conftest import PREFIX, RecordedOperations
 
 
 @pytest.fixture
@@ -165,3 +165,28 @@ def test_main_is_a_dry_run_without_apply(users: Any, factors: Any) -> None:
 
     assert script.main(["--prefix", PREFIX]) == 0
     assert row(users, user_id)["totp_enabled"] is True
+
+
+def test_a_dry_run_makes_no_write_call(users: Any, factors: Any, aws_operations: RecordedOperations) -> None:
+    """With stale flags to remove, the default command line run sends AWS no write."""
+    make_user(users, totp_enabled=True)
+    give_factor(factors, make_user(users, totp_enabled=True))
+    aws_operations.clear()
+
+    assert script.main(["--prefix", PREFIX]) == 0
+
+    assert aws_operations.reads()
+    assert aws_operations.writes() == []
+
+    assert script.main(["--prefix", PREFIX, "--apply"]) == 0
+    assert aws_operations.writes() == [("dynamodb", "UpdateItem"), ("dynamodb", "UpdateItem")]
+
+
+def test_help_names_the_profile_for_each_mode(capsys: pytest.CaptureFixture[str]) -> None:
+    """`--help` says which AWS profile a dry run and a writing run need."""
+    with pytest.raises(SystemExit):
+        script.main(["--help"])
+
+    out = " ".join(capsys.readouterr().out.split())
+    assert "CarModPicker-<Env>/AgentToolkit" in out
+    assert "CarModPicker-<Env>/AdministratorAccess" in out

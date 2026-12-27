@@ -107,6 +107,10 @@ before writing this:
 Nothing is written unless `--apply` is passed, on the same rule both migration
 scripts follow: the first run against an environment is always a read.
 
+Profiles: a dry run only reads DynamoDB, so run it as
+`CarModPicker-<Env>/AgentToolkit`. `--apply` writes, so it needs
+`CarModPicker-<Env>/AdministratorAccess`.
+
 ## No secret is ever printed
 
 Not in the summary, not in a detail line, not in an error. Every comparison is
@@ -149,6 +153,11 @@ LEGACY_SEED_FIELD = "totp_secret"
 FAILING_ACTIONS = ("mismatch", "missing_credential", "errors")
 
 ACTIONS = ("cleared", "already_clear", "mismatch", "missing_credential", "errors")
+
+PROFILES: str = (
+    "Profiles: a dry run only reads DynamoDB, so run it as CarModPicker-<Env>/AgentToolkit."
+    " --apply writes, so it needs CarModPicker-<Env>/AdministratorAccess."
+)
 
 
 class Decision(NamedTuple):
@@ -405,7 +414,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             "Remove the legacy hashed_password and totp_secret columns from "
             "every user whose identity replacement is confirmed present. Dry "
             "run unless --apply is passed."
-        )
+        ),
+        epilog=PROFILES,
     )
     parser.add_argument(
         "--prefix",

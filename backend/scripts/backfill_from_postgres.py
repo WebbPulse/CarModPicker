@@ -5,11 +5,14 @@ created the tables and before ``api_target`` is flipped to ``lambda``:
 
     uv pip install psycopg2-binary         # not a project dependency
     export DATABASE_URL=postgresql://user:pass@host:5432/carmodpicker?sslmode=require
-    export AWS_PROFILE=CarModPicker-Production/AdministratorAccess
     export APP_ENVIRONMENT=production      # picks the carmodpicker-production-* tables
-    python scripts/backfill_from_postgres.py --dry-run
-    python scripts/backfill_from_postgres.py
-    python scripts/backfill_from_postgres.py --verify
+    AWS_PROFILE=CarModPicker-Production/AgentToolkit python scripts/backfill_from_postgres.py --dry-run
+    AWS_PROFILE=CarModPicker-Production/AdministratorAccess python scripts/backfill_from_postgres.py
+    AWS_PROFILE=CarModPicker-Production/AdministratorAccess python scripts/backfill_from_postgres.py --verify
+
+Profiles: ``--dry-run`` reads Postgres and writes nothing to AWS, so run it as
+``CarModPicker-<Env>/AgentToolkit``. A run without it writes every table, so it
+needs ``CarModPicker-<Env>/AdministratorAccess``.
 
 The copy is idempotent: every row becomes a ``PutItem`` keyed by the same UUID
 it had in Postgres, so re-running overwrites rather than duplicates.  Besides
@@ -284,7 +287,7 @@ def verify_counts(plan: Plan, repos: Repositories, tables: Sequence[str] = TABLE
         if table not in tables:
             continue
         repo: DynamoRepository[Any] = getattr(repos, attr)
-        found = len(repo.scan_all())
+        found = len(repo.scan_all(reason="client-side-aggregate"))
         result[table] = (plan.row_count(table), found)
     return result
 

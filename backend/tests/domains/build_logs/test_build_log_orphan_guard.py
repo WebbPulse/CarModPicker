@@ -56,6 +56,6 @@ def test_no_orphan_build_lists(db_session: Any, premium_test_user: User) -> None
             logger=logger,
         )
 
-    logged_ids = {log.build_list_id for log in BuildLogRepository().scan_all()}
-    orphans = [bl.id for bl in BuildListRepository().scan_all() if bl.id not in logged_ids]
+    logged_ids = {log.build_list_id for log in BuildLogRepository().scan_all(reason="completeness-check")}
+    orphans = [bl.id for bl in BuildListRepository().scan_all(reason="completeness-check") if bl.id not in logged_ids]
     assert orphans == [], f"{len(orphans)} build lists lack a build_log: {orphans}"

@@ -34,7 +34,7 @@ export interface UsePartsFiltersReturn {
     cursor?: string;
     limit: number;
     category_ids?: string[];
-    car_id?: string;
+    car_ids?: string[];
     part_manufacturer_ids?: string[];
     search?: string;
     sort?: string;

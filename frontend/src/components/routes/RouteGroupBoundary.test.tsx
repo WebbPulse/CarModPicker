@@ -120,6 +120,7 @@ describe('RouteGroupBoundary', () => {
           groupName="builder"
           kind="chunk"
           status={undefined}
+          error={new Error('stale chunk')}
           retry={vi.fn()}
           reloading
         />

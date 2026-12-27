@@ -18,7 +18,7 @@ from app.common.db.dynamo import client as dynamo_client
 from app.common.db.dynamo.serialization import unique_lookup_key
 from app.common.db.dynamo.tables import USERS
 from scripts import migrate_totp_seeds_to_identity as script
-from tests.common.scripts.conftest import PREFIX, REGION
+from tests.common.scripts.conftest import PREFIX, REGION, RecordedOperations
 
 SEED = base64.b32encode(b"0123456789abcdefghij").decode("ascii").rstrip("=")
 OTHER_SEED = base64.b32encode(b"jihgfedcba9876543210").decode("ascii").rstrip("=")
@@ -577,3 +577,72 @@ def test_main_verify_returns_zero_after_a_clean_apply(store: Any, users: Any, da
     exit_code = script.main(["--prefix", PREFIX, "--data-key-arn", data_key_arn, "--verify"], kms_client=kms)
 
     assert exit_code == 0
+
+
+def test_a_first_dry_run_reads_dynamodb_only(
+    store: Any, users: Any, data_key_arn: str, kms: Any, aws_operations: RecordedOperations
+) -> None:
+    """Before any factor is sealed, a dry run calls neither KMS nor any write."""
+    make_user(users)
+    aws_operations.clear()
+
+    assert script.main(["--prefix", PREFIX, "--data-key-arn", data_key_arn], kms_client=kms) == 0
+
+    assert aws_operations.reads()
+    assert {service for service, _ in aws_operations.calls} == {"dynamodb"}
+    assert aws_operations.writes() == []
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [["--replace"], ["--verify"], ["--clear-plaintext"]],
+    ids=["seal", "verify", "clear-plaintext"],
+)
+def test_no_read_only_mode_makes_a_write_call_once_factors_are_sealed(
+    store: Any,
+    cipher: Any,
+    users: Any,
+    data_key_arn: str,
+    kms: Any,
+    aws_operations: RecordedOperations,
+    mode: list[str],
+) -> None:
+    """With sealed factors present, each mode without `--apply` decrypts but never writes or encrypts."""
+    make_user(users)
+    differing = make_user(users)
+    script.migrate(rows(), store, cipher, apply=True)
+    users.update_item(
+        Key={"id": differing},
+        UpdateExpression="SET totp_secret = :seed",
+        ExpressionAttributeValues={":seed": OTHER_SEED},
+    )
+    aws_operations.clear()
+
+    script.main(["--prefix", PREFIX, "--data-key-arn", data_key_arn, *mode], kms_client=kms)
+
+    assert ("kms", "Decrypt") in aws_operations.reads()
+    assert aws_operations.writes() == []
+
+
+def test_the_recorder_sees_an_applied_seal(
+    store: Any, users: Any, data_key_arn: str, kms: Any, aws_operations: RecordedOperations
+) -> None:
+    """The same recorder catches the writes `--apply` makes, so an empty write list means none were sent."""
+    make_user(users)
+    aws_operations.clear()
+
+    assert script.main(["--prefix", PREFIX, "--data-key-arn", data_key_arn, "--apply"], kms_client=kms) == 0
+
+    assert ("kms", "GenerateDataKey") in aws_operations.writes()
+    assert ("dynamodb", "PutItem") in aws_operations.writes()
+
+
+def test_help_names_the_profile_for_each_mode(capsys: pytest.CaptureFixture[str]) -> None:
+    """`--help` says which AWS profile each mode needs, including the KMS exception."""
+    with pytest.raises(SystemExit):
+        script.main(["--help"])
+
+    out = " ".join(capsys.readouterr().out.split())
+    assert "CarModPicker-<Env>/AgentToolkit" in out
+    assert "kms:Decrypt" in out
+    assert "CarModPicker-<Env>/AdministratorAccess" in out

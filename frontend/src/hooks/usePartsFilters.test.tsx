@@ -7,6 +7,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '../api/client';
+import { partsApi } from '../api/parts';
 import { mockCar, mockCategory } from '../test/mocks/api';
 import { readFiltersFromUrl, usePartsFilters } from './usePartsFilters';
 
@@ -15,6 +16,20 @@ function routerWrapper(initialEntries: string[]) {
     <MemoryRouter initialEntries={initialEntries}>{children}</MemoryRouter>
   );
   return Wrapper;
+}
+
+/**
+ * Returns the query params of the latest GET sent to a path.
+ *
+ * @param path - The request path to look for.
+ * @returns The params of the latest matching call, or undefined if none.
+ */
+function paramsSentTo(path: string): unknown {
+  const call = vi
+    .mocked(apiClient.get)
+    .mock.calls.filter(([url]) => url === path)
+    .at(-1);
+  return call?.[1]?.params;
 }
 
 beforeEach(() => {
@@ -131,6 +146,29 @@ describe('usePartsFilters — setters', () => {
 
     expect(result.current.showUniversalParts).toBe(true);
     expect(result.current.params.universal).toBe(true);
+  });
+
+  it('narrows the parts request to the chosen car through car_ids', async () => {
+    const { result } = renderHook(() => usePartsFilters(), {
+      wrapper: routerWrapper(['/parts']),
+    });
+
+    act(() => {
+      result.current.setSelectedGeneration(mockCar);
+    });
+
+    expect(result.current.params.car_ids).toEqual([mockCar.id]);
+    expect(result.current.params).not.toHaveProperty('car_id');
+
+    await partsApi.getPartsWithVotes(result.current.params);
+    expect(paramsSentTo('/parts/with-votes')).toMatchObject({
+      car_ids: [mockCar.id],
+    });
+    await waitFor(() => {
+      expect(paramsSentTo('/parts/filter-options')).toMatchObject({
+        car_ids: [mockCar.id],
+      });
+    });
   });
 
   it('clearAllFilters resets every user-driven filter', () => {

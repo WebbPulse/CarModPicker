@@ -7,14 +7,50 @@ around every test.
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
+from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
+from botocore.client import BaseClient
 
 PREFIX = "test"
 
 REGION = "us-east-1"
+
+READ_OPERATION_PREFIXES = ("BatchGet", "Decrypt", "Describe", "Get", "Head", "List", "Query", "Scan", "TransactGet")
+
+
+@dataclass
+class RecordedOperations:
+    """Every AWS API call a test made, as `(service, operation)` pairs in call order.
+
+    Attributes:
+        calls: The recorded calls.
+    """
+
+    calls: list[tuple[str, str]] = field(default_factory=list)
+
+    def clear(self) -> None:
+        """Forget every call recorded so far, such as a test's own seeding writes."""
+        self.calls.clear()
+
+    def reads(self) -> list[tuple[str, str]]:
+        """The calls that only read.
+
+        Returns:
+            The calls whose operation starts with a read prefix.
+        """
+        return [call for call in self.calls if call[1].startswith(READ_OPERATION_PREFIXES)]
+
+    def writes(self) -> list[tuple[str, str]]:
+        """Every call that is not provably a read, so an unknown operation fails closed.
+
+        Returns:
+            The calls that are not reads: Put, Update, Delete, BatchWrite,
+            TransactWrite, Encrypt, GenerateDataKey and anything else.
+        """
+        return [call for call in self.calls if not call[1].startswith(READ_OPERATION_PREFIXES)]
 
 
 @pytest.fixture(autouse=True)
@@ -29,6 +65,34 @@ def _package_repository_region(monkeypatch: pytest.MonkeyPatch) -> Generator[Non
         yield
     finally:
         reset_resource_cache()
+
+
+@pytest.fixture
+def aws_operations(monkeypatch: pytest.MonkeyPatch) -> RecordedOperations:
+    """Record every botocore API call made during the test, through any client or resource.
+
+    Returns:
+        The recorder. Call `clear()` after seeding so only the script's calls remain.
+    """
+    recorded = RecordedOperations()
+    original: Callable[..., Any] = BaseClient._make_api_call  # type: ignore[attr-defined]
+
+    def record(self: BaseClient, operation_name: str, api_params: Any) -> Any:
+        """Record the call and pass it through.
+
+        Args:
+            self: The client making the call.
+            operation_name: The API operation.
+            api_params: Its parameters.
+
+        Returns:
+            The original call's result.
+        """
+        recorded.calls.append((self.meta.service_model.service_name, operation_name))
+        return original(self, operation_name, api_params)
+
+    monkeypatch.setattr(BaseClient, "_make_api_call", record)
+    return recorded
 
 
 @pytest.fixture

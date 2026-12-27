@@ -11,6 +11,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+from webbpulse.pagination import FullFetchReason
 from webbpulse.testing import FakeStripeGateway
 
 from app.domains.users.consumers.user_delete import (
@@ -167,9 +168,10 @@ class FakeBuildLists:
         self.cascaded: list[str] = []
         self.fail_for: set[str] = set()
 
-    def query_all(self, index: str, key_value: Any) -> list[FakeRow]:
+    def query_all(self, index: str, key_value: Any, *, reason: FullFetchReason) -> list[FakeRow]:
         """The user's build lists off the user index, or raise for a user marked as failing."""
         assert index == "user_id-created_at-index"
+        assert reason == "cleanup-sweep"
         if str(key_value) in self.fail_for:
             raise RuntimeError("DynamoDB throttled")
         return [FakeRow(list_id, key_value) for list_id in self.rows.get(str(key_value), [])]
@@ -188,8 +190,13 @@ class FakeBuildListParts:
         self.rows = dict(rows)
         self.deleted: list[list[str]] = []
 
-    def scan_all(self) -> list[FakeRow]:
+    def scan_all(self, *, reason: FullFetchReason) -> list[FakeRow]:
         """Every build list part usage row still present."""
+        assert reason == "cleanup-sweep"
+        return self.rows_left()
+
+    def rows_left(self) -> list[FakeRow]:
+        """Every build list part usage row still present, read without the consumer's reason."""
         return [FakeRow(usage_id, user_id) for usage_id, user_id in self.rows.items()]
 
     def batch_delete(self, keys: list[str]) -> None:
@@ -272,7 +279,7 @@ class FakeRepos:
             not self.parts.rows.get(user_id)
             and user_id not in self.part_price_alerts.rows
             and not self.build_lists.rows.get(user_id)
-            and not any(str(row.added_by) == user_id for row in self.build_list_parts.scan_all())
+            and not any(str(row.added_by) == user_id for row in self.build_list_parts.rows_left())
             and user_id not in self.votes.rows
             and user_id not in self.reports.rows
             and user_id not in self.oauth_accounts.rows
@@ -874,7 +881,9 @@ class TestAgainstRealRepositories:
         assert repos.build_lists.get(str(theirs.id)) is not None, "somebody else's list survives"
         assert repos.votes.for_entities("part", [part.id]).get(part.id, []) == []
         assert repos.part_price_alerts.list_by_user(user_id) == []
-        assert [usage for usage in repos.build_list_parts.scan_all() if usage.added_by == user_id] == []
+        assert [
+            usage for usage in repos.build_list_parts.scan_all(reason="completeness-check") if usage.added_by == user_id
+        ] == []
 
     def test_the_replay_against_real_repositories_writes_nothing(self, dynamo_tables: Any) -> None:
         """A replay against real DynamoDB semantics removes nothing the second time.

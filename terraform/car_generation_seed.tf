@@ -29,8 +29,6 @@ resource "aws_lambda_invocation" "car_generation_seed" {
   triggers = {
     seed_code_sha256 = local.car_generation_seed_code_sha256
   }
-
-  depends_on = [module.lambda_api]
 }
 
 output "car_generation_seed_data_sha256" {

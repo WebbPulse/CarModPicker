@@ -9,6 +9,10 @@ conditioned on the row still existing and still lacking it, so a rerun, or a
 build list deleted or rewritten mid-run, changes nothing. `#unique#` sentinel
 rows are skipped. Dry run unless `--apply` is passed.
 
+Profiles: a dry run only reads DynamoDB, so run it as
+`CarModPicker-<Env>/AgentToolkit`. `--apply` writes, so it needs
+`CarModPicker-<Env>/AdministratorAccess`.
+
 Usage, from backend/, with credentials for the target account:
     python scripts/backfill_build_list_listing_key.py --prefix carmodpicker-staging
     python scripts/backfill_build_list_listing_key.py --prefix carmodpicker-staging --apply
@@ -38,6 +42,11 @@ from app.common.db.dynamo.tables import (  # noqa: E402
 )
 
 CONDITIONAL_CHECK_FAILED = "ConditionalCheckFailedException"
+
+PROFILES: str = (
+    "Profiles: a dry run only reads DynamoDB, so run it as CarModPicker-<Env>/AgentToolkit."
+    " --apply writes, so it needs CarModPicker-<Env>/AdministratorAccess."
+)
 
 
 def build_table(prefix: str, endpoint_url: str | None = None, region_name: str | None = None) -> Any:
@@ -107,7 +116,8 @@ def backfill(table: Any, *, apply: bool) -> dict[str, int]:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line; the run is a dry run unless --apply is passed."""
     parser = argparse.ArgumentParser(
-        description="Backfill the listing index key on build list rows. Dry run unless --apply is passed."
+        description="Backfill the listing index key on build list rows. Dry run unless --apply is passed.",
+        epilog=PROFILES,
     )
     parser.add_argument(
         "--prefix",

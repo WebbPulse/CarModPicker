@@ -22,6 +22,12 @@ def get_unique_name(base_name: str) -> str:
     return f"{base_name}_{worker_id}_{pid}"
 
 
+def get_unique_domain(label: str) -> str:
+    """Generate a valid host name that is unique for parallel testing."""
+    worker_id = os.environ.get("PYTEST_XDIST_WORKER", "main")
+    return f"{label}-{worker_id}-{os.getpid()}.com".lower()
+
+
 def create_and_login_admin_user(
     client: TestClient, db_session: Any, username_suffix: str = "admin"
 ) -> tuple[dict[str, Any], str]:
@@ -146,7 +152,7 @@ class TestRetailers:
         _, token = create_and_login_user(client, "getorcreate", db_session)
         headers = auth_headers(token)
 
-        domain = get_unique_name("newshop.com")
+        domain = get_unique_domain("newshop")
         payload = {"domain": domain, "name": "New Shop"}
 
         response = client.post(f"{settings.API_STR}/retailers/get-or-create", json=payload, headers=headers)
@@ -161,7 +167,7 @@ class TestRetailers:
         _, token = create_and_login_user(client, "getorcreate_existing", db_session)
         headers = auth_headers(token)
 
-        domain = get_unique_name("existingshop.com")
+        domain = get_unique_domain("existingshop")
         payload = {"domain": domain, "name": "Existing Shop"}
 
         first = client.post(f"{settings.API_STR}/retailers/get-or-create", json=payload, headers=headers)
@@ -179,7 +185,7 @@ class TestRetailers:
         _, token = create_and_login_user(client, "derive_name", db_session)
         headers = auth_headers(token)
 
-        domain = get_unique_name("a90shop.com")
+        domain = get_unique_domain("a90shop")
         payload = {"domain": domain}
 
         response = client.post(f"{settings.API_STR}/retailers/get-or-create", json=payload, headers=headers)
@@ -199,6 +205,135 @@ class TestRetailers:
         body = response.json()
         msg = (body.get("message") or body.get("detail") or "").lower()
         assert "domain" in msg or "required" in msg
+
+    def test_post_get_or_create_leaves_domainless_retailer_unclaimed(self, client: TestClient, db_session: Any) -> None:
+        """A non-admin naming a domainless retailer gets a new retailer, and the existing one keeps no domain."""
+        _, admin_token = create_and_login_admin_user(client, db_session, "domainless")
+        seeded = create_retailer_via_api(client, admin_token, get_unique_name("Domainless Seeded"))
+        _, token = create_and_login_user(client, "claim_domainless", db_session)
+        domain = get_unique_domain("phish-domainless")
+
+        response = client.post(
+            f"{settings.API_STR}/retailers/get-or-create",
+            json={"domain": domain, "name": seeded["name"], "base_url": f"https://{domain}"},
+            headers=auth_headers(token),
+        )
+
+        assert response.status_code == 200
+        created = response.json()
+        assert created["id"] != seeded["id"]
+        assert created["domain"] == domain
+        assert created["name"] == domain
+        unchanged = client.get(f"{settings.API_STR}/retailers/{seeded['id']}").json()
+        assert unchanged["domain"] is None
+        assert unchanged["base_url"] is None
+
+    def test_post_get_or_create_leaves_name_matched_retailer_with_other_domain(
+        self, client: TestClient, db_session: Any
+    ) -> None:
+        """A name match on a retailer serving another domain is not returned for the new domain."""
+        _, admin_token = create_and_login_admin_user(client, db_session, "otherdomain")
+        owned_domain = get_unique_domain("owned-shop")
+        seeded = create_retailer_via_api(client, admin_token, get_unique_name("Owned Shop"), domain=owned_domain)
+        _, token = create_and_login_user(client, "claim_other", db_session)
+        domain = get_unique_domain("phish-other")
+
+        response = client.post(
+            f"{settings.API_STR}/retailers/get-or-create",
+            json={"domain": domain, "name": seeded["name"]},
+            headers=auth_headers(token),
+        )
+
+        assert response.status_code == 200
+        assert response.json()["id"] != seeded["id"]
+        assert response.json()["domain"] == domain
+        assert client.get(f"{settings.API_STR}/retailers/{seeded['id']}").json()["domain"] == owned_domain
+
+    def test_post_get_or_create_returns_existing_for_www_variant(self, client: TestClient, db_session: Any) -> None:
+        """A www-prefixed domain reuses the retailer that owns the bare domain."""
+        _, admin_token = create_and_login_admin_user(client, db_session, "wwwvariant")
+        domain = get_unique_domain("variant-shop")
+        seeded = create_retailer_via_api(client, admin_token, get_unique_name("Variant Shop"), domain=domain)
+        _, token = create_and_login_user(client, "www_variant", db_session)
+
+        response = client.post(
+            f"{settings.API_STR}/retailers/get-or-create",
+            json={"domain": f"www.{domain}", "name": "Anything"},
+            headers=auth_headers(token),
+        )
+
+        assert response.status_code == 200
+        assert response.json()["id"] == seeded["id"]
+
+    def test_post_get_or_create_name_and_domain_name_taken_returns_409(
+        self, client: TestClient, db_session: Any
+    ) -> None:
+        """When both the given name and the domain as a name are taken, the call is a conflict."""
+        _, admin_token = create_and_login_admin_user(client, db_session, "bothtaken")
+        domain = get_unique_domain("both-taken")
+        seeded = create_retailer_via_api(client, admin_token, get_unique_name("Both Taken"))
+        create_retailer_via_api(client, admin_token, domain)
+        _, token = create_and_login_user(client, "both_taken", db_session)
+
+        response = client.post(
+            f"{settings.API_STR}/retailers/get-or-create",
+            json={"domain": domain, "name": seeded["name"]},
+            headers=auth_headers(token),
+        )
+
+        assert response.status_code == 409
+        assert client.get(f"{settings.API_STR}/retailers/{seeded['id']}").json()["domain"] is None
+
+    def test_post_get_or_create_rejects_invalid_domains(self, client: TestClient, db_session: Any) -> None:
+        """A domain that is not a plain multi-label host name is rejected with 422."""
+        _, token = create_and_login_user(client, "invalid_domain", db_session)
+        for domain in (
+            "com",
+            "https://evil.com",
+            "evil.com/path",
+            "evil.com:8443",
+            "ev il.com",
+            "-evil.com",
+            "127.0.0.1",
+        ):
+            response = client.post(
+                f"{settings.API_STR}/retailers/get-or-create",
+                json={"domain": domain},
+                headers=auth_headers(token),
+            )
+            assert response.status_code == 422, domain
+
+    def test_post_get_or_create_rejects_base_url_off_domain(self, client: TestClient, db_session: Any) -> None:
+        """A base URL that is not https on the retailer's domain is rejected with 422."""
+        _, token = create_and_login_user(client, "bad_base_url", db_session)
+        domain = get_unique_domain("base-url-shop")
+        for base_url in (
+            f"http://{domain}",
+            "https://evil.example",
+            f"https://{domain}.evil.example",
+            f"https://user:pass@{domain}",
+            f"javascript://{domain}",
+        ):
+            response = client.post(
+                f"{settings.API_STR}/retailers/get-or-create",
+                json={"domain": domain, "base_url": base_url},
+                headers=auth_headers(token),
+            )
+            assert response.status_code == 422, base_url
+
+    def test_post_get_or_create_accepts_base_url_on_subdomain(self, client: TestClient, db_session: Any) -> None:
+        """A https base URL on a subdomain of the retailer's domain is stored."""
+        _, token = create_and_login_user(client, "good_base_url", db_session)
+        domain = get_unique_domain("good-base-url")
+
+        response = client.post(
+            f"{settings.API_STR}/retailers/get-or-create",
+            json={"domain": domain, "base_url": f"https://shop.{domain}/"},
+            headers=auth_headers(token),
+        )
+
+        assert response.status_code == 200
+        assert response.json()["base_url"] == f"https://shop.{domain}/"
 
     def test_post_get_or_create_unauthorized(self, client: TestClient) -> None:
         """Test get-or-create without auth returns 401."""

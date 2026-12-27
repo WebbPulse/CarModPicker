@@ -4,6 +4,8 @@ Public read; admin-only create/update/delete.
 Authenticated users can get-or-create by domain (for scrapers).
 """
 
+import re
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -20,6 +22,10 @@ from app.common.db.dynamo.users import UniqueAttributeTaken
 from app.common.db.dynamo.users import User as DBUser
 
 router = APIRouter()
+
+_HOST_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+_DOMAIN_PATTERN = re.compile(rf"(?:{_HOST_LABEL}\.)+(?:[a-z]{{2,63}}|xn--[a-z0-9-]{{1,59}})")
+_MAX_DOMAIN_LENGTH = 253
 
 
 def _get_retailer_or_404(repos: Repositories, retailer_id: UUID) -> Retailer:
@@ -91,9 +97,45 @@ async def get_or_create_retailer_by_domain(
     if not domain:
         raise HTTPException(status_code=400, detail="Domain is required")
 
+    if len(domain) > _MAX_DOMAIN_LENGTH or not _DOMAIN_PATTERN.fullmatch(domain):
+        ResponsePatterns.raise_validation_error("Domain must be a host name such as a90shop.com.")
+    base_url = _validated_base_url(body.base_url, domain)
+
     name = body.name.strip() if body.name else _domain_to_retailer_name(domain)
-    retailer = get_or_create_retailer(name, domain=domain, base_url=body.base_url)
+    try:
+        retailer = get_or_create_retailer(name, domain=domain, base_url=base_url)
+    except UniqueAttributeTaken:
+        ResponsePatterns.raise_conflict("A retailer with this name already exists", "DUPLICATE_RETAILER_NAME")
     return RetailerRead.model_validate(retailer)
+
+
+def _validated_base_url(base_url: str | None, domain: str) -> str | None:
+    """Return a base URL that is https on the domain, or reject it.
+
+    Args:
+        base_url: The submitted base URL, possibly blank.
+        domain: The normalized domain of the retailer being created.
+
+    Returns:
+        The stripped base URL, or None when none was given.
+
+    Raises:
+        HTTPException: 422 when the URL is not https on the domain or a subdomain of it.
+    """
+    if base_url is None or not base_url.strip():
+        return None
+    stripped = base_url.strip()
+    try:
+        parsed = urlsplit(stripped)
+        host = parsed.hostname
+        has_credentials = parsed.username is not None or parsed.password is not None
+    except ValueError:
+        ResponsePatterns.raise_validation_error("Base URL is not a valid URL.")
+    bare_domain = domain.removeprefix("www.")
+    on_domain = host is not None and (host == bare_domain or host.endswith(f".{bare_domain}"))
+    if parsed.scheme.lower() != "https" or has_credentials or not on_domain:
+        ResponsePatterns.raise_validation_error(f"Base URL must be an https URL on {bare_domain}.")
+    return stripped
 
 
 def _domain_to_retailer_name(domain: str) -> str:

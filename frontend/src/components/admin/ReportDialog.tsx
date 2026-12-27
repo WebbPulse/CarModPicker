@@ -55,7 +55,7 @@ const ReportDialog: React.FC<ReportDialogProps> = ({
 
       onClose();
       onReportSubmitted?.();
-      // eslint-disable-next-line no-empty
+      // eslint-disable-next-line no-empty -- a failed report keeps the dialog open so the user can submit again
     } catch {
     } finally {
       setIsSubmitting(false);

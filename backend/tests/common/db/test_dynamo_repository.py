@@ -203,7 +203,7 @@ def test_gsi_query_with_range_condition_and_pagination(widgets: DynamoRepository
     )
     assert [w.name for w in window.items] == ["w1", "w2", "w3"]
 
-    assert len(widgets.query_all("owner_id-created_at-index", "me", page_size=2)) == 7
+    assert len(widgets.query_all("owner_id-created_at-index", "me", page_size=2, reason="completeness-check")) == 7
     filtered = widgets.query("owner_id-created_at-index", "me", filter_expression=Attr("score").gt(4))
     assert [w.name for w in filtered.items] == ["w5", "w6"]
 
@@ -219,25 +219,45 @@ def test_query_all_follows_pages_a_filter_left_empty(widgets: DynamoRepository[W
         filter_expression=Attr("score").gte(7),
         page_size=2,
         scan_forward=False,
+        reason="completeness-check",
     )
     assert [w.name for w in high] == ["w8", "w7"]
 
-    since = widgets.query_all("owner_id-created_at-index", "me", range_condition=RangeCondition.gte(mine[6].created_at))
+    since = widgets.query_all(
+        "owner_id-created_at-index",
+        "me",
+        range_condition=RangeCondition.gte(mine[6].created_at),
+        reason="completeness-check",
+    )
     assert [w.name for w in since] == ["w6", "w7", "w8"]
 
     with pytest.raises(ValueError):
-        widgets.query_all("name_lower-index", "x", range_condition=RangeCondition.eq("y"))
+        widgets.query_all("name_lower-index", "x", range_condition=RangeCondition.eq("y"), reason="completeness-check")
+
+
+@pytest.mark.parametrize("reason", ["", "because", "first-page"])
+def test_a_full_read_without_a_known_reason_is_refused(widgets: DynamoRepository[Widget], reason: Any) -> None:
+    """Reading every page needs a named full-fetch reason, so an unknown one fails before any page is read."""
+    widgets.batch_put(make_widgets("me", 3))
+
+    with pytest.raises(ValueError, match="reason"):
+        widgets.query_all("owner_id-created_at-index", "me", reason=reason)
+    with pytest.raises(ValueError, match="reason"):
+        widgets.scan_all(reason=reason)
 
 
 def test_scan_all_follows_pages_a_filter_left_empty(widgets: DynamoRepository[Widget]) -> None:
     """A filtered scan keeps paging past empty pages, with or without a page size."""
     widgets.batch_put(make_widgets("me", 12))
 
-    assert sorted(w.name for w in widgets.scan_all(filter_expression=Attr("score").gt(9), page_size=2)) == [
+    assert sorted(
+        w.name
+        for w in widgets.scan_all(filter_expression=Attr("score").gt(9), page_size=2, reason="completeness-check")
+    ) == [
         "w10",
         "w11",
     ]
-    assert len(widgets.scan_all(filter_expression=Attr("owner_id").eq("me"))) == 12
+    assert len(widgets.scan_all(filter_expression=Attr("owner_id").eq("me"), reason="completeness-check")) == 12
 
 
 def test_count_query_counts_matches_on_an_index_and_the_table(dynamo_tables: Any) -> None:
@@ -305,10 +325,10 @@ def test_batch_operations_above_chunk_size(widgets: DynamoRepository[Widget]) ->
 
     fetched = widgets.batch_get(ids)
     assert {w.id for w in fetched} == set(ids)
-    assert len(widgets.scan_all(page_size=7)) == 60
+    assert len(widgets.scan_all(page_size=7, reason="completeness-check")) == 60
 
     widgets.batch_delete(ids)
-    assert widgets.scan_all() == []
+    assert widgets.scan_all(reason="completeness-check") == []
 
 
 def test_scan_excludes_unique_lookup_items(widgets: DynamoRepository[Widget]) -> None:
@@ -392,7 +412,7 @@ def test_transact_write_condition_check_failure(users: DynamoRepository[User]) -
     """A failed condition check cancels the whole transaction."""
     with pytest.raises(TransactionCanceled):
         transact_write([users.condition_check_action("missing"), users.create_action(User(username="a", email="b"))])
-    assert users.scan_all() == []
+    assert users.scan_all(reason="completeness-check") == []
 
 
 def test_transact_write_limits() -> None:

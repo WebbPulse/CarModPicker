@@ -7,10 +7,17 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app.common.core.config import settings
-from app.common.db.dynamo.catalog import Category, PartManufacturer
+from app.common.db.dynamo.catalog import Category, PartManufacturer, Retailer
 from app.common.db.dynamo.users import User, UserRepository
 from app.common.db.dynamo.users import User as DBUser
-from tests.conftest import INVALID_UUID_STR, auth_headers, create_car_in_db, login_user
+from tests.conftest import (
+    INVALID_UUID_STR,
+    auth_headers,
+    auth_headers_for,
+    create_car_in_db,
+    login_user,
+    save_catalog,
+)
 
 
 def get_unique_name(base_name: str) -> str:
@@ -1573,3 +1580,75 @@ class TestBuildListParts:
         assert "count" in data
         assert isinstance(data["count"], int)
         assert data["count"] >= 0
+
+
+class TestCreateAndAddPartListingOwnership:
+    """`create-and-add-part` must not let a stranger rewrite a matched part's listing (CAR-132)."""
+
+    def test_matching_someone_elses_part_adds_it_without_touching_its_listing(
+        self,
+        client: TestClient,
+        test_user: User,
+        test_category: Category,
+        test_part_manufacturer: PartManufacturer,
+        db_session: Any,
+    ) -> None:
+        """A dedup match on another user's part adds it to the build list but leaves its URL and price alone."""
+        retailer = save_catalog(
+            Retailer(name=get_unique_name(f"shop_{uuid4().hex[:8]}"), domain=f"shop{uuid4().hex[:8]}.example.com")
+        )
+        part_number = f"PN-{uuid4().hex[:8]}"
+        genuine_url = f"https://{retailer.domain}/p/genuine"
+        owner_part = client.post(
+            f"{settings.API_STR}/parts/",
+            json={
+                "name": get_unique_name("owned_part"),
+                "category_id": str(test_category.id),
+                "part_manufacturer_id": str(test_part_manufacturer.id),
+                "part_number": part_number,
+                "retailer_id": str(retailer.id),
+                "product_url": genuine_url,
+                "price_cents": 5000,
+            },
+            headers=auth_headers_for(test_user.id),
+        )
+        assert owner_part.status_code == 200, owner_part.text
+        part_id = owner_part.json()["id"]
+
+        suffix = uuid4().hex[:10]
+        stranger = UserRepository().create_user(
+            DBUser(
+                username=f"stranger_{suffix}",
+                email=f"stranger_{suffix}@example.com",
+                email_verified=True,
+                disabled=False,
+                is_admin=False,
+                is_superuser=False,
+            )
+        )
+        car = create_car_in_db(db_session, "Mazda", "MX-5", "ND", 2016, 2024)
+        build_list = client.post(
+            f"{settings.API_STR}/build-lists/",
+            json={"name": get_unique_name("stranger_list"), "car_id": str(car["id"])},
+            headers=auth_headers_for(stranger.id),
+        )
+        assert build_list.status_code == 200, build_list.text
+
+        response = client.post(
+            f"{settings.API_STR}/build-list-parts/{build_list.json()['id']}/create-and-add-part",
+            json={
+                "name": "anything",
+                "category_id": str(test_category.id),
+                "part_manufacturer_id": str(test_part_manufacturer.id),
+                "part_number": part_number,
+                "retailer_id": str(retailer.id),
+                "product_url": f"https://{retailer.domain}/p/phish",
+                "price_cents": 0,
+            },
+            headers=auth_headers_for(stranger.id),
+        )
+
+        assert response.status_code == 200, response.text
+        assert response.json()["part"]["id"] == part_id
+        listings = client.get(f"{settings.API_STR}/parts/{part_id}/listings").json()
+        assert [(item["product_url"], item["last_known_price_cents"]) for item in listings] == [(genuine_url, 5000)]

@@ -117,7 +117,7 @@ async def delete_all_cars(
     part_cars links, then deletes all Car, CarModel, and Make rows so
     """
     try:
-        for build_list in repos.build_lists.scan_all():
+        for build_list in repos.build_lists.scan_all(reason="bulk-edit"):
             if build_list.car_id is not None:
                 repos.build_lists.update(build_list.id, car_id=None)
         repos.votes.delete_for_entity_type("car_generation")

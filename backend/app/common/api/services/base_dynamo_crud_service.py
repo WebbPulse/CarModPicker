@@ -117,4 +117,4 @@ class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
 
     def count(self) -> int:
         """Return the total number of stored entities."""
-        return len(self.repository.scan_all())
+        return len(self.repository.scan_all(reason="client-side-aggregate"))

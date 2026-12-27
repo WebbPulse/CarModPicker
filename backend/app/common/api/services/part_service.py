@@ -18,13 +18,14 @@ from app.common.api.services.part_listing_service import (
     find_existing_part_for_create,
     normalize_gtin,
     normalize_part_number,
+    require_listing_url_for_retailer,
 )
 from app.common.api.services.storage_service import storage_service
 from app.common.api.utils.authorization import can_delete_part, require_part_edit_permission
 from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.db.dynamo import search
 from app.common.db.dynamo import search as search_module
-from app.common.db.dynamo.catalog import GTIN, MANUFACTURER_PART_NUMBER, Part
+from app.common.db.dynamo.catalog import GTIN, MANUFACTURER_PART_NUMBER, Part, Retailer
 from app.common.db.dynamo.models import utc_now
 from app.common.db.dynamo.tombstones import is_tombstoned
 from app.common.db.dynamo.users import UniqueAttributeTaken
@@ -202,7 +203,8 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             self._require(self.repos.part_manufacturers.get(str(payload["part_manufacturer_id"])), "part manufacturer")
         wants_listing = bool(data.retailer_id and (data.product_url or data.price_cents is not None))
         if wants_listing and data.retailer_id is not None:
-            self._require(self.repos.retailers.get(str(data.retailer_id)), "retailer")
+            retailer: Retailer = self._require(self.repos.retailers.get(str(data.retailer_id)), "retailer")
+            require_listing_url_for_retailer(data.product_url, retailer)
 
         car_ids = self._validate_car_ids(data.car_ids) if (not data.is_universal and data.car_ids) else []
         payload["car_ids"] = car_ids
