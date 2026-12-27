@@ -103,6 +103,11 @@ output "e2e_gate_key_pair_id" {
   value       = one(module.staging_access_gate[*].signing_key_pair_id)
 }
 
+output "e2e_gate_key_pair_id_ssm_parameter_name" {
+  description = "SSM String parameter holding the CloudFront public key id the staging gate trusts (null when the gate is off). Terraform rewrites it in the same apply that rotates the signing key, so shared e2e reads the id and the key from SSM together instead of from the hand-set E2E_GATE_KEY_PAIR_ID variable."
+  value       = one(module.staging_access_gate[*].signing_key_pair_id_ssm_parameter_name)
+}
+
 output "e2e_gate_cookie_domain" {
   description = "Domain the staging gate scopes its signed session cookies to (null when the gate is off). Value for E2E_GATE_COOKIE_DOMAIN on the staging GitHub Environment, so the suite scopes the cookies it mints exactly as the login Lambda does."
   value       = one(module.staging_access_gate[*].cookie_domain)
