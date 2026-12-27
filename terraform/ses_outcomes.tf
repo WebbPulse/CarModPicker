@@ -10,6 +10,8 @@ resource "aws_sesv2_configuration_set" "simulator" {
 
   configuration_set_name = "${local.project}-${each.key}"
 
+  delivery_options {}
+
   tags = { Name = "${local.prefix}-${each.key}" }
 }
 
