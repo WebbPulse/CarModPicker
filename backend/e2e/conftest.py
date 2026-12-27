@@ -383,9 +383,10 @@ def browser_artifacts_dir(e2e_env: E2EEnvironment, tmp_path_factory: pytest.Temp
     Playwright traces carry the signed staging gate cookies, form values and session tokens,
     and the shared `e2e.yml@v3` uploads `backend/e2e-browser-artifacts` as a public artifact
     with no way to turn that off, so nothing may be written there. `E2E_BROWSER_ARTIFACTS_DIR`
-    is ignored for the same reason. This override stays until CarModPicker is on the
-    webbpulse release that closes PLAT-991, and is removed in a PR that goes
-    to SEC for review.
+    is ignored for the same reason. webbpulse 0.246.0 scrubs a trace's data, but not its
+    screencast frames or the screenshots. This override stays until the shared
+    scanned-upload step (PLAT-1014, WebbPulse/.github #269, release 3.185.0) is released and
+    CarModPicker calls it, and is removed in a PR that goes to SEC for review.
 
     Args:
         e2e_env: The environment under test, taken so the signature matches the plugin's.
