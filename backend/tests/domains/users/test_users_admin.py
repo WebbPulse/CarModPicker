@@ -185,6 +185,9 @@ class TestAdminUserManagement:
         assert len(users_page1) == 2
         assert result_page1["has_next"] is True
         assert result_page1["next_cursor"]
+        everyone = client.get(f"{settings.API_STR}/users/admin/users?limit=1000", headers=headers).json()
+        assert result_page1["total"] == len(everyone["items"]) == everyone["total"]
+        assert result_page1["total_is_lower_bound"] is False
 
         response = client.get(
             f"{settings.API_STR}/users/admin/users?limit=2&cursor={result_page1['next_cursor']}", headers=headers
@@ -197,6 +200,7 @@ class TestAdminUserManagement:
         users_page2 = result_page2["items"]
         assert len(users_page2) == 2
         assert result_page2["has_next"] is True
+        assert result_page2["total"] is None
 
         response = client.get(
             f"{settings.API_STR}/users/admin/users?limit=2&cursor={result_page2['next_cursor']}", headers=headers

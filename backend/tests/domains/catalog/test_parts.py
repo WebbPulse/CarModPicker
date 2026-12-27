@@ -2,12 +2,14 @@
 
 import os
 import uuid
+from functools import partial
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.common.core.config import settings
+from app.common.db.dynamo import search as dynamo_search
 from app.common.db.dynamo.catalog import Category, PartManufacturer, Retailer
 from app.common.db.dynamo.users import User, UserRepository
 from tests.conftest import INVALID_UUID_STR, auth_headers, auth_headers_for, login_user, save_catalog
@@ -113,6 +115,56 @@ class TestParts:
         assert len(data["items"]) == 2
         assert data["has_next"] is True
         assert data["next_cursor"]
+        assert data["total"] >= 3
+        assert data["total_is_lower_bound"] is False
+
+    def test_my_parts_total_counts_every_match(
+        self, client: TestClient, test_user: User, test_category: Category, test_part_manufacturer: PartManufacturer
+    ) -> None:
+        """The first page of a user's parts totals all of them, and later pages leave the total out."""
+        headers = get_auth_token_and_headers(client, test_user.username)
+        for i in range(3):
+            body = {
+                "name": get_unique_name(f"mine_{i}"),
+                "description": "A part",
+                "category_id": str(test_category.id),
+                "part_manufacturer_id": str(test_part_manufacturer.id),
+            }
+            assert client.post(f"{settings.API_STR}/parts/", json=body, headers=headers).status_code == 200
+
+        url = f"{settings.API_STR}/parts/with-votes?user_id={test_user.id}&limit=2"
+        first = client.get(url, headers=headers).json()
+        second = client.get(f"{url}&cursor={first['next_cursor']}", headers=headers).json()
+
+        assert (len(first["items"]), first["total"], first["total_is_lower_bound"]) == (2, 3, False)
+        assert (len(second["items"]), second["total"], second["next_cursor"]) == (1, None, None)
+
+    def test_parts_total_is_a_lower_bound_when_the_scan_is_cut_short(
+        self,
+        client: TestClient,
+        test_user: User,
+        test_category: Category,
+        test_part_manufacturer: PartManufacturer,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """An unindexed parts list whose scan stops at its page limit answers a floor."""
+        headers = get_auth_token_and_headers(client, test_user.username)
+        for i in range(3):
+            body = {
+                "name": get_unique_name(f"floor_{i}"),
+                "description": "A part",
+                "category_id": str(test_category.id),
+                "part_manufacturer_id": str(test_part_manufacturer.id),
+            }
+            assert client.post(f"{settings.API_STR}/parts/", json=body, headers=headers).status_code == 200
+        monkeypatch.setattr(
+            dynamo_search, "scan_matching", partial(dynamo_search.scan_matching, page_limit=1, page_size=2)
+        )
+
+        for path in ("/parts/", "/parts/with-votes"):
+            data = client.get(f"{settings.API_STR}{path}", headers=headers).json()
+            assert data["total_is_lower_bound"] is True
+            assert data["total"] == len(data["items"])
 
     def test_get_parts_with_category_filter(
         self, client: TestClient, test_user: User, test_category: Category, test_part_manufacturer: PartManufacturer

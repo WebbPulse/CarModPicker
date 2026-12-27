@@ -83,11 +83,12 @@ async def search_part_manufacturers(
     term = search.normalize_term(q)
     matches = search.scan_matching(repos.part_manufacturers, lambda pm: search.contains(term, pm.name, pm.description))
     return search.paginate(
-        matches,
+        matches.items,
         limit=params.limit,
         cursor=params.cursor,
         sort_key=lambda pm: search.text_key(pm.name),
         transform=PartManufacturerResponse.model_validate,
+        truncated=matches.truncated,
     )
 
 
@@ -112,7 +113,7 @@ async def get_parts_by_part_manufacturer(
     """All parts that reference this manufacturer."""
     _get_part_manufacturer_or_404(repos, part_manufacturer_id)
     page = repos.parts.page_by_manufacturer(part_manufacturer_id, limit=params.limit, cursor=params.cursor)
-    return page_from_repository(page, PartRead.model_validate)
+    return page_from_repository(page, PartRead.model_validate, request_cursor=params.cursor)
 
 
 @router.post(

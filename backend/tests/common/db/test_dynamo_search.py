@@ -68,7 +68,7 @@ def _collect(repo: DynamoRepository[Gadget], matched: list[Gadget], sort_key, li
 def test_contains_is_case_insensitive_substring(gadgets: DynamoRepository[Gadget]) -> None:
     """contains matches a substring regardless of case, after term normalisation."""
     term = search.normalize_term("  tURBO ")
-    matched = search.scan_matching(gadgets, lambda g: search.contains(term, g.name, g.note))
+    matched = search.scan_matching(gadgets, lambda g: search.contains(term, g.name, g.note)).items
     assert len(matched) == 100
     assert all("Turbo" in g.name for g in matched)
 
@@ -76,14 +76,14 @@ def test_contains_is_case_insensitive_substring(gadgets: DynamoRepository[Gadget
 def test_contains_matches_across_fields(gadgets: DynamoRepository[Gadget]) -> None:
     """contains searches every field it is given, not just the first."""
     term = search.normalize_term("STAGE TWO")
-    matched = search.scan_matching(gadgets, lambda g: search.contains(term, g.name, g.note))
+    matched = search.scan_matching(gadgets, lambda g: search.contains(term, g.name, g.note)).items
     assert len(matched) == 30
     assert all(g.note == "stage two upgrade" for g in matched)
 
 
 def test_starts_with_and_empty_term(gadgets: DynamoRepository[Gadget]) -> None:
     """starts_with anchors at the front, and an empty term matches everything."""
-    matched = search.scan_matching(gadgets, lambda g: search.starts_with("brake", g.name))
+    matched = search.scan_matching(gadgets, lambda g: search.starts_with("brake", g.name)).items
     assert len(matched) == 100
     assert search.contains("", None) is True
     assert search.starts_with("", None) is True
@@ -92,15 +92,38 @@ def test_starts_with_and_empty_term(gadgets: DynamoRepository[Gadget]) -> None:
 
 def test_scan_page_limit_caps_pages_read(gadgets: DynamoRepository[Gadget]) -> None:
     """page_limit bounds how many scan pages are read."""
-    partial = search.scan_matching(gadgets, lambda g: True, page_limit=2, page_size=40)
+    partial = search.scan_matching(gadgets, lambda g: True, page_limit=2, page_size=40).items
     assert len(partial) == 80
-    full = search.scan_matching(gadgets, lambda g: True, page_limit=100, page_size=40)
+    full = search.scan_matching(gadgets, lambda g: True, page_limit=100, page_size=40).items
     assert len(full) == 300
+
+
+def test_scan_reports_whether_the_page_limit_cut_it_short(gadgets: DynamoRepository[Gadget]) -> None:
+    """A scan stopped by its page limit is truncated, and one that read the whole table is not."""
+    assert search.scan_matching(gadgets, lambda g: True, page_limit=2, page_size=40).truncated is True
+    assert search.scan_matching(gadgets, lambda g: True, page_limit=100, page_size=40).truncated is False
+
+
+def test_paginate_total_is_a_lower_bound_only_for_a_truncated_scan(gadgets: DynamoRepository[Gadget]) -> None:
+    """The first page counts every match, as a floor when the scan stopped early."""
+    totals = []
+    for page_limit in (2, 100):
+        matches = search.scan_matching(gadgets, lambda g: True, page_limit=page_limit, page_size=40)
+        page = search.paginate(
+            matches.items,
+            limit=10,
+            cursor=None,
+            sort_key=lambda g: search.text_key(g.name),
+            transform=lambda g: g,
+            truncated=matches.truncated,
+        )
+        totals.append((page.total, page.total_is_lower_bound))
+    assert totals == [(80, True), (300, False)]
 
 
 def test_cursor_walk_is_complete_and_ordered_by_name(gadgets: DynamoRepository[Gadget]) -> None:
     """A full cursor walk returns every item once, ordered case insensitively by name."""
-    matched = search.scan_matching(gadgets, lambda g: True, page_size=50)
+    matched = search.scan_matching(gadgets, lambda g: True, page_size=50).items
     walked = _collect(gadgets, matched, lambda g: search.text_key(g.name), limit=17)
     assert len(walked) == 300
     assert len({g.id for g in walked}) == 300
@@ -110,7 +133,7 @@ def test_cursor_walk_is_complete_and_ordered_by_name(gadgets: DynamoRepository[G
 
 def test_numeric_sort_ascending_puts_missing_last(gadgets: DynamoRepository[Gadget]) -> None:
     """Ascending numeric sort orders present values first and missing ones last."""
-    matched = search.scan_matching(gadgets, lambda g: True)
+    matched = search.scan_matching(gadgets, lambda g: True).items
     walked = _collect(gadgets, matched, lambda g: search.numeric_key(g.price_cents), limit=64)
     prices = [g.price_cents for g in walked]
     present = [p for p in prices if p is not None]
@@ -120,7 +143,7 @@ def test_numeric_sort_ascending_puts_missing_last(gadgets: DynamoRepository[Gadg
 
 def test_numeric_sort_descending(gadgets: DynamoRepository[Gadget]) -> None:
     """Descending numeric sort reverses the order and omits rows with no price."""
-    matched = search.scan_matching(gadgets, lambda g: g.price_cents is not None)
+    matched = search.scan_matching(gadgets, lambda g: g.price_cents is not None).items
     walked = _collect(gadgets, matched, lambda g: search.numeric_key(g.price_cents, descending=True), limit=50)
     prices = [g.price_cents for g in walked]
     assert prices == sorted(prices, reverse=True)  # type: ignore[type-var]
@@ -129,7 +152,7 @@ def test_numeric_sort_descending(gadgets: DynamoRepository[Gadget]) -> None:
 
 def test_datetime_sort_descending(gadgets: DynamoRepository[Gadget]) -> None:
     """Datetime sort orders both directions correctly."""
-    matched = search.scan_matching(gadgets, lambda g: True)
+    matched = search.scan_matching(gadgets, lambda g: True).items
     walked = _collect(gadgets, matched, lambda g: search.datetime_key(g.created_at, descending=True), limit=99)
     stamps = [g.created_at for g in walked]
     assert stamps == sorted(stamps, reverse=True)
@@ -139,7 +162,7 @@ def test_datetime_sort_descending(gadgets: DynamoRepository[Gadget]) -> None:
 
 def test_compound_key_orders_by_primary_then_secondary(gadgets: DynamoRepository[Gadget]) -> None:
     """A compound key orders by the primary key then the secondary one."""
-    matched = search.scan_matching(gadgets, lambda g: True)
+    matched = search.scan_matching(gadgets, lambda g: True).items
     walked = _collect(
         gadgets,
         matched,

@@ -311,8 +311,16 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
         """Return how many parts a user owns."""
         return self.repos.parts.count_by_user(user_id)
 
-    def candidates(self, filters: PartListFilters) -> list[Part]:
-        """Return the parts matching these filters from the narrowest index available."""
+    def candidates(self, filters: PartListFilters) -> search.Matches[Part]:
+        """Return the parts matching these filters from the narrowest index available.
+
+        Args:
+            filters: The active list filters.
+
+        Returns:
+            The matching parts, truncated only when no index narrowed them and the scan hit
+            its page limit.
+        """
         if filters.user_id is not None:
             parts = self.repos.parts.list_by_user(filters.user_id)
         elif filters.retailer_id is not None:
@@ -323,8 +331,8 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
         elif len(filters.part_manufacturer_ids) == 1:
             parts = self.repos.parts.list_by_manufacturer(next(iter(filters.part_manufacturer_ids)))
         else:
-            parts = search.scan_matching(self.repos.parts, lambda part: self._matches(part, filters))
-        return [part for part in parts if self._matches(part, filters)]
+            return search.scan_matching(self.repos.parts, lambda part: self._matches(part, filters))
+        return search.Matches([part for part in parts if self._matches(part, filters)])
 
     def _matches(self, part: Part, filters: PartListFilters) -> bool:
         """Report whether a part satisfies every active filter."""
@@ -406,15 +414,16 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
         current_user: DBUser | None,
     ) -> CursorPage[PartReadWithVotes]:
         """Return one page of filtered parts with their vote tallies."""
-        parts = self.candidates(filters)
+        matches = self.candidates(filters)
         page = search.paginate(
-            parts, limit=limit, cursor=cursor, sort_key=self._sort_key(sort, parts), transform=lambda p: p
+            matches.items,
+            limit=limit,
+            cursor=cursor,
+            sort_key=self._sort_key(sort, matches.items),
+            transform=lambda p: p,
+            truncated=matches.truncated,
         )
-        return CursorPage(
-            items=self.with_votes(page.items, current_user),
-            next_cursor=page.next_cursor,
-            has_next=page.has_next,
-        )
+        return page.with_items(self.with_votes(page.items, current_user))
 
     def with_votes(self, parts: list[Part], current_user: DBUser | None) -> list[PartReadWithVotes]:
         """Attach vote tallies and the caller's own votes to parts."""
@@ -438,7 +447,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
 
     def filter_options(self, filters: PartListFilters) -> dict[str, Any]:
         """Return the filter values still available for this result set."""
-        parts = self.candidates(filters)
+        parts = self.candidates(filters).items
         result: dict[str, Any] = {
             "category_ids": sorted({part.category_id for part in parts}, key=str),
             "part_manufacturer_ids": sorted(
@@ -446,7 +455,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             ),
         }
         if filters.has_scoping_filters:
-            unscoped = self.candidates(filters.without_cars())
+            unscoped = self.candidates(filters.without_cars()).items
             car_ids = sorted({car_id for part in unscoped for car_id in part.car_ids}, key=str)
             result["car_ids"] = car_ids
             result["make_names"] = self._make_names(car_ids)
@@ -479,7 +488,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
     def list_page_read(self, *, limit: int, cursor: str | None, term: str | None = None) -> CursorPage[PartRead]:
         """Return one page of canonical parts, optionally search filtered."""
         normalized = search.normalize_term(term)
-        parts = search.scan_matching(
+        matches = search.scan_matching(
             self.repos.parts,
             lambda part: (
                 part.canonical_part_id is None
@@ -488,11 +497,12 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             ),
         )
         return search.paginate(
-            parts,
+            matches.items,
             limit=limit,
             cursor=cursor,
             sort_key=lambda part: search.datetime_key(part.created_at, descending=True),
             transform=PartRead.model_validate,
+            truncated=matches.truncated,
         )
 
     def search_parts(self, term: str, *, limit: int, cursor: str | None) -> CursorPage[PartRead]:
@@ -503,7 +513,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             for pm in self.repos.part_manufacturers.list_all()
             if search.contains(normalized, pm.name, pm.description)
         }
-        parts = search.scan_matching(
+        matches = search.scan_matching(
             self.repos.parts,
             lambda part: (
                 part.canonical_part_id is None
@@ -515,11 +525,12 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             ),
         )
         return search.paginate(
-            parts,
+            matches.items,
             limit=limit,
             cursor=cursor,
             sort_key=lambda part: search.datetime_key(part.created_at, descending=True),
             transform=PartRead.model_validate,
+            truncated=matches.truncated,
         )
 
 

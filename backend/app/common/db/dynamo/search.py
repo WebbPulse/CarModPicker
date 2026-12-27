@@ -1,6 +1,7 @@
 """In-memory matching and sortable key helpers for search over scanned DynamoDB tables."""
 
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import TypeVar
 
@@ -40,17 +41,39 @@ def starts_with(term: str, *values: object) -> bool:
     return any(value is not None and str(value).lower().startswith(term) for value in values)
 
 
+@dataclass(frozen=True)
+class Matches[TModel: DynamoModel]:
+    """Items that matched a search, and whether the search stopped before the end of its table.
+
+    Attributes:
+        items: The matches found.
+        truncated: Whether unread items may hold more matches.
+    """
+
+    items: list[TModel]
+    truncated: bool = False
+
+
 def scan_matching[TModel: DynamoModel](
     repository: DynamoRepository[TModel],
     predicate: Callable[[TModel], bool],
     *,
     page_limit: int | None = None,
     page_size: int | None = None,
-) -> list[TModel]:
+) -> Matches[TModel]:
     """Items matching `predicate`, scanning at most a bounded number of pages.
 
     The page limit keeps an unindexed search from scanning a whole table; results
     are therefore best effort rather than exhaustive.
+
+    Args:
+        repository: The table to scan.
+        predicate: Reports whether an item matches.
+        page_limit: The most scan pages to read, the configured limit when None.
+        page_size: The most items to read per scan page.
+
+    Returns:
+        The matches, marked truncated when the page limit ended the scan.
     """
     max_pages = page_limit if page_limit is not None else settings.DYNAMODB_SEARCH_SCAN_PAGE_LIMIT
     matched: list[TModel] = []
@@ -61,7 +84,7 @@ def scan_matching[TModel: DynamoModel](
         cursor = page.next_cursor
         if cursor is None:
             break
-    return matched
+    return Matches(items=matched, truncated=cursor is not None)
 
 
 def _invert_ascii(value: str) -> str:
@@ -112,8 +135,21 @@ def paginate[TModel: DynamoModel, U](
     cursor: str | None,
     sort_key: Callable[[TModel], str],
     transform: Callable[[TModel], U],
+    truncated: bool = False,
 ) -> CursorPage[U]:
-    """Sort, page and transform items in memory into a cursor page."""
+    """Sort, page and transform items in memory into a cursor page.
+
+    Args:
+        items: Every loaded item of the list.
+        limit: The page size.
+        cursor: The cursor the request sent, None for the first page.
+        sort_key: The key the list is ordered by.
+        transform: Turns an item into its read shape.
+        truncated: Whether the source stopped reading before its end.
+
+    Returns:
+        The page, with a total on the first page.
+    """
     return paginate_in_memory(
         items,
         limit=limit,
@@ -121,4 +157,5 @@ def paginate[TModel: DynamoModel, U](
         sort_key=sort_key,
         item_id=lambda item: str(item.id),
         transform=transform,
+        truncated=truncated,
     )

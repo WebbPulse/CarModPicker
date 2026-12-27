@@ -41,37 +41,37 @@ async def search_all(
 ) -> dict[str, Any]:
     """Search across build lists, user profiles, and global parts.
 
-    Returns results separated by entity type, each as a cursor page.
+    Returns results separated by entity type, each as a cursor page. A category answers its
+    total only when the request sent no cursor for it.
     """
     logger = deps["logger"]
 
     if not q or not q.strip():
         logger.warning("Empty search query provided")
         return {
-            "build_lists": CursorPage[BuildListRead](items=[]),
-            "users": CursorPage[PublicUserRead](items=[]),
-            "parts": CursorPage[PartRead](items=[]),
+            "build_lists": CursorPage[BuildListRead](items=[], total=0),
+            "users": CursorPage[PublicUserRead](items=[], total=0),
+            "parts": CursorPage[PartRead](items=[], total=0),
             "query": q or "",
         }
 
     search_term = q.strip()
 
-    matching_car_ids = [
-        gen.id for gen in CarGenerationService(repos).matching_generations(search_term, include_years=True)
-    ]
+    matching_cars = CarGenerationService(repos).matching_generations(search_term, include_years=True)
     term = search.normalize_term(search_term)
-    matching_car_id_set = set(matching_car_ids)
+    matching_car_id_set = {gen.id for gen in matching_cars.items}
     build_lists = search.scan_matching(
         repos.build_lists,
         lambda bl: search.contains(term, bl.name, bl.description) or bl.car_id in matching_car_id_set,
     )
     build_list_page = paginate_in_memory(
-        build_lists,
+        build_lists.items,
         limit=limit,
         cursor=build_lists_cursor,
         sort_key=lambda bl: bl.name.lower(),
         item_id=lambda bl: str(bl.id),
         transform=BuildListRead.model_validate,
+        truncated=build_lists.truncated or matching_cars.truncated,
     )
 
     matched_users = repos.users.search(search_term)
@@ -90,7 +90,7 @@ async def search_all(
         "Search for '%s' returned %s/%s build lists, %s/%s users, and %s parts",
         search_term,
         len(build_list_page.items),
-        len(build_lists),
+        len(build_lists.items),
         len(user_page.items),
         len(matched_users),
         len(part_page.items),
