@@ -53,10 +53,10 @@ A read-only SSO profile cannot mint it: managed `ReadOnlyAccess` omits `sts:GetS
 
 ## Conventions
 
-- Tables: declare every table and GSI in `backend/app/common/db/dynamo/tables.py`, then `python scripts/export_dynamo_tables.py` to regenerate `terraform/dynamodb_tables.json`; a test fails on drift. No migrations: schema changes are additive attributes on the Pydantic item models.
+- Tables: declare every table and GSI in `backend/app/common/db/dynamo/tables.py`, then from `backend/` run `uv run webbpulse-tables export-json --specs app.common.db.dynamo.tables:TABLES --out ../terraform/dynamodb_tables.json --no-stream-view-type` to regenerate `terraform/dynamodb_tables.json`; a test fails on drift. No migrations: schema changes are additive attributes on the Pydantic item models.
 - New CRUD: extend `BaseDynamoEndpointRouter` + `BaseDynamoCRUDService`, then register the router in its domain's loader in `composition/domains.py`.
 - New or changed routes: regenerate `backend/tests/fixtures/route_contract.json` and bump that domain's count in `tests/entrypoints/test_route_split.py`.
-- CORS is built only in `Settings.allowed_origins_list` and applied by `add_shared_middleware`. Extension origins come from explicit `CHROME_EXTENSION_IDS`; no `chrome-extension://.*` regex, no `null` origin.
+- CORS is built only in `Settings.cors_allow_origins` and applied by `build_domain_app`. Extension origins come from explicit `CHROME_EXTENSION_IDS`; no `chrome-extension://.*` regex, no `null` origin.
 - Never hardcode a host in emails or sitemaps: use `settings.frontend_base_url` / `settings.api_base_url` (from `APP_ENVIRONMENT`, overridable via `FRONTEND_URL` / `API_URL`). Hardcoding is how staging once mailed production verification links.
 - Frontend API calls go through `src/api/client.ts`, which adapts `@webbpulse/api-client` to `{ data }` and rejects non-2xx with `ApiError`. `VITE_BACKEND` is honored only when `DEV` is true.
 
