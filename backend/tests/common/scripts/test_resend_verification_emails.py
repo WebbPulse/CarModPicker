@@ -409,7 +409,7 @@ def test_selection_keeps_only_locked_out_password_accounts(harness: Harness) -> 
     assert [candidate.email for candidate in selection.pending] == [wanted]
     assert selection.scanned == 10
     assert selection.unverified == 5
-    assert selection.oauth_only == 1
+    assert selection.other_sign_in == 1
     assert selection.suppressed == 1
     assert selection.already_sent == 1
     assert selection.has_working_link == 1
