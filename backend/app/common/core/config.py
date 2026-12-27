@@ -167,7 +167,7 @@ class Settings(BaseServiceSettings):
         self._mirror_base_fields()
         return self
 
-    _ENVIRONMENT_ALIASES = {
+    _ENVIRONMENT_ALIASES = {  # noqa: RUF012
         "development": "local",
         "dev": "local",
         "local": "local",
@@ -406,7 +406,7 @@ class Settings(BaseServiceSettings):
         return configured or super().resolve_secret(name)
 
     @property
-    def SECRET_KEY(self) -> str:
+    def SECRET_KEY(self) -> str:  # noqa: N802
         """The JWT signing key, resolved on access.
 
         On a deployment an empty key raises instead of signing with it, because the
@@ -422,7 +422,7 @@ class Settings(BaseServiceSettings):
         return value or ""
 
     @property
-    def EXTENSION_API_KEY(self) -> str:
+    def EXTENSION_API_KEY(self) -> str:  # noqa: N802
         """The shared X-API-Key secret for ingestion routes, resolved on access."""
         return self.resolve_secret("EXTENSION_API_KEY") or ""
 
@@ -459,7 +459,7 @@ class Settings(BaseServiceSettings):
     )
 
 
-@lru_cache()
+@lru_cache
 def get_settings() -> Settings:
     """The process-wide `Settings`, cached so the env is parsed once.
 

@@ -549,7 +549,8 @@ class TestAdminUserManagement:
             f"{settings.API_STR}/users/admin/users/{INVALID_UUID_STR}", json=update_data, headers=headers
         )
         assert response.status_code == 404, "Should return 404 for nonexistent user"
-        assert "User" in response.json()["message"] and "not found" in response.json()["message"]
+        assert "User" in response.json()["message"]
+        assert "not found" in response.json()["message"]
 
     def test_admin_delete_nonexistent_user(self, client: TestClient, db_session: Any) -> None:
         """Test that deleting a nonexistent user fails."""
@@ -558,7 +559,8 @@ class TestAdminUserManagement:
         headers = get_auth_headers(token)
         response = client.delete(f"{settings.API_STR}/users/admin/users/{INVALID_UUID_STR}", headers=headers)
         assert response.status_code == 404, "Should return 404 for nonexistent user"
-        assert "User" in response.json()["message"] and "not found" in response.json()["message"]
+        assert "User" in response.json()["message"]
+        assert "not found" in response.json()["message"]
 
     def test_admin_update_user_with_duplicate_username(self, client: TestClient, db_session: Any) -> None:
         """Test that updating user with duplicate username fails."""

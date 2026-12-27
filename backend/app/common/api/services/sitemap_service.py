@@ -8,10 +8,13 @@ from __future__ import annotations
 
 from datetime import datetime
 from html import escape as _html_escape
+from typing import TYPE_CHECKING
 
 from app.common.api.dependencies.repositories import get_repositories
 from app.common.core.config import settings
-from app.common.db.dynamo.models import TimestampedDynamoModel
+
+if TYPE_CHECKING:
+    from app.common.db.dynamo.models import TimestampedDynamoModel
 
 URLS_PER_PAGE = 20_000
 

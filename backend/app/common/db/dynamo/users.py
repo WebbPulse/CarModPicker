@@ -32,7 +32,7 @@ def _not_tombstoned() -> Any:
     return Attr(DELETED_ATTRIBUTE).not_exists() | Attr(DELETED_ATTRIBUTE).eq(False)
 
 
-class UniqueAttributeTaken(DynamoError):
+class UniqueAttributeTaken(DynamoError):  # noqa: N818
     """A username, email, provider link or credential id is already claimed."""
 
     def __init__(self, attribute: str) -> None:
@@ -104,7 +104,7 @@ def run_unique_transaction(actions: list[dict[str, Any]], labels: list[str | Non
     try:
         transact_write(actions)
     except TransactionCanceled as exc:
-        for reason, label in zip(exc.reasons, labels):
+        for reason, label in zip(exc.reasons, labels, strict=False):
             if label is not None and reason.get("Code") == "ConditionalCheckFailed":
                 raise UniqueAttributeTaken(label) from exc
         raise

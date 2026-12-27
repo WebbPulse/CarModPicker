@@ -277,7 +277,7 @@ class TestDropDetection:
 
     def test_a_naive_timestamp_is_read_as_utc(self) -> None:
         """The crawler path has historically sent both aware and naive values."""
-        naive = datetime(2026, 9, 9, 12, 0, 0)
+        naive = datetime(2026, 9, 9, 12, 0, 0)  # noqa: DTZ001
         record = stream_record(price_cents=9_000, previous_cents=11_000)
         record["dynamodb"]["NewImage"]["last_price_updated_at"] = {"S": naive.isoformat()}
 
@@ -699,8 +699,8 @@ class TestEntrypoint:
         """The consumer's service name is distinct from the domain's."""
         from app.domains.admin.consumers import price_alerts_entrypoint as entrypoint
 
-        assert entrypoint.SERVICE_NAME == f"{entrypoint.DOMAIN.service_name}-price-alerts-consumer"
-        assert entrypoint.SERVICE_NAME != entrypoint.DOMAIN.service_name
+        assert f"{entrypoint.DOMAIN.service_name}-price-alerts-consumer" == entrypoint.SERVICE_NAME
+        assert entrypoint.DOMAIN.service_name != entrypoint.SERVICE_NAME
 
     def test_the_events_path_matches_the_adapter_default(self) -> None:
         """The events path matches the adapter pass through path.

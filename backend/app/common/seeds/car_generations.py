@@ -10,7 +10,10 @@ import functools
 import hashlib
 import json
 from importlib.resources import files
-from importlib.resources.abc import Traversable
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from importlib.resources.abc import Traversable
 
 SEED_DIRECTORY = "car_generations_seed"
 """The package directory, under `app.common.seeds`, holding one JSON file per make."""

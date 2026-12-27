@@ -47,9 +47,9 @@ import json
 import logging
 import sys
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_GOLD_SET = REPO_ROOT / ".gsd" / "milestones" / "M004" / "gold-set" / "parts.json"
@@ -70,8 +70,8 @@ class _SourceCaptureHandler(logging.Handler):
     def __init__(self) -> None:
         """Attach at DEBUG level with no source or value captured yet."""
         super().__init__(level=logging.DEBUG)
-        self.last_source: Optional[str] = None
-        self.last_value: Optional[str] = None
+        self.last_source: str | None = None
+        self.last_value: str | None = None
 
     def reset(self) -> None:
         """Clear the captured source and value before the next prediction."""
@@ -119,7 +119,7 @@ def _serialize(value: Any) -> Any:
     return str(value)
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Dump per-row manufacturer predictions to JSON and return 0.
 
     The parsing logger is detached from root while the dump runs so the
@@ -180,7 +180,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         parsing_logger.propagate = prior_propagate
 
     payload = {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "harness_version": HARNESS_VERSION,
         "corpus": "gold",
         "gold_set_path": str(args.gold_set),
@@ -188,7 +188,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         "agreement_count": agreement_count,
         "rows": rows_out,
         "source_counts": dict(source_counts),
-        "errors_by_retailer": {k: v for k, v in errors_by_retailer.items()},
+        "errors_by_retailer": dict(errors_by_retailer.items()),
     }
 
     args.output.parent.mkdir(parents=True, exist_ok=True)

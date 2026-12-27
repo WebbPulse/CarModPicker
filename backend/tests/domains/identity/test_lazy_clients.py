@@ -20,12 +20,12 @@ class RecordingKms:
         """Start with no calls."""
         self.calls: list[str] = []
 
-    def sign(self, *, KeyId: str, Message: bytes, MessageType: str, SigningAlgorithm: str) -> Mapping[str, Any]:
+    def sign(self, *, KeyId: str, Message: bytes, MessageType: str, SigningAlgorithm: str) -> Mapping[str, Any]:  # noqa: N803
         """Answer a signature naming the key."""
         self.calls.append("sign")
         return {"KeyId": KeyId, "Signature": b"sig"}
 
-    def get_public_key(self, *, KeyId: str) -> Mapping[str, Any]:
+    def get_public_key(self, *, KeyId: str) -> Mapping[str, Any]:  # noqa: N803
         """Answer a public key naming the key."""
         self.calls.append("get_public_key")
         return {"KeyId": KeyId, "PublicKey": b"public"}
@@ -105,7 +105,7 @@ def test_a_private_attribute_is_not_forwarded() -> None:
     client = LazyClient(lambda: built.append(RecordingKms()) or built[-1])
 
     with pytest.raises(AttributeError):
-        getattr(client, "_missing")
+        client._missing  # noqa: B018
     assert built == []
 
 

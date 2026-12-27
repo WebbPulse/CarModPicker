@@ -106,8 +106,7 @@ def apply_derived_attributes(item: dict[str, Any], spec: CarTableSpec) -> dict[s
             if item.get(source) is not None:
                 item[target] = item[source]
                 break
-    for target, value in spec.constant_attributes:
-        item[target] = value
+    item.update(spec.constant_attributes)
     for target, value, absent_source in spec.sparse_constants:
         if item.get(absent_source) is None and not item.get(DELETED_ATTRIBUTE):
             item[target] = value
@@ -143,7 +142,7 @@ def bytes_field_names(model_cls: type[BaseModel]) -> frozenset[str]:
     return frozenset(name for name, info in model_cls.model_fields.items() if _accepts_bytes(info.annotation))
 
 
-def from_item(item: dict[str, Any], model_cls: type[TModel]) -> TModel:
+def from_item[TModel: BaseModel](item: dict[str, Any], model_cls: type[TModel]) -> TModel:
     """Deserialize a stored item into `model_cls`, decoding its bytes fields."""
     data = from_dynamo_value(item)
     for name in bytes_field_names(model_cls):

@@ -6,10 +6,12 @@ type arrives the way a boto3 resource read of the same item would return it.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from webbpulse.events import deserialize_image
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 def stream_images(record: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

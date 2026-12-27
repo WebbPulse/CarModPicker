@@ -349,11 +349,10 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             part.best_price_cents is None or part.best_price_cents < filters.min_price_cents
         ):
             return False
-        if filters.max_price_cents is not None and (
-            part.best_price_cents is None or part.best_price_cents > filters.max_price_cents
-        ):
-            return False
-        return True
+        return not (
+            filters.max_price_cents is not None
+            and (part.best_price_cents is None or part.best_price_cents > filters.max_price_cents)
+        )
 
     def _sort_key(self, sort: str | None, parts: list[Part]) -> Callable[[Part], str]:
         """Return the sort key function for a sort option."""

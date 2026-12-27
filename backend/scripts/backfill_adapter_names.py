@@ -68,9 +68,8 @@ def find_adapter_class(tree: ast.Module) -> ast.ClassDef | None:
 def has_adapter_name(cls: ast.ClassDef) -> bool:
     """Return True if the class already declares an ADAPTER_NAME attribute."""
     for stmt in cls.body:
-        if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
-            if stmt.target.id == "ADAPTER_NAME":
-                return True
+        if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.target.id == "ADAPTER_NAME":
+            return True
         if isinstance(stmt, ast.Assign):
             for target in stmt.targets:
                 if isinstance(target, ast.Name) and target.id == "ADAPTER_NAME":
@@ -99,10 +98,7 @@ def first_body_line(cls: ast.ClassDef) -> int:
 def ensure_classvar_import(source: str) -> str:
     """Ensure ``ClassVar`` is imported from typing. Returns the (possibly modified) source."""
     tree = ast.parse(source)
-    typing_imports: list[ast.ImportFrom] = []
-    for node in tree.body:
-        if isinstance(node, ast.ImportFrom) and node.module == "typing":
-            typing_imports.append(node)
+    typing_imports = [node for node in tree.body if isinstance(node, ast.ImportFrom) and node.module == "typing"]
 
     if any(any(alias.name == "ClassVar" for alias in imp.names) for imp in typing_imports):
         return source
@@ -152,7 +148,7 @@ def insert_adapter_name(path: Path, slug: str) -> tuple[bool, str]:
     source = ensure_classvar_import(source)
     tree = ast.parse(source)
     cls = find_adapter_class(tree)
-    assert cls is not None  # noqa: S101
+    assert cls is not None
 
     insert_line_1based = first_body_line(cls)
     insert_line_0based = insert_line_1based - 1

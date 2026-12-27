@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 
-class BugReportStatus(str, Enum):
+class BugReportStatus(str, Enum):  # noqa: UP042
     """Lifecycle state of a bug report."""
 
     PENDING = "pending"
@@ -16,7 +16,7 @@ class BugReportStatus(str, Enum):
     DISMISSED = "dismissed"
 
 
-class BugReportPriority(str, Enum):
+class BugReportPriority(str, Enum):  # noqa: UP042
     """Triage priority of a bug report."""
 
     LOW = "low"

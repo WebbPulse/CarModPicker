@@ -91,11 +91,13 @@ def envelope_app() -> TestClient:
 
 def assert_envelope(body: dict[str, Any], status_code: int) -> None:
     """Every error body carries the four base fields, with a real request id."""
-    assert ENVELOPE_KEYS <= set(body), f"missing envelope keys: {ENVELOPE_KEYS - set(body)}"
+    assert set(body) >= ENVELOPE_KEYS, f"missing envelope keys: {ENVELOPE_KEYS - set(body)}"
     assert body["success"] is False
     assert body["status"] == status_code
-    assert isinstance(body["message"], str) and body["message"]
-    assert isinstance(body["request_id"], str) and body["request_id"] != "-"
+    assert isinstance(body["message"], str)
+    assert body["message"]
+    assert isinstance(body["request_id"], str)
+    assert body["request_id"] != "-"
     assert "detail" not in body
 
 

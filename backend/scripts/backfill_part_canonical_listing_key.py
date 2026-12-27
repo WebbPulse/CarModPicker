@@ -28,7 +28,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import Any, Iterator
+from typing import TYPE_CHECKING, Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -45,6 +45,9 @@ from app.common.db.dynamo.tables import (  # noqa: E402
     PARTS,
 )
 from app.common.db.dynamo.tombstones import DELETED_ATTRIBUTE  # noqa: E402
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 CANONICAL_PART_ID = "canonical_part_id"
 

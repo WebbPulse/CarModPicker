@@ -171,8 +171,8 @@ def test_root_a_route_counts_reconcile() -> None:
     """The monolith's route counts reconcile with the domain, root and doc totals."""
     pairs = _root_a()
     assert len(pairs) == TOTAL_WITH_DOCS
-    assert ROOT_ROUTES <= pairs
-    assert DOCS_ROUTES <= pairs
+    assert pairs >= ROOT_ROUTES
+    assert pairs >= DOCS_ROUTES
     assert len(pairs - ROOT_ROUTES - DOCS_ROUTES) == DOMAIN_ROUTE_COUNT
 
 
@@ -209,9 +209,7 @@ def test_no_route_is_registered_twice() -> None:
         path = getattr(route, "path", None)
         if path is None:
             continue
-        for method in getattr(route, "methods", None) or []:
-            if method != "HEAD":
-                seen.append((method, path))
+        seen.extend((method, path) for method in getattr(route, "methods", None) or [] if method != "HEAD")
     duplicates = sorted({pair for pair in seen if seen.count(pair) > 1})
     assert duplicates == [], f"routes registered more than once: {duplicates}"
 
@@ -232,7 +230,7 @@ def test_a_domain_serves_the_routes_section_one_one_gives_it(domain: str) -> Non
     pairs = _root_b(domain)
     own = pairs - ROOT_ROUTES - DOCS_ROUTES
     assert len(own) == EXPECTED_DOMAIN_ROUTES[domain]
-    assert ROOT_ROUTES <= pairs
+    assert pairs >= ROOT_ROUTES
     assert len(pairs) == EXPECTED_DOMAIN_ROUTES[domain] + ROOT_ROUTE_COUNT + len(DOCS_ROUTES)
 
 

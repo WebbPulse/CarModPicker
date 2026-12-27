@@ -1,7 +1,7 @@
 """Registers the standard CRUD routes for a DynamoDB backed entity."""
 
 from collections.abc import Callable, Sequence
-from typing import Any, Generic, TypeVar
+from typing import Any, TypeVar
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -20,7 +20,12 @@ ReadSchema = TypeVar("ReadSchema", bound=PydanticModel)
 UpdateSchema = TypeVar("UpdateSchema", bound=HasModelDump)
 
 
-class BaseDynamoEndpointRouter(Generic[TModel, CreateSchema, ReadSchema, UpdateSchema]):
+class BaseDynamoEndpointRouter[
+    TModel: DynamoModel,
+    CreateSchema: HasModelDump,
+    ReadSchema: PydanticModel,
+    UpdateSchema: HasModelDump,
+]:
     """Registers count, create, read, list, update and delete routes on a router."""
 
     def __init__(

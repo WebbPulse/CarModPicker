@@ -37,7 +37,7 @@ def tracing_configured(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(otel, "_CONFIGURED", True)
     monkeypatch.delenv("OTEL_SDK_DISABLED", raising=False)
     monkeypatch.delenv("WEBBPULSE_OTEL_DISABLED", raising=False)
-    yield
+    return
 
 
 def _build(domain: str = "vehicles") -> Any:

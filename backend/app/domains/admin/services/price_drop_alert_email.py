@@ -9,9 +9,8 @@ the `List-Unsubscribe` header.
 
 from __future__ import annotations
 
-from typing import Final, Protocol
+from typing import TYPE_CHECKING, Final, Protocol
 from urllib.parse import quote, urlsplit
-from uuid import UUID
 
 from webbpulse.email_layout import Button, EmailLink, Heading, Paragraph, Strong
 from webbpulse.email_unsubscribe import list_unsubscribe_headers
@@ -20,6 +19,9 @@ from webbpulse.identity.email import EmailMessage, deliver
 from app.common.core.config import settings
 from app.common.email import email_sender, render
 from app.domains.admin.services.price_alert_unsubscribe import mint_alert_unsubscribe_token
+
+if TYPE_CHECKING:
+    from uuid import UUID
 
 SUBJECT_PREFIX: Final = "[CarModPicker] Price drop on"
 

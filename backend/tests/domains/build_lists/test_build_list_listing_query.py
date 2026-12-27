@@ -71,7 +71,7 @@ def queried_indexes(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str | None
 
     for name in ("query", "query_all"):
         monkeypatch.setattr(BuildListRepository, name, spying(name))
-    yield seen
+    return seen
 
 
 def _seed(repo: BuildListRepository, *, user_id: UUID, car_id: UUID | None, price: int, age_minutes: int) -> BuildList:

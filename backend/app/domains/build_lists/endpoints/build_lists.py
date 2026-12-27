@@ -216,7 +216,7 @@ async def read_build_lists_with_votes(
         build_list_dict["total_labor_cost_cents"] = labor_cost.get(build_list.id)
         build_lists_data.append(BuildListReadWithVotes(**build_list_dict))
 
-    return create_paginated_response(data=cast(list[Any], build_lists_data), total=total, skip=skip, limit=limit)
+    return create_paginated_response(data=cast("list[Any]", build_lists_data), total=total, skip=skip, limit=limit)
 
 
 @router.post(
@@ -611,7 +611,7 @@ async def remove_image_from_build_list(
     removed_key = file_keys[image_index]
     new_keys = [fk for i, fk in enumerate(file_keys) if i != image_index]
 
-    updated = repos.build_lists.update(build_list.id, image_urls=new_keys if new_keys else None)
+    updated = repos.build_lists.update(build_list.id, image_urls=new_keys or None)
 
     if removed_key and is_file_key(removed_key):
         try:

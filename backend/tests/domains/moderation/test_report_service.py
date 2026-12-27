@@ -4,6 +4,8 @@ import logging
 import os
 from typing import Any
 
+import pytest
+
 from app.common.api.schemas.report import EntityType, ReportCreate, ReportReason
 from app.common.api.services.report_service import ReportService
 from app.common.db.dynamo.build_lists import BuildList, BuildListRepository
@@ -125,12 +127,11 @@ class TestReportService:
 
         from fastapi import HTTPException
 
-        try:
+        with pytest.raises(HTTPException) as exc_info:
             service.create_report(EntityType.BUILD_LIST, build_list.id, test_user.id, report_data, logger)
-            assert False, "Should have raised HTTPException"
-        except HTTPException as e:
-            assert e.status_code == 400
-            assert "cannot report your own" in e.detail.lower()
+        e = exc_info.value
+        assert e.status_code == 400
+        assert "cannot report your own" in e.detail.lower()
 
     def test_create_report_duplicate(self, db_session: Any, test_user: User) -> None:
         """Test that users cannot create duplicate pending reports."""
@@ -159,12 +160,11 @@ class TestReportService:
 
         from fastapi import HTTPException
 
-        try:
+        with pytest.raises(HTTPException) as exc_info:
             service.create_report(EntityType.BUILD_LIST, build_list.id, test_user.id, report_data, logger)
-            assert False, "Should have raised HTTPException"
-        except HTTPException as e:
-            assert e.status_code == 400
-            assert "already reported" in e.detail.lower()
+        e = exc_info.value
+        assert e.status_code == 400
+        assert "already reported" in e.detail.lower()
 
     def test_get_reports_no_filters(self, db_session: Any, test_user: User) -> None:
         """Test getting reports with no filters."""

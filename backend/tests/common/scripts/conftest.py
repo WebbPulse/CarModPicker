@@ -54,7 +54,7 @@ class RecordedOperations:
 
 
 @pytest.fixture(autouse=True)
-def _package_repository_region(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+def _package_repository_region(monkeypatch: pytest.MonkeyPatch) -> Generator[None]:
     """Point `webbpulse.dynamodb.Repository` at moto, and never at a cached one."""
     from webbpulse.dynamodb import reset_resource_cache
 

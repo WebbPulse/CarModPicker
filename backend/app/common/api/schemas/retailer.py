@@ -18,8 +18,6 @@ class RetailerBase(BaseModel):
 class RetailerCreate(RetailerBase):
     """Request body for creating a retailer."""
 
-    pass
-
 
 class RetailerUpdate(BaseModel):
     """Request body for updating a retailer."""

@@ -30,12 +30,12 @@ _REQUIRED_UNSUBSCRIBE_CLAIMS: Final = ("aud", "exp", "sub")
 
 __all__ = [
     "ALGORITHM",
+    "PRICE_ALERT_UNSUBSCRIBE_AUDIENCE",
     "BearerToken",
     "CurrentAdminUser",
     "CurrentUser",
     "OptionalBearerToken",
     "OptionalCurrentUser",
-    "PRICE_ALERT_UNSUBSCRIBE_AUDIENCE",
     "create_access_token",
     "decode_access_token",
     "get_current_active_user_optional",

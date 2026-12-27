@@ -128,7 +128,8 @@ class TestVoteService:
         vote_data2 = VoteCreate(vote_type=VoteType.DOWNVOTE)
         second = service.vote_on_entity(EntityType.BUILD_LIST, build_list.id, test_user.id, vote_data2, logger)
 
-        assert first.vote is not None and second.vote is not None
+        assert first.vote is not None
+        assert second.vote is not None
         assert second.vote.id == first.vote.id
         assert second.vote.vote_type == "downvote"
         assert (second.upvotes, second.downvotes, second.total_votes, second.vote_score) == (0, 1, 1, -1)

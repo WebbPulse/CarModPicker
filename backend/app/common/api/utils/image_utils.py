@@ -19,10 +19,7 @@ def is_file_key(value: str | None) -> bool:
     if value.startswith(("http://", "https://")):
         return False
 
-    if "/" in value and not value.startswith(("http://", "https://")):
-        return True
-
-    return False
+    return bool("/" in value and not value.startswith(("http://", "https://")))
 
 
 def get_presigned_url_from_file_key(file_key: str | None) -> str | None:

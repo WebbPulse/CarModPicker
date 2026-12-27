@@ -17,8 +17,6 @@ class PartManufacturerBase(BaseModel):
 class PartManufacturerCreate(PartManufacturerBase):
     """User-supplied create payload."""
 
-    pass
-
 
 class PartManufacturerUpdate(BaseModel):
     """Update payload for the manufacturer."""
@@ -30,8 +28,6 @@ class PartManufacturerUpdate(BaseModel):
 
 class PartManufacturerAdminUpdate(PartManufacturerUpdate):
     """Admin-only update payload (same fields; kept as a distinct type for the admin route)."""
-
-    pass
 
 
 class PartManufacturerInDB(PartManufacturerBase):
@@ -46,5 +42,3 @@ class PartManufacturerInDB(PartManufacturerBase):
 
 class PartManufacturerResponse(PartManufacturerInDB):
     """A part manufacturer as returned to clients."""
-
-    pass

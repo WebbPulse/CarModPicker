@@ -28,7 +28,7 @@ def is_tombstoned(entity: Any) -> bool:
     return bool(getattr(entity, DELETED_ATTRIBUTE, False))
 
 
-def is_live(entity: T | None) -> TypeGuard[T]:
+def is_live[T](entity: T | None) -> TypeGuard[T]:
     """The inverse of `is_tombstoned`, for filtering sequences that may contain misses.
 
     A `TypeGuard` so filters narrow `Optional[T]` to `T` without a cast.
@@ -36,16 +36,16 @@ def is_live(entity: T | None) -> TypeGuard[T]:
     return entity is not None and not is_tombstoned(entity)
 
 
-def drop_tombstoned(entities: Iterable[T | None]) -> list[T]:
+def drop_tombstoned[T](entities: Iterable[T | None]) -> list[T]:
     """Filter a sequence down to the rows that are neither missing nor deleted."""
     return [entity for entity in entities if is_live(entity)]
 
 
-def live_or_none(entity: T | None) -> T | None:
+def live_or_none[T](entity: T | None) -> T | None:
     """Collapse a tombstoned row to `None` so existing not-found handling applies."""
     return entity if is_live(entity) else None
 
 
-def drop_tombstoned_values(entities: Mapping[Any, T]) -> dict[Any, T]:
+def drop_tombstoned_values[T](entities: Mapping[Any, T]) -> dict[Any, T]:
     """Filter a keyed batch-get result down to its live rows."""
     return {key: value for key, value in entities.items() if is_live(value)}

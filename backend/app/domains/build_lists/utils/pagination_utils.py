@@ -34,7 +34,7 @@ def get_pagination_params(
     return validate_pagination_params(skip=skip, limit=limit)
 
 
-def create_paginated_response(
+def create_paginated_response[ModelType](
     data: list[ModelType],
     total: int,
     skip: int,

@@ -154,7 +154,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -188,7 +188,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -232,7 +232,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -276,7 +276,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -327,7 +327,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -416,7 +416,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -501,7 +501,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -559,7 +559,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -626,7 +626,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -719,7 +719,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -766,7 +766,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -828,7 +828,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -883,7 +883,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -974,7 +974,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {
@@ -997,7 +997,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Honda", "Accord", "10th Gen", 2018, 2022)
 
         build_list_data = {
@@ -1041,7 +1041,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Honda", "Accord", "10th Gen", 2018, 2022)
 
         build_list_data = {
@@ -1098,7 +1098,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Honda", "Accord", "10th Gen", 2018, 2022)
 
         build_list_data = {
@@ -1151,7 +1151,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Honda", "Accord", "10th Gen", 2018, 2022)
 
         build_list_data = {
@@ -1186,7 +1186,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Honda", "Accord", "10th Gen", 2018, 2022)
 
         build_list_data = {
@@ -1237,7 +1237,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Honda", "Accord", "10th Gen", 2018, 2022)
 
         build_list_data = {
@@ -1266,7 +1266,7 @@ class TestBuildListParts:
         token = login_user(client, premium_test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         part_data = {
@@ -1368,7 +1368,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         part_data = {
@@ -1525,7 +1525,7 @@ class TestBuildListParts:
         token = login_user(client, test_user.username)
         headers = get_auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, "Toyota", "Camry", "8th Gen", 2018, 2024)
 
         build_list_data = {

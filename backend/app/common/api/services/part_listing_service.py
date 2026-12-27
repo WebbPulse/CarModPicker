@@ -229,7 +229,7 @@ def normalize_part_number(part_number: str | None) -> str | None:
     for pattern in prefixes:
         s = re.sub(pattern, "", s, flags=re.IGNORECASE)
     s = s.strip()
-    return s if s else None
+    return s or None
 
 
 def _owned_by(part: Part, creator_id: UUID | None) -> bool:
@@ -294,7 +294,7 @@ def normalize_gtin(gtin: str | None) -> str | None:
     if not gtin or not gtin.strip():
         return None
     digits = "".join(c for c in gtin.strip() if c.isdigit())
-    return digits if digits else None
+    return digits or None
 
 
 def find_part_by_gtin(
@@ -492,10 +492,7 @@ def listings_with_retailers(listings: Iterable[PartListing]) -> list[PartListing
 def delete_part_cascade_actions(part: Part) -> list[dict[str, Any]]:
     """Build the writes that unlink a part from its cars."""
     repos = get_repositories()
-    actions: list[dict[str, Any]] = []
-    for car_id in part.car_ids:
-        actions.append(repos.part_cars.unlink_action(part.id, car_id))
-    return actions
+    return [repos.part_cars.unlink_action(part.id, car_id) for car_id in part.car_ids]
 
 
 def delete_listing_with_history(listing: PartListing) -> None:

@@ -49,7 +49,8 @@ def assert_body(body: dict[str, Any], expected: dict[str, Any]) -> None:
     """The whole envelope, with a real request id and nothing else besides."""
     assert body.keys() == expected.keys() | {"request_id"}
     assert {key: body[key] for key in expected} == expected
-    assert isinstance(body["request_id"], str) and body["request_id"] != "-"
+    assert isinstance(body["request_id"], str)
+    assert body["request_id"] != "-"
     assert "detail" not in body
 
 
@@ -179,5 +180,5 @@ def test_package_handlers_render_the_configured_messages() -> None:
     """The 404 and 409 wording comes from the constants handed to the package."""
     from app.common.api.middleware.error_handler import CONFLICT_MESSAGE, NOT_FOUND_MESSAGE
 
-    assert NOT_FOUND_MESSAGE == NOT_FOUND_BODY["message"]
-    assert CONFLICT_MESSAGE == CONFLICT_BODY["message"]
+    assert NOT_FOUND_BODY["message"] == NOT_FOUND_MESSAGE
+    assert CONFLICT_BODY["message"] == CONFLICT_MESSAGE

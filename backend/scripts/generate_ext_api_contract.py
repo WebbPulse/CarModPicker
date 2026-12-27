@@ -114,7 +114,7 @@ def flatten_schema(schema: dict[str, Any], schemas: dict[str, Any], depth: int =
     Returns:
         The schema with references inlined to the depth limit.
     """
-    if depth > 3:  # noqa: PLR2004
+    if depth > 3:
         return schema
     if "$ref" in schema:
         return flatten_schema(resolve_ref(schema["$ref"], schemas), schemas, depth + 1)

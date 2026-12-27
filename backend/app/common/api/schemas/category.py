@@ -20,8 +20,6 @@ class CategoryBase(BaseModel):
 class CategoryCreate(CategoryBase):
     """Request body for creating a category."""
 
-    pass
-
 
 class CategoryUpdate(BaseModel):
     """Request body for updating a category."""
@@ -46,5 +44,3 @@ class CategoryInDB(CategoryBase):
 
 class CategoryResponse(CategoryInDB):
     """A category as returned to clients."""
-
-    pass

@@ -7,14 +7,14 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 
-class VoteType(str, Enum):
+class VoteType(str, Enum):  # noqa: UP042
     """Direction of a vote."""
 
     UPVOTE = "upvote"
     DOWNVOTE = "downvote"
 
 
-class VoteEntityType(str, Enum):
+class VoteEntityType(str, Enum):  # noqa: UP042
     """Kind of entity a vote targets."""
 
     CAR_GENERATION = "car_generation"

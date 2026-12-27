@@ -26,7 +26,7 @@ import os
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from typing import TYPE_CHECKING, Any, Final, Literal, TypedDict, get_args
 
-from fastapi import Request
+from fastapi import Request  # noqa: TC002
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, RootModel, model_validator
 
@@ -79,11 +79,11 @@ TaskName = Literal["seed-car-generations"]
 """Every one-off task the worker runs when Terraform invokes it directly."""
 
 
-class UnroutableBatch(RuntimeError):
+class UnroutableBatch(RuntimeError):  # noqa: N818
     """A batch the routing table cannot hand to exactly one consumer."""
 
 
-class StaleSeedData(RuntimeError):
+class StaleSeedData(RuntimeError):  # noqa: N818
     """The worker's bundled seed data is not the data the task asked it to seed."""
 
 

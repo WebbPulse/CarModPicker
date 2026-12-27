@@ -528,7 +528,8 @@ class TestIdempotency:
             queue_record(part_id=bad, message_id="m3"),
         ]
         assert process_queue_records(repos, batch) == ["m3"]
-        assert repos.is_empty_for(good_a) and repos.is_empty_for(good_b)
+        assert repos.is_empty_for(good_a)
+        assert repos.is_empty_for(good_b)
 
         repos.votes.fail_for.clear()
         assert process_queue_records(repos, batch) == []
@@ -604,7 +605,7 @@ class TestAgainstRealRepositories:
         assert removed["part_price_alerts"] == 1
 
         assert votes.for_entities("part", [part_id]).get(part_id, []) == []
-        assert [r for r in reports.for_entity("part", part_id)] == []
+        assert list(reports.for_entity("part", part_id)) == []
         assert build_list_parts.query_all("part_id-index", part_id, reason="completeness-check") == []
         assert alerts.list_by_part(part_id) == []
 
@@ -727,8 +728,8 @@ class TestEntrypoint:
         """The consumer's service name is distinct from the domain's."""
         from app.domains.catalog.consumers import part_purge_entrypoint as entrypoint
 
-        assert entrypoint.SERVICE_NAME == f"{entrypoint.DOMAIN.service_name}-part-purge-consumer"
-        assert entrypoint.SERVICE_NAME != entrypoint.DOMAIN.service_name
+        assert f"{entrypoint.DOMAIN.service_name}-part-purge-consumer" == entrypoint.SERVICE_NAME
+        assert entrypoint.DOMAIN.service_name != entrypoint.SERVICE_NAME
 
     def test_the_events_path_matches_the_adapter_contract(self) -> None:
         """The events path is /events and is actually mounted."""

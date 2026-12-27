@@ -77,7 +77,7 @@ def parse_price_cents(text: str) -> int | None:
         return None
     if dollars < 0:
         return None
-    return int(round(dollars * 100))
+    return round(dollars * 100)
 
 
 def normalize_description_text(raw: str | None, max_len: int = 2000) -> str | None:
@@ -246,10 +246,10 @@ def _extract_json_ld_product(html: str, *, product_url: str | None = None) -> di
                 continue
         items: list[dict[str, Any]] = []
         if isinstance(data, list):
-            items = cast(list[dict[str, Any]], data)
+            items = cast("list[dict[str, Any]]", data)
         elif isinstance(data, dict):
             if "@graph" in data and isinstance(data["@graph"], list):
-                items = cast(list[dict[str, Any]], data["@graph"])
+                items = cast("list[dict[str, Any]]", data["@graph"])
             else:
                 items = [data]
         for item in items:
@@ -284,7 +284,7 @@ def _price_from_json_ld(item: dict[str, Any]) -> int | None:
     offers = item.get("offers")
     offer: dict[str, Any] | None
     if isinstance(offers, list) and offers:
-        offer = cast(dict[str, Any], offers[0])
+        offer = cast("dict[str, Any]", offers[0])
     elif isinstance(offers, dict):
         offer = offers
     else:
@@ -301,7 +301,7 @@ def _price_from_json_ld(item: dict[str, Any]) -> int | None:
             continue
         if num <= 0:
             continue
-        return int(round(num * 100))
+        return round(num * 100)
     return None
 
 

@@ -35,7 +35,8 @@ def test_user_vote_lookup_uses_entity_key(dynamo_tables: Any) -> None:
     votes.create(_vote(uuid7(), user_id, entity_type="build_list"))
 
     found = votes.get_user_vote("part", part_id, user_id)
-    assert found is not None and found.vote_type == "downvote"
+    assert found is not None
+    assert found.vote_type == "downvote"
     assert votes.get_user_vote("build_list", part_id, user_id) is None
     assert votes.counts("part", part_id) == (1, 1)
 
@@ -78,7 +79,8 @@ def test_pending_report_lookup_ignores_resolved(dynamo_tables: Any) -> None:
     assert reports.pending_by_user("part", part_id, user_id) is None
     pending = reports.create(_report(part_id, user_id))
     found = reports.pending_by_user("part", part_id, user_id)
-    assert found is not None and found.id == pending.id
+    assert found is not None
+    assert found.id == pending.id
 
 
 def test_list_filtered_orders_newest_first(dynamo_tables: Any) -> None:

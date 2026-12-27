@@ -22,7 +22,6 @@ key ARNs instead would let every one of them mint tokens, since `kms:Sign` and
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from webbpulse.identity import bearer_credential, verified_bearer_subject
@@ -33,6 +32,8 @@ from webbpulse.identity.claims import (
 )
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
+    from collections.abc import Callable, Mapping
+
     from fastapi import Request
 
 __all__ = [

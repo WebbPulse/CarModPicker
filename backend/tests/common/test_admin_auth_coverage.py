@@ -36,7 +36,7 @@ def _fill_path_params(path: str) -> str:
     return re.sub(r"\{[^}]+\}", "00000000-0000-0000-0000-000000000000", path)
 
 
-@pytest.mark.parametrize("method,path", ADMIN_ROUTES)
+@pytest.mark.parametrize(("method", "path"), ADMIN_ROUTES)
 def test_admin_route_requires_auth(method: str, path: str, client: TestClient) -> None:
     """An unauthenticated request to an admin route is refused."""
     resp = client.request(method, _fill_path_params(path))
@@ -46,7 +46,7 @@ def test_admin_route_requires_auth(method: str, path: str, client: TestClient) -
         assert resp.status_code == 401, f"{method} {path} -> {resp.status_code}"
 
 
-@pytest.mark.parametrize("method,path", ADMIN_ROUTES)
+@pytest.mark.parametrize(("method", "path"), ADMIN_ROUTES)
 def test_admin_route_forbids_regular_user(method: str, path: str, client: TestClient) -> None:
     """A regular user's token is forbidden on every admin route."""
     username = f"cov_user_{method.lower()}_{abs(hash(path)) & 0xFFFF:04x}"

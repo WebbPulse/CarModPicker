@@ -37,7 +37,7 @@ class Widget(TimestampedDynamoModel):
     owner_id: str
     score: int = 0
     note: str | None = None
-    tags: list[str] = []
+    tags: list[str] = []  # noqa: RUF012
 
 
 class User(TimestampedDynamoModel):
@@ -115,7 +115,7 @@ def test_update_missing_item_raises(widgets: DynamoRepository[Widget]) -> None:
 def test_update_rejects_key_attributes(widgets: DynamoRepository[Widget]) -> None:
     """An update naming a key attribute is refused."""
     widget = widgets.create(Widget(name="a", owner_id="o"))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="cannot update key attribute 'id'"):
         widgets.update(widget.id, id="other")
 
 
@@ -123,7 +123,7 @@ def test_update_rejects_composite_key_sources(dynamo_tables: Any) -> None:
     """An update naming a composite key source attribute is refused."""
     votes = DynamoRepository(Vote, VOTES)
     vote = votes.create(Vote(user_id="u", entity_type="part", entity_id="p", vote_type="upvote"))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="updating \\('entity_type', 'entity_id'\\)"):
         votes.update(vote.id, entity_id="other")
 
 
@@ -231,7 +231,7 @@ def test_query_all_follows_pages_a_filter_left_empty(widgets: DynamoRepository[W
     )
     assert [w.name for w in since] == ["w6", "w7", "w8"]
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="widgets index 'name_lower\\-index' has no"):
         widgets.query_all("name_lower-index", "x", range_condition=RangeCondition.eq("y"), reason="completeness-check")
 
 
@@ -274,7 +274,7 @@ def test_count_query_counts_matches_on_an_index_and_the_table(dynamo_tables: Any
 
 def test_query_range_condition_requires_range_key(widgets: DynamoRepository[Widget]) -> None:
     """A range condition on an index with no range key is refused."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="widgets index 'name_lower\\-index' has no"):
         widgets.query("name_lower-index", "x", range_condition=RangeCondition.eq("y"))
     with pytest.raises(KeyError):
         widgets.query("missing-index", "x")
@@ -286,7 +286,7 @@ def test_cursor_round_trip_and_rejection() -> None:
     assert decode_cursor(encode_cursor(key)) == key
     assert encode_cursor(None) is None
     assert decode_cursor(None) is None
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="The pagination cursor is not valid\\."):
         decode_cursor("not-base64-json")
 
 
@@ -295,8 +295,9 @@ def test_cursor_keeps_key_types_and_refuses_a_scoped_token() -> None:
     key = {"id": b"\x00\x01", "score": Decimal("1.10")}
     decoded = decode_cursor(encode_cursor(key))
     assert decoded == key
-    assert decoded is not None and str(decoded["score"]) == "1.10"
-    with pytest.raises(ValueError):
+    assert decoded is not None
+    assert str(decoded["score"]) == "1.10"
+    with pytest.raises(ValueError, match="The pagination cursor is not valid\\."):
         decode_cursor(encode_start_key({"id": "abc"}, scope="another-listing"))
 
 
@@ -310,7 +311,7 @@ def test_base_table_query_on_composite_key(dynamo_tables: Any) -> None:
     assert [row.car_id for row in part_cars.query(None, "p1").items] == ["c0", "c1", "c2"]
     assert [row.part_id for row in part_cars.query("car_id-part_id-index", "c0").items] == ["p1", "p2"]
     assert part_cars.get("p1", "c1") is not None
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="part_cars requires a sort key value"):
         part_cars.get("p1")
     part_cars.delete("p1", "c1")
     fetched = part_cars.batch_get([("p1", "c0"), ("p1", "c1"), {"part_id": "p2", "car_id": "c0"}])
@@ -356,7 +357,7 @@ def test_ensure_and_release_unique(users: DynamoRepository[User]) -> None:
 def test_unique_lookup_rejected_on_composite_table(dynamo_tables: Any) -> None:
     """Unique lookups are refused on a composite key table."""
     part_cars = DynamoRepository(PartCar, PART_CARS)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="part_cars has a composite key; unique"):
         part_cars.ensure_unique("car_id", "x")
 
 
@@ -418,7 +419,7 @@ def test_transact_write_condition_check_failure(users: DynamoRepository[User]) -
 def test_transact_write_limits() -> None:
     """A transaction beyond the item limit is refused."""
     transact_write([])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="transact_write accepts at most 100"):
         transact_write([{"Put": {}}] * 101)
 
 

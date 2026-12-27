@@ -160,9 +160,11 @@ def test_common_never_imports_a_domain_at_module_level():
     for path in sorted(COMMON_DIR.rglob("*.py")):
         if "__pycache__" in path.parts:
             continue
-        for module in _module_level_imports(path):
-            if module == "app.domains" or module.startswith("app.domains."):
-                offenders.append((str(path.relative_to(APP.parent)), module))
+        offenders.extend(
+            (str(path.relative_to(APP.parent)), module)
+            for module in _module_level_imports(path)
+            if module == "app.domains" or module.startswith("app.domains.")
+        )
     assert offenders == []
 
 

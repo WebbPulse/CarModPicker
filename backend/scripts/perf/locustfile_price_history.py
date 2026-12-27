@@ -35,10 +35,12 @@ import json
 import os
 import random
 from pathlib import Path
-from typing import List
+from typing import TYPE_CHECKING
 
 from locust import HttpUser, between, events, task
-from locust.env import Environment
+
+if TYPE_CHECKING:
+    from locust.env import Environment
 
 _DEFAULT_POOL_PATH = Path(__file__).resolve().parent.parent.parent / ".perf-runs" / "part-id-pool.json"
 PART_ID_POOL_PATH = Path(os.environ.get("PART_ID_POOL_PATH", str(_DEFAULT_POOL_PATH)))
@@ -49,10 +51,10 @@ BATCH_SIZE = int(os.environ.get("PERF_BATCH_SIZE", "50"))
 API_KEY = os.environ.get("PERF_API_KEY", "")
 BEARER_TOKEN = os.environ.get("PERF_BEARER_TOKEN", "")
 
-_PART_ID_POOL: List[str] = []
+_PART_ID_POOL: list[str] = []
 
 
-def _load_pool() -> List[str]:
+def _load_pool() -> list[str]:
     """Read the part-id pool JSON array, raising RuntimeError if it is missing or empty.
 
     Called from the test_start listener so a bad pool fails fast with a clear
@@ -109,8 +111,8 @@ def _auth_headers() -> dict[str, str]:
 class PriceHistoryUser(HttpUser):
     """Simulated frontend user hitting the two price-history endpoints.
 
-    1–2 s wait between tasks gives ~1 request/sec/user. With ``--users 50``
-    that lands around 25–50 RPS aggregate (well above the 10× = 10 RPS gate
+    1-2 s wait between tasks gives ~1 request/sec/user. With ``--users 50``
+    that lands around 25-50 RPS aggregate (well above the 10x = 10 RPS gate
     target). Locust still measures p95 per-endpoint so the scaling is fine.
     """
 
@@ -126,7 +128,7 @@ class PriceHistoryUser(HttpUser):
         """
         if not _PART_ID_POOL:
             return
-        part_id = random.choice(_PART_ID_POOL)  # noqa: S311
+        part_id = random.choice(_PART_ID_POOL)
         self.client.get(
             f"/api/parts/{part_id}/price-history?window={WINDOW}",
             name="GET /api/parts/{id}/price-history",
@@ -142,7 +144,7 @@ class PriceHistoryUser(HttpUser):
         if not _PART_ID_POOL:
             return
         sample_size = min(BATCH_SIZE, len(_PART_ID_POOL))
-        part_ids = random.sample(_PART_ID_POOL, sample_size)  # noqa: S311
+        part_ids = random.sample(_PART_ID_POOL, sample_size)
         self.client.post(
             "/api/parts/price-history",
             json={"part_ids": part_ids, "window": WINDOW},

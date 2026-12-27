@@ -36,8 +36,7 @@ def _make_part(db: Any, owner: DBUser, *, name: str = "Brake Disc") -> DBPart:
         user_id=owner.id,
         is_universal=True,
     )
-    part = save_catalog(part)
-    return part
+    return save_catalog(part)
 
 
 def _create_user_part_pair(client: TestClient, db_session: Any, suffix: str) -> tuple[dict[str, Any], str, DBPart]:
@@ -101,7 +100,9 @@ def test_subscribe_creates_new_alert(client: TestClient, db_session: Any) -> Non
     assert body["threshold_cents"] == 9999
     assert body["active"] is True
     assert body["last_fired_at"] is None
-    assert "id" in body and "created_at" in body and "updated_at" in body
+    assert "id" in body
+    assert "created_at" in body
+    assert "updated_at" in body
 
 
 def test_subscribe_unknown_part_returns_404(client: TestClient, db_session: Any) -> None:
@@ -193,8 +194,8 @@ def test_resubscribe_reactivates_soft_deleted_alert(client: TestClient, db_sessi
 
 def test_list_me_returns_only_current_users_alerts(client: TestClient, db_session: Any) -> None:
     """Cross-user isolation: alice's /me must NOT include bob's alerts."""
-    alice_info, alice_token, alice_part = _create_user_part_pair(client, db_session, "alerts_isolation_alice")
-    bob_info, bob_token, bob_part = _create_user_part_pair(client, db_session, "alerts_isolation_bob")
+    _alice_info, alice_token, alice_part = _create_user_part_pair(client, db_session, "alerts_isolation_alice")
+    _bob_info, bob_token, bob_part = _create_user_part_pair(client, db_session, "alerts_isolation_bob")
     alice_headers = get_auth_headers(alice_token)
     bob_headers = get_auth_headers(bob_token)
 

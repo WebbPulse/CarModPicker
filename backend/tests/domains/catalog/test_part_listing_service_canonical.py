@@ -89,8 +89,7 @@ class TestCuratedPMResolution:
             name=name,
             is_active=True,
         )
-        pm = save_catalog(pm)
-        return pm
+        return save_catalog(pm)
 
     def test_exact_case_insensitive_match_wins(self, db_session: Any) -> None:
         """An exact case insensitive match resolves to the existing row."""
