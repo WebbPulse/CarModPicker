@@ -842,3 +842,25 @@ def test_incomplete_command_lines_are_refused(extra: list[str]) -> None:
     """A missing window or start time, or a time without an offset, is a usage error."""
     with pytest.raises(SystemExit):
         script.parse_args(["--environment", "staging", *extra])
+
+
+def test_an_unexpected_error_prints_only_its_type(
+    cli: Harness, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An error's message may quote an address or a link, so it is never printed."""
+    address = cli.add()
+
+    def explode(*_args: Any, **_kwargs: Any) -> None:
+        """Fail the way a rendering bug would."""
+        raise ValueError(address)
+
+    monkeypatch.setattr(script, "render", explode)
+
+    status = script.main([*ARGS, "--region", REGION, "--send", "--expect", "1"])
+
+    printed = capsys.readouterr()
+    assert status == 1
+    assert "STOPPED: unexpected ValueError" in printed.err
+    assert "Traceback" not in printed.err
+    assert "@" not in printed.out + printed.err
+    assert script.LEDGER_FIELD not in cli.row(address)

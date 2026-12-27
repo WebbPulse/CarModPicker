@@ -1092,6 +1092,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  STOPPED: {error}", file=sys.stderr)
     except (ClientError, BotoCoreError) as error:
         print(f"  STOPPED: AWS refused a request ({error_code(error)})", file=sys.stderr)
+    except Exception as error:  # noqa: BLE001
+        print(f"  STOPPED: unexpected {type(error).__name__}", file=sys.stderr)
     return 1
 
 
