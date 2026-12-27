@@ -7,6 +7,7 @@ import hashlib
 import logging
 import os
 import re
+import sys
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable
@@ -39,8 +40,6 @@ def _is_test_environment() -> bool:
     """Check if we're running in a test environment."""
     if "PYTEST_CURRENT_TEST" in os.environ:
         return True
-    import sys
-
     if "pytest" in sys.modules:
         return True
     if os.environ.get("TESTING", "").lower() in ("true", "1", "yes"):
@@ -141,7 +140,7 @@ class StorageService:
 
     def _validate_file(self, file: UploadFile) -> tuple[str, bytes]:
         """Validate uploaded file for security."""
-        from PIL import Image
+        from PIL import Image  # noqa: PLC0415
 
         file_content = file.file.read()
         file.file.seek(0)
@@ -198,7 +197,7 @@ class StorageService:
         The image is cropped to the center square of the original image,
         then resized to the target size.
         """
-        from PIL import Image
+        from PIL import Image  # noqa: PLC0415
 
         try:
             image = Image.open(BytesIO(file_content))

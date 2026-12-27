@@ -98,10 +98,10 @@ def _bind_json_response() -> None:
     nothing has needed this before. Binding the name is enough to resolve the reference and
     changes no served behaviour.
     """
-    from fastapi.responses import JSONResponse
-    from webbpulse.identity import oauth_routes, passkey_routes, router
+    from fastapi.responses import JSONResponse  # noqa: PLC0415
+    from webbpulse.identity import oauth_routes, passkey_routes, router  # noqa: PLC0415
 
-    from app.domains.identity import extension as identity_extension
+    from app.domains.identity import extension as identity_extension  # noqa: PLC0415
 
     for module in (router, oauth_routes, passkey_routes, identity_extension):
         module.JSONResponse = JSONResponse  # type: ignore[attr-defined]
@@ -122,7 +122,7 @@ def e2e_openapi_document() -> Mapping[str, Any]:
     os.environ.update(_identity_environment())
     _bind_json_response()
 
-    from app.common.composition.app import build_app
+    from app.common.composition.app import build_app  # noqa: PLC0415
 
     return build_app().openapi()
 
@@ -163,7 +163,7 @@ def _sweep_stale(client: Any, prefix: str) -> list[str]:
     left is the `e2e-` prefix on the name. Anything newer than the cutoff is left alone,
     because a concurrent run owns it.
     """
-    import time
+    import time  # noqa: PLC0415
 
     leftovers: list[str] = []
     cutoff = time.time() - STALE_SECONDS
@@ -202,7 +202,7 @@ def _created_after(item: Mapping[str, Any], cutoff: float) -> bool:
     An unparseable or absent timestamp counts as recent, so a resource another run may
     still be using is never deleted on a guess.
     """
-    from datetime import datetime
+    from datetime import datetime  # noqa: PLC0415
 
     raw = item.get("created_at")
     if not raw:
@@ -274,13 +274,13 @@ def _cleanup_client(env: Any) -> Any:
     session end after it has closed, so it builds its own client rather than reaching for
     one.
     """
-    from webbpulse.e2e import GATE_HEADER
-    from webbpulse.e2e.client import DEFAULT_PER_MINUTE, E2EClient
-    from webbpulse.e2e.identity import login
+    from webbpulse.e2e import GATE_HEADER  # noqa: PLC0415
+    from webbpulse.e2e.client import DEFAULT_PER_MINUTE, E2EClient  # noqa: PLC0415
+    from webbpulse.e2e.identity import login  # noqa: PLC0415
 
     gate: dict[str, str] = {}
     if env.gate_ssm_parameter:
-        import boto3
+        import boto3  # noqa: PLC0415
 
         parameter = (
             boto3.session.Session(region_name=env.aws_region)

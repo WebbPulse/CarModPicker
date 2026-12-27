@@ -41,7 +41,7 @@ def error_handler_options() -> dict[str, Any]:
     `errors` key. Both are passed explicitly so the intent survives a change to
     the package default.
     """
-    from webbpulse.http import DynamoDBErrorHandlerOptions
+    from webbpulse.http import DynamoDBErrorHandlerOptions  # noqa: PLC0415
 
     return {
         "error_envelope": "detailed",
@@ -62,7 +62,7 @@ def register_error_handlers(app: FastAPI) -> None:
 
     The standalone path, for an app not built through `create_app`.
     """
-    from webbpulse.http import register_error_handlers as register_shared_handlers
+    from webbpulse.http import register_error_handlers as register_shared_handlers  # noqa: PLC0415
 
     options = error_handler_options()
     register_shared_handlers(

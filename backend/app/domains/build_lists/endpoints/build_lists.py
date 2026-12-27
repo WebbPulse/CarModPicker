@@ -556,7 +556,7 @@ async def append_images_to_build_list(
     repos: RepositoriesDep,
 ) -> BuildListRead:
     """Append image file keys to a build list's gallery."""
-    from app.common.api.services.storage_service import storage_service
+    from app.common.api.services.storage_service import storage_service  # noqa: PLC0415
 
     build_list = _require_owned_build_list(repos, build_list_id, current_user, deps["logger"])
 
@@ -596,8 +596,8 @@ async def remove_image_from_build_list(
     repos: RepositoriesDep,
 ) -> BuildListRead:
     """Remove the image at the given index from the build list's gallery."""
-    from app.common.api.services.storage_service import storage_service
-    from app.common.api.utils.image_utils import is_file_key
+    from app.common.api.services.storage_service import storage_service  # noqa: PLC0415
+    from app.common.api.utils.image_utils import is_file_key  # noqa: PLC0415
 
     build_list = _require_owned_build_list(repos, build_list_id, current_user, deps["logger"])
 

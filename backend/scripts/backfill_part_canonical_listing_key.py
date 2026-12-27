@@ -58,7 +58,7 @@ PROFILES: str = (
 
 def build_table(prefix: str, endpoint_url: str | None = None, region_name: str | None = None) -> Any:
     """The boto3 Table for this environment's parts."""
-    from webbpulse.dynamodb import Repository
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
 
     return Repository(
         PARTS.logical_name,
@@ -70,7 +70,7 @@ def build_table(prefix: str, endpoint_url: str | None = None, region_name: str |
 
 def iter_ids(table: Any, condition: Any) -> Iterator[str]:
     """The ids of part rows matching `condition`, sentinels excluded."""
-    from boto3.dynamodb.conditions import Attr
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
 
     id_name = PARTS.partition_key.name
     start_key: dict[str, Any] | None = None
@@ -92,7 +92,7 @@ def iter_ids(table: Any, condition: Any) -> Iterator[str]:
 
 def iter_missing_ids(table: Any) -> Iterator[str]:
     """The ids of live canonical part rows without the canonical index attribute."""
-    from boto3.dynamodb.conditions import Attr
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
 
     return iter_ids(
         table,
@@ -104,14 +104,14 @@ def iter_missing_ids(table: Any) -> Iterator[str]:
 
 def iter_tombstoned_ids(table: Any) -> Iterator[str]:
     """The ids of tombstoned part rows still carrying the canonical index attribute."""
-    from boto3.dynamodb.conditions import Attr
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
 
     return iter_ids(table, Attr(PART_CANONICAL_LISTING_ATTRIBUTE).exists() & Attr(DELETED_ATTRIBUTE).eq(True))
 
 
 def backfill(table: Any, *, apply: bool) -> dict[str, int]:
     """Key every live canonical row missing the attribute and unkey every tombstoned row, counting each outcome."""
-    from botocore.exceptions import ClientError
+    from botocore.exceptions import ClientError  # noqa: PLC0415
 
     summary = {"missing": 0, "written": 0, "tombstoned": 0, "cleared": 0, "skipped": 0}
     for part_id in iter_missing_ids(table):

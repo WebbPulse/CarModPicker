@@ -7,7 +7,7 @@ from fastapi import HTTPException, status
 from webbpulse.dynamodb import ItemNotFound
 
 from app.common.api.protocols import HasModelDump
-from app.common.db.dynamo.models import DynamoModel
+from app.common.db.dynamo.models import DynamoModel, utc_now
 from app.common.db.dynamo.repository import DynamoRepository, Page
 from app.common.db.dynamo.users import User as DBUser
 
@@ -87,8 +87,6 @@ class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
         if not changes:
             return entity
         if "updated_at" in self.repository.model_cls.model_fields:
-            from app.common.db.dynamo.models import utc_now
-
             changes["updated_at"] = utc_now()
         return self.apply_update(entity, changes)
 

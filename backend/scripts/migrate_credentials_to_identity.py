@@ -197,8 +197,8 @@ def build_store(prefix: str, endpoint_url: str | None = None, region_name: str |
     The same construction the running identity function uses, so the items this
     writes are the items that flow reads.
     """
-    from webbpulse.dynamodb import Repository
-    from webbpulse.identity import DynamoCredentialStore
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
+    from webbpulse.identity import DynamoCredentialStore  # noqa: PLC0415
 
     return DynamoCredentialStore(
         Repository(
@@ -232,8 +232,8 @@ def iter_user_rows(
     disabled user's credential here would make reactivating them a password
     reset. A hard deleted row is simply not there to scan.
     """
-    from boto3.dynamodb.conditions import Attr
-    from webbpulse.dynamodb import Repository
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
 
     repository = Repository(
         USERS.logical_name,
@@ -325,7 +325,7 @@ def migrate(
     `replace` was not passed, **before writing anything at all**: a run that
     partially applied and then refused is worse than one that refuses first.
     """
-    from webbpulse.identity import CredentialRecord
+    from webbpulse.identity import CredentialRecord  # noqa: PLC0415
 
     decisions = plan(user_rows, store)
 

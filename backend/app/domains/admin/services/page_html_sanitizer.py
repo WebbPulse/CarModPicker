@@ -32,7 +32,7 @@ _FORM_VALUE_ATTRS = ("value", "checked", "selected", "placeholder")
 
 def sanitize_html(html: str) -> str:
     """Return ``html`` with PII-risk content removed, preserving product markup."""
-    from bs4 import BeautifulSoup, Tag
+    from bs4 import BeautifulSoup, Tag  # noqa: PLC0415
 
     soup = BeautifulSoup(html, "html.parser")
 

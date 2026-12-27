@@ -164,9 +164,9 @@ def purge_owned_parts(repos: Any, user_id: UUID) -> dict[str, int]:
     Each part goes through `PartService.purge`, whose tombstone the part purge
     consumer drains. An already-purged part is the success case on a replay.
     """
-    from webbpulse.dynamodb import ItemNotFound
+    from webbpulse.dynamodb import ItemNotFound  # noqa: PLC0415
 
-    from app.common.api.services.part_service import PartService
+    from app.common.api.services.part_service import PartService  # noqa: PLC0415
 
     service = PartService(repos)
     purged = 0
@@ -188,8 +188,8 @@ def purge_owned_build_lists(repos: Any, user_id: UUID) -> dict[str, int]:
     Also the rows the user added to somebody else's list. Every branch deletes
     exactly the keys a query returned, so a replay writes nothing.
     """
-    from app.common.db.dynamo.build_lists import delete_build_list_cascade
-    from app.common.db.dynamo.build_logs import build_log_delete_actions
+    from app.common.db.dynamo.build_lists import delete_build_list_cascade  # noqa: PLC0415
+    from app.common.db.dynamo.build_logs import build_log_delete_actions  # noqa: PLC0415
 
     owned = repos.build_lists.query_all("user_id-created_at-index", user_id, reason="cleanup-sweep")
     for build_list in owned:

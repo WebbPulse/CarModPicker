@@ -226,7 +226,7 @@ class VoteService:
     def _get_entity_name(self, entity: VotableEntity) -> str:
         """Get the display name for an entity."""
         if isinstance(entity, CarGeneration):
-            from app.common.api.services.car_generation_service import CarGenerationService
+            from app.common.api.services.car_generation_service import CarGenerationService  # noqa: PLC0415
 
             read = CarGenerationService(self.repos).hydrate_one(entity)
             return (

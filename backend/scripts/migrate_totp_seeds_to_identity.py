@@ -199,8 +199,8 @@ def build_store(prefix: str, endpoint_url: str | None = None, region_name: str |
     The same construction the running identity function builds, so the rows this
     writes are the rows `MfaService` reads.
     """
-    from webbpulse.dynamodb import Repository
-    from webbpulse.identity import DynamoTotpFactorStore
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
+    from webbpulse.identity import DynamoTotpFactorStore  # noqa: PLC0415
 
     return DynamoTotpFactorStore(
         Repository(
@@ -221,7 +221,7 @@ def build_cipher(data_key_arn: str, kms_client: Any = None) -> EnvelopeCipher:
     whose second factor stopped working with nothing in the logs to say why.
     """
     if kms_client is None:
-        import boto3
+        import boto3  # noqa: PLC0415
 
         kms_client = boto3.client("kms")
     return EnvelopeCipher(data_key_arn, kms_client)
@@ -236,8 +236,8 @@ def iter_user_rows(
     `totp_secret` from the model, and this script has to keep reading rows
     written before that.
     """
-    from boto3.dynamodb.conditions import Attr
-    from webbpulse.dynamodb import Repository
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
 
     repository = Repository(
         USERS.logical_name,
@@ -359,7 +359,7 @@ def migrate(
     Returns only the decisions, never the `(decision, row)` pairs, so the caller
     and anything it logs cannot reach a plaintext seed.
     """
-    from webbpulse.identity import TotpFactorRecord
+    from webbpulse.identity import TotpFactorRecord  # noqa: PLC0415
 
     pairs = plan(user_rows, store, cipher)
     decisions = [decision for decision, _ in pairs]
@@ -457,7 +457,7 @@ def clear_plaintext(
     away entirely, which is what `totp_secret: str | None = None` reads back as,
     and it leaves nothing on the row a later reader could mistake for a seed.
     """
-    from webbpulse.dynamodb import Repository
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
 
     repository = Repository(
         USERS.logical_name,

@@ -149,7 +149,7 @@ def evaluate_alerts_for_listing(
     fire emails for those whose threshold is breached.
     Split plan row 25 moved the only caller. This is no longer invoked from
     """
-    from app.domains.admin.services import price_drop_alert_email
+    from app.domains.admin.services import price_drop_alert_email  # noqa: PLC0415
 
     observed_at = _ensure_aware(observed_at)
 
