@@ -3,10 +3,13 @@
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
-from app.common.api.dependencies.auth import get_current_user, get_optional_current_user
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.auth import (
+    CurrentUser,
+    OptionalCurrentUser,
+)
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.schemas.build_list_part import (
     BuildListPartCreate,
     BuildListPartRead,
@@ -33,8 +36,7 @@ from app.common.api.utils.authorization import (
     require_build_list_part_edit_permission,
 )
 from app.common.api.utils.common_patterns import (
-    PublicEndpointDeps,
-    get_standard_public_endpoint_dependencies,
+    PublicDeps,
     verify_user_access_or_admin,
 )
 from app.common.api.utils.endpoint_decorators import standard_responses
@@ -160,12 +162,11 @@ def _add_part_to_build_list(
 
 @router.get(
     "/count",
-    response_model=dict[str, int],
     responses=standard_responses(success_description="Count of build list parts"),
 )
 async def count_build_list_parts(
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    repos: RepositoriesDep,
 ) -> dict[str, int]:
     """Get total count of build list parts."""
     logger = deps["logger"]
@@ -176,7 +177,6 @@ async def count_build_list_parts(
 
 @router.post(
     "/{build_list_id}/parts/{part_id}",
-    response_model=BuildListPartRead,
     responses=standard_responses(
         success_description="Part added to build list successfully",
         not_found=True,
@@ -188,9 +188,9 @@ async def add_part_to_build_list(
     build_list_id: UUID,
     part_id: UUID,
     build_list_part: BuildListPartCreate,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListPartRead:
     """Add an existing part to a build list as a build list part."""
     logger = deps["logger"]
@@ -224,14 +224,13 @@ async def add_part_to_build_list(
 
 @router.get(
     "/{build_list_id}",
-    response_model=list[BuildListPartRead],
     responses=standard_responses(success_description="Build list parts retrieved successfully", not_found=True),
 )
 async def get_build_list_parts(
     build_list_id: UUID,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser | None = Depends(get_optional_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: OptionalCurrentUser,
+    repos: RepositoriesDep,
 ) -> list[BuildListPartRead]:
     """Get all build list parts in a build list. Public read access."""
     logger = deps["logger"]
@@ -248,7 +247,6 @@ async def get_build_list_parts(
 
 @router.put(
     "/{build_list_part_id}",
-    response_model=BuildListPartRead,
     responses=standard_responses(
         success_description="Build list part updated successfully", not_found=True, forbidden=True
     ),
@@ -256,9 +254,9 @@ async def get_build_list_parts(
 async def update_build_list_part(
     build_list_part_id: UUID,
     build_list_part: BuildListPartUpdate,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListPartRead:
     """Update a build list part."""
     logger = deps["logger"]
@@ -279,16 +277,15 @@ async def update_build_list_part(
 
 @router.delete(
     "/{build_list_part_id}",
-    response_model=BuildListPartRead,
     responses=standard_responses(
         success_description="Build list part deleted successfully", not_found=True, forbidden=True
     ),
 )
 async def delete_build_list_part(
     build_list_part_id: UUID,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListPartRead:
     """Delete a build list part."""
     logger = deps["logger"]
@@ -305,7 +302,6 @@ async def delete_build_list_part(
 
 @router.post(
     "/{build_list_id}/create-and-add-part",
-    response_model=BuildListPartReadWithPart,
     responses=standard_responses(
         success_description="Part created and added to build list successfully",
         not_found=True,
@@ -316,9 +312,9 @@ async def delete_build_list_part(
 async def create_part_and_add_to_build_list(
     build_list_id: UUID,
     request: CreatePartAndAddToBuildListRequest,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListPartReadWithPart:
     """Create a new part and automatically add it to the specified build list.
 
@@ -429,14 +425,13 @@ async def create_part_and_add_to_build_list(
 
 @router.get(
     "/{build_list_id}/parts",
-    response_model=list[BuildListPartReadWithPart],
     responses=standard_responses(success_description="Parts in build list retrieved successfully", not_found=True),
 )
 async def get_parts_in_build_list(
     build_list_id: UUID,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser | None = Depends(get_optional_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: OptionalCurrentUser,
+    repos: RepositoriesDep,
 ) -> list[BuildListPartReadWithPart]:
     """Get all build list parts in a build list. Public read access."""
     logger = deps["logger"]
@@ -500,7 +495,6 @@ async def get_parts_in_build_list(
 
 @router.put(
     "/{build_list_id}/parts/{part_id}",
-    response_model=BuildListPartRead,
     responses=standard_responses(
         success_description="Part in build list updated successfully", not_found=True, forbidden=True
     ),
@@ -509,9 +503,9 @@ async def update_part_in_build_list(
     build_list_id: UUID,
     part_id: UUID,
     build_list_part: BuildListPartUpdate,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListPartRead:
     """Update a build list part's notes in a build list."""
     logger = deps["logger"]
@@ -532,7 +526,6 @@ async def update_part_in_build_list(
 
 @router.delete(
     "/{build_list_id}/parts/{part_id}",
-    response_model=BuildListPartRead,
     responses=standard_responses(
         success_description="Part removed from build list successfully", not_found=True, forbidden=True
     ),
@@ -540,9 +533,9 @@ async def update_part_in_build_list(
 async def remove_part_from_build_list(
     build_list_id: UUID,
     part_id: UUID,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildListPartRead:
     """Remove a build list part from a build list."""
     logger = deps["logger"]
@@ -561,13 +554,12 @@ async def remove_part_from_build_list(
 
 @router.get(
     "/parts/{part_id}/build-lists/count",
-    response_model=dict[str, int],
     responses=standard_responses(success_description="Count of build lists containing the part", not_found=True),
 )
 async def count_build_lists_containing_part(
     part_id: UUID,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    repos: RepositoriesDep,
 ) -> dict[str, int]:
     """Count the number of build lists that contain a specific part."""
     logger = deps["logger"]

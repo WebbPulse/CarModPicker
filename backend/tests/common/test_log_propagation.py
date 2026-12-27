@@ -15,6 +15,8 @@ from webbpulse.log_context import (
     user_id_var,
 )
 
+from app.common.api.dependencies.auth import BearerToken, get_current_user
+from app.common.api.dependencies.repositories import RepositoriesDep
 from app.common.db.dynamo.users import User
 from tests.conftest import auth_headers, login_user
 
@@ -35,10 +37,6 @@ def test_log_propagation_request_scope(
     caplog_with_context,
 ) -> None:
     """Every in-scope record in an authenticated request carries a real request_id and user_id."""
-    from fastapi import Depends
-
-    from app.common.api.dependencies.auth import get_current_user, oauth2_scheme
-    from app.common.api.dependencies.repositories import Repositories, get_repositories
     from app.main import app as fastapi_app
 
     emitted_request_ids: list[str] = []
@@ -46,8 +44,8 @@ def test_log_propagation_request_scope(
 
     async def logging_current_user(
         request: Request,
-        token: str = Depends(oauth2_scheme),
-        repos: Repositories = Depends(get_repositories),
+        token: BearerToken,
+        repos: RepositoriesDep,
     ) -> User:
         """Resolve the real dependency, then emit a record from inside the request scope."""
         result = await get_current_user(request=request, token=token, repos=repos)
