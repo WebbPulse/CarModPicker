@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator, Mapping, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from webbpulse.e2e import (
@@ -28,6 +28,11 @@ from webbpulse.e2e import (
     Record,
     RouteSpec,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from webbpulse.e2e import E2EEnvironment
 
 pytest_plugins = ["webbpulse.e2e", "webbpulse.e2e.page_budget"]
 
@@ -469,3 +474,26 @@ def pytest_e2e_journeys(env: Any) -> list[Journey]:
             ],
         ),
     ]
+
+
+@pytest.fixture(scope="session")
+def browser_artifacts_dir(e2e_env: E2EEnvironment, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Where browser traces and screenshots go: a pytest temporary directory outside `backend/`.
+
+    Overrides the `webbpulse.e2e.browser` fixture of the same name and scope for SEC-88.
+    Playwright traces carry the signed staging gate cookies, form values and session tokens,
+    and the shared `e2e.yml@v3` uploads `backend/e2e-browser-artifacts` as a public artifact
+    with no way to turn that off, so nothing may be written there. `E2E_BROWSER_ARTIFACTS_DIR`
+    is ignored for the same reason. This override stays until CarModPicker is on the
+    `webbpulse` release that contains webbpulse-python #438, and is removed in a PR that goes
+    to SEC for review.
+
+    Args:
+        e2e_env: The environment under test, taken so the signature matches the plugin's.
+        tmp_path_factory: pytest's session temporary directory factory.
+
+    Returns:
+        A fresh directory under pytest's base temporary directory.
+    """
+    del e2e_env
+    return tmp_path_factory.mktemp("e2e-browser-artifacts")
