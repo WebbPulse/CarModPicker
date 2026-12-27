@@ -1,5 +1,5 @@
 import { Card } from '../components/ui/card';
-import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { useDocumentMeta } from '../lib/documentMeta';
 
 /**
  * Static contact page listing the business, support, and DMCA addresses.

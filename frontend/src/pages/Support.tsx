@@ -3,7 +3,7 @@ import { GiRaceCar } from 'react-icons/gi';
 import { Link } from 'react-router-dom';
 import { Button } from '@webbpulse/ui';
 import { Card } from '../components/ui/card';
-import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { useDocumentMeta } from '../lib/documentMeta';
 import { useIsPremiumSystemDisabled } from '../hooks/useIsPremium';
 
 type SupportOption = {
