@@ -18,7 +18,7 @@ import {
   LARGE_FETCH_LIMIT,
 } from '../../constants';
 import useApiRequest from '../../hooks/UseApiRequest';
-import { useDocumentMeta } from '../../hooks/useDocumentMeta';
+import { useDocumentMeta } from '../../lib/documentMeta';
 import { buildListsApi } from '../../api/build_lists';
 import { carGenerationsApi } from '../../api/car_generations';
 import type {

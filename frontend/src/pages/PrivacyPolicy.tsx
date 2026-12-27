@@ -7,7 +7,7 @@ import {
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { useDocumentMeta } from '../lib/documentMeta';
 
 const EFFECTIVE_DATE_TIME = '2026-04-18';
 const LAST_UPDATED = 'April 18, 2026';

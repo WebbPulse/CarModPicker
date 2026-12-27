@@ -10,7 +10,7 @@ import { Card } from '../components/ui/card';
 import { HOME_FEATURED_ITEMS_LIMIT } from '../constants';
 import useApiRequest from '../hooks/UseApiRequest';
 import { useAuth } from '../hooks/useAuth';
-import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { useDocumentMeta } from '../lib/documentMeta';
 import { buildListsApi } from '../api/build_lists';
 import { partManufacturersApi } from '../api/part_manufacturers';
 import { partsApi } from '../api/parts';

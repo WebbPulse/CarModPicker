@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { useAuth } from '../../hooks/useAuth';
-import { useDocumentMeta } from '../../hooks/useDocumentMeta';
+import { useDocumentMeta } from '../../lib/documentMeta';
 import { carGenerationsApi } from '../../api/car_generations';
 
 import BuildListList from '../../components/buildLists/BuildListList';
