@@ -303,6 +303,8 @@ jobs:
     permissions:
       contents: read
     uses: WebbPulse/.github/.github/workflows/workflow-lint.yml@v3
+    with:
+      zizmor-audits: template-injection
 
   terraform-lint:
     name: Terraform lint
