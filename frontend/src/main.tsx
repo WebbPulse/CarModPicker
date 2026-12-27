@@ -13,8 +13,10 @@ import ErrorBoundary from './components/shell/ErrorBoundary';
 import { AppSettingsProvider } from './contexts/AppSettingsContext';
 import { AuthProvider } from './contexts/AuthContext';
 import { GOOGLE_CLIENT_ID } from './config/google';
+import { settleCanonicalRedirect } from './lib/canonicalRedirect';
 import './index.css';
 
+settleCanonicalRedirect();
 installChunkRecovery();
 
 const rootElement = document.getElementById('root');
