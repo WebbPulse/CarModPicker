@@ -9,14 +9,26 @@ import {
   toPasskeySignInResult,
 } from './identityPasskeys';
 
-/** An outcome as the client would settle it, with the fields a test cares about. */
-const outcome = (value: Record<string, unknown>): PasskeySignInOutcome =>
-  value as unknown as PasskeySignInOutcome;
+/**
+ * Passes an outcome through unchanged, so each literal is checked against the
+ * client's own outcome union.
+ *
+ * @param value - The outcome as the client would settle it.
+ * @returns The same outcome.
+ */
+const outcome = (value: PasskeySignInOutcome): PasskeySignInOutcome => value;
 
 describe('toPasskeySignInResult', () => {
   it('reports a completed sign in', () => {
     expect(
-      toPasskeySignInResult(outcome({ ok: true, kind: 'signed-in' }))
+      toPasskeySignInResult(
+        outcome({
+          ok: true,
+          kind: 'signed-in',
+          user: null,
+          expiresIn: undefined,
+        })
+      )
     ).toEqual({ status: 'authenticated' });
   });
 
@@ -36,7 +48,12 @@ describe('toPasskeySignInResult', () => {
   it('reports a cancellation as cancelled', () => {
     expect(
       toPasskeySignInResult(
-        outcome({ ok: false, reason: 'cancelled', message: 'x' })
+        outcome({
+          ok: false,
+          reason: 'cancelled',
+          code: undefined,
+          message: 'x',
+        })
       )
     ).toEqual({ status: 'cancelled' });
   });
@@ -47,6 +64,7 @@ describe('toPasskeySignInResult', () => {
         outcome({
           ok: false,
           reason: 'rejected',
+          code: undefined,
           message: 'That passkey is not registered.',
         })
       )
