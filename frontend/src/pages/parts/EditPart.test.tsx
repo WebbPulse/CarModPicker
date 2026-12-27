@@ -72,7 +72,12 @@ describe('EditPart page', () => {
       }
       if (url.startsWith('/car-generations')) {
         return Promise.resolve({
-          data: { items: [], next_cursor: null, has_next: false },
+          data: {
+            items: [],
+            next_cursor: null,
+            total: null,
+            total_is_lower_bound: false,
+          },
         });
       }
       if (url.startsWith('/part-manufacturers')) {

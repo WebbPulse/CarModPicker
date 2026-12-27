@@ -61,12 +61,23 @@ function makePart(id: string, name: string) {
 
 const FIRST_PAGE = {
   query: 'supra',
-  build_lists: { items: [MOCK_BUILD_LIST], next_cursor: null, has_next: false },
-  users: { items: [MOCK_USER], next_cursor: null, has_next: false },
+  build_lists: {
+    items: [MOCK_BUILD_LIST],
+    next_cursor: null,
+    total: 1,
+    total_is_lower_bound: false,
+  },
+  users: {
+    items: [MOCK_USER],
+    next_cursor: null,
+    total: 1,
+    total_is_lower_bound: false,
+  },
   parts: {
     items: [makePart(PART_ID, 'Supra Turbo Manifold')],
     next_cursor: 'parts-cursor-1',
-    has_next: true,
+    total: 2,
+    total_is_lower_bound: false,
   },
 };
 
@@ -75,7 +86,8 @@ const SECOND_PARTS_PAGE = {
   parts: {
     items: [makePart(SECOND_PART_ID, 'Supra Intercooler Kit')],
     next_cursor: null,
-    has_next: false,
+    total: null,
+    total_is_lower_bound: false,
   },
 };
 
@@ -145,20 +157,19 @@ test.describe('search', () => {
     await expect(page.getByText('Supra Street Build')).toBeVisible();
     await expect(page.getByText('Supra Turbo Manifold')).toBeVisible();
     await expect(page.getByText('supradriver').first()).toBeVisible();
-    await expect(page.getByText('Parts (1+)')).toBeVisible();
+    await expect(page.getByText('Parts (2)')).toBeVisible();
   });
 
-  test('loads the next page of parts with its cursor', async ({ page }) => {
+  test('reads the next page of parts at the end of the section', async ({
+    page,
+  }) => {
     await mockApi(page);
     await page.goto('/search?q=supra');
 
-    await page.getByRole('button', { name: /load more parts/i }).click();
+    await page.getByText('Supra Turbo Manifold').scrollIntoViewIfNeeded();
 
     await expect(page.getByText('Supra Intercooler Kit')).toBeVisible();
     await expect(page.getByText('Supra Turbo Manifold')).toBeVisible();
     await expect(page.getByText('Parts (2)')).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /load more parts/i })
-    ).toHaveCount(0);
   });
 });

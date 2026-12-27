@@ -138,7 +138,8 @@ const MOCK_PARTS: Record<string, MockPart> = Object.fromEntries(
 const MOCK_PAGINATED_PARTS = {
   items: MOCK_PARTS_LIST,
   next_cursor: null,
-  has_next: false,
+  total: null,
+  total_is_lower_bound: false,
 };
 
 const MOCK_BATCH_RESPONSE = {

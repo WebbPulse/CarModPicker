@@ -7,12 +7,11 @@ import PageHeader from '../../components/layout/PageHeader';
 import { ErrorAlert } from '../../components/ui/alert';
 import { Card } from '../../components/ui/card';
 import { ConfirmDialog, Input } from '@webbpulse/ui';
-import CursorPager from '../../components/ui/cursor-pager';
 import { useAuth } from '../../hooks/useAuth';
 import { usePartsFilters } from '../../hooks/usePartsFilters';
 import { buildListPartsApi } from '../../api/build_list_parts';
 import { partsApi } from '../../api/parts';
-import type { CursorPageInfo, PartReadWithVotes } from '../../types/Api';
+import type { PartReadWithVotes } from '../../types/Api';
 
 /**
  * The signed in user's own parts, with deletion.
@@ -33,13 +32,6 @@ const UserParts: React.FC = () => {
   };
   if (user?.id !== undefined) filterOptions.user_id = user.id;
   const filters = usePartsFilters(filterOptions);
-
-  const handlePaginationChange = useCallback(
-    (pagination: CursorPageInfo | null) => {
-      filters.setPaginationInfo(pagination);
-    },
-    [filters]
-  );
 
   const handleDeleteClick = useCallback((part: PartReadWithVotes) => {
     setDeletingPartId(part.id);
@@ -64,12 +56,11 @@ const UserParts: React.FC = () => {
       setDeletingPartId(null);
       setDeletingPartName('');
       setBuildListCount(null);
-      filters.setCurrentPage(1);
       setListRefreshKey((k) => k + 1);
     } finally {
       setIsDeleting(false);
     }
-  }, [deletingPartId, filters]);
+  }, [deletingPartId]);
 
   const canDelete = useCallback(
     (part: PartReadWithVotes) =>
@@ -168,18 +159,11 @@ const UserParts: React.FC = () => {
             onVoteUpdate={() => {}}
             onDelete={handleDeleteClick}
             canDelete={canDelete}
-            onPaginationChange={handlePaginationChange}
             sortParam={filters.sortParam}
             onSortChange={filters.setSortParam}
             layout="table"
             categories={filters.activeCategories}
             part_manufacturers={filters.availablePartManufacturers}
-          />
-
-          <CursorPager
-            currentPage={filters.currentPage}
-            hasNext={filters.paginationInfo?.has_next ?? false}
-            onPageChange={filters.setCurrentPage}
           />
         </main>
       </div>

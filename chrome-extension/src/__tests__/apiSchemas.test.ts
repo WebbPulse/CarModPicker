@@ -133,7 +133,7 @@ describe('parseApiBody', () => {
     const result = parseApiBody(cursorPageSchema(carSchema), { items: [] });
     expect(result).toEqual({
       success: true,
-      data: { items: [], has_next: false },
+      data: { items: [], total_is_lower_bound: false },
     });
   });
 
@@ -185,7 +185,6 @@ describe('background API requests', () => {
     answerWith({
       items: [{ id: 'gen-1' }],
       next_cursor: null,
-      has_next: false,
     });
     const res = await send({ action: 'getCars', limit: 10 });
     expect(res).toEqual({ success: false, error: UNEXPECTED_RESPONSE_ERROR });

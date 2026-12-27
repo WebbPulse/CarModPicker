@@ -5,7 +5,6 @@ import { useAuth } from '../../hooks/useAuth';
 import { usersApi } from '../../api/users';
 import type { AdminUserUpdate, UserRead } from '../../types/Api';
 import { Count, useInfiniteList } from '@webbpulse/api-client/react';
-import { toPagedResponse } from '../../api/pagedResponse';
 
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
@@ -87,7 +86,7 @@ function UserManagement() {
         ...(cursor !== undefined && { cursor }),
         ...(debouncedSearchTerm !== '' && { search: debouncedSearchTerm }),
       });
-      return toPagedResponse(response.data);
+      return response.data;
     },
   });
   const usersData = usersList.items;

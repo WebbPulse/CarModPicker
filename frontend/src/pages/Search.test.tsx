@@ -22,27 +22,68 @@ import { objectContaining } from '../test/matchers';
 
 const searchResults: SearchResults = {
   query: 'honda',
-  build_lists: { items: [mockBuildList], next_cursor: null, has_next: false },
-  users: { items: [mockUser], next_cursor: null, has_next: false },
-  parts: { items: [mockPart], next_cursor: 'parts-cursor-1', has_next: true },
+  build_lists: {
+    items: [mockBuildList],
+    next_cursor: null,
+    total: 1,
+    total_is_lower_bound: false,
+  },
+  users: {
+    items: [mockUser],
+    next_cursor: null,
+    total: 1,
+    total_is_lower_bound: false,
+  },
+  parts: {
+    items: [mockPart],
+    next_cursor: 'parts-cursor-1',
+    total: 2,
+    total_is_lower_bound: false,
+  },
 };
 
 const secondPartsPage: SearchResults = {
   query: 'honda',
-  build_lists: { items: [mockBuildList], next_cursor: null, has_next: false },
-  users: { items: [mockUser], next_cursor: null, has_next: false },
+  build_lists: {
+    items: [mockBuildList],
+    next_cursor: null,
+    total: 1,
+    total_is_lower_bound: false,
+  },
+  users: {
+    items: [mockUser],
+    next_cursor: null,
+    total: 1,
+    total_is_lower_bound: false,
+  },
   parts: {
     items: [{ ...mockPart, id: 'part-2', name: 'Second Part' }],
     next_cursor: null,
-    has_next: false,
+    total: null,
+    total_is_lower_bound: false,
   },
 };
 
 const emptyResults: SearchResults = {
   query: 'missing',
-  build_lists: { items: [], next_cursor: null, has_next: false },
-  users: { items: [], next_cursor: null, has_next: false },
-  parts: { items: [], next_cursor: null, has_next: false },
+  build_lists: {
+    items: [],
+    next_cursor: null,
+    total: 0,
+    total_is_lower_bound: false,
+  },
+  users: {
+    items: [],
+    next_cursor: null,
+    total: 0,
+    total_is_lower_bound: false,
+  },
+  parts: {
+    items: [],
+    next_cursor: null,
+    total: 0,
+    total_is_lower_bound: false,
+  },
 };
 
 const routeGet = (
@@ -52,7 +93,7 @@ const routeGet = (
     (path: string, config?: ApiRequestConfig) => {
       if (path === '/search') {
         const params = (config?.params ?? {}) as Record<string, unknown>;
-        return Promise.resolve({ data: search(params) });
+        return Promise.resolve().then(() => ({ data: search(params) }));
       }
       if (path.startsWith('/car-generations/')) {
         return Promise.resolve({ data: mockCar });
@@ -61,6 +102,19 @@ const routeGet = (
     }
   );
 };
+
+const renderSearch = () =>
+  render(
+    <MemoryRouter initialEntries={['/search?q=honda']}>
+      <Search />
+    </MemoryRouter>
+  );
+
+const searchCalls = (): unknown[] =>
+  vi
+    .mocked(apiClient.get)
+    .mock.calls.filter(([path]) => path === '/search')
+    .map(([, config]) => config?.params);
 
 describe('Search page', () => {
   beforeEach(() => {
@@ -104,7 +158,7 @@ describe('Search page', () => {
     expect(await screen.findByText(mockBuildList.name)).toBeInTheDocument();
     expect(screen.getByText(mockPart.name)).toBeInTheDocument();
     expect(screen.getByText(mockUser.username)).toBeInTheDocument();
-    expect(screen.getByText('Parts (1+)')).toBeInTheDocument();
+    expect(screen.getByText('Parts (2)')).toBeInTheDocument();
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
       '/search',
       objectContaining({
@@ -113,38 +167,63 @@ describe('Search page', () => {
     );
   });
 
-  it('loads the next page of one category with its cursor', async () => {
+  it('reads the next page of one category at its end and stops on the last', async () => {
     routeGet((params) =>
       params['parts_cursor'] === 'parts-cursor-1'
         ? secondPartsPage
         : searchResults
     );
 
-    render(
-      <MemoryRouter initialEntries={['/search?q=honda']}>
-        <Search />
-      </MemoryRouter>
-    );
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: /load more parts/i })
-    );
+    renderSearch();
 
     expect(await screen.findByText('Second Part')).toBeInTheDocument();
     expect(screen.getByText(mockPart.name)).toBeInTheDocument();
     expect(screen.getByText('Parts (2)')).toBeInTheDocument();
     expect(screen.getAllByText(mockBuildList.name)).toHaveLength(1);
-    expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
-      '/search',
-      objectContaining({
-        params: objectContaining({
-          q: 'honda',
-          parts_cursor: 'parts-cursor-1',
-        }),
-      })
-    );
+    expect(searchCalls()).toEqual([
+      objectContaining({ q: 'honda' }),
+      objectContaining({ q: 'honda', parts_cursor: 'parts-cursor-1' }),
+    ]);
+  });
+
+  it('renders a lower-bound total as "N+"', async () => {
+    routeGet(() => ({
+      ...searchResults,
+      parts: {
+        items: [mockPart],
+        next_cursor: null,
+        total: 500,
+        total_is_lower_bound: true,
+      },
+    }));
+
+    renderSearch();
+
+    expect(await screen.findByText('Parts (500+)')).toBeInTheDocument();
+  });
+
+  it('keeps the loaded rows and offers a retry when a later page fails', async () => {
+    const failing = { current: true };
+    routeGet((params) => {
+      if (params['parts_cursor'] === undefined) return searchResults;
+      if (failing.current) throw new Error('Search is down');
+      return secondPartsPage;
+    });
+
+    renderSearch();
+
+    const retry = await screen.findByRole('button', { name: 'Try again' });
     expect(
-      screen.queryByRole('button', { name: /load more parts/i })
+      screen.getByText('Could not load more results.')
+    ).toBeInTheDocument();
+    expect(screen.getByText(mockPart.name)).toBeInTheDocument();
+
+    failing.current = false;
+    fireEvent.click(retry);
+
+    expect(await screen.findByText('Second Part')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Could not load more results.')
     ).not.toBeInTheDocument();
   });
 

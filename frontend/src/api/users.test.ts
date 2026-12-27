@@ -118,7 +118,12 @@ describe('usersApi — list + count', () => {
 
   it('listUsers GETs /users/ with pagination params', async () => {
     getMock.mockResolvedValueOnce({
-      data: { items: [mockUser], next_cursor: null, has_next: false },
+      data: {
+        items: [mockUser],
+        next_cursor: null,
+        total: null,
+        total_is_lower_bound: false,
+      },
     });
     const params = { cursor: 'cursor-0', limit: 10, search: 'test' };
 
@@ -163,7 +168,8 @@ describe('usersApi — admin endpoints', () => {
       data: {
         items: [mockUser],
         next_cursor: null,
-        has_next: false,
+        total: null,
+        total_is_lower_bound: false,
       },
     });
     const params = { cursor: 'cursor-0', limit: 10 };

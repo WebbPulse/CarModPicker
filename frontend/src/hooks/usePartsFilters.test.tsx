@@ -47,7 +47,12 @@ beforeEach(() => {
     }
     if (url.startsWith('/car-generations/car-makes/')) {
       return Promise.resolve({
-        data: { items: [mockCar], next_cursor: null, has_next: false },
+        data: {
+          items: [mockCar],
+          next_cursor: null,
+          total: null,
+          total_is_lower_bound: false,
+        },
       });
     }
     if (url.startsWith('/car-generations/') && !url.includes('filter')) {
@@ -55,7 +60,12 @@ beforeEach(() => {
     }
     if (url.startsWith('/car-generations')) {
       return Promise.resolve({
-        data: { items: [mockCar], next_cursor: null, has_next: false },
+        data: {
+          items: [mockCar],
+          next_cursor: null,
+          total: null,
+          total_is_lower_bound: false,
+        },
       });
     }
     if (url === '/parts/filter-options') {
@@ -89,13 +99,11 @@ describe('usePartsFilters — initial state', () => {
     expect(result.current.hasActiveFilters).toBe(false);
   });
 
-  it('exposes pagination defaults and derived params', () => {
+  it('derives the default page size and sort', () => {
     const { result } = renderHook(() => usePartsFilters(), {
       wrapper: routerWrapper(['/parts']),
     });
 
-    expect(result.current.currentPage).toBe(1);
-    expect(result.current.params.cursor).toBeUndefined();
     expect(result.current.params.limit).toBe(100);
     expect(result.current.params.sort).toBe('votes_desc');
   });
@@ -207,47 +215,6 @@ describe('usePartsFilters — user-scoped variant', () => {
   });
 });
 
-describe('usePartsFilters — cursor paging', () => {
-  it('sends the next cursor for page two and drops it when filters change', () => {
-    const { result } = renderHook(() => usePartsFilters(), {
-      wrapper: routerWrapper(['/parts']),
-    });
-
-    act(() => {
-      result.current.setPaginationInfo({
-        has_next: true,
-        next_cursor: 'cursor-page-2',
-      });
-    });
-    act(() => {
-      result.current.setCurrentPage(2);
-    });
-
-    expect(result.current.currentPage).toBe(2);
-    expect(result.current.params.cursor).toBe('cursor-page-2');
-
-    act(() => {
-      result.current.setSearchTerm('brakes');
-    });
-
-    expect(result.current.currentPage).toBe(1);
-    expect(result.current.params.cursor).toBeUndefined();
-  });
-
-  it('falls back to page one when no cursor is known for the page', () => {
-    const { result } = renderHook(() => usePartsFilters(), {
-      wrapper: routerWrapper(['/parts']),
-    });
-
-    act(() => {
-      result.current.setCurrentPage(3);
-    });
-
-    expect(result.current.currentPage).toBe(1);
-    expect(result.current.params.cursor).toBeUndefined();
-  });
-});
-
 describe('usePartsFilters — initialising from the URL', () => {
   it('applies make, model, search, price and sort params once options load', async () => {
     const { result } = renderHook(() => usePartsFilters({ syncToUrl: true }), {
@@ -305,7 +272,7 @@ describe('readFiltersFromUrl', () => {
   it('drops unknown ids, unknown makes and invalid numbers', () => {
     const filters = readFiltersFromUrl(
       new URLSearchParams(
-        'category_ids=a&category_ids=zzz&part_manufacturer_id=m&make=Nope&model=X&min_price=-1&max_price=abc&page=0'
+        'category_ids=a&category_ids=zzz&part_manufacturer_id=m&make=Nope&model=X&min_price=-1&max_price=abc'
       ),
       new Set(['a']),
       new Set(['m']),
@@ -318,7 +285,6 @@ describe('readFiltersFromUrl', () => {
     expect(filters.model).toBe('');
     expect(filters.priceMin).toBe('');
     expect(filters.priceMax).toBe('');
-    expect(filters.page).toBe(1);
     expect(filters.sort).toBeNull();
     expect(filters.carId).toBeNull();
   });

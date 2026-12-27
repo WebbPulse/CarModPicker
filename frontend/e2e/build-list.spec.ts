@@ -127,7 +127,8 @@ async function mockApi(
         return jsonResponse(route, {
           items: [],
           next_cursor: null,
-          has_next: false,
+          total: null,
+          total_is_lower_bound: false,
         });
       }
 

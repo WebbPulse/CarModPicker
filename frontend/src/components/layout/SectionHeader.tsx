@@ -1,7 +1,7 @@
 import type React from 'react';
 
 interface SectionHeaderProps {
-  title: string;
+  title: React.ReactNode;
   className?: string;
 }
 
