@@ -17,11 +17,11 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from undeliverable_mail import mailed_ephemeral_email
 from webbpulse.e2e.ephemeral import (
     Credentials,
     EphemeralUser,
     describe_delete_failure,
-    ephemeral_email,
     generate_password,
 )
 
@@ -333,14 +333,15 @@ def signup(anon: Any, e2e_env: Any, admin_mint_token: str) -> Iterator[dict[str,
 
     The address is an `e2e-...@e2e.invalid` one, so the delete route accepts it, the start
     sweep collects it if teardown fails, and staging's sandboxed SES refuses the
-    verification mail without delivering it. Skips when the run cannot mint, because the
-    user could then never be deleted.
+    verification mail without delivering it. `mailed_ephemeral_email` refuses to make that
+    address on production, where SES would accept the mail and bounce it. Skips when the
+    run cannot mint, because the user could then never be deleted.
     """
     if not admin_mint_token:
         pytest.skip("this run cannot mint an admin token, so a public registration could not be cleaned up")
     suffix = uuid.uuid4().hex[:8]
     username = _name(e2e_env, f"signup-{suffix}")
-    email = ephemeral_email(f"{e2e_env.run_id}-signup-{suffix}")
+    email = mailed_ephemeral_email(e2e_env.environment, f"{e2e_env.run_id}-signup-{suffix}")
     record: dict[str, Any] = {"username": username, "email": email}
     yield record
     leftovers = [str(item["id"]) for item in _find_by_username(anon, username)]
