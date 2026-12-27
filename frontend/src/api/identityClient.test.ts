@@ -119,6 +119,62 @@ describe('CURRENT_USER_PATH', () => {
   });
 });
 
+describe('the startup refresh', () => {
+  /**
+   * Answers the refresh with `extra` beside the tokens, and the profile route
+   * with the mock user, recording every request path.
+   *
+   * @param extra - What the refresh body carries besides the tokens.
+   * @returns The user the client settled on and the paths it requested.
+   */
+  const startUp = async (extra: Record<string, unknown>) => {
+    const paths: string[] = [];
+    const json = (body: unknown) =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const path = new URL(url, 'https://api.carmodpicker.com').pathname;
+      paths.push(path);
+      return Promise.resolve(
+        path === CURRENT_USER_PATH
+          ? json(mockUser)
+          : json({
+              access_token: 'access',
+              token_type: 'bearer',
+              expires_in: 900,
+              ...extra,
+            })
+      );
+    });
+    try {
+      const fresh = await loadWithApiUrl('https://api.carmodpicker.com/api');
+      const user = await fresh.getIdentityClient()?.initialize();
+      fresh.resetIdentityClientForTests();
+      return { user, paths };
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  };
+
+  it('takes the profile the refresh carried, with no profile read', async () => {
+    const { user, paths } = await startUp({ user: mockUser });
+    expect(user).toEqual(mockUser);
+    expect(paths).toEqual(['/api/auth/refresh']);
+  });
+
+  it.each([
+    ['carried none', {}],
+    ['carried one the schema refuses', { user: { id: 1 } }],
+  ])('reads the profile itself when the refresh %s', async (_name, extra) => {
+    const { user, paths } = await startUp(extra);
+    expect(user).toEqual(mockUser);
+    expect(paths).toEqual(['/api/auth/refresh', CURRENT_USER_PATH]);
+  });
+});
+
 describe('the extension handoff allowlist', () => {
   const extensionId = 'dbglgmnnfandmnacdpibkfggkadjikkg';
   const redirectUri = `chrome-extension://${extensionId}/auth-callback.html`;
