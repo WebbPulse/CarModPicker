@@ -1,10 +1,19 @@
 """Request and response schemas for user accounts and profiles."""
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, EmailStr, field_serializer, field_validator, model_validator
+from pydantic import (
+    AnyHttpUrl,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    EmailStr,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
 from app.common.api.schemas.auth import OAuthAccountRead
 from app.common.api.schemas.part import apply_image_url_presigning
@@ -51,6 +60,34 @@ def _validate_social_url(value: Any, platform: str, allowed_hosts: list[str]) ->
         msg = f"URL must be a {platform} profile link (e.g. https://{allowed_hosts[0]}/...)"
         raise ValueError(msg)
     return str(url)
+
+
+def _drop_invalid_social_url(platform: str) -> BeforeValidator:
+    """Build a validator that reads a stored link as null when it would be refused on write.
+
+    Args:
+        platform: The platform's key in `SOCIAL_PLATFORM_HOSTS`.
+
+    Returns:
+        A validator that never raises, so one bad link cannot fail a whole response.
+    """
+    allowed_hosts = SOCIAL_PLATFORM_HOSTS[platform]
+
+    def drop_invalid(value: object) -> str | None:
+        """Return the normalised link, or None when it fails the write-time check."""
+        try:
+            return _validate_social_url(value, platform, allowed_hosts)
+        except ValueError:
+            return None
+
+    return BeforeValidator(drop_invalid)
+
+
+StoredInstagramUrl = Annotated[str | None, _drop_invalid_social_url("instagram")]
+StoredFacebookUrl = Annotated[str | None, _drop_invalid_social_url("facebook")]
+StoredRedditUrl = Annotated[str | None, _drop_invalid_social_url("reddit")]
+StoredYoutubeUrl = Annotated[str | None, _drop_invalid_social_url("youtube")]
+StoredTiktokUrl = Annotated[str | None, _drop_invalid_social_url("tiktok")]
 
 
 class UserUpdate(BaseModel):
@@ -161,11 +198,11 @@ class PublicUserRead(BaseModel):
     subscription_tier: str
     subscription_status: str
     subscription_expires_at: datetime | None = None
-    instagram_url: str | None = None
-    facebook_url: str | None = None
-    reddit_url: str | None = None
-    youtube_url: str | None = None
-    tiktok_url: str | None = None
+    instagram_url: StoredInstagramUrl = None
+    facebook_url: StoredFacebookUrl = None
+    reddit_url: StoredRedditUrl = None
+    youtube_url: StoredYoutubeUrl = None
+    tiktok_url: StoredTiktokUrl = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -191,11 +228,11 @@ class UserRead(BaseModel):
     subscription_status: str
     subscription_expires_at: datetime | None = None
     totp_enabled: bool = False
-    instagram_url: str | None = None
-    facebook_url: str | None = None
-    reddit_url: str | None = None
-    youtube_url: str | None = None
-    tiktok_url: str | None = None
+    instagram_url: StoredInstagramUrl = None
+    facebook_url: StoredFacebookUrl = None
+    reddit_url: StoredRedditUrl = None
+    youtube_url: StoredYoutubeUrl = None
+    tiktok_url: StoredTiktokUrl = None
     session_expire_minutes: int | None = None
     oauth_accounts: list[OAuthAccountRead] = []
 
