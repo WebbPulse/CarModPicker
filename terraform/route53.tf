@@ -35,22 +35,3 @@ resource "aws_route53_record" "www_google_site_verification" {
   ttl     = 300
   records = ["google-site-verification=kJMc_JNCEf4utqVGE2_00H14I1TUKJKUakLPbvq13_8"]
 }
-
-resource "aws_route53_record" "ses_dkim" {
-  count   = local.custom_domain ? 3 : 0
-  zone_id = module.staging_dns.zone_id
-  name    = "${module.ses.dkim_tokens[count.index]}._domainkey.${local.domain_name}"
-  type    = "CNAME"
-  ttl     = 60
-  records = ["${module.ses.dkim_tokens[count.index]}.dkim.amazonses.com"]
-}
-
-resource "aws_route53_record" "dmarc" {
-  count = local.custom_domain ? 1 : 0
-
-  zone_id = module.staging_dns.zone_id
-  name    = "_dmarc.${local.domain_name}"
-  type    = "TXT"
-  ttl     = 60
-  records = ["v=DMARC1; p=none;"]
-}

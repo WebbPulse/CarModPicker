@@ -18,34 +18,26 @@ locals {
 }
 
 locals {
-  github_subject_prefixes = [
-    "repo:WebbPulse@185014056/CarModPicker@1034793334",
-  ]
+  github_repository = {
+    owner    = "WebbPulse"
+    owner_id = 185014056
+    name     = "CarModPicker"
+    id       = 1034793334
+  }
 
   github_deploy_branch = var.environment == "production" ? "main" : "staging"
-
-  github_ci_subjects = flatten([
-    for prefix in local.github_subject_prefixes : [
-      "${prefix}:pull_request",
-      "${prefix}:ref:refs/heads/staging",
-      "${prefix}:ref:refs/heads/main",
-    ]
-  ])
-
-  github_deploy_subjects = flatten([
-    for prefix in local.github_subject_prefixes : [
-      "${prefix}:environment:${var.environment}",
-      "${prefix}:ref:refs/heads/${local.github_deploy_branch}",
-    ]
-  ])
 }
 
 module "github_actions_role" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/github-actions-role"
-  version = "2.89.0"
+  version = "2.95.2"
 
   role_name = "${local.prefix}-github-actions-deploy"
-  subjects  = local.github_deploy_subjects
+
+  repository = merge(local.github_repository, {
+    environments = [var.environment]
+    branches     = [local.github_deploy_branch]
+  })
 
   lambda_zip_deploy = {
     function_arns = local.lambda_api_deploy_function_arns
@@ -76,7 +68,7 @@ module "github_actions_role" {
 
 module "github_actions_ci_role" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/github-actions-role"
-  version = "2.89.0"
+  version = "2.95.2"
 
   role_name        = "${local.prefix}-github-actions-ci"
   role_description = "Read only CodeArtifact access for pull request CI in WebbPulse/CarModPicker. Deploy permissions live on the separate github-actions-deploy role."
@@ -84,7 +76,10 @@ module "github_actions_ci_role" {
   create_oidc_provider = false
   oidc_provider_arn    = module.github_actions_role.oidc_provider_arn
 
-  subjects = local.github_ci_subjects
+  repository = merge(local.github_repository, {
+    branches     = ["staging", "main"]
+    pull_request = true
+  })
 
   codeartifact_read = {}
 }
