@@ -19,9 +19,24 @@ const getMock = apiClient.get as MockedFunction<typeof apiClient.get>;
 
 function makeEmptyResults(query: string): SearchResults {
   return {
-    build_lists: { items: [], next_cursor: null, has_next: false },
-    users: { items: [], next_cursor: null, has_next: false },
-    parts: { items: [], next_cursor: null, has_next: false },
+    build_lists: {
+      items: [],
+      next_cursor: null,
+      total: null,
+      total_is_lower_bound: false,
+    },
+    users: {
+      items: [],
+      next_cursor: null,
+      total: null,
+      total_is_lower_bound: false,
+    },
+    parts: {
+      items: [],
+      next_cursor: null,
+      total: null,
+      total_is_lower_bound: false,
+    },
     query,
   };
 }
@@ -36,17 +51,20 @@ describe('searchApi', () => {
       build_lists: {
         items: [mockBuildList],
         next_cursor: null,
-        has_next: false,
+        total: null,
+        total_is_lower_bound: false,
       },
       users: {
         items: [mockUser],
         next_cursor: null,
-        has_next: false,
+        total: null,
+        total_is_lower_bound: false,
       },
       parts: {
         items: [mockPart],
         next_cursor: 'parts-cursor-1',
-        has_next: true,
+        total: null,
+        total_is_lower_bound: false,
       },
       query: 'honda civic',
     };

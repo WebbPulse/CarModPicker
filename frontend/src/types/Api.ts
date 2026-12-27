@@ -431,14 +431,12 @@ export interface PaginatedResponse<T> {
 /** One cursor page of items, matching the backend `CursorPage` schema. */
 export interface CursorPage<T> {
   items: T[];
+  /** The cursor that reads the next page, or null on the last one. */
   next_cursor: string | null;
-  has_next: boolean;
-}
-
-/** Paging state of the last loaded cursor page. */
-export interface CursorPageInfo {
-  has_next: boolean;
-  next_cursor: string | null;
+  /** The size of the whole list, sent on the first page only. */
+  total: number | null;
+  /** True when the list holds at least `total` items, not exactly that many. */
+  total_is_lower_bound: boolean;
 }
 
 /** Limit and opaque cursor accepted by cursor paged routes. */

@@ -83,12 +83,19 @@ class ContractEndpoint(TypedDict):
     responses: dict[str, ContractResponse]
 
 
+class ContractComponents(TypedDict):
+    """The component schemas the endpoints still reference by ``$ref``."""
+
+    schemas: dict[str, dict[str, Any]]
+
+
 class ApiContract(TypedDict):
     """The whole generated contract document."""
 
     generated_from: str
     regenerate: str
     endpoints: list[ContractEndpoint]
+    components: ContractComponents
 
 
 def resolve_ref(ref: str, schemas: dict[str, Any]) -> dict[str, Any]:
@@ -178,6 +185,48 @@ def build_endpoint(method: HttpMethod, path: str, spec: dict[str, Any]) -> Contr
     }
 
 
+def find_refs(node: object) -> set[str]:
+    """Collect the component names every ``$ref`` under a node points at.
+
+    Args:
+        node: Any JSON value.
+
+    Returns:
+        The referenced component schema names.
+    """
+    if isinstance(node, list):
+        return {name for child in node for name in find_refs(child)}
+    if not isinstance(node, dict):
+        return set()
+    names = {name for child in node.values() for name in find_refs(child)}
+    ref = node.get("$ref")
+    if isinstance(ref, str):
+        names.add(ref.rsplit("/", 1)[-1])
+    return names
+
+
+def referenced_schemas(root: object, schemas: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Gather every component schema reachable from a node by ``$ref``.
+
+    Args:
+        root: The JSON value whose references must resolve.
+        schemas: The OpenAPI ``components.schemas`` mapping.
+
+    Returns:
+        The reachable schemas by name, including those other components reference.
+
+    Raises:
+        KeyError: A reference names a schema the OpenAPI document lacks.
+    """
+    found: dict[str, dict[str, Any]] = {}
+    pending = find_refs(root)
+    while pending:
+        name = pending.pop()
+        found[name] = schemas[name]
+        pending |= find_refs(schemas[name]) - found.keys()
+    return found
+
+
 def build_contract(spec: dict[str, Any]) -> ApiContract:
     """Build the contract for every endpoint the extension calls.
 
@@ -187,10 +236,13 @@ def build_contract(spec: dict[str, Any]) -> ApiContract:
     Returns:
         The contract document.
     """
+    endpoints = [build_endpoint(method, path, spec) for method, path in EXTENSION_ENDPOINTS]
+    schemas = spec.get("components", {}).get("schemas", {})
     return {
         "generated_from": "app.openapi(); do not edit by hand",
         "regenerate": REGENERATE_COMMAND,
-        "endpoints": [build_endpoint(method, path, spec) for method, path in EXTENSION_ENDPOINTS],
+        "endpoints": endpoints,
+        "components": {"schemas": referenced_schemas(endpoints, schemas)},
     }
 
 

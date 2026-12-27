@@ -77,7 +77,7 @@ def test_a_stripe_failure_still_answers_502_after_the_deferred_import() -> None:
     from app.domains.users.endpoints import billing
 
     with pytest.raises(HTTPException) as raised:
-        billing._raise_stripe_error(stripe.StripeError("refused"))  # pyright: ignore[reportPrivateUsage]
+        billing._raise_stripe_error(stripe.StripeError("refused"))
     assert raised.value.status_code == 502
 
 

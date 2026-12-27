@@ -21,13 +21,6 @@ export const BUILD_LOG_POSTS_PER_PAGE = 10;
 /** Default search results limit */
 export const SEARCH_RESULTS_LIMIT = 20;
 
-/** Initial display limits for search results by category */
-export const SEARCH_INITIAL_LIMITS = {
-  build_lists: 8,
-  parts: 8,
-  users: 8,
-} as const;
-
 /** Number of featured build lists to display */
 export const FEATURED_BUILD_LISTS_LIMIT = 4;
 
@@ -42,9 +35,6 @@ export const CAR_VIEW_BUILD_LISTS_LIMIT = 5;
  * Used for dropdowns, selects, and other scenarios where we need all data
  */
 export const LARGE_FETCH_LIMIT = 1000;
-
-/** Cache duration in milliseconds (30 seconds) */
-export const CACHE_DURATION_MS = 30000;
 
 /** Maximum number of page buttons to show in pagination component */
 export const PAGINATION_MAX_VISIBLE_PAGES = 10;

@@ -69,9 +69,7 @@ def _full_user_page(users: list[DBUser], params: CursorParams, repos: Repositori
         item_id=lambda user: str(user.id),
         transform=lambda user: user,
     )
-    return CursorPage[UserRead](
-        items=user_reads(page.items, repos), next_cursor=page.next_cursor, has_next=page.has_next
-    )
+    return page.with_items(user_reads(page.items, repos))
 
 
 def _user_page(
@@ -80,9 +78,7 @@ def _user_page(
     """Return one page of users, as full or public reads."""
     if full:
         full_page = _full_user_page(users, params, repos)
-        return CursorPage[UserRead | PublicUserRead](
-            items=list(full_page.items), next_cursor=full_page.next_cursor, has_next=full_page.has_next
-        )
+        return full_page.with_items(list[UserRead | PublicUserRead](full_page.items))
     return paginate_in_memory(
         users,
         limit=params.limit,

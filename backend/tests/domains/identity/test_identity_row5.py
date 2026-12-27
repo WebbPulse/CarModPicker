@@ -7,7 +7,6 @@ the two colliding routes.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
 from typing import Any
 from uuid import uuid4
 
@@ -15,7 +14,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from webbpulse.testing import FakeKms
 
-from app.common.db.dynamo.users import User
+from app.common.db.dynamo.users import User, UserRepository
 from app.domains.identity.identity_hooks import CarModPickerIdentityHooks
 from tests.entrypoints.test_route_split import _effective_routes, _pairs
 
@@ -95,7 +94,7 @@ def identity_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def identity_app(identity_env: None, private_key: rsa.RSAPrivateKey, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
+def identity_app(identity_env: None, private_key: rsa.RSAPrivateKey, monkeypatch: pytest.MonkeyPatch) -> Any:
     """The identity domain application built in process with the mount on, hermetic:
 
     boto3.client is replaced so no real client is built and no network is reached.
@@ -125,6 +124,13 @@ def hooks(dynamo_tables: Any) -> CarModPickerIdentityHooks:
     The hooks are almost entirely calls into them.
     """
     return CarModPickerIdentityHooks()
+
+
+def _users(hooks: CarModPickerIdentityHooks) -> UserRepository:
+    """The hooks' users repository, narrowed from the protocol's `object`."""
+    repository = hooks.user_repository()
+    assert isinstance(repository, UserRepository)
+    return repository
 
 
 def _user(**overrides: Any) -> User:
@@ -640,7 +646,7 @@ def test_a_legacy_password_no_longer_counts(hooks: CarModPickerIdentityHooks) ->
     Written as a raw item rather than through the model, because the model no
     longer has the field to set.
     """
-    user = hooks.user_repository().create_user(_user())
+    user = _users(hooks).create_user(_user())
     _put_raw_attribute(str(user.id), "hashed_password", "$2b$12$notreal")
 
     assert hooks.has_other_sign_in_method(str(user.id)) is False
@@ -650,7 +656,7 @@ def test_a_passkey_counts(hooks: CarModPickerIdentityHooks, dynamo_tables: Any) 
     """Any row in `webauthn_credentials` is a way in that does not need a password."""
     from app.common.db.dynamo.users import WebAuthnCredential, WebAuthnCredentialRepository
 
-    user = hooks.user_repository().create_user(_user())
+    user = _users(hooks).create_user(_user())
     WebAuthnCredentialRepository().create(
         WebAuthnCredential(
             user_id=user.id,
@@ -667,7 +673,7 @@ def test_a_legacy_google_link_counts(hooks: CarModPickerIdentityHooks, dynamo_ta
     """CarModPicker's own Google flow is still mounted and still signs people in."""
     from app.common.db.dynamo.users import OAuthAccount, OAuthAccountRepository
 
-    user = hooks.user_repository().create_user(_user())
+    user = _users(hooks).create_user(_user())
     OAuthAccountRepository().create(OAuthAccount(user_id=user.id, provider="google", provider_account_id="12345"))
 
     assert hooks.has_other_sign_in_method(str(user.id)) is True
@@ -678,7 +684,7 @@ def test_a_totp_factor_does_not_count(hooks: CarModPickerIdentityHooks) -> None:
 
     Counting it would let the package remove the last real one.
     """
-    user = hooks.user_repository().create_user(_user(totp_enabled=True, totp_secret="JBSWY3DPEHPK3PXP"))
+    user = _users(hooks).create_user(_user(totp_enabled=True, totp_secret="JBSWY3DPEHPK3PXP"))
 
     assert hooks.has_other_sign_in_method(str(user.id)) is False
 
@@ -801,6 +807,8 @@ def test_the_package_answers_the_two_former_collisions(identity_app: Any) -> Non
     winners: dict[tuple[str, str], Any] = {}
     for route in _effective_routes(identity_app):
         path = getattr(route, "path", None)
+        if path is None:
+            continue
         for method in getattr(route, "methods", None) or []:
             winners.setdefault((method, path), getattr(route, "endpoint", None))
 

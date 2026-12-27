@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from pydantic import BaseModel as PydanticModel
+from webbpulse.listing import ListTotal
 
 from app.common.api.dependencies.auth import CurrentUser
 from app.common.api.protocols import HasModelDump
@@ -135,10 +136,11 @@ class BaseDynamoEndpointRouter[
             ) -> Any:
                 """Return one page of entities."""
                 page = self.service.list_page(limit=params.limit, cursor=params.cursor)
-                return CursorPage(
-                    items=self._serialize_many(page.items),
+                return CursorPage[Any].build(
+                    self._serialize_many(page.items),
+                    request_cursor=params.cursor,
                     next_cursor=page.next_cursor,
-                    has_next=page.next_cursor is not None,
+                    total=lambda: ListTotal.from_loaded(len(page.items), has_more=page.next_cursor is not None),
                 )
 
         if "update" not in self.disabled and update_schema is not None:

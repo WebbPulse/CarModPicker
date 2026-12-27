@@ -52,7 +52,7 @@ The options page also stores an optional **Ingestion API Key**, sent as the `X-A
 
 The options page picks an API environment (Production, Staging or Localhost) and writes the matching API URL to `chrome.storage.sync`. Production is the default. Every host the extension can be pointed at must also appear in `host_permissions` in `manifest.json`; `scripts/check-host-permissions.js` fails CI when one does not. Host access is what lets the MV3 service worker call the API at all: the HTTP API's `cors_configuration` cannot name a `chrome-extension://` origin, so there is no backend change that would grant the extension a credentialed cross-origin fetch.
 
-`api-contract.json` is the generated record of the backend endpoints the extension calls, with their parameters and request and response schemas inlined from `app.openapi()`. Do not edit it by hand; its `regenerate` field holds the command, and `backend/tests/common/test_ext_api_contract_up_to_date.py` fails when it drifts.
+`api-contract.json` is the generated record of the backend endpoints the extension calls, with their parameters and request and response schemas inlined from `app.openapi()`. Schemas an endpoint still points at by `$ref` are under `components.schemas`. Do not edit it by hand; its `regenerate` field holds the command, and `backend/tests/common/test_ext_api_contract_up_to_date.py` fails when it drifts.
 
 ## CI
 

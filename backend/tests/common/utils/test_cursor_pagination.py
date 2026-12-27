@@ -5,8 +5,15 @@ from dataclasses import dataclass
 import pytest
 from fastapi import HTTPException
 
-from app.common.api.utils.cursor_pagination import decode_position, encode_position, paginate_in_memory
-from app.common.db.dynamo.repository import encode_cursor
+from app.common.api.schemas.pagination import CursorPage
+from app.common.api.utils.cursor_pagination import (
+    decode_position,
+    encode_position,
+    page_from_repository,
+    paginate_in_memory,
+)
+from app.common.db.dynamo.models import TimestampedDynamoModel
+from app.common.db.dynamo.repository import Page, encode_cursor
 
 
 @dataclass(frozen=True)
@@ -79,3 +86,50 @@ def test_empty_position_is_refused() -> None:
     """An empty position has nothing to resume from and is refused at encode time."""
     with pytest.raises(ValueError, match="a pagination position needs at least"):
         encode_position({})
+
+
+@pytest.mark.parametrize("truncated", [False, True])
+def test_total_is_counted_on_the_first_page_only(truncated: bool) -> None:
+    """The first page totals the whole collection, and a later page leaves the total out."""
+
+    def page(cursor: str | None) -> CursorPage[str]:
+        """Return the page of row names after `cursor`."""
+        return paginate_in_memory(
+            ROWS,
+            limit=2,
+            cursor=cursor,
+            sort_key=lambda row: row.name,
+            item_id=lambda row: row.id,
+            transform=lambda row: row.name,
+            truncated=truncated,
+        )
+
+    first = page(None)
+    assert (first.total, first.total_is_lower_bound) == (5, truncated)
+    second = page(first.next_cursor)
+    assert (second.total, second.total_is_lower_bound) == (None, False)
+
+
+@pytest.mark.parametrize(
+    ("next_cursor", "request_cursor", "expected"),
+    [(None, None, (1, False)), ("more", None, (1, True)), (None, "more", (None, False))],
+)
+def test_repository_page_totals_what_the_first_page_proves(
+    next_cursor: str | None, request_cursor: str | None, expected: tuple[int | None, bool]
+) -> None:
+    """A repository page is exact when nothing follows it, and a floor when a cursor does."""
+    stored = Page(items=[TimestampedDynamoModel()], next_cursor=next_cursor)
+    page = page_from_repository(stored, lambda item: item.id, request_cursor=request_cursor)
+    assert (page.total, page.total_is_lower_bound) == expected
+
+
+def test_page_with_other_items_keeps_its_cursor_and_total() -> None:
+    """Replacing a page's items leaves the cursor, the total and the wire `has_next` alone."""
+    page = CursorPage[str](items=["a"], next_cursor="more", total=7, total_is_lower_bound=True)
+    assert page.with_items([1]).model_dump() == {
+        "items": [1],
+        "next_cursor": "more",
+        "total": 7,
+        "total_is_lower_bound": True,
+        "has_next": True,
+    }

@@ -9,7 +9,6 @@ users stream batch through the `identity-purge` alias and check it reaches `User
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -88,13 +87,13 @@ def staging_worker_env(
 
 
 @pytest.fixture
-def staging_worker(staging_worker_env: None) -> Iterator[FastAPI]:
+def staging_worker(staging_worker_env: None) -> FastAPI:
     """The worker application `main` builds and would serve at cold start.
 
     Args:
         staging_worker_env: The deployed environment shape.
 
-    Yields:
+    Returns:
         The served application.
     """
     served: list[FastAPI] = []

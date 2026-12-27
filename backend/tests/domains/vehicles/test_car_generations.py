@@ -30,7 +30,7 @@ def create_and_login_admin_user(
 
     token = login_user(client, username)
 
-    return admin_user.__dict__, token
+    return vars(admin_user), token
 
 
 def create_and_login_user(client: TestClient, username_suffix: str, db_session: Any | None = None) -> tuple[Any, str]:

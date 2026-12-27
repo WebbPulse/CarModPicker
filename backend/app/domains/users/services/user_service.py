@@ -5,11 +5,10 @@ from collections.abc import Iterable
 from uuid import UUID
 
 from app.common.api.dependencies.repositories import Repositories, get_repositories
-from app.common.api.schemas.auth import OAuthAccountRead
 from app.common.api.schemas.user import UserRead
+from app.common.api.services.user_projection import project_users
 from app.common.core.logging import get_logger
 from app.common.db.dynamo.users import User as DBUser
-from app.domains.users.services.totp_status import active_totp_user_ids
 
 logger = get_logger()
 
@@ -30,9 +29,6 @@ def user_read(user: DBUser, repos: Repositories | None = None) -> UserRead:
 def user_reads(users: Iterable[DBUser], repos: Repositories | None = None) -> list[UserRead]:
     """Build UserReads for many users with one OAuth lookup and one factor batch read.
 
-    `totp_enabled` comes from the identity package's factor store, never from the
-    users row, so it is true exactly when sign-in will challenge for a TOTP code.
-
     Args:
         users: The stored users, in the order the reads are wanted.
         repos: The repository bundle, or None for the bound one.
@@ -41,21 +37,7 @@ def user_reads(users: Iterable[DBUser], repos: Repositories | None = None) -> li
         One read per user, in the same order.
     """
     repos = repos if repos is not None else get_repositories()
-    user_list = list(users)
-    user_ids = [user.id for user in user_list]
-    accounts_by_user = repos.oauth_accounts.list_by_users(user_ids)
-    totp_active = active_totp_user_ids(user_ids)
-    return [
-        UserRead.model_validate(user).model_copy(
-            update={
-                "oauth_accounts": [
-                    OAuthAccountRead.model_validate(account) for account in accounts_by_user.get(user.id, [])
-                ],
-                "totp_enabled": user.id in totp_active,
-            }
-        )
-        for user in user_list
-    ]
+    return project_users(users, repos.oauth_accounts)
 
 
 class UserService:

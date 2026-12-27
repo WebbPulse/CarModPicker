@@ -8,8 +8,6 @@ down at startup, so the environment check has to come first and this proves it d
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-
 import pytest
 
 from app.common.composition import wiring
@@ -19,7 +17,7 @@ from app.domains.identity import package_glue
 
 
 @pytest.fixture
-def deployed_without_signing_keys(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def deployed_without_signing_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     """A staging function's environment: an issuer, no signing key ARNs."""
     monkeypatch.setattr(settings, "APP_ENVIRONMENT", "staging")
     monkeypatch.setattr(settings, "environment", "staging")
@@ -27,7 +25,6 @@ def deployed_without_signing_keys(monkeypatch: pytest.MonkeyPatch) -> Iterator[N
     monkeypatch.setenv("IDENTITY_ISSUER", "https://staging.carmodpicker.com/api/auth")
     monkeypatch.setenv("IDENTITY_ENVIRONMENT", "staging")
     monkeypatch.delenv("IDENTITY_SIGNING_KEY_ARNS", raising=False)
-    return
 
 
 def test_a_deployed_function_never_builds_the_identity_settings(

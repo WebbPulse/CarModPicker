@@ -108,7 +108,9 @@ class TestVoteService:
         assert vote.vote_type == "downvote"
         assert (result.upvotes, result.downvotes, result.total_votes, result.vote_score) == (0, 1, 1, -1)
 
-        assert PartRepository().get(part.id).net_votes == 0
+        stored = PartRepository().get(part.id)
+        assert stored is not None
+        assert stored.net_votes == 0
 
     def test_vote_update_existing(self, db_session: Any, test_user: User) -> None:
         """Test updating an existing vote."""

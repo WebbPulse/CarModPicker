@@ -557,7 +557,8 @@ export const cursorPageSchema = <T>(
   z.looseObject({
     items: z.array(item),
     next_cursor: z.string().nullable(),
-    has_next: z.boolean(),
+    total: z.number().nullable().default(null),
+    total_is_lower_bound: z.boolean().default(false),
   });
 
 /**

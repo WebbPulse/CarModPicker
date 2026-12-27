@@ -303,7 +303,11 @@ def test_each_stream_consumer_target_runs_its_handle_batch(consumer, monkeypatch
     monkeypatch.setattr(module, "handle_batch", handle_batch)
     event = _event(VOTES_STREAM, "a")
 
-    assert asyncio.run(worker.build_target(consumer)(event)) is envelope
+    async def deliver() -> Mapping[str, Any]:
+        """Await the target's answer to the batch."""
+        return await worker.build_target(consumer)(event)
+
+    assert asyncio.run(deliver()) is envelope
     assert seen == [event]
 
 

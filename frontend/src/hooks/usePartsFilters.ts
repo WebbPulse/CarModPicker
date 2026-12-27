@@ -13,7 +13,6 @@ import type {
   PartManufacturerResponse,
   CarGenerationRead,
   CategoryResponse,
-  CursorPageInfo,
 } from '../types/Api';
 import { normalizeCarRead, normalizeCarReadList } from '../utils/carUtils';
 import useApiRequest from './UseApiRequest';
@@ -33,7 +32,6 @@ export interface UsePartsFiltersOptions {
 /** Filter state, the derived query params, and the setters that change them. */
 export interface UsePartsFiltersReturn {
   params: {
-    cursor?: string;
     limit: number;
     category_ids?: string[];
     car_ids?: string[];
@@ -45,11 +43,6 @@ export interface UsePartsFiltersReturn {
     user_id?: string;
     universal?: boolean;
   };
-  currentPage: number;
-  setCurrentPage: (page: number) => void;
-  paginationInfo: CursorPageInfo | null;
-  setPaginationInfo: (info: CursorPageInfo | null) => void;
-
   selectedCategoryIds: string[];
   setSelectedCategoryIds: (ids: string[]) => void;
   selectedPartManufacturerIds: string[];
@@ -113,7 +106,6 @@ interface UrlFilters {
   search: string;
   priceMin: string;
   priceMax: string;
-  page: number;
   sort: string | null;
 }
 
@@ -167,7 +159,6 @@ export function readFiltersFromUrl(
 ): UrlFilters {
   const makeParam = params.get('make') ?? '';
   const make = makes.has(makeParam) ? makeParam : '';
-  const pageParam = Number.parseInt(params.get('page') ?? '', 10);
   return {
     categoryIds: readIdList(params, 'category_ids', 'category_id').filter(
       (id) => categoryIds.has(id)
@@ -184,7 +175,6 @@ export function readFiltersFromUrl(
     search: params.get('search') ?? '',
     priceMin: readPrice(params.get('min_price')),
     priceMax: readPrice(params.get('max_price')),
-    page: !Number.isNaN(pageParam) && pageParam > 0 ? pageParam : 1,
     sort: params.get('sort') || null,
   };
 }
@@ -270,9 +260,6 @@ export function usePartsFilters(
   const [filterOptions, setFilterOptions] = useState<FilterOptions | null>(
     null
   );
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageInfo, setPageInfo] = useState<CursorPageInfo | null>(null);
-  const [pageCursors, setPageCursors] = useState<Record<number, string>>({});
   const [isInitializedFromUrl, setIsInitializedFromUrl] = useState(false);
 
   const makesQuery = usePolledQuery(fetchMakeStats, {
@@ -343,7 +330,6 @@ export function usePartsFilters(
     setSearchTerm(filters.search);
     setPriceMin(filters.priceMin);
     setPriceMax(filters.priceMax);
-    setCurrentPage(filters.page);
     if (filters.sort) setSortValue(filters.sort);
     setIsInitializedFromUrl(true);
   }
@@ -483,7 +469,6 @@ export function usePartsFilters(
       if (!Number.isNaN(n) && n >= 0)
         newParams.set('max_price', priceMax.trim());
     }
-    if (currentPage > 1) newParams.set('page', currentPage.toString());
     if (sortValue && sortValue !== 'votes_desc')
       newParams.set('sort', sortValue);
     const next = newParams.toString();
@@ -501,7 +486,6 @@ export function usePartsFilters(
     searchTerm,
     priceMin,
     priceMax,
-    currentPage,
     sortValue,
     searchParams,
     setSearchParams,
@@ -521,7 +505,6 @@ export function usePartsFilters(
     searchTerm,
     priceMin,
     priceMax,
-    currentPage,
     sortValue,
     syncFiltersToUrl,
   ]);
@@ -531,23 +514,6 @@ export function usePartsFilters(
     const t = setTimeout(syncFiltersToUrl, 500);
     return () => clearTimeout(t);
   }, [syncToUrl, searchTerm, syncFiltersToUrl, isInitializedFromUrl]);
-
-  const filtersKey = JSON.stringify([
-    categoryKey,
-    carKey,
-    showUniversalParts,
-    partManufacturerKey,
-    searchTerm,
-    priceMin,
-    priceMax,
-    sortValue,
-  ]);
-  const [pagedFiltersKey, setPagedFiltersKey] = useState(filtersKey);
-  if (pagedFiltersKey !== filtersKey) {
-    setPagedFiltersKey(filtersKey);
-    setCurrentPage(1);
-    setPageCursors({});
-  }
 
   const uniqueModels = useMemo(
     () =>
@@ -620,7 +586,6 @@ export function usePartsFilters(
     setSearchTerm('');
     setPriceMin('');
     setPriceMax('');
-    setCurrentPage(1);
   }, []);
 
   const clearVehicleFilter = useCallback(() => {
@@ -636,30 +601,8 @@ export function usePartsFilters(
   }, []);
 
   const setSortParam = useCallback((s?: string) => {
-    if (s !== undefined) {
-      setSortValue(s);
-      setCurrentPage(1);
-    }
+    if (s !== undefined) setSortValue(s);
   }, []);
-
-  const setPaginationInfo = useCallback(
-    (info: CursorPageInfo | null) => {
-      setPageInfo(info);
-      const nextCursor = info?.has_next ? info.next_cursor : null;
-      if (nextCursor) {
-        setPageCursors((prev) =>
-          prev[currentPage + 1] === nextCursor
-            ? prev
-            : { ...prev, [currentPage + 1]: nextCursor }
-        );
-      }
-    },
-    [currentPage]
-  );
-
-  const pageCursor = currentPage > 1 ? pageCursors[currentPage] : undefined;
-
-  if (currentPage > 1 && pageCursor === undefined) setCurrentPage(1);
 
   const params = useMemo(() => {
     const minCents =
@@ -679,7 +622,6 @@ export function usePartsFilters(
         ? maxCents
         : undefined;
     return {
-      ...(pageCursor !== undefined && { cursor: pageCursor }),
       limit: PARTS_PER_PAGE,
       ...(userId !== undefined && { user_id: userId }),
       ...(selectedCategoryIds.length > 0 && {
@@ -697,7 +639,6 @@ export function usePartsFilters(
       ...(max_price_cents !== undefined && { max_price_cents }),
     };
   }, [
-    pageCursor,
     userId,
     selectedCategoryIds,
     effectiveCarIds,
@@ -711,10 +652,6 @@ export function usePartsFilters(
 
   return {
     params,
-    currentPage,
-    setCurrentPage,
-    paginationInfo: pageInfo,
-    setPaginationInfo,
     selectedCategoryIds,
     setSelectedCategoryIds,
     selectedPartManufacturerIds,
@@ -757,6 +694,3 @@ export function usePartsFilters(
     isInitializedFromUrl,
   };
 }
-
-/** Page size for parts lists, shared so paging math agrees across callers. */
-export const GLOBAL_PARTS_PARTS_PER_PAGE = PARTS_PER_PAGE;

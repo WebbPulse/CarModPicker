@@ -154,7 +154,7 @@ LEGACY_SEED_FIELD = "totp_secret"
 
 FAILING_ACTIONS = ("mismatch", "missing_credential", "errors")
 
-ACTIONS = ("cleared", "already_clear", "mismatch", "missing_credential", "errors")
+ACTIONS: tuple[str, ...] = ("cleared", "already_clear", "mismatch", "missing_credential", "errors")
 
 PROFILES: str = (
     "Profiles: a dry run only reads DynamoDB, so run it as CarModPicker-<Env>/AgentToolkit."

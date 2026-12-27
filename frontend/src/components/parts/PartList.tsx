@@ -1,30 +1,26 @@
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { errorMessage } from '@webbpulse/api-client';
 import { Link } from 'react-router-dom';
-import useApiRequest from '../../hooks/UseApiRequest';
+import { useMountKey } from '../../hooks/useMountKey';
 import { useContainerWidth } from '../../hooks/useContainerWidth';
 import { useResponsiveColumns } from '../../hooks/useResponsiveColumns';
 import { carGenerationsApi } from '../../api/car_generations';
 import { queryKeys, REFERENCE_INTERVAL_MS } from '../../api/queryKeys';
-import { usePolledQuery } from '@webbpulse/api-client/react';
+import {
+  Count,
+  useInfiniteList,
+  usePolledQuery,
+} from '@webbpulse/api-client/react';
 import { partsApi } from '../../api/parts';
 import { partVotesApi } from '../../api/votes';
 import type {
   CarGenerationRead,
   CategoryResponse,
-  CursorPageInfo,
   PartManufacturerResponse,
   PartReadWithVotes,
 } from '../../types/Api';
 import ResponsiveTableWrapper from '../tables/ResponsiveTableWrapper';
 
-import { CACHE_DURATION_MS } from '../../constants';
 import { carFullDisplayName } from '../../utils/carUtils';
 import { buildExternalImageUrl } from '../../utils/externalImageUrls';
 import ImageWithPlaceholder from '../images/ImageWithPlaceholder';
@@ -34,12 +30,7 @@ import { Button, Spinner } from '@webbpulse/ui';
 import { Card } from '../ui/card';
 import VoteButtons from './VoteButtons';
 
-interface CachedData {
-  data: PartReadWithVotes[];
-  pagination: CursorPageInfo | null;
-  timestamp: number;
-}
-const partsCache = new Map<string, CachedData>();
+const EMPTY_PARTS: readonly PartReadWithVotes[] = [];
 
 type TableColumnKey =
   | 'part'
@@ -139,30 +130,6 @@ function SortableTh({
 }
 
 /**
- * A stable cache key for a params object, independent of key order.
- *
- * @returns The cache key.
- */
-function getCacheKey(params?: {
-  cursor?: string;
-  limit?: number;
-  category_id?: string;
-  category_ids?: string[];
-  car_id?: string;
-  car_ids?: string[];
-  part_manufacturer_id?: string;
-  part_manufacturer_ids?: string[];
-  user_id?: string;
-  search?: string;
-  sort?: string;
-  min_price_cents?: number;
-  max_price_cents?: number;
-  universal?: boolean;
-}): string {
-  return JSON.stringify(params || {});
-}
-
-/**
  * Map API sort param to (sortColumn, sortDirection) for table header display
  *
  * @param sortParam - The API sort param, such as `votes_desc`.
@@ -231,28 +198,8 @@ function columnAndDirectionToSortParam(
   return map[key] ?? 'votes_desc';
 }
 
-/**
- * Returns a cached page of parts, or null when absent or past its TTL.
- *
- * @param cacheKey - The key for the params that produced the page.
- * @returns The cached page, or null when absent or expired.
- */
-function getCachedData(cacheKey: string): CachedData | null {
-  const cached = partsCache.get(cacheKey);
-  if (!cached) return null;
-
-  const now = Date.now();
-  if (now - cached.timestamp > CACHE_DURATION_MS) {
-    partsCache.delete(cacheKey);
-    return null;
-  }
-
-  return cached;
-}
-
 interface PartListProps {
   params?: {
-    cursor?: string;
     limit?: number;
     category_id?: string;
     category_ids?: string[];
@@ -267,8 +214,7 @@ interface PartListProps {
     max_price_cents?: number;
     universal?: boolean;
   };
-  data?: PartReadWithVotes[];
-  pagination?: CursorPageInfo | null;
+  /** Change it to read the list again from its first page. */
   refreshKey?: number;
   title?: string;
   emptyMessage?: string;
@@ -283,10 +229,9 @@ interface PartListProps {
   onDelete?: (part: PartReadWithVotes) => void;
   canEdit?: (part: PartReadWithVotes) => boolean;
   canDelete?: (part: PartReadWithVotes) => boolean;
-  onPaginationChange?: (pagination: CursorPageInfo | null) => void;
   /** When provided with onSortChange, sort is controlled: parent passes sortParam (API value) and is notified on change. Enables server-side sort for full result set. */
   sortParam?: string;
-  /** When controlled: called with new API sort param. When uncontrolled: called with no args when sort changes (e.g. to reset pagination). */
+  /** When controlled: called with new API sort param. When uncontrolled: called with no args when sort changes (e.g. to scroll back to the top). */
   onSortChange?: (newSortParam?: string) => void;
   /** Table layout: dense columns (Part | PartManufacturer | P/N | Category | Fit | Rating | Price). Requires categories for Category column, part_manufacturers for PartManufacturer column lookup. */
   layout?: 'card' | 'table';
@@ -296,33 +241,17 @@ interface PartListProps {
   carsById?: Record<string, CarGenerationRead>;
 }
 
-const fetchPartsRequestFn = (params?: {
-  cursor?: string;
-  limit?: number;
-  category_id?: string;
-  category_ids?: string[];
-  car_id?: string;
-  car_ids?: string[];
-  part_manufacturer_id?: string;
-  part_manufacturer_ids?: string[];
-  user_id?: string;
-  search?: string;
-  sort?: string;
-  min_price_cents?: number;
-  max_price_cents?: number;
-  universal?: boolean;
-}) => partsApi.getPartsWithVotes(params);
+/** The longest batch of car generation ids sent in one request. */
+const CAR_LOOKUP_BATCH_SIZE = 50;
 
 /**
- * Lists parts as cards or a dense sortable table, with client-side caching
- * and either controlled or uncontrolled sorting.
+ * Lists parts as cards or a dense sortable table, reading further pages as the
+ * end of the list scrolls into view, with controlled or uncontrolled sorting.
  *
- * @returns The parts list, its sort controls and pagination.
+ * @returns The parts list, its count and its sort controls.
  */
 function PartList({
   params,
-  data: providedData,
-  pagination: providedPagination,
   refreshKey = 0,
   title = 'Parts',
   emptyMessage = 'No parts found.',
@@ -334,7 +263,6 @@ function PartList({
   onDelete,
   canEdit,
   canDelete,
-  onPaginationChange,
   onSortChange,
   sortParam: controlledSortParam,
   layout = 'card',
@@ -420,126 +348,66 @@ function PartList({
     };
   }, [params, layout, isControlledSort, localSortColumn]);
 
-  const {
-    data: paginatedResponse,
-    isLoading,
-    error,
-    executeRequest: fetchParts,
-  } = useApiRequest(fetchPartsRequestFn);
-
-  const cacheKey = getCacheKey(effectiveParams);
-
-  const fetchRequestKey = `${refreshKey}-${cacheKey}`;
-
-  const [displayData, setDisplayData] = useState<PartReadWithVotes[]>(() => {
-    if (providedData) return providedData;
-    const cached = getCachedData(cacheKey);
-    return cached?.data ?? [];
+  const mountKey = useMountKey();
+  const list = useInfiniteList<PartReadWithVotes>({
+    queryKey: [
+      'parts',
+      'with-votes',
+      mountKey,
+      refreshKey,
+      JSON.stringify(effectiveParams ?? {}),
+    ],
+    fetchPage: async (cursor) =>
+      (
+        await partsApi.getPartsWithVotes({
+          ...effectiveParams,
+          ...(cursor !== undefined && { cursor }),
+        })
+      ).data,
   });
-  const [displayPagination, setDisplayPagination] =
-    useState<CursorPageInfo | null>(() => {
-      if (providedPagination) return providedPagination;
-      const cached = getCachedData(cacheKey);
-      return cached?.pagination ?? null;
-    });
+  const parts = list.items ?? EMPTY_PARTS;
 
-  const neededCarIds = useMemo(
-    () => [...new Set(displayData.flatMap((p) => p.car_ids ?? []))].sort(),
-    [displayData]
+  const [lookedUpCars, setLookedUpCars] = useState<
+    ReadonlyMap<string, CarGenerationRead | null>
+  >(() => new Map());
+  const missingCarIds = useMemo(
+    () =>
+      [...new Set(parts.flatMap((part) => part.car_ids ?? []))]
+        .filter((id) => !lookedUpCars.has(id))
+        .sort()
+        .slice(0, CAR_LOOKUP_BATCH_SIZE),
+    [parts, lookedUpCars]
   );
   const carsQuery = usePolledQuery(
-    async () => (await carGenerationsApi.getCarsByIds(neededCarIds)).data,
+    async () => ({
+      ids: missingCarIds,
+      cars: (await carGenerationsApi.getCarsByIds(missingCarIds)).data,
+    }),
     {
-      queryKey: queryKeys.carsByIds(neededCarIds),
+      queryKey: ['parts-list', ...queryKeys.carsByIds(missingCarIds)],
       intervalMs: REFERENCE_INTERVAL_MS,
-      enabled: neededCarIds.length > 0,
+      enabled: missingCarIds.length > 0,
     }
   );
+  const carsBatch = carsQuery.data;
+  if (carsBatch?.ids.some((id) => !lookedUpCars.has(id))) {
+    const next = new Map(lookedUpCars);
+    for (const id of carsBatch.ids) next.set(id, null);
+    for (const car of carsBatch.cars) next.set(car.id, car);
+    setLookedUpCars(next);
+  }
   const localCarsById = useMemo(() => {
     const byId: Record<string, CarGenerationRead> = {};
-    for (const car of carsQuery.data ?? []) {
-      byId[car.id] = car;
+    for (const [id, car] of lookedUpCars) {
+      if (car !== null) byId[id] = car;
     }
     return byId;
-  }, [carsQuery.data]);
+  }, [lookedUpCars]);
 
   const effectiveCarsById = useMemo(
     () => ({ ...localCarsById, ...carsById }),
     [localCarsById, carsById]
   );
-
-  const [displayedRequestKey, setDisplayedRequestKey] =
-    useState(fetchRequestKey);
-  const [displayedResponse, setDisplayedResponse] =
-    useState<typeof paginatedResponse>(null);
-
-  if (displayedRequestKey !== fetchRequestKey) {
-    setDisplayedRequestKey(fetchRequestKey);
-    const cached = providedData ? null : getCachedData(cacheKey);
-    if (cached) {
-      setDisplayData(cached.data);
-      setDisplayPagination(cached.pagination);
-    }
-  }
-
-  if (paginatedResponse?.items && displayedResponse !== paginatedResponse) {
-    setDisplayedResponse(paginatedResponse);
-    setDisplayData(paginatedResponse.items);
-    setDisplayPagination({
-      has_next: paginatedResponse.has_next,
-      next_cursor: paginatedResponse.next_cursor,
-    });
-  }
-
-  const loadParts = useEffectEvent(() => {
-    if (!providedData) {
-      void fetchParts(effectiveParams);
-    }
-  });
-
-  useEffect(() => {
-    loadParts();
-  }, [fetchRequestKey]);
-
-  const cacheResponse = useEffectEvent(
-    (response: NonNullable<typeof paginatedResponse>) => {
-      partsCache.set(cacheKey, {
-        data: response.items,
-        pagination: {
-          has_next: response.has_next,
-          next_cursor: response.next_cursor,
-        },
-        timestamp: Date.now(),
-      });
-    }
-  );
-
-  useEffect(() => {
-    if (paginatedResponse?.items) {
-      cacheResponse(paginatedResponse);
-    }
-  }, [paginatedResponse]);
-
-  const prevPaginationRef = useRef<CursorPageInfo | null>(null);
-
-  useEffect(() => {
-    const currentPagination = providedPagination ?? displayPagination;
-
-    if (
-      onPaginationChange &&
-      JSON.stringify(prevPaginationRef.current) !==
-        JSON.stringify(currentPagination)
-    ) {
-      prevPaginationRef.current = currentPagination;
-      onPaginationChange(currentPagination);
-    }
-  }, [displayPagination, providedPagination, onPaginationChange]);
-
-  const isLoadingState = providedData
-    ? false
-    : isLoading && displayData.length === 0;
-  const errorState = providedData ? null : error;
-  const parts = providedData ?? displayData;
 
   const getCategoryName = useCallback(
     (categoryId: string) => {
@@ -598,8 +466,7 @@ function PartList({
     (part.upvotes ?? 0) - (part.downvotes ?? 0);
 
   const sortedParts = useMemo(() => {
-    const list = parts ?? [];
-    if (layout !== 'table' || list.length === 0) return list;
+    if (layout !== 'table' || parts.length === 0) return parts;
     const mult = sortDirection === 'asc' ? 1 : -1;
     const compare = (a: PartReadWithVotes, b: PartReadWithVotes) => {
       switch (sortColumn) {
@@ -639,7 +506,7 @@ function PartList({
           return 0;
       }
     };
-    return [...list].sort(compare);
+    return [...parts].sort(compare);
   }, [
     parts,
     layout,
@@ -654,7 +521,7 @@ function PartList({
     isControlledSort &&
     controlledSortParam !== 'fit_asc' &&
     controlledSortParam !== 'fit_desc'
-      ? (parts ?? [])
+      ? parts
       : sortedParts;
 
   const sortableThProps = {
@@ -663,7 +530,47 @@ function PartList({
     onSort: handleSort,
   };
 
-  if (isLoadingState) {
+  const errorText = `Failed to load parts: ${errorMessage(
+    list.error,
+    'An unexpected error occurred.'
+  )}`;
+
+  const listCount = (
+    <p className="text-sm text-gray-400">
+      <Count
+        total={list.total}
+        totalIsLowerBound={list.totalIsLowerBound}
+        loadedCount={list.loadedCount}
+        hasMore={list.hasMore}
+      />{' '}
+      {list.total === 1 && !list.totalIsLowerBound ? 'part' : 'parts'}
+    </p>
+  );
+
+  const listEnd = (
+    <>
+      <div ref={list.sentinelRef} data-testid="parts-list-end" />
+      {list.isFetchingNext && (
+        <div className="flex justify-center py-4">
+          <Spinner />
+        </div>
+      )}
+      {list.error != null && (
+        <div className="space-y-3 p-4">
+          <ErrorAlert message={errorText} />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={list.hasMore ? list.retry : list.refetch}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+    </>
+  );
+
+  if (list.isLoading) {
     return (
       <Card>
         <div className="flex justify-center py-8">
@@ -673,12 +580,8 @@ function PartList({
     );
   }
 
-  if (errorState) {
-    return (
-      <Card>
-        <ErrorAlert message={`Failed to load parts: ${errorState}`} />
-      </Card>
-    );
+  if (list.items === null) {
+    return <Card>{list.error != null && listEnd}</Card>;
   }
 
   if (layout === 'table') {
@@ -690,216 +593,224 @@ function PartList({
           </div>
         )}
 
-        {!parts || parts.length === 0 ? (
+        {parts.length === 0 ? (
           <div className="text-center py-12 text-gray-400">
             <p>{emptyMessage}</p>
           </div>
         ) : (
-          <ResponsiveTableWrapper
-            ref={tableWrapperRef}
-            visibleColumns={visibleColumns}
-            columnMinWidths={COLUMN_MIN_WIDTH}
-            totalMinWidth={totalMinWidth}
-            tableClassName="parts-table-scroll-layer w-full text-sm table-fixed"
-          >
-            <thead>
-              <tr className="border-b border-gray-700 bg-gray-800/80 text-gray-400 text-left">
-                {visibleColumns.includes('part') && (
-                  <SortableTh {...sortableThProps} column="part">
-                    Part name
-                  </SortableTh>
-                )}
-                {visibleColumns.includes('part_manufacturer') && (
-                  <SortableTh {...sortableThProps} column="part_manufacturer">
-                    Part Manufacturer
-                  </SortableTh>
-                )}
-                {visibleColumns.includes('part_number') && (
-                  <SortableTh {...sortableThProps} column="part_number">
-                    Part #
-                  </SortableTh>
-                )}
-                {visibleColumns.includes('category') && (
-                  <SortableTh {...sortableThProps} column="category">
-                    Category
-                  </SortableTh>
-                )}
-                {visibleColumns.includes('fit') && (
-                  <SortableTh {...sortableThProps} column="fit">
-                    Fit
-                  </SortableTh>
-                )}
-                {visibleColumns.includes('rating') && (
-                  <SortableTh {...sortableThProps} column="rating">
-                    Rating
-                  </SortableTh>
-                )}
-                {visibleColumns.includes('price') && (
-                  <SortableTh {...sortableThProps} column="price" align="right">
-                    Price
-                  </SortableTh>
-                )}
-                {visibleColumns.includes('actions') && (
-                  <th
-                    className="px-4 py-3 font-medium whitespace-nowrap min-w-0"
-                    aria-label="Actions"
-                  />
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {displayParts.map((part: PartReadWithVotes) => (
-                <tr
-                  key={part.id}
-                  className="border-b border-gray-700/70 hover:bg-gray-800/50 group"
-                >
+          <>
+            <div className="px-4 py-3">{listCount}</div>
+            <ResponsiveTableWrapper
+              ref={tableWrapperRef}
+              visibleColumns={visibleColumns}
+              columnMinWidths={COLUMN_MIN_WIDTH}
+              totalMinWidth={totalMinWidth}
+              tableClassName="parts-table-scroll-layer w-full text-sm table-fixed"
+            >
+              <thead>
+                <tr className="border-b border-gray-700 bg-gray-800/80 text-gray-400 text-left">
                   {visibleColumns.includes('part') && (
-                    <td
-                      className="px-4 py-2 min-w-0 overflow-hidden"
-                      title={part.name}
-                    >
-                      <Link
-                        to={`/parts/${part.id}`}
-                        className="flex items-center gap-2 hover:no-underline"
-                      >
-                        <div className="w-12 h-12 flex-shrink-0 rounded overflow-hidden bg-gray-800">
-                          <ImageWithPlaceholder
-                            srcUrl={buildExternalImageUrl(
-                              part.image_urls?.[0],
-                              'thumbnail'
-                            )}
-                            altText={part.name}
-                            imageClassName="w-full h-full object-cover"
-                            containerClassName="w-full h-full flex justify-center items-center min-w-[3rem] min-h-[3rem]"
-                            fallbackText=""
-                            loading="lazy"
-                          />
-                        </div>
-                        <span className="font-medium text-gray-200 group-hover:text-info truncate block min-w-0">
-                          {part.name}
-                        </span>
-                      </Link>
-                    </td>
+                    <SortableTh {...sortableThProps} column="part">
+                      Part name
+                    </SortableTh>
                   )}
                   {visibleColumns.includes('part_manufacturer') && (
-                    <td
-                      className="px-4 py-2 text-gray-400 min-w-0 overflow-hidden"
-                      title={getPartManufacturerName(part)}
-                    >
-                      <span className="block truncate">
-                        {getPartManufacturerName(part)}
-                      </span>
-                    </td>
+                    <SortableTh {...sortableThProps} column="part_manufacturer">
+                      Part Manufacturer
+                    </SortableTh>
                   )}
                   {visibleColumns.includes('part_number') && (
-                    <td
-                      className="px-4 py-2 text-gray-400 min-w-0 overflow-hidden font-mono text-xs"
-                      title={part.part_number ?? '-'}
-                    >
-                      <span className="block truncate">
-                        {part.part_number ?? '-'}
-                      </span>
-                    </td>
+                    <SortableTh {...sortableThProps} column="part_number">
+                      Part #
+                    </SortableTh>
                   )}
                   {visibleColumns.includes('category') && (
-                    <td
-                      className="px-4 py-2 text-gray-400 min-w-0 overflow-hidden"
-                      title={getCategoryName(part.category_id)}
-                    >
-                      <span className="block truncate">
-                        {getCategoryName(part.category_id)}
-                      </span>
-                    </td>
+                    <SortableTh {...sortableThProps} column="category">
+                      Category
+                    </SortableTh>
                   )}
                   {visibleColumns.includes('fit') && (
-                    <td className="px-4 py-2 text-gray-400 min-w-0 overflow-hidden">
-                      {(() => {
-                        const { label, title } = getFitCell(part);
-                        const tooltip = title ?? label;
-                        return (
-                          <span
-                            title={tooltip}
-                            className="block truncate cursor-help underline decoration-dotted decoration-gray-500 underline-offset-1"
-                          >
-                            {label}
-                          </span>
-                        );
-                      })()}
-                    </td>
+                    <SortableTh {...sortableThProps} column="fit">
+                      Fit
+                    </SortableTh>
                   )}
                   {visibleColumns.includes('rating') && (
-                    <td className="px-4 py-2 whitespace-nowrap">
-                      {onVoteUpdate ? (
-                        <VoteButtons
-                          entityId={part.id}
-                          upvotes={part.upvotes}
-                          downvotes={part.downvotes}
-                          userVote={part.user_vote ?? null}
-                          onVoteUpdate={onVoteUpdate}
-                          voteApi={{
-                            voteOnEntity: (id, data) =>
-                              partVotesApi.voteOnPart(id, data),
-                            removeVote: (id) => partVotesApi.removeVote(id),
-                          }}
-                        />
-                      ) : (
-                        <span className="text-gray-400">
-                          ({getNetVotes(part)})
-                        </span>
-                      )}
-                    </td>
+                    <SortableTh {...sortableThProps} column="rating">
+                      Rating
+                    </SortableTh>
                   )}
                   {visibleColumns.includes('price') && (
-                    <td className="px-4 py-2 text-right whitespace-nowrap">
-                      {part.best_price_cents != null ? (
-                        <span className="font-semibold text-green-400">
-                          ${(part.best_price_cents / 100).toFixed(2)}
-                        </span>
-                      ) : (
-                        <span className="text-gray-500">-</span>
-                      )}
-                    </td>
+                    <SortableTh
+                      {...sortableThProps}
+                      column="price"
+                      align="right"
+                    >
+                      Price
+                    </SortableTh>
                   )}
                   {visibleColumns.includes('actions') && (
-                    <td className="px-4 py-2 whitespace-nowrap">
-                      <div className="flex items-center gap-1">
-                        {showAddToBuildListButton && onAddToBuildList && (
-                          <Button
-                            size="sm"
-                            data-testid="parts-catalog-add-to-build-list-trigger"
-                            className="text-xs px-2 py-1 whitespace-nowrap shrink-0"
-                            onClick={() => onAddToBuildList(part)}
-                          >
-                            Add to Build List
-                          </Button>
-                        )}
-                        {onEdit && (!canEdit || canEdit(part)) && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            className="text-xs px-2 py-1"
-                            onClick={() => onEdit(part)}
-                          >
-                            Edit
-                          </Button>
-                        )}
-                        {onDelete && (!canDelete || canDelete(part)) && (
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            className="text-xs px-2 py-1"
-                            onClick={() => onDelete(part)}
-                          >
-                            Delete
-                          </Button>
-                        )}
-                      </div>
-                    </td>
+                    <th
+                      className="px-4 py-3 font-medium whitespace-nowrap min-w-0"
+                      aria-label="Actions"
+                    />
                   )}
                 </tr>
-              ))}
-            </tbody>
-          </ResponsiveTableWrapper>
+              </thead>
+              <tbody>
+                {displayParts.map((part: PartReadWithVotes) => (
+                  <tr
+                    key={part.id}
+                    className="border-b border-gray-700/70 hover:bg-gray-800/50 group"
+                  >
+                    {visibleColumns.includes('part') && (
+                      <td
+                        className="px-4 py-2 min-w-0 overflow-hidden"
+                        title={part.name}
+                      >
+                        <Link
+                          to={`/parts/${part.id}`}
+                          className="flex items-center gap-2 hover:no-underline"
+                        >
+                          <div className="w-12 h-12 flex-shrink-0 rounded overflow-hidden bg-gray-800">
+                            <ImageWithPlaceholder
+                              srcUrl={buildExternalImageUrl(
+                                part.image_urls?.[0],
+                                'thumbnail'
+                              )}
+                              altText={part.name}
+                              imageClassName="w-full h-full object-cover"
+                              containerClassName="w-full h-full flex justify-center items-center min-w-[3rem] min-h-[3rem]"
+                              fallbackText=""
+                              loading="lazy"
+                            />
+                          </div>
+                          <span className="font-medium text-gray-200 group-hover:text-info truncate block min-w-0">
+                            {part.name}
+                          </span>
+                        </Link>
+                      </td>
+                    )}
+                    {visibleColumns.includes('part_manufacturer') && (
+                      <td
+                        className="px-4 py-2 text-gray-400 min-w-0 overflow-hidden"
+                        title={getPartManufacturerName(part)}
+                      >
+                        <span className="block truncate">
+                          {getPartManufacturerName(part)}
+                        </span>
+                      </td>
+                    )}
+                    {visibleColumns.includes('part_number') && (
+                      <td
+                        className="px-4 py-2 text-gray-400 min-w-0 overflow-hidden font-mono text-xs"
+                        title={part.part_number ?? '-'}
+                      >
+                        <span className="block truncate">
+                          {part.part_number ?? '-'}
+                        </span>
+                      </td>
+                    )}
+                    {visibleColumns.includes('category') && (
+                      <td
+                        className="px-4 py-2 text-gray-400 min-w-0 overflow-hidden"
+                        title={getCategoryName(part.category_id)}
+                      >
+                        <span className="block truncate">
+                          {getCategoryName(part.category_id)}
+                        </span>
+                      </td>
+                    )}
+                    {visibleColumns.includes('fit') && (
+                      <td className="px-4 py-2 text-gray-400 min-w-0 overflow-hidden">
+                        {(() => {
+                          const { label, title } = getFitCell(part);
+                          const tooltip = title ?? label;
+                          return (
+                            <span
+                              title={tooltip}
+                              className="block truncate cursor-help underline decoration-dotted decoration-gray-500 underline-offset-1"
+                            >
+                              {label}
+                            </span>
+                          );
+                        })()}
+                      </td>
+                    )}
+                    {visibleColumns.includes('rating') && (
+                      <td className="px-4 py-2 whitespace-nowrap">
+                        {onVoteUpdate ? (
+                          <VoteButtons
+                            entityId={part.id}
+                            upvotes={part.upvotes}
+                            downvotes={part.downvotes}
+                            userVote={part.user_vote ?? null}
+                            onVoteUpdate={onVoteUpdate}
+                            voteApi={{
+                              voteOnEntity: (id, data) =>
+                                partVotesApi.voteOnPart(id, data),
+                              removeVote: (id) => partVotesApi.removeVote(id),
+                            }}
+                          />
+                        ) : (
+                          <span className="text-gray-400">
+                            ({getNetVotes(part)})
+                          </span>
+                        )}
+                      </td>
+                    )}
+                    {visibleColumns.includes('price') && (
+                      <td className="px-4 py-2 text-right whitespace-nowrap">
+                        {part.best_price_cents != null ? (
+                          <span className="font-semibold text-green-400">
+                            ${(part.best_price_cents / 100).toFixed(2)}
+                          </span>
+                        ) : (
+                          <span className="text-gray-500">-</span>
+                        )}
+                      </td>
+                    )}
+                    {visibleColumns.includes('actions') && (
+                      <td className="px-4 py-2 whitespace-nowrap">
+                        <div className="flex items-center gap-1">
+                          {showAddToBuildListButton && onAddToBuildList && (
+                            <Button
+                              size="sm"
+                              data-testid="parts-catalog-add-to-build-list-trigger"
+                              className="text-xs px-2 py-1 whitespace-nowrap shrink-0"
+                              onClick={() => onAddToBuildList(part)}
+                            >
+                              Add to Build List
+                            </Button>
+                          )}
+                          {onEdit && (!canEdit || canEdit(part)) && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className="text-xs px-2 py-1"
+                              onClick={() => onEdit(part)}
+                            >
+                              Edit
+                            </Button>
+                          )}
+                          {onDelete && (!canDelete || canDelete(part)) && (
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              className="text-xs px-2 py-1"
+                              onClick={() => onDelete(part)}
+                            >
+                              Delete
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </ResponsiveTableWrapper>
+            {listEnd}
+          </>
         )}
       </Card>
     );
@@ -913,12 +824,13 @@ function PartList({
         </div>
       )}
 
-      {!parts || parts.length === 0 ? (
+      {parts.length === 0 ? (
         <div className="text-center py-8 text-gray-400">
           <p>{emptyMessage}</p>
         </div>
       ) : (
         <div className="space-y-2">
+          {listCount}
           {parts.map((part) => (
             <div
               key={part.id}
@@ -1035,6 +947,7 @@ function PartList({
               </div>
             </div>
           ))}
+          {listEnd}
         </div>
       )}
     </Card>

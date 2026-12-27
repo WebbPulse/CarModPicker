@@ -18,7 +18,7 @@ from app.common.db.dynamo import client as dynamo_client
 
 USER_ID_ATTRIBUTE = "user_id"
 ACTIVATED_AT_ATTRIBUTE = "activated_at"
-READ_ONLY_HINT = "The users function holds only a read grant on totp-factors; the identity function owns its writes."
+READ_ONLY_HINT = "This product only reads totp-factors; the identity package owns its writes."
 
 
 def factor_repository() -> Repository:

@@ -1,11 +1,14 @@
 """Covers the cross entity search endpoint."""
 
 import os
+from functools import partial
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.common.core.config import settings
+from app.common.db.dynamo import search as dynamo_search
 from app.common.db.dynamo.users import User as DBUser
 from app.common.db.dynamo.users import UserRepository
 from tests.conftest import auth_headers, create_car_in_db, login_user
@@ -54,7 +57,7 @@ def create_and_login_admin_user(
 
     token = login_user(client, username)
 
-    return admin_user.__dict__, token
+    return vars(admin_user), token
 
 
 class TestSearch:
@@ -282,6 +285,8 @@ class TestSearch:
         assert len(data["build_lists"]["items"]) == 2
         assert data["build_lists"]["has_next"] is True
         assert data["build_lists"]["next_cursor"]
+        assert data["build_lists"]["total"] == 5
+        assert data["build_lists"]["total_is_lower_bound"] is False
 
         response = client.get(
             f"{settings.API_STR}/search/?q={base_name}&limit=2&build_lists_cursor={data['build_lists']['next_cursor']}"
@@ -290,6 +295,28 @@ class TestSearch:
         second = response.json()
         first_ids = {bl["id"] for bl in data["build_lists"]["items"]}
         assert all(bl["id"] not in first_ids for bl in second["build_lists"]["items"])
+        assert second["build_lists"]["total"] is None
+        assert second["users"]["total"] == 0
+
+    def test_search_totals_are_lower_bounds_when_the_scan_is_cut_short(
+        self, client: TestClient, premium_test_user: DBUser, db_session: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A scan that stops at its page limit answers floors, while the full user read stays exact."""
+        car = create_car_in_db(db_session)
+        headers = get_auth_headers(get_auth_token(client, premium_test_user.username))
+        base_name = get_unique_name("floor")
+        for i in range(3):
+            body = {"name": f"{base_name}_{i}", "description": "A build", "car_id": str(car["id"])}
+            assert client.post(f"{settings.API_STR}/build-lists/", json=body, headers=headers).status_code == 200
+        monkeypatch.setattr(
+            dynamo_search, "scan_matching", partial(dynamo_search.scan_matching, page_limit=1, page_size=1)
+        )
+
+        data = client.get(f"{settings.API_STR}/search/?q={base_name}").json()
+
+        assert data["build_lists"]["total_is_lower_bound"] is True
+        assert data["build_lists"]["total"] == len(data["build_lists"]["items"]) < 3
+        assert data["users"]["total_is_lower_bound"] is False
 
     def test_search_partial_match(self, client: TestClient, test_user: DBUser, db_session: Any) -> None:
         """Test that search supports partial matches."""

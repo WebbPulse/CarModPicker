@@ -8,10 +8,12 @@ from __future__ import annotations
 import json
 import subprocess  # nosec B404
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import APIRouter
 
 from app.common.composition import wiring
 from app.common.composition.domains import DOMAIN_NAMES, ENTRYPOINT_MODULES
@@ -82,6 +84,14 @@ def test_an_entrypoint_builds_with_no_credentials(domain: str, probes: dict[str,
     assert probes[domain]["domain"] == domain
 
 
+def _endpoint_modules(router: APIRouter) -> Iterator[str]:
+    """The module of every endpoint a router declares."""
+    for route in router.routes:
+        endpoint = getattr(route, "endpoint", None)
+        if endpoint is not None:
+            yield endpoint.__module__
+
+
 @pytest.mark.parametrize("domain", sorted(DOMAIN_NAMES))
 def test_an_entrypoint_imports_only_its_own_endpoint_modules(domain: str, probes: dict[str, dict[str, Any]]) -> None:
     """The claim that makes nine images smaller than nine copies of one image."""
@@ -89,12 +99,10 @@ def test_an_entrypoint_imports_only_its_own_endpoint_modules(domain: str, probes
 
     expected = sorted(
         {
-            ".".join(route.endpoint.__module__.split(".")[:5])
-            for router, _, _ in DOMAINS[domain].load_routers()
-            for route in router.routes
-            if getattr(route, "endpoint", None) is not None
-            and route.endpoint.__module__.startswith("app.domains.")
-            and ".endpoints." in route.endpoint.__module__
+            ".".join(module.split(".")[:5])
+            for mounted in DOMAINS[domain].load_routers()
+            for module in _endpoint_modules(mounted if isinstance(mounted, APIRouter) else mounted[0])
+            if module.startswith("app.domains.") and ".endpoints." in module
         }
     )
     imported = probes[domain]["endpoints"]

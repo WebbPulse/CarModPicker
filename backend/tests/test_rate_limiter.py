@@ -8,7 +8,7 @@ import os
 import unittest.mock
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -28,6 +28,9 @@ from app.common.api.middleware.rate_limiter import (
     rate_limiting_enabled,
 )
 from app.main import app
+
+if TYPE_CHECKING:
+    from mypy_boto3_dynamodb.service_resource import Table
 
 
 class StubLimiter:
@@ -134,7 +137,7 @@ def _real_limiters(table: FakeRegistryTable) -> dict[str, Any]:
     limiters = {}
     for name in _CLASS_NAMES:
         limiter = RateLimiter(namespace=name, anchor="first_request", count_attribute="requests")
-        limiter._table = table
+        limiter._table = cast("Table", table)
         limiters[name] = limiter
     return limiters
 
@@ -145,42 +148,42 @@ def _build_app() -> FastAPI:
     test_app.middleware("http")(build_rate_limit_middleware(limiters=dict(_INSTALLED)))
 
     @test_app.get("/api/parts")
-    def parts_endpoint() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+    def parts_endpoint() -> dict[str, str]:
         """A non-exempt API route."""
         return {"message": "parts"}
 
     @test_app.api_route("/api/parts", methods=["OPTIONS"])
-    def parts_preflight() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+    def parts_preflight() -> dict[str, str]:
         """A preflight for the non-exempt API route."""
         return {"message": "preflight"}
 
     @test_app.post("/api/parts")
-    def create_part() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+    def create_part() -> dict[str, str]:
         """A default-class write."""
         return {"message": "created"}
 
     @test_app.post("/api/auth/login")
-    def login_endpoint() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+    def login_endpoint() -> dict[str, str]:
         """An auth-class write."""
         return {"message": "login"}
 
     @test_app.post("/api/auth/refresh")
-    def refresh_endpoint() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+    def refresh_endpoint() -> dict[str, str]:
         """A refresh, which is default class rather than auth."""
         return {"message": "refresh"}
 
     @test_app.post("/api/admin/users")
-    def admin_endpoint() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+    def admin_endpoint() -> dict[str, str]:
         """An admin-class write."""
         return {"message": "admin"}
 
     @test_app.get("/health")
-    def health_endpoint() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+    def health_endpoint() -> dict[str, str]:
         """An exempt health route."""
         return {"status": "healthy"}
 
     @test_app.get("/docs/oauth2-redirect")
-    def docs_endpoint() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+    def docs_endpoint() -> dict[str, str]:
         """An exempt docs route."""
         return {"message": "docs"}
 

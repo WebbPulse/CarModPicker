@@ -6,6 +6,7 @@ from typing import Annotated, Any, TypeVar
 
 from fastapi import Depends, Query
 from webbpulse.dynamodb import InvalidStartKey, decode_start_key, encode_start_key
+from webbpulse.listing import ListTotal
 
 from app.common.api.schemas.pagination import CursorPage
 from app.common.api.utils.response_patterns import ResponsePatterns
@@ -80,12 +81,27 @@ def decode_position(cursor: str | None) -> dict[str, Any] | None:
         ResponsePatterns.raise_bad_request("Invalid pagination cursor")
 
 
-def page_from_repository[TModel: DynamoModel, U](page: Page[TModel], transform: Callable[[TModel], U]) -> CursorPage[U]:
-    """Convert a repository page into the API's cursor page shape."""
-    return CursorPage(
-        items=[transform(item) for item in page.items],
+def page_from_repository[TModel: DynamoModel, U](
+    page: Page[TModel], transform: Callable[[TModel], U], *, request_cursor: str | None
+) -> CursorPage[U]:
+    """Convert a repository page into the API's cursor page shape.
+
+    The total is what the first page alone proves: exact when nothing follows it, a lower
+    bound otherwise.
+
+    Args:
+        page: The repository page.
+        transform: Turns a stored item into its read shape.
+        request_cursor: The cursor the request sent, None for the first page.
+
+    Returns:
+        The page.
+    """
+    return CursorPage.build(
+        [transform(item) for item in page.items],
+        request_cursor=request_cursor,
         next_cursor=page.next_cursor,
-        has_next=page.next_cursor is not None,
+        total=lambda: ListTotal.from_loaded(len(page.items), has_more=page.next_cursor is not None),
     )
 
 
@@ -97,17 +113,37 @@ def paginate_in_memory[T, U](
     sort_key: Callable[[T], str],
     item_id: Callable[[T], str],
     transform: Callable[[T], U],
+    truncated: bool = False,
 ) -> CursorPage[U]:
-    """Sort, slice and cursor a fully loaded collection."""
+    """Sort, slice and cursor a loaded collection.
+
+    Args:
+        items: Every loaded item of the list.
+        limit: The page size.
+        cursor: The cursor the request sent, None for the first page.
+        sort_key: The key the list is ordered by.
+        item_id: The tie breaker between equal sort keys.
+        transform: Turns an item into its read shape.
+        truncated: Whether the source stopped reading before its end, which makes the
+            total a lower bound.
+
+    Returns:
+        The page, with the collection's size as the total on the first page.
+    """
     ordered = sorted(items, key=lambda item: (sort_key(item), item_id(item)))
+    total = ListTotal(count=len(ordered), is_lower_bound=truncated)
     position = decode_position(cursor)
     if position is not None:
         after = (str(position.get("k", "")), str(position.get("id", "")))
         ordered = [item for item in ordered if (sort_key(item), item_id(item)) > after]
     window = ordered[:limit]
-    has_next = len(ordered) > limit
     next_cursor = None
-    if has_next:
+    if len(ordered) > limit:
         last = window[-1]
         next_cursor = encode_position({"k": sort_key(last), "id": item_id(last)})
-    return CursorPage(items=[transform(item) for item in window], next_cursor=next_cursor, has_next=has_next)
+    return CursorPage.build(
+        [transform(item) for item in window],
+        request_cursor=cursor,
+        next_cursor=next_cursor,
+        total=lambda: total,
+    )

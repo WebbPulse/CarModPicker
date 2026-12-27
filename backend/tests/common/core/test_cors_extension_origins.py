@@ -5,6 +5,7 @@ No wildcard extension origin and no literal null origin, both with credentials o
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from app.common.core.config import Settings, settings
 
@@ -57,7 +58,7 @@ def test_empty_extension_ids_yields_no_extension_origins() -> None:
     assert not any(o.startswith("chrome-extension://") for o in s.cors_allow_origins)
 
 
-def _preflight(client: TestClient, origin: str) -> "object":
+def _preflight(client: TestClient, origin: str) -> Response:
     """Send a credentialed CORS preflight for GET /health from the given origin."""
     return client.options(
         "/health",

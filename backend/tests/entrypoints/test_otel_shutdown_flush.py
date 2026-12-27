@@ -11,7 +11,6 @@ to the wrong object still looks attached.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -23,7 +22,7 @@ OTLP_ENDPOINT = "http://localhost:4318/v1/traces"
 
 
 @pytest.fixture
-def tracing_configured(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def tracing_configured(monkeypatch: pytest.MonkeyPatch) -> None:
     """Put the builder on the branch that instruments, without exporting anything.
 
     The entrypoint's check hook runs `configure_tracing` before the build, and since
@@ -37,7 +36,6 @@ def tracing_configured(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(otel, "_CONFIGURED", True)
     monkeypatch.delenv("OTEL_SDK_DISABLED", raising=False)
     monkeypatch.delenv("WEBBPULSE_OTEL_DISABLED", raising=False)
-    return
 
 
 def _build(domain: str = "vehicles") -> Any:
