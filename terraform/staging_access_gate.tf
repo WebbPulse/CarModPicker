@@ -7,8 +7,8 @@ module "staging_access_gate" {
 
   name             = local.prefix
   cookie_domain    = local.domain_name
-  site_host        = "www.${local.domain_name}"
-  additional_hosts = [local.domain_name]
+  site_host        = local.domain_name
+  additional_hosts = ["www.${local.domain_name}"]
   allowed_emails   = var.staging_access_users
   http_api_id      = module.api.api_id
 
