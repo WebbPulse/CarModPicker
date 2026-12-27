@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.common.api.schemas.part import PartRead
 
+INT32_MAX: int = 2_147_483_647
+
 
 class BuildListPartCreate(BaseModel):
     """Request body for adding a part to a build list."""
@@ -84,7 +86,7 @@ class CreatePartAndAddToBuildListRequest(BaseModel):
     @classmethod
     def validate_price_cents(cls, v: int | None) -> int | None:
         """Reject prices outside the stored integer range."""
-        if v is not None and (v < 0 or v > 2147483647):
+        if v is not None and (v < 0 or v > INT32_MAX):
             msg = "Price must be between 0 and 2,147,483,647 (max PostgreSQL integer)"
             raise ValueError(msg)
         return v

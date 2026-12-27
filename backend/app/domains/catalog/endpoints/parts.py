@@ -66,7 +66,6 @@ def _get_part_or_404(repos: Repositories, part_id: UUID) -> Part:
     part = repos.parts.get(str(part_id))
     if part is None or is_tombstoned(part):
         ResponsePatterns.raise_not_found("Part")
-    assert part is not None
     return part
 
 
@@ -299,7 +298,6 @@ async def create_or_update_part_listing(
     retailer = repos.retailers.get(str(data.retailer_id))
     if retailer is None:
         ResponsePatterns.raise_not_found("Retailer")
-    assert retailer is not None
     if data.part_id != part_id:
         ResponsePatterns.raise_conflict(
             message="Body part_id must match path part_id.",
@@ -452,7 +450,6 @@ async def get_part_best_listing(
             "No listing with price for this part",
             error_code="NOT_FOUND",
         )
-    assert best is not None
     return best
 
 

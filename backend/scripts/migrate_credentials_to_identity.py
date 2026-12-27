@@ -354,7 +354,7 @@ def migrate(
     return summary, decisions
 
 
-def report(summary: dict[str, int], decisions: list[Decision], apply: bool) -> None:
+def report(summary: dict[str, int], decisions: list[Decision], *, apply: bool) -> None:
     """Print the plan and the totals.
 
     User ids only. A bcrypt hash is not a plaintext but it is still a
@@ -423,7 +423,7 @@ def main(argv: list[str] | None = None) -> int:
     except CredentialConflict as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    report(summary, decisions, args.apply)
+    report(summary, decisions, apply=args.apply)
     return 0
 
 

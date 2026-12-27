@@ -28,7 +28,6 @@ def _require_phase(repos: Repositories, phase_id: UUID) -> BuildListPhase:
     phase = repos.build_list_phases.get(phase_id)
     if phase is None:
         ResponsePatterns.raise_not_found("build list phase", phase_id)
-    assert phase is not None
     return phase
 
 
@@ -37,7 +36,6 @@ def _require_build_list(repos: Repositories, build_list_id: UUID) -> BuildList:
     build_list = repos.build_lists.get(build_list_id)
     if build_list is None:
         ResponsePatterns.raise_not_found("build list", build_list_id)
-    assert build_list is not None
     return build_list
 
 

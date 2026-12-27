@@ -114,7 +114,7 @@ def fetch_rows(conn: Any, tables: Sequence[str] = TABLE_NAMES) -> Rows:
     rows: Rows = {}
     with conn.cursor() as cur:
         for table in tables:
-            cur.execute(f'SELECT * FROM "{table}"')  # nosec B608
+            cur.execute(f'SELECT * FROM "{table}"')  # nosec B608  # noqa: S608
             columns = [column[0] for column in cur.description]
             rows[table] = [_clean_row(dict(zip(columns, values, strict=False))) for values in cur.fetchall()]
             logger.info("fetched %-28s %6d rows", table, len(rows[table]))

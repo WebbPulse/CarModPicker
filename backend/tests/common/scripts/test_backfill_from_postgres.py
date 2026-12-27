@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Self
 from uuid import UUID, uuid5
 
 import pytest
@@ -219,11 +219,11 @@ class FakeCursor:
         """Start with no executed statements recorded."""
         self.executed: list[str] = []
 
-    def __enter__(self) -> FakeCursor:
+    def __enter__(self) -> Self:
         """Return self so the cursor works as a context manager."""
         return self
 
-    def __exit__(self, *args: Any) -> None:
+    def __exit__(self, *args: object) -> None:
         """Exit the context manager without suppressing anything."""
         return
 

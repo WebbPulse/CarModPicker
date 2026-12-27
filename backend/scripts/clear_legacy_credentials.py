@@ -337,6 +337,7 @@ def clear(
     prefix: str,
     endpoint_url: str | None = None,
     region_name: str | None = None,
+    *,
     apply: bool = False,
 ) -> tuple[dict[str, int], list[Decision]]:
     """Remove the columns for every user the plan cleared. Dry run unless `apply`.
@@ -391,7 +392,7 @@ def clear(
     return summary, written
 
 
-def report(summary: dict[str, int], decisions: list[Decision], apply: bool) -> None:
+def report(summary: dict[str, int], decisions: list[Decision], *, apply: bool) -> None:
     """Print the per-user verdicts and the totals, naming no secret value."""
     mode = "applied" if apply else "dry run, nothing written"
     print(f"legacy credential clearing ({mode})")
@@ -460,7 +461,7 @@ def main(argv: list[str] | None = None) -> int:
         region_name=args.region,
         apply=args.apply,
     )
-    report(summary, decisions, args.apply)
+    report(summary, decisions, apply=args.apply)
     if any(summary[action] for action in FAILING_ACTIONS):
         return 1
     return 0

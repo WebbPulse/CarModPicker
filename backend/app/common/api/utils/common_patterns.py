@@ -26,7 +26,7 @@ class PublicEndpointDeps(TypedDict):
 
 
 from app.common.api.utils.endpoint_decorators import (  # noqa: E402
-    validate_pagination_params as validate_pagination_params,
+    validate_pagination_params as validate_pagination_params,  # noqa: PLC0414
 )
 
 

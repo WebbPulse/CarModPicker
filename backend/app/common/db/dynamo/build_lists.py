@@ -18,6 +18,8 @@ from app.common.db.dynamo.tables import (
     BUILD_LISTS,
 )
 
+MAX_TRANSACTION_ITEMS: int = 100
+
 TModel = TypeVar("TModel", bound=DynamoModel)
 
 CHILD_QUERY_WORKERS = 8
@@ -293,7 +295,7 @@ def delete_build_list_cascade(
         *extra_actions,
     ]
 
-    if len(actions) + 1 <= 100:
+    if len(actions) + 1 <= MAX_TRANSACTION_ITEMS:
         transact_write([*actions, build_lists.delete_action(str(build_list_id))])
         return
 

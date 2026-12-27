@@ -128,7 +128,7 @@ class PriceHistoryUser(HttpUser):
         """
         if not _PART_ID_POOL:
             return
-        part_id = random.choice(_PART_ID_POOL)
+        part_id = random.choice(_PART_ID_POOL)  # noqa: S311
         self.client.get(
             f"/api/parts/{part_id}/price-history?window={WINDOW}",
             name="GET /api/parts/{id}/price-history",

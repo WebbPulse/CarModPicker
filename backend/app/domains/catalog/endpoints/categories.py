@@ -26,7 +26,6 @@ def _get_category_or_404(repos: Repositories, category_id: UUID) -> Category:
     category = repos.categories.get(str(category_id))
     if category is None:
         ResponsePatterns.raise_not_found("Category")
-    assert category is not None
     return category
 
 

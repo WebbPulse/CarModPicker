@@ -100,10 +100,11 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
         self,
         entity_id: UUID,
         current_user: DBUser | None = None,
+        *,
         allow_public: bool = False,
     ) -> Part:
         """The generic CRUD fetch, with a tombstoned part treated as absent."""
-        entity = super().get_by_id(entity_id, current_user, allow_public)
+        entity = super().get_by_id(entity_id, current_user, allow_public=allow_public)
         if is_tombstoned(entity):
             raise self.not_found()
         return entity

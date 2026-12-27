@@ -17,6 +17,8 @@ from pydantic import Field, model_validator
 from pydantic_settings import SettingsConfigDict
 from webbpulse.config import APP_SECRETS_ARN_ENV, BaseServiceSettings, BaseUrls, MissingSecretsError
 
+APEX_DOMAIN_LABELS: int = 2
+
 SECRET_FIELDS = ("SECRET_KEY", "EXTENSION_API_KEY")
 
 PRODUCTION_HOST = "carmodpicker.com"
@@ -101,9 +103,9 @@ class Settings(BaseServiceSettings):
             parsed = urlparse(self.frontend_base_url)
             origin = f"{parsed.scheme}://{parsed.netloc}"
             labels = (parsed.hostname or "").split(".")
-            if len(labels) == 2:
+            if len(labels) == APEX_DOMAIN_LABELS:
                 return [origin, f"{parsed.scheme}://www.{parsed.netloc}"]
-            if len(labels) == 3 and labels[0] == "www":
+            if len(labels) == APEX_DOMAIN_LABELS + 1 and labels[0] == "www":
                 return [origin, f"{parsed.scheme}://{parsed.netloc[4:]}"]
             return [origin]
         if not self.is_deployed:

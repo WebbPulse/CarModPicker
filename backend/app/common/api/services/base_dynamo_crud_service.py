@@ -48,6 +48,7 @@ class BaseDynamoCRUDService[TModel: DynamoModel, TCreate: HasModelDump, TUpdate:
         self,
         entity_id: UUID,
         current_user: DBUser | None = None,
+        *,
         allow_public: bool = False,
     ) -> TModel:
         """Fetch an entity, enforcing ownership unless public access is allowed."""

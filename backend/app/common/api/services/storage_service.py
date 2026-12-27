@@ -29,6 +29,8 @@ if TYPE_CHECKING:
 else:
     S3Client = object  # type: ignore[misc,assignment]
 
+UPLOAD_KEY_SEGMENTS: int = 3
+
 logger = logging.getLogger(__name__)
 
 _STANDARD_IMAGE_OBJECT_KEY = re.compile(r"^([a-z_]+)/[a-f0-9]{16}/[^/]+$")
@@ -241,7 +243,7 @@ class StorageService:
             return False
 
         parts = file_key.split("/")
-        if len(parts) < 3:
+        if len(parts) < UPLOAD_KEY_SEGMENTS:
             return False
 
         user_hash_in_key = parts[1]
@@ -312,7 +314,6 @@ class StorageService:
         if not self.s3_client or not self.bucket_name:
             return False
         try:
-            assert self.bucket_name is not None
             self.s3_client.head_object(Bucket=self.bucket_name, Key=key)
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") == "404":
@@ -331,6 +332,7 @@ class StorageService:
         entity_type: str,
         user_id: UUID,
         entity_id: UUID | None = None,
+        *,
         force_square: bool = False,
     ) -> str:
         """Upload an image file to S3 bucket and return a presigned URL.
@@ -356,7 +358,6 @@ class StorageService:
         try:
             content_type = f"image/{file_extension}" if file_extension != "jpg" else "image/jpeg"
 
-            assert self.bucket_name is not None
             self.s3_client.put_object(
                 Bucket=self.bucket_name,
                 Key=file_key,
@@ -446,7 +447,6 @@ class StorageService:
             return False
 
         try:
-            assert self.bucket_name is not None
             self.s3_client.delete_object(Bucket=self.bucket_name, Key=file_key)
             logger.info("Successfully deleted image from S3 bucket: %s", file_key)
 
@@ -469,8 +469,6 @@ class StorageService:
             )
 
         try:
-            assert self.bucket_name is not None
-
             total_count = 0
             continuation_token = None
 
@@ -514,9 +512,9 @@ class StorageService:
             return total_count
 
     def count_bucket_objects_by_entity_prefix(self) -> dict[str, Any]:
-        """Single S3 list pass: total object count plus counts grouped by first path segment
+        """Single S3 list pass: total object count plus counts grouped by first path segment.
 
-        for keys matching the standard upload layout (entity_type/user_hash/filename).
+        Grouping applies to keys matching the standard upload layout (entity_type/user_hash/filename).
         Keys that do not match are counted under ``other`` (legacy or stray objects).
         """
         self._ensure_client()
@@ -527,8 +525,6 @@ class StorageService:
             )
 
         try:
-            assert self.bucket_name is not None
-
             total = 0
             total_bytes = 0
             other = 0
@@ -609,7 +605,6 @@ class StorageService:
             )
 
         try:
-            assert self.bucket_name is not None
             keys: list[str] = []
             continuation_token = None
 

@@ -12,7 +12,7 @@ class RetailerBase(BaseModel):
     name: str = Field(..., description="Retailer display name (e.g., A90Shop)")
     domain: str | None = Field(None, description="Domain (e.g., a90shop.com)")
     base_url: str | None = Field(None, description="Base URL (e.g., https://www.a90shop.com)")
-    is_active: bool = Field(True, description="Whether the retailer is active")
+    is_active: bool = Field(default=True, description="Whether the retailer is active")
 
 
 class RetailerCreate(RetailerBase):

@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_valid
 from app.common.api.schemas.part_listing import PartListingReadWithRetailer
 from app.common.api.utils.image_utils import get_presigned_url_from_file_key
 
+INT32_MAX: int = 2_147_483_647
+
 MAX_IMAGES_PER_PART = 12
 
 
@@ -65,7 +67,7 @@ class PartCreate(BaseModel):
     @classmethod
     def validate_price_cents(cls, v: int | None) -> int | None:
         """Reject prices outside the stored integer range."""
-        if v is not None and (v < 0 or v > 2147483647):
+        if v is not None and (v < 0 or v > INT32_MAX):
             msg = "Price must be between 0 and 2,147,483,647 (max PostgreSQL integer)"
             raise ValueError(msg)
         return v

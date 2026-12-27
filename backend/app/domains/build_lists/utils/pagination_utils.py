@@ -20,7 +20,7 @@ class PaginationParams:
         self,
         skip: int = Query(0, ge=0, description="Number of items to skip"),
         limit: int = Query(100, ge=1, le=1000, description="Maximum number of items to return"),
-    ):
+    ) -> None:
         """Capture the validated skip and limit query parameters."""
         self.skip = skip
         self.limit = limit

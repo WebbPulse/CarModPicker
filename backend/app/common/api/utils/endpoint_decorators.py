@@ -15,12 +15,15 @@ from app.common.api.utils.response_patterns import ResponsePatterns
 if TYPE_CHECKING:
     from app.common.db.dynamo.users import User as DBUser
 
+MAX_PAGE_LIMIT: int = 1000
+
 P = ParamSpec("P")
 T = TypeVar("T")
 
 
 def standard_responses(
     success_description: str = "Operation completed successfully",
+    *,
     not_found: bool = False,
     unauthorized: bool = False,
     forbidden: bool = False,
@@ -57,6 +60,7 @@ def standard_responses(
 def crud_responses(
     entity_name: str,
     operation: str,
+    *,
     allow_public_read: bool = False,
     custom_responses: dict[int | str, dict[str, Any]] | None = None,
 ) -> dict[int | str, dict[str, Any]]:
@@ -120,6 +124,7 @@ def crud_responses(
 
 def pagination_responses(
     entity_name: str,
+    *,
     allow_public_read: bool = False,
     custom_responses: dict[int | str, dict[str, Any]] | None = None,
 ) -> dict[int | str, dict[str, Any]]:
@@ -140,6 +145,7 @@ def pagination_responses(
 
 def search_responses(
     entity_name: str,
+    *,
     allow_public_read: bool = False,
     custom_responses: dict[int | str, dict[str, Any]] | None = None,
 ) -> dict[int | str, dict[str, Any]]:
@@ -173,11 +179,10 @@ def validate_pagination_params(skip: int, limit: int) -> tuple[int, int]:
     Silently clamps out-of-range inputs to the nearest legal value
     (``skip<0`` → 0, ``limit<1`` → 1, ``limit>1000`` → 1000) and
     """
-    if skip < 0:
-        skip = 0
+    skip = max(skip, 0)
     if limit < 1:
         limit = 1
-    elif limit > 1000:
+    elif limit > MAX_PAGE_LIMIT:
         limit = 1000
 
     return skip, limit
@@ -189,7 +194,6 @@ def admin_only[**P, T](func: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable
     @wraps(func)
     async def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
         """Reject a non admin caller before running the endpoint."""
-
         user_value = kwargs.get("current_user")
         if not user_value:
             ResponsePatterns.raise_forbidden("Admin access required")

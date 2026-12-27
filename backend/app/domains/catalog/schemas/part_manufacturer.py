@@ -11,7 +11,7 @@ class PartManufacturerBase(BaseModel):
 
     name: str = Field(..., description="Part manufacturer name")
     description: str | None = Field(None, description="Part manufacturer description")
-    is_active: bool = Field(True, description="Whether the part manufacturer is active")
+    is_active: bool = Field(default=True, description="Whether the part manufacturer is active")
 
 
 class PartManufacturerCreate(PartManufacturerBase):

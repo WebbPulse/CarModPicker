@@ -11,6 +11,9 @@ from app.common.db.dynamo.models import DynamoModel
 from app.common.db.dynamo.repository import DynamoRepository
 from app.common.db.dynamo.serialization import encode_datetime
 
+FIRST_PRINTABLE_ASCII: int = 0x20
+LAST_PRINTABLE_ASCII: int = 0x7E
+
 TModel = TypeVar("TModel", bound=DynamoModel)
 U = TypeVar("U")
 
@@ -63,7 +66,12 @@ def scan_matching[TModel: DynamoModel](
 
 def _invert_ascii(value: str) -> str:
     """Reverse the order of printable ASCII so a sort ascending reads as descending."""
-    return "".join(chr(0x7E - (ord(char) - 0x20)) if 0x20 <= ord(char) <= 0x7E else char for char in value)
+    return "".join(
+        chr(LAST_PRINTABLE_ASCII - (ord(char) - FIRST_PRINTABLE_ASCII))
+        if FIRST_PRINTABLE_ASCII <= ord(char) <= LAST_PRINTABLE_ASCII
+        else char
+        for char in value
+    )
 
 
 def text_key(value: object, *, descending: bool = False, missing_last: bool = True) -> str:
@@ -74,7 +82,7 @@ def text_key(value: object, *, descending: bool = False, missing_last: bool = Tr
     return _invert_ascii(text) if descending else text
 
 
-def numeric_key(value: int | float | None, *, descending: bool = False, missing_last: bool = True) -> str:
+def numeric_key(value: float | None, *, descending: bool = False, missing_last: bool = True) -> str:
     """A zero padded sortable key for a number, clamped to the supported width."""
     if value is None:
         return "~" if missing_last else " "

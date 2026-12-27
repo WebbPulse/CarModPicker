@@ -26,6 +26,8 @@ import sys
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
+MAX_INLINE_DEPTH: int = 3
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_PATH = REPO_ROOT / "chrome-extension" / "api-contract.json"
 REGENERATE_COMMAND = "cd backend && TESTING=true ENABLE_RATE_LIMITING=false python scripts/generate_ext_api_contract.py"
@@ -114,7 +116,7 @@ def flatten_schema(schema: dict[str, Any], schemas: dict[str, Any], depth: int =
     Returns:
         The schema with references inlined to the depth limit.
     """
-    if depth > 3:
+    if depth > MAX_INLINE_DEPTH:
         return schema
     if "$ref" in schema:
         return flatten_schema(resolve_ref(schema["$ref"], schemas), schemas, depth + 1)

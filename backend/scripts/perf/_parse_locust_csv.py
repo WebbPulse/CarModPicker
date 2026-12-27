@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import argparse
 import csv
-import datetime as _dt
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -49,7 +49,7 @@ DEFAULT_POST_BUDGET_MS = 500
 
 def _utc_iso() -> str:
     """Current UTC time as the compact timestamp used in evidence filenames."""
-    return _dt.datetime.now(_dt.UTC).strftime("%Y%m%dT%H%M%SZ")
+    return dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
 
 
 def _read_stats_rows(csv_path: Path) -> list[dict[str, str]]:
@@ -59,8 +59,10 @@ def _read_stats_rows(csv_path: Path) -> list[dict[str, str]]:
 
 
 def _find_row(rows: list[dict[str, str]], type_: str, name: str) -> dict[str, str] | None:
-    """Locust uses Type=GET/POST and Name=label. Match both so an Aggregated
-    row with the same Name doesn't shadow the per-method row."""
+    """Find the per-method row, matching Locust's Type=GET/POST and Name=label.
+
+    Matching both keeps an Aggregated row with the same Name from shadowing the per-method row.
+    """
     for row in rows:
         if row.get("Type", "").strip() == type_ and row.get("Name", "").strip() == name:
             return row

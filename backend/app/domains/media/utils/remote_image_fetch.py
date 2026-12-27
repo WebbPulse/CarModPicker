@@ -20,6 +20,9 @@ from app.common.core.config import settings
 if TYPE_CHECKING:  # pragma: no cover
     import httpx
     from webbpulse.http.safe_client import Clock, ErrorCategory
+from http import HTTPStatus
+
+REDIRECT_STATUS_CLASS: int = 3
 
 logger = logging.getLogger(__name__)
 
@@ -175,10 +178,10 @@ def _read_image(response: httpx.Response) -> tuple[bytes, str]:
             not a 200, is not an allowed image type, or has an empty body.
         httpx.HTTPError: Reading the body failed or ran past the client's caps.
     """
-    if response.status_code // 100 == 3:
+    if response.status_code // 100 == REDIRECT_STATUS_CLASS:
         msg = "Image URL redirected without a destination"
         raise RemoteImageError(msg)
-    if response.status_code != 200:
+    if response.status_code != HTTPStatus.OK:
         msg = f"Image host returned status {response.status_code}"
         raise RemoteImageError(
             msg,
