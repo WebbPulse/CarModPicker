@@ -190,7 +190,7 @@ def admin_only(func: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
     @wraps(func)
     async def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
         """Reject a non admin caller before running the endpoint."""
-        from app.common.db.dynamo.users import User as DBUser
+        from app.common.db.dynamo.users import User as DBUser  # noqa: PLC0415
 
         user_value = kwargs.get("current_user")
         if not user_value:

@@ -128,7 +128,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
-    from scripts.m004_accuracy_harness import _iter_gold_set, _predict_manufacturer
+    from scripts.m004_accuracy_harness import _iter_gold_set, _predict_manufacturer  # noqa: PLC0415
 
     parsing_logger = logging.getLogger("app.crawlers.parsing")
     capture = _SourceCaptureHandler()

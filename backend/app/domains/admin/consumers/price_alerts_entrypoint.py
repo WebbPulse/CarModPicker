@@ -23,7 +23,7 @@ def repositories() -> Any:
     """The `admin` bundle, memoised for the life of the execution environment."""
     global _repos
     if _repos is None:
-        from app.common.composition.wiring import bundle_for
+        from app.common.composition.wiring import bundle_for  # noqa: PLC0415
 
         _repos = bundle_for([DOMAIN])
     return _repos
@@ -31,14 +31,14 @@ def repositories() -> Any:
 
 def handle_batch(event: Mapping[str, Any]) -> dict[str, list[dict[str, str]]]:
     """Evaluate price alerts for every record this batch touched."""
-    from app.domains.admin.consumers.price_alerts import handle
+    from app.domains.admin.consumers.price_alerts import handle  # noqa: PLC0415
 
     return handle(event, repositories())
 
 
 def build_app() -> FastAPI:
     """The consumer's application: shared consumer scaffolding over the batch handler."""
-    from webbpulse.events import stream_consumer_app
+    from webbpulse.events import stream_consumer_app  # noqa: PLC0415
 
     return stream_consumer_app(
         handle_batch,
@@ -50,7 +50,7 @@ def build_app() -> FastAPI:
 
 def main() -> None:
     """Process-wide setup, then serve. Not run by importing this module."""
-    from webbpulse.lambda_entry import run_uvicorn
+    from webbpulse.lambda_entry import run_uvicorn  # noqa: PLC0415
 
     configure_logging(service=SERVICE_NAME)
 

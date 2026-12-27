@@ -51,7 +51,7 @@ PROFILES: str = (
 
 def build_table(prefix: str, endpoint_url: str | None = None, region_name: str | None = None) -> Any:
     """The boto3 Table for this environment's build lists."""
-    from webbpulse.dynamodb import Repository
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
 
     return Repository(
         BUILD_LISTS.logical_name,
@@ -63,7 +63,7 @@ def build_table(prefix: str, endpoint_url: str | None = None, region_name: str |
 
 def iter_missing_ids(table: Any) -> Iterator[str]:
     """The ids of build list rows without the listing attribute, sentinels excluded."""
-    from boto3.dynamodb.conditions import Attr
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
 
     id_name = BUILD_LISTS.partition_key.name
     missing = Attr(BUILD_LIST_LISTING_ATTRIBUTE).not_exists() & ~Attr(id_name).begins_with(UNIQUE_KEY_PREFIX)
@@ -86,7 +86,7 @@ def iter_missing_ids(table: Any) -> Iterator[str]:
 
 def backfill(table: Any, *, apply: bool) -> dict[str, int]:
     """Set the listing attribute on every row missing it, counting each outcome."""
-    from botocore.exceptions import ClientError
+    from botocore.exceptions import ClientError  # noqa: PLC0415
 
     summary = {"missing": 0, "written": 0, "skipped": 0}
     for build_list_id in iter_missing_ids(table):

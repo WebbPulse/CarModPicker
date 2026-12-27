@@ -13,6 +13,7 @@ from uuid import UUID
 from app.common.api.dependencies.repositories import get_repositories
 from app.common.api.schemas.part_listing import PartListingRead, PartListingReadWithRetailer, listing_url_error
 from app.common.api.schemas.retailer import RetailerRead
+from app.common.api.services.page_parser import part_number_canonical
 from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.db.dynamo.catalog import Part, PartListing, PartManufacturer, PartPriceHistory, Retailer
 from app.common.db.dynamo.repository import transact_write
@@ -278,8 +279,6 @@ def find_part_by_part_manufacturer_and_part_number(
     Uses ``part_number_normalized`` (the canonical alphanumeric-uppercase
     form) for matching so styling drift between ``"AEM-30-2400"`` and
     """
-    from app.common.api.services.page_parser import part_number_canonical
-
     canonical = part_number_canonical(part_number)
     if not canonical:
         return None

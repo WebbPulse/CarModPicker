@@ -187,8 +187,8 @@ def build_credential_store(
     service and the same one `migrate_credentials_to_identity.py` uses, so the
     rows this reads are the rows that flow reads.
     """
-    from webbpulse.dynamodb import Repository
-    from webbpulse.identity import DynamoCredentialStore
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
+    from webbpulse.identity import DynamoCredentialStore  # noqa: PLC0415
 
     return DynamoCredentialStore(
         Repository(
@@ -209,8 +209,8 @@ def build_totp_store(prefix: str, endpoint_url: str | None = None, region_name: 
     --verify` is the step that already makes that comparison. Presence is what
     this script needs and presence is all it reads.
     """
-    from webbpulse.dynamodb import Repository
-    from webbpulse.identity import DynamoTotpFactorStore
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
+    from webbpulse.identity import DynamoTotpFactorStore  # noqa: PLC0415
 
     return DynamoTotpFactorStore(
         Repository(
@@ -242,8 +242,8 @@ def iter_user_rows(
     plaintext seed behind because they cannot currently sign in would defeat the
     point of the sweep, and a hard deleted row is simply not there to scan.
     """
-    from boto3.dynamodb.conditions import Attr
-    from webbpulse.dynamodb import Repository
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
 
     repository = Repository(
         USERS.logical_name,
@@ -354,7 +354,7 @@ def clear(
     if blocking or not apply:
         return summary, decisions
 
-    from webbpulse.dynamodb import Repository
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
 
     repository = Repository(
         USERS.logical_name,

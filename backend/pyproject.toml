@@ -74,13 +74,14 @@ target-version = "py313"
 extend-exclude = ["build", "dist", "htmlcov", ".venv", "venv"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "ARG", "B904", "BLE", "EM", "G", "TRY"]
+select = ["E", "F", "I", "ARG", "B904", "PLC0415", "BLE", "EM", "G", "TRY"]
 ignore = ["E203"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["ARG"]
+"tests/**" = ["ARG", "PLC0415"]
 "e2e/**" = ["ARG"]
-"app/domains/identity/extension.py" = ["BLE001"]
+"app/common/composition/**" = ["PLC0415"]
+"app/domains/identity/extension.py" = ["BLE001", "PLC0415"]
 "tests/domains/identity/test_identity_row10.py" = ["EM102", "TRY003"]
 
 [tool.ruff.lint.isort]

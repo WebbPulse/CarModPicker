@@ -326,7 +326,7 @@ async def append_images_to_part(
     repos: RepositoriesDep,
 ) -> PartRead:
     """Append image file keys to a part's gallery."""
-    from app.common.api.services.storage_service import storage_service
+    from app.common.api.services.storage_service import storage_service  # noqa: PLC0415
 
     part = _get_part_or_404(repos, part_id)
     require_part_edit_permission(current_user, part)
@@ -367,8 +367,8 @@ async def remove_image_from_part(
     repos: RepositoriesDep,
 ) -> PartRead:
     """Remove the image at the given index from the part's gallery."""
-    from app.common.api.services.storage_service import storage_service
-    from app.common.api.utils.image_utils import is_file_key
+    from app.common.api.services.storage_service import storage_service  # noqa: PLC0415
+    from app.common.api.utils.image_utils import is_file_key  # noqa: PLC0415
 
     part = _get_part_or_404(repos, part_id)
     require_part_edit_permission(current_user, part)

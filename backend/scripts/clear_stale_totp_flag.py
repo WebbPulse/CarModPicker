@@ -81,7 +81,7 @@ def build_repository(
     Returns:
         The repository bound to `<prefix>-<logical_name>`.
     """
-    from webbpulse.dynamodb import Repository
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
 
     return Repository(
         logical_name,
@@ -104,7 +104,7 @@ def iter_flagged_rows(users: Repository) -> Iterator[tuple[str, Any]]:
     Yields:
         The row's id and its `totp_enabled` value.
     """
-    from boto3.dynamodb.conditions import Attr
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
 
     condition = ~Attr(USERS.partition_key.name).begins_with(UNIQUE_KEY_PREFIX) & Attr(STALE_FIELD).exists()
     start_key: dict[str, Any] | None = None
@@ -133,7 +133,7 @@ def count_user_rows(users: Repository) -> int:
     Returns:
         How many user rows the table holds.
     """
-    from boto3.dynamodb.conditions import Attr
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
 
     condition = ~Attr(USERS.partition_key.name).begins_with(UNIQUE_KEY_PREFIX)
     total = 0
@@ -175,8 +175,8 @@ def remove_flag(users: Repository, user_id: str) -> bool:
     Returns:
         True when the attribute was removed, False when it was already gone.
     """
-    from boto3.dynamodb.conditions import Attr
-    from webbpulse.dynamodb import ConditionFailed
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
+    from webbpulse.dynamodb import ConditionFailed  # noqa: PLC0415
 
     try:
         users.update(

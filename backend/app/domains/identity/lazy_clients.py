@@ -138,7 +138,7 @@ def lazy_signing_client(identity_settings: IdentitySettings) -> KmsClient:
     Returns:
         A client satisfying the package's `KmsClient` protocol.
     """
-    from webbpulse.identity import signing_client
+    from webbpulse.identity import signing_client  # noqa: PLC0415
 
     if identity_settings.signer == "local":
         return signing_client(identity_settings)
@@ -158,7 +158,7 @@ def lazy_sesv2_client() -> LazySesV2Client:
         Returns:
             A boto3 SES v2 client.
         """
-        import boto3
+        import boto3  # noqa: PLC0415
 
         return boto3.client("sesv2")
 

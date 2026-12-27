@@ -129,7 +129,7 @@ def connect(database_url: str) -> Any:
     running this script.
     """
     try:
-        import psycopg2  # type: ignore[import-not-found]
+        import psycopg2  # type: ignore[import-not-found]  # noqa: PLC0415
     except ImportError as exc:  # pragma: no cover - depends on the operator's environment
         msg = "psycopg2 is required: pip install psycopg2-binary"
         raise BackfillError(msg) from exc

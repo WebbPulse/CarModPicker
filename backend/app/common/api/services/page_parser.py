@@ -86,7 +86,7 @@ def normalize_description_text(raw: str | None, max_len: int = 2000) -> str | No
         return None
     s = raw.strip()
     if "<" in s and ">" in s:
-        from bs4 import BeautifulSoup
+        from bs4 import BeautifulSoup  # noqa: PLC0415
 
         s = BeautifulSoup(s, "html.parser").get_text(separator=" ", strip=True)
     else:
@@ -129,7 +129,7 @@ def part_number_canonical(raw: str | None) -> str | None:
 
 def _meta_content(tag: Tag | None) -> str | None:
     """Return a meta tag's content attribute when it is a string."""
-    from bs4 import Tag
+    from bs4 import Tag  # noqa: PLC0415
 
     if not isinstance(tag, Tag):
         return None
@@ -228,7 +228,7 @@ def _json_ld_type_is_product(t: Any) -> bool:
 
 def _extract_json_ld_product(html: str, *, product_url: str | None = None) -> dict[str, Any] | None:
     """Find the JSON-LD Product block matching ``product_url`` (or first Product if no URL)."""
-    from bs4 import BeautifulSoup
+    from bs4 import BeautifulSoup  # noqa: PLC0415
 
     want_key = _canonical_url_key(product_url)
     soup = BeautifulSoup(html, "html.parser")
@@ -333,7 +333,7 @@ def _images_from_json_ld(item: dict[str, Any]) -> list[str]:
 
 def _extract_dom_price(soup: BeautifulSoup) -> int | None:
     """OpenGraph price meta first, then first ``$NN.NN`` in body text."""
-    from bs4 import Tag
+    from bs4 import Tag  # noqa: PLC0415
 
     for prop in ("product:price:amount", "og:price:amount"):
         meta = soup.find("meta", property=prop)
@@ -361,7 +361,7 @@ def parse_page(html: str, product_url: str) -> ParsedPage | None:
     Tries JSON-LD Product first; falls back to OpenGraph + ``<title>`` + DOM price. Returns ``None``
     when no usable name.
     """
-    from bs4 import BeautifulSoup, Tag
+    from bs4 import BeautifulSoup, Tag  # noqa: PLC0415
 
     item = _extract_json_ld_product(html, product_url=product_url)
     if item is not None:

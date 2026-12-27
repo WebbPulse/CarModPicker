@@ -205,7 +205,7 @@ def evaluate(repos: Any, drop: PriceDrop) -> None:
     A thin call into `evaluate_alerts_for_listing`, which stays the single
     implementation of the threshold, cooldown and per-alert isolation rules.
     """
-    from app.domains.admin.services.part_price_alert_service import evaluate_alerts_for_listing
+    from app.domains.admin.services.part_price_alert_service import evaluate_alerts_for_listing  # noqa: PLC0415
 
     evaluate_alerts_for_listing(
         part_id=drop.part_id,

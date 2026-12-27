@@ -17,6 +17,7 @@ from app.common.api.dependencies.auth import (
     CurrentUser,
 )
 from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
+from app.common.api.schemas.part import MAX_IMAGES_PER_PART
 from app.common.api.services.storage_service import storage_service
 from app.common.db.dynamo.users import User as DBUser
 from app.domains.media.utils.bucket_orphan_utils import get_all_referenced_file_keys
@@ -105,8 +106,6 @@ def _authorize_image_target(
         )
 
     if entity_type == "part":
-        from app.common.api.schemas.part import MAX_IMAGES_PER_PART
-
         part = repos.parts.get(str(entity_id))
         if part and len(part.image_urls or []) >= MAX_IMAGES_PER_PART:
             raise HTTPException(
