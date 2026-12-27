@@ -1,6 +1,6 @@
 /**
- * Validates where the extension sign in handoff may redirect, so the handoff
- * page cannot become an open redirect.
+ * The Chrome extension ids this frontend trusts, for the extension sign in
+ * handoff and the extension token bridge.
  */
 
 /**
@@ -19,28 +19,4 @@ export const allowedExtensionIds = (
     .split(',')
     .map((id) => id.trim())
     .filter((id) => id !== '');
-};
-
-/**
- * The validated redirect target, or null when it is not one this page will use.
- * Checks the `chrome-extension:` scheme and allowlist membership of the id.
- *
- * @param value - The redirect URI from the query string.
- * @param allowed - The trusted extension ids.
- * @returns The redirect URI when it is safe to use, otherwise null.
- */
-export const validateRedirectUri = (
-  value: string | null,
-  allowed: readonly string[]
-): string | null => {
-  if (value === null || value === '') return null;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'chrome-extension:') return null;
-  if (url.hostname === '' || !allowed.includes(url.hostname)) return null;
-  return url.toString();
 };

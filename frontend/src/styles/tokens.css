@@ -72,11 +72,13 @@
 :root {
   --wp-color-background: hsl(var(--background));
   --wp-color-foreground: hsl(var(--foreground));
-  --wp-color-surface: hsl(var(--popover));
   --wp-color-muted: hsl(var(--muted));
   --wp-color-muted-foreground: hsl(var(--muted-foreground));
   --wp-color-border: hsl(var(--border));
   --wp-color-input: hsl(var(--input));
+  --wp-input-border-hover: var(--wp-color-input);
+  --wp-tabs-pill-active-background: var(--wp-color-muted);
+  --wp-tabs-pill-active-foreground: var(--wp-color-foreground);
   --wp-color-ring: hsl(var(--ring));
   --wp-color-primary: hsl(var(--primary));
   --wp-color-primary-foreground: hsl(var(--primary-foreground));
@@ -91,6 +93,7 @@
   --wp-color-destructive-foreground: hsl(var(--destructive-foreground));
   --wp-color-destructive-hover: hsl(var(--destructive-hover));
   --wp-color-destructive-soft: hsl(var(--destructive) / 0.15);
+  --wp-color-destructive-border: hsl(var(--destructive) / 0.4);
   --wp-color-success: hsl(var(--success));
   --wp-color-success-soft: hsl(var(--success) / 0.15);
   --wp-color-warning: hsl(var(--warning));
@@ -98,12 +101,92 @@
   --wp-color-info: hsl(var(--info));
   --wp-color-info-soft: hsl(var(--info) / 0.15);
   --wp-color-overlay: hsl(var(--background) / 0.8);
-  --wp-shadow-overlay: var(--shadow-lg);
+  --wp-color-surface: hsl(var(--popover));
+  --wp-color-inverse-foreground: hsl(var(--foreground));
+  --wp-color-inverse-muted-foreground: hsl(var(--muted-foreground));
+  --wp-color-inverse-hover: hsl(var(--foreground) / 0.1);
+  --wp-spinner-indicator: currentColor;
+
+  --wp-font-sans:
+    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --wp-font-size-xs: 0.75rem;
+  --wp-font-size-sm: 0.875rem;
+  --wp-font-size-md: 1rem;
+  --wp-font-weight-medium: 500;
+  --wp-font-weight-semibold: 600;
+  --wp-line-height-normal: 1.5;
+  --wp-line-height-none: 1;
+
   --wp-radius-sm: var(--radius-sm);
   --wp-radius-md: var(--radius-md);
   --wp-radius-lg: var(--radius-lg);
-  --wp-font-sans:
-    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --wp-radius-full: 9999px;
+
+  --wp-space-1: 0.25rem;
+  --wp-space-2: 0.5rem;
+  --wp-space-3: 0.75rem;
+  --wp-space-4: 1rem;
+  --wp-space-6: 1.5rem;
+  --wp-space-8: 2rem;
+
+  --wp-control-height-sm: 2rem;
+  --wp-control-height-md: 2.5rem;
+  --wp-control-height-lg: 2.75rem;
+  --wp-touch-target: 2.75rem;
+  --wp-border-width: 1px;
+  --wp-focus-ring-width: 2px;
+  --wp-focus-ring-offset: 2px;
+  --wp-disabled-opacity: 0.5;
+  --wp-icon-size: 1rem;
+  --wp-icon-size-lg: 1.5rem;
+
+  --wp-shadow-overlay: var(--shadow-lg);
+
+  --wp-transition-duration: 120ms;
+  --wp-spinner-duration: 700ms;
+
+  --wp-z-overlay: 50;
+  --wp-z-toast: 100;
+
+  --wp-spinner-stroke-width: 2px;
+  --wp-spinner-size-xs: 0.75rem;
+  --wp-spinner-size-sm: 1rem;
+  --wp-spinner-size-md: 1.5rem;
+  --wp-spinner-size-lg: 2rem;
+  --wp-spinner-size-xl: 3rem;
+  --wp-switch-width: 2.25rem;
+  --wp-switch-height: 1.25rem;
+  --wp-switch-thumb-size: 1rem;
+  --wp-switch-width-sm: 1.75rem;
+  --wp-switch-height-sm: 1rem;
+  --wp-switch-thumb-size-sm: 0.75rem;
+  --wp-switch-width-lg: 2.75rem;
+  --wp-switch-height-lg: 1.5rem;
+  --wp-switch-thumb-size-lg: 1.25rem;
+  --wp-switch-thumb-offset: 1px;
+  --wp-checkbox-size: 1rem;
+  --wp-checkbox-size-sm: 0.875rem;
+  --wp-checkbox-size-lg: 1.25rem;
+  --wp-inline-field-gap: var(--wp-space-2);
+  --wp-badge-height: 1.25rem;
+  --wp-textarea-min-height: 5rem;
+  --wp-tabs-indicator-width: 2px;
+  --wp-tabs-pill-radius: var(--wp-radius-md);
+  --wp-empty-state-max-width: 24rem;
+  --wp-empty-state-padding-y-sm: var(--wp-space-4);
+  --wp-empty-state-padding-y-lg: 4rem;
+  --wp-table-compact-padding-y: var(--wp-space-1);
+  --wp-table-compact-padding-x: var(--wp-space-2);
+  --wp-menu-compact-item-padding-y: var(--wp-space-1);
+  --wp-menu-compact-item-padding-x: var(--wp-space-2);
+  --wp-select-max-height: 18rem;
+  --wp-menu-min-width: 11rem;
+  --wp-tooltip-max-width: 20rem;
+  --wp-toast-width: 22rem;
+  --wp-dialog-width-sm: 24rem;
+  --wp-dialog-width-md: 32rem;
+  --wp-dialog-width-lg: 42rem;
+  --wp-dialog-width-xl: 64rem;
 }
 
 /* Tailwind v4 @theme bridge: exposes the tokens above as utilities such as

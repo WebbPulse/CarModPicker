@@ -37,7 +37,8 @@ def test_a_deployed_function_never_builds_the_identity_settings(
 
     def refuse(*args: object, **kwargs: object) -> None:
         """Fail the test if the gate reaches for the package settings at all."""
-        raise AssertionError("build_identity_settings was called outside the local environment")
+        msg = "build_identity_settings was called outside the local environment"
+        raise AssertionError(msg)
 
     monkeypatch.setattr(package_glue, "build_identity_settings", refuse)
 

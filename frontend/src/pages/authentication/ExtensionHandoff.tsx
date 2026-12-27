@@ -2,8 +2,10 @@
  * Web sign in handoff for the Chrome extension in identity mode.
  *
  * The refresh token stays an httpOnly cookie on this origin; only a single use
- * code crosses to the extension, in the fragment, after the redirect target is
- * validated against the allowlist so this page cannot become an open redirect.
+ * code crosses to the extension, in the fragment. The shared client checks the
+ * redirect target against `VITE_ALLOWED_EXTENSION_IDS` before minting, so this
+ * page cannot become an open redirect, and binds the code to the extension's
+ * PKCE challenge, so only the extension holding the verifier can spend it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -12,27 +14,65 @@ import {
   FaPuzzlePiece,
 } from 'react-icons/fa';
 import { Navigate, useSearchParams } from 'react-router-dom';
+import {
+  EXTENSION_HANDOFF_PARAMS,
+  type ExtensionHandoffMintOutcome,
+} from '@webbpulse/auth';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Spinner } from '@webbpulse/ui';
 import { useAuth } from '../../hooks/useAuth';
-import { getIdentityClient, identityUrl } from '../../api/identityClient';
-import {
-  allowedExtensionIds,
-  validateRedirectUri,
-} from '../../utils/extensionRedirect';
-
-/** Backend route that exchanges a validated handoff for a code. */
-export const EXTENSION_HANDOFF_PATH = '/api/auth/extension/handoff';
+import { getIdentityClient } from '../../api/identityClient';
 
 type State =
   | { kind: 'working' }
   | { kind: 'refused'; message: string }
   | { kind: 'coming-soon' }
-  | { kind: 'handing-off' };
+  | { kind: 'handing-off'; callbackUrl: string };
+
+const UNREACHABLE_MESSAGE =
+  'Could not reach the sign in service. Please try again.';
 
 /**
- * Signs the user in, validates the extension redirect target, and hands back a
- * single use code in the URL fragment.
+ * The page state a mint outcome lands on.
+ *
+ * @param outcome - What the shared client answered.
+ * @returns The state to show.
+ */
+function stateForOutcome(outcome: ExtensionHandoffMintOutcome): State {
+  if (outcome.ok) {
+    return { kind: 'handing-off', callbackUrl: outcome.callbackUrl };
+  }
+  switch (outcome.reason) {
+    case 'unavailable':
+      return { kind: 'coming-soon' };
+    case 'scheme-not-allowed':
+      return {
+        kind: 'refused',
+        message:
+          'That extension is not recognised. For your safety, nothing was handed over.',
+      };
+    case 'invalid-request':
+      return {
+        kind: 'refused',
+        message:
+          'This version of the extension is out of date. Update it and try signing in again.',
+      };
+    case 'rate-limited':
+      return {
+        kind: 'refused',
+        message: 'Too many sign in attempts. Wait a moment and try again.',
+      };
+    case 'not-authenticated':
+      return {
+        kind: 'refused',
+        message: 'The sign in service refused the handoff.',
+      };
+  }
+}
+
+/**
+ * Signs the user in and hands the extension a single use code through the
+ * shared `@webbpulse/auth` extension handoff.
  *
  * @returns The extension handoff page.
  */
@@ -42,19 +82,13 @@ function ExtensionHandoff() {
   const [state, setState] = useState<State>({ kind: 'working' });
   const attempted = useRef(false);
 
-  const redirectUri = searchParams.get('redirect_uri');
-  const extensionState = searchParams.get('state') ?? '';
+  const redirectUri =
+    searchParams.get(EXTENSION_HANDOFF_PARAMS.redirectUri) ?? '';
+  const extensionState = searchParams.get(EXTENSION_HANDOFF_PARAMS.state) ?? '';
+  const codeChallenge =
+    searchParams.get(EXTENSION_HANDOFF_PARAMS.challenge) ?? '';
 
   const run = useCallback(async () => {
-    const target = validateRedirectUri(redirectUri, allowedExtensionIds());
-    if (target === null) {
-      setState({
-        kind: 'refused',
-        message:
-          'That extension is not recognised. For your safety, nothing was handed over.',
-      });
-      return;
-    }
     const identity = getIdentityClient();
     if (identity === null) {
       setState({
@@ -63,62 +97,23 @@ function ExtensionHandoff() {
       });
       return;
     }
-
-    let response: Response;
+    let next: State;
     try {
-      response = await fetch(identityUrl(EXTENSION_HANDOFF_PATH), {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          accept: 'application/json',
-          'content-type': 'application/json',
-          authorization: `Bearer ${identity.getAccessToken() ?? ''}`,
-        },
-        body: JSON.stringify({ redirect_uri: target, state: extensionState }),
-      });
+      next = stateForOutcome(
+        await identity.mintExtensionHandoff({
+          codeChallenge,
+          redirectUri,
+          state: extensionState,
+        })
+      );
     } catch {
-      setState({
-        kind: 'refused',
-        message: 'Could not reach the sign in service. Please try again.',
-      });
-      return;
+      next = { kind: 'refused', message: UNREACHABLE_MESSAGE };
     }
-
-    if (response.status === 404) {
-      setState({ kind: 'coming-soon' });
-      return;
+    setState(next);
+    if (next.kind === 'handing-off') {
+      globalThis.location.replace(next.callbackUrl);
     }
-    if (!response.ok) {
-      setState({
-        kind: 'refused',
-        message: 'The sign in service refused the handoff.',
-      });
-      return;
-    }
-
-    let code: unknown;
-    try {
-      const body: unknown = await response.json();
-      code =
-        typeof body === 'object' && body !== null && 'code' in body
-          ? body.code
-          : undefined;
-    } catch {
-      code = undefined;
-    }
-    if (typeof code !== 'string' || code === '') {
-      setState({
-        kind: 'refused',
-        message: 'The sign in service did not return a handoff code.',
-      });
-      return;
-    }
-
-    const fragment = new URLSearchParams({ code });
-    if (extensionState !== '') fragment.set('state', extensionState);
-    setState({ kind: 'handing-off' });
-    globalThis.location.replace(`${target}#${fragment.toString()}`);
-  }, [redirectUri, extensionState]);
+  }, [redirectUri, extensionState, codeChallenge]);
 
   useEffect(() => {
     if (attempted.current) return;

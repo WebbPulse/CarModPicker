@@ -149,7 +149,7 @@ def _delete_quietly(client: Any, path: str) -> str:
     """Delete one resource, returning a description when it could not be deleted."""
     try:
         response = client.delete(path)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001
         return f"DELETE {path} raised {type(error).__name__}"
     if response.status_code in (200, 202, 204, 404):
         return ""
@@ -170,7 +170,7 @@ def _sweep_stale(client: Any, prefix: str) -> list[str]:
     for collection, template, name_field in SWEEPABLE_COLLECTIONS:
         try:
             response = client.get(collection, params={"limit": 100})
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             leftovers.append(f"GET {collection} raised {type(error).__name__}")
             continue
         if response.status_code != 200:
@@ -227,13 +227,13 @@ def _reset_social_links(client: Any) -> str:
     """
     try:
         me = client.get("/api/users/me")
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001
         return f"GET /api/users/me raised {type(error).__name__}"
     if me.status_code != 200:
         return f"GET /api/users/me answered {me.status_code}, so the social links were not reset"
     try:
         response = client.put(f"/api/users/{me.json()['id']}", json={"youtube_url": SOCIAL_LINKS_BASELINE_URL})
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001
         return f"resetting the social links raised {type(error).__name__}"
     return "" if response.status_code == 200 else f"resetting the social links answered {response.status_code}"
 
@@ -296,7 +296,7 @@ def _cleanup_client(env: Any) -> Any:
     )
     try:
         return login(client, env.user_email, env.user_password).client
-    except Exception:
+    except Exception:  # noqa: BLE001
         client.close()
         return None
 

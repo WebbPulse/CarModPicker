@@ -39,11 +39,12 @@ async def count_reports(
     """Get total count of reports."""
     try:
         count = repos.reports.count()
-        logger.info(f"Retrieved reports count: {count}")
-        return {"count": count}
-    except Exception as e:
-        logger.error(f"Error counting reports: {e!s}")
+        logger.info("Retrieved reports count: %s", count)
+    except Exception:
+        logger.exception("Error counting reports")
         raise
+    else:
+        return {"count": count}
 
 
 @router.post(

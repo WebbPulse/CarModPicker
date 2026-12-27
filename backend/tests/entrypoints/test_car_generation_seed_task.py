@@ -104,7 +104,8 @@ def test_a_seed_failure_fails_the_task(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def broken() -> None:
         """Fail as a throttled write would."""
-        raise RuntimeError("throttled")
+        msg = "throttled"
+        raise RuntimeError(msg)
 
     monkeypatch.setattr(init_cars, "init_car_generations", broken)
 

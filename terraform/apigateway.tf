@@ -182,6 +182,10 @@ locals {
     "POST /api/billing/stripe/webhook" = { integration = "users", authorization_type = "NONE" }
   }
 
+  public_probe_route_keys = {
+    "GET /health" = { integration = "users", authorization_type = "NONE" }
+  }
+
   sitemap_child_names = ["static", "parts", "cars", "build-lists"]
 
   sitemap_route_keys = merge(
@@ -199,6 +203,7 @@ locals {
     local.domain_identity_jwt_route_keys,
     local.domain_anonymous_guard_route_keys,
     local.public_webhook_route_keys,
+    local.public_probe_route_keys,
     local.sitemap_route_keys,
   )
 

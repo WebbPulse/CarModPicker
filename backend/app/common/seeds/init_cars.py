@@ -122,13 +122,13 @@ def init_car_generations() -> None:
             gen_created += 1
 
     if model_created:
-        logger.info(f"Created {model_created} new car model(s)")
+        logger.info("Created %s new car model(s)", model_created)
     if model_updated:
-        logger.info(f"Updated {model_updated} car model(s) to match source of truth")
+        logger.info("Updated %s car model(s) to match source of truth", model_updated)
     if gen_created:
-        logger.info(f"Created {gen_created} new car generation(s)")
+        logger.info("Created %s new car generation(s)", gen_created)
     if gen_updated:
-        logger.info(f"Updated {gen_updated} car generation(s) to match source of truth")
+        logger.info("Updated %s car generation(s) to match source of truth", gen_updated)
     if not (gen_created or gen_updated or model_created or model_updated):
         logger.info("No car models or generations to create or update")
     logger.info("Car generation initialization complete")

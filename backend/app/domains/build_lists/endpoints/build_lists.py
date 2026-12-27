@@ -193,7 +193,7 @@ async def read_build_lists_with_votes(
         candidates.sort(key=lambda bl: (net_votes(bl), str(bl.id)), reverse=True)
 
     build_lists = candidates[skip : skip + limit]
-    logger.info(f"Retrieved {len(build_lists)} build lists (skip: {skip}, limit: {limit})")
+    logger.info("Retrieved %s build lists (skip: %s, limit: %s)", len(build_lists), skip, limit)
 
     if not build_lists:
         return create_paginated_response(data=[], total=total, skip=skip, limit=limit, entity_name="build lists")
@@ -259,7 +259,7 @@ async def read_build_list(
     """
     logger = deps["logger"]
     build_list = _require_build_list(repos, build_list_id)
-    logger.info(f"{_log_user(current_user)} retrieved build list {build_list_id}")
+    logger.info("%s retrieved build list %s", _log_user(current_user), build_list_id)
     return BuildListRead.model_validate(build_list)
 
 
@@ -280,7 +280,7 @@ async def list_build_list_phases(
     logger = deps["logger"]
     _require_build_list(repos, build_list_id)
     phases = repos.build_list_phases.ordered_for_build_list(build_list_id)
-    logger.info(f"{_log_user(current_user)}: Retrieved {len(phases)} phases for build list {build_list_id}")
+    logger.info("%s: Retrieved %s phases for build list %s", _log_user(current_user), len(phases), build_list_id)
     return [BuildListPhaseRead.model_validate(p) for p in phases]
 
 
@@ -314,7 +314,7 @@ async def create_build_list_phase(
         )
     )
 
-    logger.info(f"User {current_user.id} created phase {phase.id} for build list {build_list_id}")
+    logger.info("User %s created phase %s for build list %s", current_user.id, phase.id, build_list_id)
     return BuildListPhaseRead.model_validate(phase)
 
 
@@ -335,7 +335,9 @@ async def list_build_list_labor_estimates(
     logger = deps["logger"]
     _require_build_list(repos, build_list_id)
     estimates = repos.build_list_labor_estimates.ordered_for_build_list(build_list_id)
-    logger.info(f"{_log_user(current_user)}: Retrieved {len(estimates)} labor estimates for build list {build_list_id}")
+    logger.info(
+        "%s: Retrieved %s labor estimates for build list %s", _log_user(current_user), len(estimates), build_list_id
+    )
     return [BuildListLaborEstimateRead.model_validate(e) for e in estimates]
 
 
@@ -380,7 +382,7 @@ async def create_build_list_labor_estimate(
         )
     )
 
-    logger.info(f"User {current_user.id} created labor estimate {estimate.id} for build list {build_list_id}")
+    logger.info("User %s created labor estimate %s for build list %s", current_user.id, estimate.id, build_list_id)
     return BuildListLaborEstimateRead.model_validate(estimate)
 
 
@@ -420,9 +422,9 @@ async def read_build_lists_by_car(
 
     user_info = _log_user(current_user)
     if not build_lists:
-        logger.info(f"{user_info}: No Build Lists found for car with id {car_id}")
+        logger.info("%s: No Build Lists found for car with id %s", user_info, car_id)
     else:
-        logger.info(msg=f"{user_info}: Build Lists retrieved for car {car_id}: {[bl.id for bl in build_lists]}")
+        logger.info("%s: Build Lists retrieved for car %s: %s", user_info, car_id, [bl.id for bl in build_lists])
 
     build_lists_data = [BuildListRead.model_validate(build_list) for build_list in build_lists]
     return create_paginated_response(
@@ -449,9 +451,9 @@ async def read_my_build_lists(
     owned = repos.build_lists.query_all("user_id-created_at-index", current_user.id, reason="completeness-check")
     build_lists = owned[skip : skip + limit]
     if not build_lists:
-        logger.info(f"No Build Lists found for user with id {current_user.id}")
+        logger.info("No Build Lists found for user with id %s", current_user.id)
     else:
-        logger.info(msg=f"Build Lists retrieved for user {current_user.id}: {[bl.id for bl in build_lists]}")
+        logger.info("Build Lists retrieved for user %s: %s", current_user.id, [bl.id for bl in build_lists])
 
     build_lists_data = [BuildListRead.model_validate(build_list) for build_list in build_lists]
     return create_paginated_response(
@@ -480,9 +482,9 @@ async def read_build_lists_by_user(
 
     build_lists = build_list_service.get_build_lists_by_user(user_id, skip=skip, limit=limit)
     if not build_lists:
-        logger.info(f"No Build Lists found for user with id {user_id}")
+        logger.info("No Build Lists found for user with id %s", user_id)
     else:
-        logger.info(msg=f"Build Lists retrieved for user {user_id}: {[bl.id for bl in build_lists]}")
+        logger.info("Build Lists retrieved for user %s: %s", user_id, [bl.id for bl in build_lists])
     return [BuildListRead.model_validate(build_list) for build_list in build_lists]
 
 
@@ -526,7 +528,7 @@ async def copy_build_list(
         new_name=request.new_name,
     )
 
-    logger.info(f"User {current_user.id} copied build list {build_list_id} to {new_build_list.id}")
+    logger.info("User %s copied build list %s to %s", current_user.id, build_list_id, new_build_list.id)
     return BuildListRead.model_validate(new_build_list)
 
 
@@ -620,7 +622,7 @@ async def remove_image_from_build_list(
     if removed_key and is_file_key(removed_key):
         try:
             storage_service.delete_owned_image(removed_key, current_user.id)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logging.getLogger(__name__).warning(
                 "Failed to delete image from storage for build list %s: %s",
                 build_list_id,

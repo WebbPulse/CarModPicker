@@ -80,7 +80,8 @@ def _block(source: str, name: str) -> str:
             depth -= 1
             if depth == 0:
                 return source[start : index + 1]
-    raise AssertionError(f"local.{name} is not brace balanced in {APIGATEWAY_TF}")
+    msg = f"local.{name} is not brace balanced in {APIGATEWAY_TF}"
+    raise AssertionError(msg)
 
 
 def terraform_domain_route_keys() -> dict[str, str]:
@@ -114,7 +115,8 @@ def _conditional_block(source: str, name: str) -> str:
             depth -= 1
             if depth == 0:
                 return source[start : index + 1]
-    raise AssertionError(f"local.{name} is not brace balanced in {APIGATEWAY_TF}")
+    msg = f"local.{name} is not brace balanced in {APIGATEWAY_TF}"
+    raise AssertionError(msg)
 
 
 def terraform_ephemeral_route_keys() -> dict[str, tuple[str, str]]:
@@ -470,5 +472,23 @@ def test_the_stripe_webhook_is_open_and_anonymous() -> None:
             assert not names & REQUIRES_CALLER
             break
     else:
-        raise AssertionError("the application serves no POST /api/billing/stripe/webhook")
+        msg = "the application serves no POST /api/billing/stripe/webhook"
+        raise AssertionError(msg)
     assert "local.public_webhook_route_keys" in _terraform_source()
+
+
+PROBE_ENTRY = re.compile(
+    r'"(?P<key>GET /[^"]*)"\s*=\s*\{\s*integration\s*=\s*"(?P<integration>[^"]+)"\s*,'
+    r'\s*authorization_type\s*=\s*"(?P<authorization>[^"]+)"\s*\}'
+)
+
+
+def test_only_liveness_is_open_past_the_access_gate() -> None:
+    """`GET /health` bypasses the gate for outside probes; `/ready` does I/O and stays gated."""
+    block = _block(_strip_comments(_terraform_source()), "public_probe_route_keys")
+    entries = {m.group("key"): (m.group("integration"), m.group("authorization")) for m in PROBE_ENTRY.finditer(block)}
+    assert entries == {"GET /health": ("users", "NONE")}
+    served = {_route_key(method, path): names for method, path, names in _application_routes()}
+    assert "GET /health" in served, "the application serves no GET /health"
+    assert not served["GET /health"] & REQUIRES_CALLER
+    assert "local.public_probe_route_keys" in _terraform_source()

@@ -23,12 +23,12 @@ def get_canonical_image_url(url: str) -> str:
         if not parsed.scheme or not parsed.netloc:
             return url
         scheme = "https" if parsed.scheme in ("http", "https") else parsed.scheme
-        netloc = parsed.netloc.lower().lstrip("www.")
+        netloc = parsed.netloc.lower().removeprefix("www.")
         params = parse_qs(parsed.query, keep_blank_values=False)
         filtered = {k: v for k, v in params.items() if k.lower() not in SIZE_PARAMS}
         new_query = urlencode(filtered, doseq=True)
         return urlunparse((scheme, netloc, parsed.path or "/", parsed.params, new_query, ""))
-    except Exception:
+    except ValueError:
         return url
 
 
@@ -51,5 +51,5 @@ def get_high_res_image_url(url: str) -> str:
         params["width"] = [str(PREFERRED_WIDTH)]
         new_query = urlencode(params, doseq=True)
         return urlunparse((scheme, netloc, parsed.path or "/", parsed.params, new_query, ""))
-    except Exception:
+    except ValueError:
         return url

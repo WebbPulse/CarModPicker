@@ -160,14 +160,16 @@ class CarModPickerIdentityHooks:
         """
         parsed = _as_uuid(user_id)
         if parsed is None:
-            raise ValueError(f"mark_email_verified was given {user_id!r}, which is not one of this product's user ids.")
+            msg = f"mark_email_verified was given {user_id!r}, which is not one of this product's user ids."
+            raise ValueError(msg)
         try:
             self._users.update(parsed, email_verified=True)
         except ItemNotFound as exc:
-            raise ValueError(
+            msg = (
                 f"mark_email_verified found no user with id {parsed}. The link was consumed, "
                 "so the address is not verified and the user needs a new one."
-            ) from exc
+            )
+            raise ValueError(msg) from exc
 
     def change_email(self, user_id: str, email: str) -> None:
         """Move this user's sign-in address and mark it verified, on the `users` row.
@@ -179,13 +181,15 @@ class CarModPickerIdentityHooks:
         """
         parsed = _as_uuid(user_id)
         if parsed is None:
-            raise ValueError(f"change_email was given {user_id!r}, which is not one of this product's user ids.")
+            msg = f"change_email was given {user_id!r}, which is not one of this product's user ids."
+            raise ValueError(msg)
         try:
             self._users.update_user(parsed, email=email, email_verified=True)
         except UniqueAttributeTaken as exc:
             raise LoginRejected(EMAIL_TAKEN_MESSAGE, error_code=EMAIL_TAKEN_CODE, status_code=409) from exc
         except ItemNotFound as exc:
-            raise ValueError(f"change_email found no user with id {parsed}. The link was consumed.") from exc
+            msg = f"change_email found no user with id {parsed}. The link was consumed."
+            raise ValueError(msg) from exc
 
     def delete_user(self, user_id: str) -> bool:
         """Hard-delete this product's users row, returning whether one was there.

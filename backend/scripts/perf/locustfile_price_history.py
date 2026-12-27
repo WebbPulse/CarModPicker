@@ -59,18 +59,20 @@ def _load_pool() -> List[str]:
     message instead of a FileNotFoundError inside the first user task.
     """
     if not PART_ID_POOL_PATH.exists():
-        raise RuntimeError(
+        msg = (
             f"Part ID pool not found at {PART_ID_POOL_PATH}. "
             "Run backend/scripts/perf/run_price_history_loadtest.sh — it generates "
             "the pool before spawning locust."
         )
+        raise RuntimeError(msg)
     with PART_ID_POOL_PATH.open("r", encoding="utf-8") as fh:
         data = json.load(fh)
     if not isinstance(data, list) or not data:
-        raise RuntimeError(
+        msg = (
             f"Part ID pool at {PART_ID_POOL_PATH} is empty or not a JSON array. "
             "Reseed sample data and rerun the runner."
         )
+        raise RuntimeError(msg)
     return [str(part_id) for part_id in data]
 
 

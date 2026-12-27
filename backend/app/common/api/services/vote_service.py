@@ -58,7 +58,7 @@ class VoteService:
         existing_vote = self.repos.votes.get_user_vote(entity_type.value, entity_id, user_id)
         if existing_vote:
             vote = self.repos.votes.update(existing_vote.id, vote_type=vote_data.vote_type.value)
-            logger.info(f"Vote updated: {vote.id} by user {user_id} on {entity_type.value} {entity_id}")
+            logger.info("Vote updated: %s by user %s on %s %s", vote.id, user_id, entity_type.value, entity_id)
             return self._mutation_result(entity_type, entity_id, vote)
 
         vote = self.repos.votes.create(
@@ -69,7 +69,7 @@ class VoteService:
                 vote_type=vote_data.vote_type.value,
             )
         )
-        logger.info(f"Vote created: {vote.id} by user {user_id} on {entity_type.value} {entity_id}")
+        logger.info("Vote created: %s by user %s on %s %s", vote.id, user_id, entity_type.value, entity_id)
         return self._mutation_result(entity_type, entity_id, vote)
 
     def remove_vote(
@@ -88,7 +88,7 @@ class VoteService:
         if vote is None:
             return None
         self.repos.votes.delete(vote.id)
-        logger.info(f"Vote removed: {vote.id} by user {user_id} on {entity_type.value} {entity_id}")
+        logger.info("Vote removed: %s by user %s on %s %s", vote.id, user_id, entity_type.value, entity_id)
         return self._mutation_result(entity_type, entity_id, None)
 
     def get_user_vote(self, entity_type: EntityType, entity_id: UUID, user_id: UUID) -> Vote | None:
@@ -215,7 +215,8 @@ class VoteService:
             return dict(self.repos.car_generations.get_many(ids))
         if entity_type == EntityType.PART:
             return dict(drop_tombstoned_values(self.repos.parts.get_many(ids)))
-        raise ValueError(f"Unknown entity type: {entity_type}")
+        msg = f"Unknown entity type: {entity_type}"
+        raise ValueError(msg)
 
     def _get_entity_or_404(self, entity_type: EntityType, entity_id: UUID) -> VotableEntity:
         """Fetch the votable entity or raise 404."""

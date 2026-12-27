@@ -88,7 +88,7 @@ class BuildListService(BaseDynamoCRUDService[BuildList, BuildListCreate, BuildLi
         build_list = self.repository.create(self.build_entity(data, current_user, additional_data))
         self._create_build_log(build_list)
         if logger:
-            logger.info(f"User {current_user.id} created build list {build_list.id}")
+            logger.info("User %s created build list %s", current_user.id, build_list.id)
         return build_list
 
     def update(self, entity_id: UUID, data: BuildListUpdate, current_user: DBUser) -> BuildList:
@@ -99,7 +99,8 @@ class BuildListService(BaseDynamoCRUDService[BuildList, BuildListCreate, BuildLi
         if changes.get("image_urls"):
             entity = self.get_by_id(entity_id, allow_public=True)
             if not self.can_modify(entity, current_user):
-                raise self.forbidden("update")
+                msg = "update"
+                raise self.forbidden(msg)
             storage_service.assert_file_keys_attachable(
                 changes["image_urls"],
                 current_user.id,
@@ -112,7 +113,8 @@ class BuildListService(BaseDynamoCRUDService[BuildList, BuildListCreate, BuildLi
         """Delete a build list with its parts, phases, labor estimates and build log thread."""
         entity = self.get_by_id(entity_id, allow_public=True)
         if not self.can_modify(entity, current_user):
-            raise self.forbidden("delete")
+            msg = "delete"
+            raise self.forbidden(msg)
         delete_build_list_cascade(
             entity_id,
             build_lists=self.repos.build_lists,
@@ -173,5 +175,5 @@ class BuildListService(BaseDynamoCRUDService[BuildList, BuildListCreate, BuildLi
             )
 
         if logger:
-            logger.info(f"User {current_user.id} copied build list {build_list_id} to {new_build_list.id}")
+            logger.info("User %s copied build list %s to %s", current_user.id, build_list_id, new_build_list.id)
         return new_build_list

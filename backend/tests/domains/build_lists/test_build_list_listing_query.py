@@ -32,7 +32,8 @@ def no_build_list_scans(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def refuse(*args: Any, **kwargs: Any) -> Any:
         """Stand in for a Scan the listing must never issue."""
-        raise AssertionError("the build lists table was scanned")
+        msg = "the build lists table was scanned"
+        raise AssertionError(msg)
 
     monkeypatch.setattr(BuildListRepository, "scan_all", refuse)
     monkeypatch.setattr(BuildListRepository, "scan", refuse)
@@ -44,7 +45,8 @@ def no_child_scans(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def refuse(*args: Any, **kwargs: Any) -> Any:
         """Stand in for a Scan the cost lookups must never issue."""
-        raise AssertionError("a build list child table was scanned")
+        msg = "a build list child table was scanned"
+        raise AssertionError(msg)
 
     for repository in (BuildListPartRepository, BuildListLaborEstimateRepository):
         monkeypatch.setattr(repository, "scan_all", refuse)

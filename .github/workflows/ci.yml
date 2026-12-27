@@ -72,6 +72,9 @@ jobs:
       - name: Test the identity smoke expectations
         run: .venv/bin/python -m pytest scripts/test_identity_smoke.py -q
 
+      - name: Test the staging e2e superseding deploy finder
+        run: .venv/bin/python -m pytest scripts/test_e2e_superseding_deploy.py -q
+
   affected:
     name: Resolve the affected domains
     needs: changes

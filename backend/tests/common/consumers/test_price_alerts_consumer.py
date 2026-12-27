@@ -365,7 +365,8 @@ class TestBatchHandling:
         def flaky(query_part_id: UUID, price_cents: int) -> list[FakeAlert]:
             """Raise for one part id and delegate for the rest."""
             if str(query_part_id) == bad_part_id:
-                raise RuntimeError("ProvisionedThroughputExceededException")
+                msg = "ProvisionedThroughputExceededException"
+                raise RuntimeError(msg)
             return original(query_part_id, price_cents)
 
         repos.part_price_alerts.active_at_or_below = flaky  # type: ignore[method-assign]
@@ -797,7 +798,8 @@ class TestDeliveredShape:
         def flaky(query_part_id: UUID, price_cents: int) -> list[FakeAlert]:
             """Raise for one part id and delegate for the rest."""
             if str(query_part_id) == bad_part_id:
-                raise RuntimeError("ProvisionedThroughputExceededException")
+                msg = "ProvisionedThroughputExceededException"
+                raise RuntimeError(msg)
             return original(query_part_id, price_cents)
 
         repos.part_price_alerts.active_at_or_below = flaky  # type: ignore[method-assign]

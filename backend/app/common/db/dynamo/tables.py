@@ -295,4 +295,5 @@ def table_by_logical_name(logical_name: str) -> CarTableSpec:
     for spec in TABLES:
         if spec.logical_name == logical_name:
             return spec
-    raise KeyError(f"no table spec named {logical_name!r}")
+    msg = f"no table spec named {logical_name!r}"
+    raise KeyError(msg)

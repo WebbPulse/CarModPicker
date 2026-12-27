@@ -171,7 +171,7 @@ async def count_build_list_parts(
     """Get total count of build list parts."""
     logger = deps["logger"]
     count = len(repos.build_list_parts.scan_all(reason="client-side-aggregate"))
-    logger.info(f"Retrieved build list parts count: {count}")
+    logger.info("Retrieved build list parts count: %s", count)
     return {"count": count}
 
 
@@ -217,7 +217,11 @@ async def add_part_to_build_list(
     )
 
     logger.info(
-        f"Part {part_id} added to build list {build_list_id} as build list part {created.id} by user {current_user.id}"
+        "Part %s added to build list %s as build list part %s by user %s",
+        part_id,
+        build_list_id,
+        created.id,
+        current_user.id,
     )
     return BuildListPartRead.model_validate(created)
 
@@ -241,7 +245,7 @@ async def get_build_list_parts(
     ]
 
     user_info = f"User {current_user.id}" if current_user else "Anonymous user"
-    logger.info(f"{user_info}: Retrieved {len(build_list_parts)} build list parts from build list {build_list_id}")
+    logger.info("%s: Retrieved %s build list parts from build list %s", user_info, len(build_list_parts), build_list_id)
     return build_list_parts
 
 
@@ -271,7 +275,7 @@ async def update_build_list_part(
         _validate_phase_belongs_to_build_list(repos, update_data["build_list_phase_id"], existing.build_list_id)
     updated = repos.build_list_parts.update(existing.id, **update_data) if update_data else existing
 
-    logger.info(f"Build list part {updated.id} updated by user {current_user.id}")
+    logger.info("Build list part %s updated by user %s", updated.id, current_user.id)
     return BuildListPartRead.model_validate(updated)
 
 
@@ -296,7 +300,7 @@ async def delete_build_list_part(
     deleted_data = BuildListPartRead.model_validate(existing)
     repos.build_list_parts.delete(existing.id)
 
-    logger.info(f"Build list part {existing.id} deleted by user {current_user.id}")
+    logger.info("Build list part %s deleted by user %s", existing.id, current_user.id)
     return deleted_data
 
 
@@ -385,8 +389,11 @@ async def create_part_and_add_to_build_list(
         )
         existing_part = repos.parts.get(str(existing_part.id)) or existing_part
         logger.info(
-            f"User {current_user.id} added existing part {existing_part.id} to build list "
-            f"{build_list_id} as build list part {created.id} (dedup)"
+            "User %s added existing part %s to build list %s as build list part %s (dedup)",
+            current_user.id,
+            existing_part.id,
+            build_list_id,
+            created.id,
         )
         return _build_list_part_with_part(repos, created, _part_read_with_best_price(existing_part))
 
@@ -417,8 +424,11 @@ async def create_part_and_add_to_build_list(
     )
 
     logger.info(
-        f"Part {db_part.id} created and added to build list "
-        f"{build_list_id} as build list part {created.id} by user {current_user.id}"
+        "Part %s created and added to build list %s as build list part %s by user %s",
+        db_part.id,
+        build_list_id,
+        created.id,
+        current_user.id,
     )
     return _build_list_part_with_part(repos, created, _part_read_with_best_price(db_part))
 
@@ -489,7 +499,7 @@ async def get_parts_in_build_list(
     ]
 
     user_info = f"User {current_user.id}" if current_user else "Anonymous user"
-    logger.info(f"{user_info}: Retrieved {len(build_list_parts)} build list parts from build list {build_list_id}")
+    logger.info("%s: Retrieved %s build list parts from build list %s", user_info, len(build_list_parts), build_list_id)
     return build_list_parts
 
 
@@ -520,7 +530,7 @@ async def update_part_in_build_list(
         _validate_phase_belongs_to_build_list(repos, update_data["build_list_phase_id"], build_list_id)
     updated = repos.build_list_parts.update(existing.id, **update_data) if update_data else existing
 
-    logger.info(f"Build list part {updated.id} updated in build list {build_list_id} by user {current_user.id}")
+    logger.info("Build list part %s updated in build list %s by user %s", updated.id, build_list_id, current_user.id)
     return BuildListPartRead.model_validate(updated)
 
 
@@ -548,7 +558,7 @@ async def remove_part_from_build_list(
     deleted_data = BuildListPartRead.model_validate(existing)
     repos.build_list_parts.delete(existing.id)
 
-    logger.info(f"Build list part {existing.id} removed from build list {build_list_id} by user {current_user.id}")
+    logger.info("Build list part %s removed from build list %s by user %s", existing.id, build_list_id, current_user.id)
     return deleted_data
 
 
@@ -569,5 +579,5 @@ async def count_build_lists_containing_part(
     usages: list[Any] = repos.build_list_parts.query_all("part_id-index", part_id, reason="completeness-check")
     count = len({usage.build_list_id for usage in usages})
 
-    logger.info(f"Part {part_id} is contained in {count} build list(s)")
+    logger.info("Part %s is contained in %s build list(s)", part_id, count)
     return {"count": count}

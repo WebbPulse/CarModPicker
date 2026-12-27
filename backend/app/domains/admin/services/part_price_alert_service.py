@@ -214,7 +214,7 @@ def evaluate_alerts_for_listing(
                 verdict,
                 elapsed_ms,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning(
                 "price_alert_evaluator_exception: alert_id=%s error=%s",
                 getattr(alert, "id", "?"),

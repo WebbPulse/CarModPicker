@@ -8,19 +8,12 @@ import {
   getAuthErrorCode,
   type AuthErrorCode,
 } from '@webbpulse/auth';
-import { errorMessage, getErrorCode } from '@webbpulse/api-client';
+import { errorMessage } from '@webbpulse/api-client';
 import { apiClient } from './client';
 import { getIdentityClient } from './identityClient';
 
 /** Shown when the identity client could not be built. One wording, one cause. */
 const CLIENT_UNAVAILABLE = 'Sign in is unavailable in this deployment.';
-
-/**
- * The code identity answers a registration with when the address must be
- * confirmed before sign-in. `@webbpulse/auth` does not name it, so
- * `getAuthErrorCode` reports it as unknown and it is read off the raw envelope.
- */
-const EMAIL_VERIFICATION_REQUIRED = 'EMAIL_VERIFICATION_REQUIRED';
 
 /**
  * True when the code field should also accept a recovery code. A function, not
@@ -160,7 +153,7 @@ export const register = async (
     await identity.register({ email, password, attributes: { username } });
     return { status: 'registered' };
   } catch (error) {
-    if (getErrorCode(error) === EMAIL_VERIFICATION_REQUIRED) {
+    if (getAuthErrorCode(error) === 'EMAIL_VERIFICATION_REQUIRED') {
       return { status: 'verification_required' };
     }
     return { status: 'failed', error: describeRegistrationFailure(error) };

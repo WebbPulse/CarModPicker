@@ -95,7 +95,8 @@ class FakeSqs:
         """Record the send, or raise for a part marked as failing."""
         payload = json.loads(MessageBody)
         if payload["part_id"] in self.fail_for:
-            raise RuntimeError("SQS is unavailable")
+            msg = "SQS is unavailable"
+            raise RuntimeError(msg)
         self.sent.append({"QueueUrl": QueueUrl, "MessageBody": MessageBody})
         return {"MessageId": "sent"}
 
@@ -121,7 +122,8 @@ class FakeDeleteForEntities:
         for entity_id in entity_ids:
             self.calls.append(entity_id)
             if str(entity_id) in self.fail_for:
-                raise RuntimeError("DynamoDB throttled")
+                msg = "DynamoDB throttled"
+                raise RuntimeError(msg)
             removed += self.rows.pop(str(entity_id), 0)
         return removed
 
@@ -150,7 +152,8 @@ class FakeBuildListParts:
         assert reason == "cleanup-sweep"
         self.queries.append(key_value)
         if str(key_value) in self.fail_for:
-            raise RuntimeError("DynamoDB throttled")
+            msg = "DynamoDB throttled"
+            raise RuntimeError(msg)
         return [FakeUsage(usage_id) for usage_id in self.rows.get(str(key_value), [])]
 
     def batch_delete(self, keys: list[str]) -> None:
@@ -175,7 +178,8 @@ class FakeAlerts:
         removed = 0
         for part_id in part_ids:
             if str(part_id) in self.fail_for:
-                raise RuntimeError("DynamoDB throttled")
+                msg = "DynamoDB throttled"
+                raise RuntimeError(msg)
             removed += self.rows.pop(str(part_id), 0)
         return removed
 
@@ -705,7 +709,8 @@ class TestEntrypoint:
 
         def explode() -> Any:
             """Fail while building the bundle."""
-            raise RuntimeError("the bundle could not be built")
+            msg = "the bundle could not be built"
+            raise RuntimeError(msg)
 
         monkeypatch.setattr(entrypoint, "repositories", explode)
         client = TestClient(entrypoint.app, raise_server_exceptions=False)

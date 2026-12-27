@@ -21,7 +21,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: e2e-${{ github.event_name }}-${{ github.event.workflow_run.head_branch || github.ref_name }}-${{ github.event.workflow_run.head_sha || inputs.sha || github.sha }}
+  group: e2e-${{ github.event_name }}-${{ github.event.workflow_run.head_branch || github.ref_name }}${{ github.event_name != 'workflow_dispatch' && format('-{0}', github.event.workflow_run.head_sha || github.sha) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -32,13 +32,35 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: write
+      contents: read
     steps:
-      - name: Dispatch this workflow on staging for the deployed commit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Dispatch this workflow on staging for the deployed commit unless a newer deploy supersedes it
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: gh workflow run e2e.yml --ref staging -f sha="$HEAD_SHA"
+          DEPLOY_WORKFLOWS: "Deploy Backend, Frontend Deploy"
+        run: |
+          set -euo pipefail
+          NEWER=""
+          if RUNS=$(gh api "repos/${GH_REPO}/actions/runs?branch=staging&per_page=100"); then
+            NEWER=$(python3 scripts/e2e_superseding_deploy.py "$HEAD_SHA" "$DEPLOY_WORKFLOWS" <<<"$RUNS" || true)
+          else
+            echo "::warning::GitHub did not list the deploy runs on staging, so this run dispatches the suite for ${HEAD_SHA}."
+          fi
+          if [ -n "$NEWER" ]; then
+            RELATION=$(gh api "repos/${GH_REPO}/compare/${HEAD_SHA}...${NEWER}" --jq '.status' || true)
+            if [ "$RELATION" = "ahead" ]; then
+              echo "::notice::A deploy of ${NEWER} started after ${HEAD_SHA}'s, so ${HEAD_SHA} is superseded. That deploy's completion dispatches the suite for ${NEWER}."
+              exit 0
+            fi
+          fi
+          gh workflow run e2e.yml --ref staging -f sha="$HEAD_SHA"
 
   staging:
     name: Suite (staging)

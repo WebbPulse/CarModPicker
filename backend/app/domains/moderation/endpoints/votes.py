@@ -42,11 +42,12 @@ async def count_votes(
     """Get total count of votes."""
     try:
         count = repos.votes.count()
-        logger.info(f"Retrieved votes count: {count}")
-        return {"count": count}
-    except Exception as e:
-        logger.error(f"Error counting votes: {e!s}")
+        logger.info("Retrieved votes count: %s", count)
+    except Exception:
+        logger.exception("Error counting votes")
         raise
+    else:
+        return {"count": count}
 
 
 @router.post(

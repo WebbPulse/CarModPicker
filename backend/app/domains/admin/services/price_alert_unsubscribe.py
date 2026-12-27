@@ -120,7 +120,8 @@ def read_alert_unsubscribe_token(token: str) -> AlertUnsubscribeGrant:
     except UnsubscribeTokenInvalid:
         return AlertUnsubscribeGrant(alert_id=read_legacy_alert_id(token), owner_id=None)
     if not grant.list_id.startswith(LIST_ID_PREFIX):
-        raise InvalidToken("The unsubscribe link is not valid.")
+        msg = "The unsubscribe link is not valid."
+        raise InvalidToken(msg)
     return AlertUnsubscribeGrant(
         alert_id=_parse_id(grant.list_id.removeprefix(LIST_ID_PREFIX)),
         owner_id=_parse_id(grant.subject),
@@ -144,7 +145,8 @@ def read_legacy_alert_id(token: str) -> UUID:
     claims = decode_access_token(token)
     subject = claims.get("sub")
     if claims.get("purpose") != LEGACY_UNSUBSCRIBE_PURPOSE or not isinstance(subject, str):
-        raise InvalidToken("The unsubscribe link is not valid.")
+        msg = "The unsubscribe link is not valid."
+        raise InvalidToken(msg)
     return _parse_id(subject)
 
 
@@ -163,4 +165,5 @@ def _parse_id(value: str) -> UUID:
     try:
         return UUID(value)
     except ValueError as exc:
-        raise InvalidToken("The unsubscribe link is not valid.") from exc
+        msg = "The unsubscribe link is not valid."
+        raise InvalidToken(msg) from exc

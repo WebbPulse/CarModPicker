@@ -139,7 +139,9 @@ async def upload_image(
             existing = repos.image_source_mappings.get_by_source_url(canonical, current_user.id)
             if existing:
                 presigned_url = storage_service.get_presigned_url(existing.file_key)
-                logger.info(f"User {current_user.id} reused cached image for source URL (file_key={existing.file_key})")
+                logger.info(
+                    "User %s reused cached image for source URL (file_key=%s)", current_user.id, existing.file_key
+                )
                 return {
                     "file_key": existing.file_key,
                     "presigned_url": presigned_url,
@@ -157,29 +159,29 @@ async def upload_image(
 
         presigned_url = storage_service.get_presigned_url(file_key)
 
-        logger.info(f"User {current_user.id} uploaded image: {file_key}")
+        logger.info("User %s uploaded image: %s", current_user.id, file_key)
 
         if source_url and source_url.strip() and entity_type == "part":
             try:
                 canonical = get_canonical_image_url(source_url)
                 repos.image_source_mappings.record(canonical, file_key, current_user.id)
-            except Exception as e:
-                logger.warning(f"Failed to store image source mapping: {e}")
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Failed to store image source mapping: %s", e)
 
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error during image upload")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred during image upload",
+        ) from e
+    else:
         return {
             "file_key": file_key,
             "presigned_url": presigned_url,
             "message": "Image uploaded successfully",
         }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Unexpected error during image upload: {e!s}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="An unexpected error occurred during image upload",
-        )
 
 
 class FetchFromUrlRequest(BaseModel):
@@ -211,7 +213,7 @@ async def fetch_image_from_url(
     existing = repos.image_source_mappings.get_by_source_url(canonical, current_user.id)
     if existing:
         presigned_url = storage_service.get_presigned_url(existing.file_key)
-        logger.info(f"User {current_user.id} reused cached image for source URL (file_key={existing.file_key})")
+        logger.info("User %s reused cached image for source URL (file_key=%s)", current_user.id, existing.file_key)
         return {
             "file_key": existing.file_key,
             "presigned_url": presigned_url,
@@ -232,27 +234,27 @@ async def fetch_image_from_url(
             force_square=body.entity_type == "user",
         )
         presigned_url = storage_service.get_presigned_url(file_key)
-        logger.info(f"User {current_user.id} stored image fetched from source URL: {file_key}")
+        logger.info("User %s stored image fetched from source URL: %s", current_user.id, file_key)
 
         if body.entity_type == "part":
             try:
                 repos.image_source_mappings.record(canonical, file_key, current_user.id)
-            except Exception as e:
-                logger.warning(f"Failed to store image source mapping: {e}")
-
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Failed to store image source mapping: %s", e)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("Unexpected error storing fetched image")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred while storing the image",
+        ) from e
+    else:
         return {
             "file_key": file_key,
             "presigned_url": presigned_url,
             "message": "Image fetched and stored successfully",
         }
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Unexpected error storing fetched image: {e!s}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="An unexpected error occurred while storing the image",
-        )
 
 
 @router.get("/presigned-url")
@@ -269,7 +271,7 @@ async def get_presigned_url(
     storage_service.validate_file_key(file_key)
 
     if not storage_service.verify_file_key_ownership(file_key, current_user.id):
-        logger.warning(f"User {current_user.id} attempted to access file_key they don't own: {file_key}")
+        logger.warning("User %s attempted to access file_key they don't own: %s", current_user.id, file_key)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to access this image",
@@ -278,19 +280,19 @@ async def get_presigned_url(
     try:
         presigned_url = storage_service.get_presigned_url(file_key, expiration=expiration)
 
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("Failed to generate presigned URL")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate image URL",
+        ) from e
+    else:
         return {
             "presigned_url": presigned_url,
             "file_key": file_key,
         }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to generate presigned URL: {e!s}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to generate image URL",
-        )
 
 
 @router.delete("/delete")
@@ -307,7 +309,7 @@ async def delete_image(
 
     is_owner = storage_service.verify_file_key_ownership(file_key, current_user.id)
     if not is_owner and not current_user.is_admin:
-        logger.warning(f"User {current_user.id} attempted to delete file_key they don't own: {file_key}")
+        logger.warning("User %s attempted to delete file_key they don't own: %s", current_user.id, file_key)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to delete this image",
@@ -315,25 +317,23 @@ async def delete_image(
 
     try:
         success = storage_service.delete_image(file_key)
-
-        if success:
-            actor = "Admin" if current_user.is_admin and not is_owner else "User"
-            logger.info(f"{actor} {current_user.id} deleted image: {file_key}")
-            return {"message": "Image deleted successfully", "file_key": file_key}
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Failed to delete image",
-            )
-
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to delete image: {e!s}")
+        logger.exception("Failed to delete image")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred during image deletion",
+        ) from e
+
+    if not success:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to delete image",
         )
+    actor = "Admin" if current_user.is_admin and not is_owner else "User"
+    logger.info("%s %s deleted image: %s", actor, current_user.id, file_key)
+    return {"message": "Image deleted successfully", "file_key": file_key}
 
 
 @router.get("/admin/count")
@@ -343,17 +343,18 @@ async def get_bucket_object_count(
     """Get the total count of objects in the S3 bucket (admin only)."""
     try:
         count = storage_service.count_bucket_objects()
-        logger.info(f"Admin {current_user.id} retrieved bucket object count: {count}")
-        return {"count": count}
+        logger.info("Admin %s retrieved bucket object count: %s", current_user.id, count)
 
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to get bucket object count: {e!s}")
+        logger.exception("Failed to get bucket object count")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred while counting bucket objects",
-        )
+        ) from e
+    else:
+        return {"count": count}
 
 
 @router.get("/admin/count-by-entity-type")
@@ -367,17 +368,18 @@ async def get_bucket_object_count_by_entity_type(
     """
     try:
         summary = storage_service.count_bucket_objects_by_entity_prefix()
-        logger.info(f"Admin {current_user.id} retrieved bucket object counts by entity prefix")
-        return summary
+        logger.info("Admin %s retrieved bucket object counts by entity prefix", current_user.id)
 
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to get bucket object counts by entity type: {e!s}")
+        logger.exception("Failed to get bucket object counts by entity type")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred while summarizing bucket objects",
-        )
+        ) from e
+    else:
+        return summary
 
 
 @router.get("/admin/orphaned")
@@ -394,8 +396,11 @@ async def list_orphaned_bucket_objects(
         bucket_keys = storage_service.list_bucket_object_keys()
         orphaned = [k for k in bucket_keys if k not in referenced]
         logger.info(
-            f"Admin {current_user.id} orphan dry run: {len(orphaned)} orphaned of {len(bucket_keys)} total "
-            f"({len(referenced)} referenced)"
+            "Admin %s orphan dry run: %s orphaned of %s total (%s referenced)",
+            current_user.id,
+            len(orphaned),
+            len(bucket_keys),
+            len(referenced),
         )
         return {
             "orphaned_keys": orphaned,
@@ -406,11 +411,11 @@ async def list_orphaned_bucket_objects(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to list orphaned bucket objects: {e!s}")
+        logger.exception("Failed to list orphaned bucket objects")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred while listing orphaned objects",
-        )
+        ) from e
 
 
 @router.post("/admin/purge-orphaned")
@@ -432,7 +437,7 @@ async def purge_orphaned_bucket_objects(
             if storage_service.delete_image(key):
                 deleted_keys.append(key)
 
-        logger.info(f"Admin {current_user.id} purged {len(deleted_keys)} orphaned bucket objects")
+        logger.info("Admin %s purged %s orphaned bucket objects", current_user.id, len(deleted_keys))
         return {
             "deleted": len(deleted_keys),
             "deleted_keys": deleted_keys,
@@ -440,8 +445,8 @@ async def purge_orphaned_bucket_objects(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to purge orphaned bucket objects: {e!s}")
+        logger.exception("Failed to purge orphaned bucket objects")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred while purging orphaned objects",
-        )
+        ) from e

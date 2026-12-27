@@ -75,7 +75,7 @@ async def update_build_list_phase(
     update_data = body.model_dump(exclude_unset=True)
     updated = repos.build_list_phases.update(phase.id, **update_data) if update_data else phase
 
-    logger.info(f"User {current_user.id} updated phase {phase_id}")
+    logger.info("User %s updated phase %s", current_user.id, phase_id)
     return BuildListPhaseRead.model_validate(updated)
 
 
@@ -110,5 +110,5 @@ async def delete_build_list_phase(
         transact_write(detach_actions[start : start + 100])
     repos.build_list_phases.delete(phase.id)
 
-    logger.info(f"User {current_user.id} deleted phase {phase_id}")
+    logger.info("User %s deleted phase %s", current_user.id, phase_id)
     return deleted_data

@@ -64,7 +64,7 @@ class ReportService:
                 description=report_data.description,
             )
         )
-        logger.info(f"Report created: {report.id} by user {user_id} on {entity_type.value} {entity_id}")
+        logger.info("Report created: %s by user %s on %s %s", report.id, user_id, entity_type.value, entity_id)
         return report
 
     def get_reports(
@@ -131,7 +131,7 @@ class ReportService:
             reviewed_at=datetime.now(UTC),
         )
         if logger:
-            logger.info(f"Report updated: {report_id} by reviewer {reviewer_id} to status {status}")
+            logger.info("Report updated: %s by reviewer %s to status %s", report_id, reviewer_id, status)
         return updated
 
     def delete_report(
@@ -146,7 +146,7 @@ class ReportService:
 
         self.repos.reports.delete(report.id)
         if logger:
-            logger.info(f"Report deleted: {report_id}")
+            logger.info("Report deleted: %s", report_id)
 
     def get_user_reports(
         self,
@@ -159,7 +159,7 @@ class ReportService:
         """Reports created by one user, newest first."""
         reports = self.repos.reports.list_by_user(user_id, status=status)[skip : skip + limit]
         if logger:
-            logger.info(f"Retrieved {len(reports)} reports by user {user_id}")
+            logger.info("Retrieved %s reports by user %s", len(reports), user_id)
         return [ReportRead.model_validate(report) for report in reports]
 
     def get_report_by_id(
@@ -213,7 +213,8 @@ class ReportService:
         elif entity_type == EntityType.PART:
             entity = live_or_none(self.repos.parts.get(str(entity_id)))
         else:
-            raise ValueError(f"Unknown entity type: {entity_type}")
+            msg = f"Unknown entity type: {entity_type}"
+            raise ValueError(msg)
         if entity is None:
             raise HTTPException(status_code=404, detail=f"{entity_type.value.title()} not found")
         return entity

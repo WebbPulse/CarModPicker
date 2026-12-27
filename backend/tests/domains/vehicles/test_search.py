@@ -419,7 +419,8 @@ class TestSearch:
                 assert cursor is None
                 break
         else:
-            raise AssertionError("cursor never exhausted")
+            msg = "cursor never exhausted"
+            raise AssertionError(msg)
         assert len(seen) == 3
         assert len(set(seen)) == 3
 

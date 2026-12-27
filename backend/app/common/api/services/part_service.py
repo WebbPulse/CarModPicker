@@ -213,7 +213,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             self.repos.parts.create_unique(part, self.repos.part_cars.sync_actions(part.id, [], car_ids))
         except UniqueAttributeTaken as exc:
             raise self._conflict_from_unique(exc, part) from exc
-        logger.info(f"Created part {part.id} for user {current_user.id}")
+        logger.info("Created part %s for user %s", part.id, current_user.id)
 
         if wants_listing and data.retailer_id is not None:
             create_or_update_listing_and_price(

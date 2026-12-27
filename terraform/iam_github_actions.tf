@@ -24,8 +24,6 @@ locals {
     name     = "CarModPicker"
     id       = 1034793334
   }
-
-  github_deploy_branch = var.environment == "production" ? "main" : "staging"
 }
 
 module "github_actions_role" {
@@ -36,7 +34,6 @@ module "github_actions_role" {
 
   repository = merge(local.github_repository, {
     environments = [var.environment]
-    branches     = [local.github_deploy_branch]
   })
 
   lambda_zip_deploy = {

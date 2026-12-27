@@ -108,7 +108,8 @@ def identity_app(identity_env: None, private_key: rsa.RSAPrivateKey, monkeypatch
             return FakeKms(private_key)
         if service == "sesv2":
             return object()
-        raise AssertionError(f"the identity router asked for an unexpected client: {service}")
+        msg = f"the identity router asked for an unexpected client: {service}"
+        raise AssertionError(msg)
 
     monkeypatch.setattr(boto3, "client", fake_client)
 
@@ -386,7 +387,8 @@ def test_load_user_by_email_prefers_the_email_index_for_a_value_with_an_at(
 
     def refuse(self: UserRepository, username: str) -> None:
         """Fail the test if the username index is consulted."""
-        raise AssertionError(f"the username index was queried for {username!r}")
+        msg = f"the username index was queried for {username!r}"
+        raise AssertionError(msg)
 
     monkeypatch.setattr(UserRepository, "get_by_username", refuse)
 

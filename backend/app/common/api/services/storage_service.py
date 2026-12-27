@@ -24,6 +24,7 @@ from app.common.core.config import settings
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
+    from PIL.Image import Image as PILImage
 else:
     S3Client = object  # type: ignore[misc,assignment]
 
@@ -45,6 +46,25 @@ def _is_test_environment() -> bool:
     if os.environ.get("TESTING", "").lower() in ("true", "1", "yes"):
         return True
     return False
+
+
+MAX_IMAGE_DIMENSION = 10000
+
+
+def _check_image_dimensions(image: "PILImage") -> None:
+    """Reject an image whose width or height exceeds `MAX_IMAGE_DIMENSION`.
+
+    Args:
+        image: The opened image.
+
+    Raises:
+        HTTPException: 400 when either dimension is too large.
+    """
+    if image.width > MAX_IMAGE_DIMENSION or image.height > MAX_IMAGE_DIMENSION:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Image dimensions too large. Maximum dimension: {MAX_IMAGE_DIMENSION}px",
+        )
 
 
 class StorageService:
@@ -88,7 +108,7 @@ class StorageService:
 
             try:
                 s3_client.head_bucket(Bucket=self.bucket_name)
-                logger.info(f"S3 bucket '{self.bucket_name}' is accessible")
+                logger.info("S3 bucket '%s' is accessible", self.bucket_name)
             except ClientError as e:
                 error_code = e.response.get("Error", {}).get("Code", "")
                 if error_code == "404":
@@ -98,26 +118,26 @@ class StorageService:
                             f"S3 bucket '{self.bucket_name}' not found. Ensure the bucket is "
                             "created and variables are referenced correctly."
                         ),
-                    )
+                    ) from e
                 elif error_code == "403":
                     raise HTTPException(
                         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                         detail=f"Access denied to S3 bucket '{self.bucket_name}'. Check bucket credentials.",
-                    )
+                    ) from e
                 else:
                     raise HTTPException(
                         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                         detail=f"Error accessing S3 bucket: {e!s}",
-                    )
+                    ) from e
 
             self.s3_client = s3_client
 
         except Exception as e:
-            logger.error(f"Failed to initialize S3 bucket client: {e!s}")
+            logger.exception("Failed to initialize S3 bucket client")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to initialize storage service: {e!s}",
-            )
+            ) from e
 
     def _validate_file(self, file: UploadFile) -> tuple[str, bytes]:
         """Validate uploaded file for security."""
@@ -155,13 +175,7 @@ class StorageService:
             image.verify()
 
             image = Image.open(BytesIO(file_content))
-
-            max_dimension = 10000
-            if image.width > max_dimension or image.height > max_dimension:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Image dimensions too large. Maximum dimension: {max_dimension}px",
-                )
+            _check_image_dimensions(image)
 
             if image.mode != "RGB":
                 image = image.convert("RGB")
@@ -170,11 +184,11 @@ class StorageService:
                 file_content = output.getvalue()
 
         except Exception as e:
-            logger.warning(f"Image validation failed: {e!s}")
+            logger.warning("Image validation failed: %s", e)
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="File is not a valid image or is corrupted",
-            )
+            ) from e
 
         return file_extension, file_content
 
@@ -209,11 +223,11 @@ class StorageService:
             return output.getvalue()
 
         except Exception as e:
-            logger.error(f"Failed to process image to square: {e!s}")
+            logger.exception("Failed to process image to square")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to process image to square format",
-            )
+            ) from e
 
     def _generate_file_key(self, entity_type: str, entity_id: UUID | None, user_id: UUID, file_extension: str) -> str:
         """Generate a unique, secure file key for S3 bucket."""
@@ -262,7 +276,7 @@ class StorageService:
             if not value or value in attached or value.startswith(("http://", "https://")):
                 continue
             if not self.verify_file_key_ownership(value, user_id):
-                logger.warning(f"User {user_id} attempted to attach file_key they don't own: {value}")
+                logger.warning("User %s attempted to attach file_key they don't own: %s", user_id, value)
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Not authorized to attach this image",
@@ -271,7 +285,7 @@ class StorageService:
     def delete_owned_image(self, file_key: str, user_id: UUID) -> bool:
         """Delete ``file_key`` only when ``user_id`` uploaded it; otherwise leave it for the orphan sweep."""
         if not self.verify_file_key_ownership(file_key, user_id):
-            logger.warning(f"User {user_id} attempted to delete file_key they don't own: {file_key}")
+            logger.warning("User %s attempted to delete file_key they don't own: %s", user_id, file_key)
             return False
         return self.delete_image(file_key)
 
@@ -307,15 +321,16 @@ class StorageService:
         try:
             assert self.bucket_name is not None
             self.s3_client.head_object(Bucket=self.bucket_name, Key=key)
-            return True
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") == "404":
                 return False
-            logger.warning(f"head_object failed for {key}: {e}")
+            logger.warning("head_object failed for %s: %s", key, e)
             return False
-        except Exception as e:
-            logger.warning(f"object_exists failed for {key}: {e}")
+        except Exception as e:  # noqa: BLE001
+            logger.warning("object_exists failed for %s: %s", key, e)
             return False
+        else:
+            return True
 
     def upload_image(
         self,
@@ -356,28 +371,29 @@ class StorageService:
                 ContentType=content_type,
             )
 
-            logger.info(f"Successfully uploaded image to S3 bucket: {file_key}")
-            return file_key
+            logger.info("Successfully uploaded image to S3 bucket: %s", file_key)
 
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "")
-            logger.error(f"S3 bucket upload error ({error_code}): {e!s}")
+            logger.exception("S3 bucket upload error (%s)", error_code)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to upload image: {error_code}",
-            )
+            ) from e
         except BotoCoreError as e:
-            logger.error(f"Boto3 error during upload: {e!s}")
+            logger.exception("Boto3 error during upload")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to upload image due to storage service error",
-            )
+            ) from e
         except Exception as e:
-            logger.error(f"Unexpected error during upload: {e!s}")
+            logger.exception("Unexpected error during upload")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="An unexpected error occurred during image upload",
-            )
+            ) from e
+        else:
+            return file_key
 
     def get_presigned_url(self, file_key: str, expiration: int | None = None) -> str:
         """Mint a presigned GET for one image through `webbpulse.storage.presigned_get`.
@@ -413,14 +429,15 @@ class StorageService:
                 min(expiration_time, MAX_EXPIRES_IN),
                 client=cast(S3Presigner, self.s3_client),
             )
-            return download.url
 
         except Exception as e:
-            logger.error(f"Failed to generate presigned URL for {file_key}: {e!s}")
+            logger.exception("Failed to generate presigned URL for %s", file_key)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to generate image URL",
-            )
+            ) from e
+        else:
+            return download.url
 
     def delete_image(self, file_key: str) -> bool:
         """Delete an image from S3 bucket."""
@@ -438,12 +455,13 @@ class StorageService:
         try:
             assert self.bucket_name is not None
             self.s3_client.delete_object(Bucket=self.bucket_name, Key=file_key)
-            logger.info(f"Successfully deleted image from S3 bucket: {file_key}")
-            return True
+            logger.info("Successfully deleted image from S3 bucket: %s", file_key)
 
-        except Exception as e:
-            logger.error(f"Failed to delete image from S3 bucket: {e!s}")
+        except Exception:
+            logger.exception("Failed to delete image from S3 bucket")
             return False
+        else:
+            return True
 
     def count_bucket_objects(self) -> int:
         """Count the total number of objects in the S3 bucket.
@@ -478,28 +496,29 @@ class StorageService:
                 else:
                     break
 
-            logger.info(f"Counted {total_count} objects in S3 bucket '{self.bucket_name}'")
-            return total_count
+            logger.info("Counted %s objects in S3 bucket '%s'", total_count, self.bucket_name)
 
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "")
-            logger.error(f"S3 bucket count error ({error_code}): {e!s}")
+            logger.exception("S3 bucket count error (%s)", error_code)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to count bucket objects: {error_code}",
-            )
+            ) from e
         except BotoCoreError as e:
-            logger.error(f"Boto3 error during bucket count: {e!s}")
+            logger.exception("Boto3 error during bucket count")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to count bucket objects due to storage service error",
-            )
+            ) from e
         except Exception as e:
-            logger.error(f"Unexpected error during bucket count: {e!s}")
+            logger.exception("Unexpected error during bucket count")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="An unexpected error occurred while counting bucket objects",
-            )
+            ) from e
+        else:
+            return total_count
 
     def count_bucket_objects_by_entity_prefix(self) -> dict[str, Any]:
         """Single S3 list pass: total object count plus counts grouped by first path segment
@@ -550,8 +569,12 @@ class StorageService:
 
             size_gb = round(total_bytes / (1024**3), 3)
             logger.info(
-                f"Bucket '{self.bucket_name}' prefix summary: total={total}, "
-                f"prefixes={len(by_prefix)}, other={other}, size_gb={size_gb}"
+                "Bucket '%s' prefix summary: total=%s, prefixes=%s, other=%s, size_gb=%s",
+                self.bucket_name,
+                total,
+                len(by_prefix),
+                other,
+                size_gb,
             )
             return {
                 "total": total,
@@ -562,23 +585,23 @@ class StorageService:
 
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "")
-            logger.error(f"S3 bucket prefix count error ({error_code}): {e!s}")
+            logger.exception("S3 bucket prefix count error (%s)", error_code)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to summarize bucket objects: {error_code}",
-            )
+            ) from e
         except BotoCoreError as e:
-            logger.error(f"Boto3 error during bucket prefix count: {e!s}")
+            logger.exception("Boto3 error during bucket prefix count")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to summarize bucket objects due to storage service error",
-            )
+            ) from e
         except Exception as e:
-            logger.error(f"Unexpected error during bucket prefix count: {e!s}")
+            logger.exception("Unexpected error during bucket prefix count")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="An unexpected error occurred while summarizing bucket objects",
-            )
+            ) from e
 
     def list_bucket_object_keys(self) -> list[str]:
         """List all object keys in the S3 bucket (for admin orphan cleanup).
@@ -614,27 +637,27 @@ class StorageService:
                 else:
                     break
 
-            return keys
-
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "")
-            logger.error(f"S3 bucket list error ({error_code}): {e!s}")
+            logger.exception("S3 bucket list error (%s)", error_code)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to list bucket objects: {error_code}",
-            )
+            ) from e
         except BotoCoreError as e:
-            logger.error(f"Boto3 error during bucket list: {e!s}")
+            logger.exception("Boto3 error during bucket list")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Failed to list bucket objects due to storage service error",
-            )
+            ) from e
         except Exception as e:
-            logger.error(f"Unexpected error during bucket list: {e!s}")
+            logger.exception("Unexpected error during bucket list")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="An unexpected error occurred while listing bucket objects",
-            )
+            ) from e
+        else:
+            return keys
 
 
 storage_service = StorageService()

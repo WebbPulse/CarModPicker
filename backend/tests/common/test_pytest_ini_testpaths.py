@@ -15,4 +15,5 @@ def test_pytest_ini_testpaths_is_tests() -> None:
                 "Full suite collection depends on this value."
             )
             return
-    raise AssertionError("No `testpaths` directive found in pytest.ini")
+    msg = "No `testpaths` directive found in pytest.ini"
+    raise AssertionError(msg)

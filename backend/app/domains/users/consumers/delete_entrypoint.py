@@ -95,7 +95,7 @@ def billing_gateway() -> Any:
         try:
             _billing = StripeGateway(load_billing_settings())
         except StripeNotConfigured as error:
-            logger.error(
+            logger.error(  # noqa: TRY400
                 "User delete consumer: Stripe is not configured; subscriptions will not be cancelled: %s", error
             )
             _billing = None

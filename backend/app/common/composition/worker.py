@@ -147,21 +147,24 @@ class WorkerRoutes(RootModel[list[WorkerRoute]]):
             ValueError: When the table is empty or a batch could match two routes.
         """
         if not self.root:
-            raise ValueError("WORKER_ROUTES lists no route, so the worker would refuse every batch.")
+            msg = "WORKER_ROUTES lists no route, so the worker would refuse every batch."
+            raise ValueError(msg)
         seen: set[tuple[str, str | None]] = set()
         per_source: dict[str, list[WorkerRoute]] = {}
         for route in self.root:
             key = (route.source_arn, route.alias)
             if key in seen:
-                raise ValueError(f"WORKER_ROUTES repeats source {route.source_arn} on alias {route.alias}.")
+                msg = f"WORKER_ROUTES repeats source {route.source_arn} on alias {route.alias}."
+                raise ValueError(msg)
             seen.add(key)
             per_source.setdefault(route.source_arn, []).append(route)
         for source_arn, routes in per_source.items():
             if len(routes) > 1 and any(route.alias is None for route in routes):
-                raise ValueError(
+                msg = (
                     f"WORKER_ROUTES sends {source_arn} to {len(routes)} consumers, so every one of those "
                     "routes must name the alias its event source mapping invokes."
                 )
+                raise ValueError(msg)
         return self
 
     def consumers(self) -> frozenset[ConsumerName]:
@@ -190,14 +193,16 @@ class WorkerRoutes(RootModel[list[WorkerRoute]]):
         """
         routes = [route for route in self.root if route.source_arn == source_arn]
         if not routes:
-            raise UnroutableBatch(f"No worker route for event source {source_arn}.")
+            msg = f"No worker route for event source {source_arn}."
+            raise UnroutableBatch(msg)
         for route in routes:
             if route.alias is None or route.alias == alias:
                 return route.consumer
-        raise UnroutableBatch(
+        msg = (
             f"Event source {source_arn} is routed only on aliases "
             f"{sorted(route.alias or '' for route in routes)}, but this batch arrived on {alias!r}."
         )
+        raise UnroutableBatch(msg)
 
 
 def load_routes(environ: Mapping[str, str]) -> WorkerRoutes:
@@ -215,7 +220,8 @@ def load_routes(environ: Mapping[str, str]) -> WorkerRoutes:
     """
     raw = environ.get(WORKER_ROUTES_ENV, "").strip()
     if not raw:
-        raise RuntimeError(f"{WORKER_ROUTES_ENV} is unset, so the worker has no consumer to route a batch to.")
+        msg = f"{WORKER_ROUTES_ENV} is unset, so the worker has no consumer to route a batch to."
+        raise RuntimeError(msg)
     return WorkerRoutes.model_validate_json(raw)
 
 
@@ -256,11 +262,11 @@ def require_error_passthrough(environ: Mapping[str, str]) -> None:
     try:
         codes = _status_codes(spec)
     except ValueError as exc:
-        raise RuntimeError(f"{LWA_ERROR_STATUS_CODES_ENV}={spec!r} is not a list of codes and ranges.") from exc
+        msg = f"{LWA_ERROR_STATUS_CODES_ENV}={spec!r} is not a list of codes and ranges."
+        raise RuntimeError(msg) from exc
     if 500 not in codes:
-        raise RuntimeError(
-            f"{LWA_ERROR_STATUS_CODES_ENV} must include 500, or a batch the worker refuses is reported as handled."
-        )
+        msg = f"{LWA_ERROR_STATUS_CODES_ENV} must include 500, or a batch the worker refuses is reported as handled."
+        raise RuntimeError(msg)
 
 
 def invoked_alias(lambda_context: str | None) -> str | None:
@@ -302,15 +308,18 @@ def batch_source(event: Mapping[str, Any]) -> str | None:
     """
     records = event.get("Records", [])
     if not isinstance(records, list):
-        raise UnroutableBatch("The batch's Records is not a list.")
+        msg = "The batch's Records is not a list."
+        raise UnroutableBatch(msg)
     sources: set[str] = set()
     for record in records:
         source = record.get("eventSourceARN") if isinstance(record, Mapping) else None
         if not isinstance(source, str) or not source:
-            raise UnroutableBatch("A record in the batch carries no eventSourceARN.")
+            msg = "A record in the batch carries no eventSourceARN."
+            raise UnroutableBatch(msg)
         sources.add(source)
     if len(sources) > 1:
-        raise UnroutableBatch(f"The batch mixes records from {sorted(sources)}.")
+        msg = f"The batch mixes records from {sorted(sources)}."
+        raise UnroutableBatch(msg)
     return next(iter(sources), None)
 
 
@@ -329,7 +338,8 @@ class Dispatcher:
         """
         missing = sorted(routes.consumers() - set(targets))
         if missing:
-            raise ValueError(f"No target for the routed consumers {missing}.")
+            msg = f"No target for the routed consumers {missing}."
+            raise ValueError(msg)
         self._routes = routes
         self._targets = dict(targets)
 
@@ -353,7 +363,7 @@ class Dispatcher:
         try:
             consumer = self._routes.resolve(source, alias)
         except UnroutableBatch:
-            logger.error(
+            logger.exception(
                 "The worker refused a batch no route claims; the event source mapping will retry it.",
                 extra={"event": "worker.unroutable_batch", "event_source_arn": source, "alias": alias},
             )
@@ -386,10 +396,11 @@ def run_task(task: WorkerTask) -> TaskResult:
             "The worker refused a seed task for data it does not carry; the next apply retries it.",
             extra={"event": "worker.stale_seed_data", "requested": task.seed_data_sha256, "bundled": bundled},
         )
-        raise StaleSeedData(
+        msg = (
             f"Asked to seed data {task.seed_data_sha256}, but this deployment carries {bundled}. "
             "Deploy the code that carries that data, then apply again."
         )
+        raise StaleSeedData(msg)
     logger.info("Running a worker task.", extra={"event": "worker.task", "task": task.task})
     init_car_generations()
     return TaskResult(task=task.task, seed_data_sha256=bundled)
@@ -502,7 +513,8 @@ def build_app(dispatcher: Dispatcher) -> FastAPI:
             raise HTTPException(status_code=404, detail="Not Found.")
         event = await request.json()
         if not isinstance(event, dict):
-            raise UnroutableBatch("The invocation is not a batch event.")
+            msg = "The invocation is not a batch event."
+            raise UnroutableBatch(msg)
         if TASK_KEY in event:
             result = await run_in_threadpool(run_task, WorkerTask.model_validate(event))
             return JSONResponse(dict(result))

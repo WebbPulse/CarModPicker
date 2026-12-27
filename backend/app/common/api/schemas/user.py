@@ -20,8 +20,22 @@ SOCIAL_PLATFORM_HOSTS = {
 }
 
 
-def _validate_social_url(value: Any, platform: str, allowed_host_substrings: list[str]) -> str | None:
-    """Validate optional URL: allow None/empty; otherwise require HTTP(S) and platform domain."""
+def _is_allowed_host(host: str, allowed_hosts: list[str]) -> bool:
+    """Report whether a hostname is one of the allowed hosts or a subdomain of one.
+
+    Args:
+        host: The URL's hostname, in any case, optionally with a trailing dot.
+        allowed_hosts: The platform's registrable hosts, lowercase.
+
+    Returns:
+        True when the host equals an allowed host or ends with "." plus one.
+    """
+    normalized = host.lower().rstrip(".")
+    return any(normalized == allowed or normalized.endswith(f".{allowed}") for allowed in allowed_hosts)
+
+
+def _validate_social_url(value: Any, platform: str, allowed_hosts: list[str]) -> str | None:
+    """Validate optional URL: allow None/empty; otherwise require HTTP(S) on the platform's host or a subdomain."""
     if value is None or not (isinstance(value, str) and value.strip()):
         return None
     value = value.strip()
@@ -29,13 +43,15 @@ def _validate_social_url(value: Any, platform: str, allowed_host_substrings: lis
 
     try:
         url = AnyHttpUrl(value)
-    except Exception:
-        raise ValueError("Must be a valid HTTP or HTTPS URL")
+    except Exception as exc:
+        msg = "Must be a valid HTTP or HTTPS URL"
+        raise ValueError(msg) from exc
     if len(value) > SOCIAL_URL_MAX_LENGTH:
-        raise ValueError(f"URL must be at most {SOCIAL_URL_MAX_LENGTH} characters")
-    host_lower = (url.host or "").lower()
-    if not any(h in host_lower for h in allowed_host_substrings):
-        raise ValueError(f"URL must be a {platform} profile link (e.g. https://{allowed_host_substrings[0]}/...)")
+        msg = f"URL must be at most {SOCIAL_URL_MAX_LENGTH} characters"
+        raise ValueError(msg)
+    if not _is_allowed_host(url.host or "", allowed_hosts):
+        msg = f"URL must be a {platform} profile link (e.g. https://{allowed_hosts[0]}/...)"
+        raise ValueError(msg)
     return str(url)
 
 
@@ -61,7 +77,8 @@ class UserUpdate(BaseModel):
     def refuse_email(cls, data: Any) -> Any:
         """Refuse an `email` key rather than drop it, so a caller learns where the change belongs."""
         if isinstance(data, dict) and "email" in data:
-            raise ValueError("Change your email address through POST /api/auth/email/change.")
+            msg = "Change your email address through POST /api/auth/email/change."
+            raise ValueError(msg)
         return data
 
     @field_validator("instagram_url", mode="before")
@@ -116,7 +133,8 @@ class AdminUserUpdate(BaseModel):
             return None
         s = str(v).strip().lower() if isinstance(v, str) else v
         if s not in ("free", "premium"):
-            raise ValueError("subscription_tier must be 'free' or 'premium'")
+            msg = "subscription_tier must be 'free' or 'premium'"
+            raise ValueError(msg)
         return s
 
     @field_validator("subscription_status", mode="before")
@@ -127,7 +145,8 @@ class AdminUserUpdate(BaseModel):
             return None
         s = str(v).strip().lower() if isinstance(v, str) else v
         if s not in ("active", "cancelled", "expired"):
-            raise ValueError("subscription_status must be 'active', 'cancelled', or 'expired'")
+            msg = "subscription_status must be 'active', 'cancelled', or 'expired'"
+            raise ValueError(msg)
         return s
 
 

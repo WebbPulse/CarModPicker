@@ -28,7 +28,8 @@ def _main_body(domain: str) -> list[ast.stmt]:
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name == "main":
             return node.body
-    raise AssertionError(f"{domain}: no main() in its entrypoint")
+    msg = f"{domain}: no main() in its entrypoint"
+    raise AssertionError(msg)
 
 
 def _called_names(body: list[ast.stmt]) -> list[str]:

@@ -77,7 +77,8 @@ def staging_worker_env(
         del args, kwargs
         if service == "kms":
             return FakeKms(private_key)
-        raise AssertionError(f"the worker asked for an unexpected client: {service}")
+        msg = f"the worker asked for an unexpected client: {service}"
+        raise AssertionError(msg)
 
     monkeypatch.setattr(boto3, "client", fake_client)
     monkeypatch.delenv("APP_SECRETS_ARN", raising=False)
@@ -199,7 +200,8 @@ def test_a_failed_identity_purge_is_reported_as_a_batch_item_failure(
         """
         del self
         if user_id == "user-2":
-            raise RuntimeError("purge failed")
+            msg = "purge failed"
+            raise RuntimeError(msg)
 
     monkeypatch.setattr(IdentityFlows, "purge_user", fail_for_user_2)
     event = {"Records": [_removed_user("101", "user-1"), _removed_user("102", "user-2")]}

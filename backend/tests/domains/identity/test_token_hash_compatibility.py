@@ -127,7 +127,8 @@ def test_a_token_signed_with_another_secret_is_refused() -> None:
     except TokenError:
         pass
     else:  # pragma: no cover
-        raise AssertionError("a token signed with the wrong secret was accepted")
+        msg = "a token signed with the wrong secret was accepted"
+        raise AssertionError(msg)
 
 
 def test_an_expired_token_is_refused() -> None:
@@ -141,4 +142,5 @@ def test_an_expired_token_is_refused() -> None:
     except ExpiredToken:
         pass
     else:  # pragma: no cover
-        raise AssertionError("an expired token was accepted")
+        msg = "an expired token was accepted"
+        raise AssertionError(msg)

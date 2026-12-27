@@ -51,7 +51,7 @@ async def init_car_generations_endpoint(
     into the database. Run this manually after deploying or when seed data
     """
     try:
-        logger.info(f"Admin {current_user.id} triggered car generations init")
+        logger.info("Admin %s triggered car generations init", current_user.id)
         init_car_generations()
         return _init_result(True, "Car generations initialized successfully")
     except Exception as e:
@@ -59,7 +59,7 @@ async def init_car_generations_endpoint(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(e),
-        )
+        ) from e
 
 
 @router.post(
@@ -79,7 +79,7 @@ async def init_part_categories_endpoint(
     Run this manually after deploying or when seed data has been updated.
     """
     try:
-        logger.info(f"Admin {current_user.id} triggered part categories init")
+        logger.info("Admin %s triggered part categories init", current_user.id)
         init_part_categories()
         return _init_result(True, "Part categories initialized successfully")
     except Exception as e:
@@ -87,7 +87,7 @@ async def init_part_categories_endpoint(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(e),
-        )
+        ) from e
 
 
 class DeleteAllCarsResponse(BaseModel):
@@ -146,11 +146,11 @@ async def delete_all_cars(
             deleted_makes_count=makes_count,
         )
     except Exception as e:
-        logger.exception("Delete all cars failed: %s", e)
+        logger.exception("Delete all cars failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(e),
-        )
+        ) from e
 
 
 class DeleteAllPartsResponse(BaseModel):
@@ -181,11 +181,11 @@ async def delete_all_parts(
         logger.info("Admin %s deleted all %s parts", current_user.id, count)
         return DeleteAllPartsResponse(deleted_count=count)
     except Exception as e:
-        logger.exception("Delete all global parts failed: %s", e)
+        logger.exception("Delete all global parts failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(e),
-        )
+        ) from e
 
 
 class DeleteAllPartManufacturersResponse(BaseModel):
@@ -222,8 +222,8 @@ async def delete_all_part_manufacturers(
         logger.info("Admin %s deleted all %s part manufacturers", current_user.id, count)
         return DeleteAllPartManufacturersResponse(deleted_count=count)
     except Exception as e:
-        logger.exception("Delete all part manufacturers failed: %s", e)
+        logger.exception("Delete all part manufacturers failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(e),
-        )
+        ) from e

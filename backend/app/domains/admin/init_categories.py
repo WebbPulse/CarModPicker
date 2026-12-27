@@ -41,9 +41,9 @@ def init_part_categories() -> None:
             created_count += 1
 
     if created_count > 0:
-        logger.info(f"Created {created_count} new part category(ies)")
+        logger.info("Created %s new part category(ies)", created_count)
     if updated_count > 0:
-        logger.info(f"Updated {updated_count} part category(ies) to match source of truth")
+        logger.info("Updated %s part category(ies) to match source of truth", updated_count)
     if created_count == 0 and updated_count == 0:
         logger.info("No part categories to create or update")
     logger.info("Part category initialization complete")
