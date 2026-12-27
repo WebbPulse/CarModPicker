@@ -133,6 +133,40 @@ describe('Register page', () => {
     );
   });
 
+  it('says the email could not be sent and offers to send it again', async () => {
+    registerMock.mockResolvedValueOnce({ status: 'email_unavailable' });
+    requestVerificationEmailMock.mockResolvedValueOnce({
+      ok: true,
+      message: 'If that address has an account, a link is on its way.',
+    });
+
+    render(<Register />, testScenarios.unauthenticated);
+    fillAndSubmit({
+      username: 'newuser',
+      email: 'new@example.com',
+      password: 'password123',
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: /couldn't send your email/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/we sent a confirmation/i)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /create account/i })
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /resend the email/i }));
+
+    expect(
+      await screen.findByText(
+        'If that address has an account, a link is on its way.'
+      )
+    ).toBeInTheDocument();
+    expect(requestVerificationEmailMock).toHaveBeenCalledWith(
+      'new@example.com'
+    );
+  });
+
   it('shows a resend refusal as an error', async () => {
     registerMock.mockResolvedValueOnce({ status: 'verification_required' });
     requestVerificationEmailMock.mockResolvedValueOnce({

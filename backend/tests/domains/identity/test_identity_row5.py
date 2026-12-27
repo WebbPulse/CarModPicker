@@ -86,6 +86,7 @@ def identity_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("IDENTITY_SUPPORT_EMAIL", "support@carmodpicker.com")
     monkeypatch.setenv("IDENTITY_FRONTEND_BASE_URL", "https://staging.carmodpicker.com")
     monkeypatch.setenv("IDENTITY_EMAIL_FROM", "no-reply@staging.carmodpicker.com")
+    monkeypatch.setenv("IDENTITY_EMAIL_REQUEST_MIN_SECONDS", "0")
 
     monkeypatch.setenv("IDENTITY_PASSKEYS_ENABLED", "false")
     monkeypatch.setenv("IDENTITY_PASSKEYS_PASSWORDLESS", "false")
@@ -93,8 +94,43 @@ def identity_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(app_settings, "IDENTITY_ISSUER", ISSUER)
 
 
+class FakeSes:
+    """An SES v2 client that records recipients, and refuses every send while `failing`."""
+
+    def __init__(self) -> None:
+        """Start with a working client that has sent nothing."""
+        self.failing = False
+        self.recipients: list[str] = []
+
+    def send_email(self, **kwargs: Any) -> dict[str, str]:
+        """Record the recipient, then answer as SES would.
+
+        Args:
+            kwargs: The SES v2 `SendEmail` parameters.
+
+        Returns:
+            The response, carrying a message id.
+
+        Raises:
+            RuntimeError: While `failing` is set.
+        """
+        self.recipients.extend(kwargs["Destination"]["ToAddresses"])
+        if self.failing:
+            msg = "SES refused the send"
+            raise RuntimeError(msg)
+        return {"MessageId": "fake-message-id"}
+
+
 @pytest.fixture
-def identity_app(identity_env: None, private_key: rsa.RSAPrivateKey, monkeypatch: pytest.MonkeyPatch) -> Any:
+def fake_ses() -> FakeSes:
+    """The SES client the identity application sends through."""
+    return FakeSes()
+
+
+@pytest.fixture
+def identity_app(
+    identity_env: None, private_key: rsa.RSAPrivateKey, fake_ses: FakeSes, monkeypatch: pytest.MonkeyPatch
+) -> Any:
     """The identity domain application built in process with the mount on, hermetic:
 
     boto3.client is replaced so no real client is built and no network is reached.
@@ -106,7 +142,7 @@ def identity_app(identity_env: None, private_key: rsa.RSAPrivateKey, monkeypatch
         if service == "kms":
             return FakeKms(private_key)
         if service == "sesv2":
-            return object()
+            return fake_ses
         msg = f"the identity router asked for an unexpected client: {service}"
         raise AssertionError(msg)
 
@@ -999,3 +1035,66 @@ def test_registering_a_taken_email_answers_exactly_as_a_new_one(identity_tables:
     assert fresh_body == again_body
     assert again_body["error_code"] == "EMAIL_VERIFICATION_REQUIRED"
     assert "registered" not in again.text
+
+
+def _without_request_id(response: Any) -> dict[str, Any]:
+    """A response body with the per-request id removed, so two answers can be compared."""
+    return {key: value for key, value in response.json().items() if key != "request_id"}
+
+
+def test_registration_answers_503_for_any_address_when_the_email_fails(
+    identity_tables: Any, identity_app: Any, fake_ses: FakeSes
+) -> None:
+    """A failed verification email is reported, in the same words for a taken address."""
+    from fastapi.testclient import TestClient
+
+    client = TestClient(identity_app)
+    taken = f"taken-{uuid4().hex[:8]}@example.com"
+    body = {"password": "a-long-enough-password-1"}
+    assert client.post("/api/auth/register", json={**body, "email": taken}).status_code == 403
+
+    fake_ses.failing = True
+    fresh = client.post("/api/auth/register", json={**body, "email": f"fresh-{uuid4().hex[:8]}@example.com"})
+    again = client.post("/api/auth/register", json={**body, "email": taken})
+
+    assert fresh.status_code == again.status_code == 503
+    assert _without_request_id(fresh) == _without_request_id(again)
+    assert fresh.json()["error_code"] == "EMAIL_UNAVAILABLE"
+
+
+@pytest.mark.parametrize("path", ["/api/auth/verify-email", "/api/auth/reset"])
+def test_resend_and_reset_answer_200_for_any_address_when_the_email_fails(
+    identity_tables: Any, identity_app: Any, fake_ses: FakeSes, path: str
+) -> None:
+    """A failed send is invisible to the caller, so it cannot reveal which addresses exist."""
+    from fastapi.testclient import TestClient
+
+    client = TestClient(identity_app)
+    known = f"known-{uuid4().hex[:8]}@example.com"
+    client.post("/api/auth/register", json={"email": known, "password": "a-long-enough-password-1"})
+
+    fake_ses.recipients.clear()
+    fake_ses.failing = True
+    for_known = client.post(path, json={"email": known})
+    for_unknown = client.post(path, json={"email": f"unknown-{uuid4().hex[:8]}@example.com"})
+
+    assert for_known.status_code == for_unknown.status_code == 200
+    assert _without_request_id(for_known) == _without_request_id(for_unknown)
+    assert fake_ses.recipients == [known]
+
+
+def test_registering_an_ephemeral_e2e_user_never_reaches_ses(
+    identity_tables: Any, identity_app: Any, fake_ses: FakeSes
+) -> None:
+    """The deployed suite's sign-up still succeeds where SES refuses its undeliverable address."""
+    from fastapi.testclient import TestClient
+
+    fake_ses.failing = True
+    response = TestClient(identity_app).post(
+        "/api/auth/register",
+        json={"email": f"e2e-{uuid4().hex[:8]}@e2e.invalid", "password": "a-long-enough-password-1"},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error_code"] == "EMAIL_VERIFICATION_REQUIRED"
+    assert fake_ses.recipients == []

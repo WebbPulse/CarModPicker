@@ -845,7 +845,7 @@ def main() -> int:
     client = Client(api_base, origin_verify)
     results: list[Result] = []
 
-    email = f"row13-smoke-{int(time.time())}@staging.invalid"
+    email = f"e2e-smoke-{int(time.time())}@e2e.invalid"
     password = f"Rw13!{secrets.token_hex(12)}Aa"
     print(
         f"Environment : {args.env}\nAPI         : {api_base}\nAccount     : {email}\n"

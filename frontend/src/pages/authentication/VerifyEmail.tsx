@@ -24,7 +24,8 @@ import VerifyEmailToken from './VerifyEmailToken';
  */
 function VerifyEmail() {
   const [searchParams] = useSearchParams();
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
+  const isSubmitted = confirmation !== null;
   const { user, isLoading: authIsLoading } = useAuth();
   const linkToken = searchParams.get(LINK_TOKEN_PARAM);
 
@@ -47,11 +48,11 @@ function VerifyEmail() {
       return;
     }
     setApiError(null);
-    setIsSubmitted(false);
+    setConfirmation(null);
 
     const result = await sendEmailVerificationLink({ email: user.email });
     if (result) {
-      setIsSubmitted(true);
+      setConfirmation(result.message);
     }
   };
 
@@ -93,7 +94,7 @@ function VerifyEmail() {
           address: <strong>{user.email}</strong>.
         </p>
         {isSubmitted && !apiError && (
-          <ConfirmationAlert message="Verification email sent! Please check your inbox." />
+          <ConfirmationAlert message={confirmation} />
         )}
         <ErrorAlert message={apiError} />
         {!isSubmitted && (

@@ -15,17 +15,23 @@ import { register, requestVerificationEmail } from '../../api/identityAuth';
 /** Props for {@link CheckYourEmail}. */
 interface CheckYourEmailProps {
   email: string;
+  sendFailed: boolean;
 }
+
+/** A registration waiting on its confirmation email. */
+type PendingConfirmation = CheckYourEmailProps;
 
 /**
  * What a registration that needs the address confirmed lands on. It reads the
  * same whether the address was new or already taken, and offers to send the
- * confirmation link again.
+ * confirmation link again. When the email could not be sent it says so instead,
+ * and asking again is the way forward, since registering twice would not help.
  *
- * @param props - The address the user registered with.
+ * @param props - The address the user registered with, and whether its email
+ *   failed to send.
  * @returns The check-your-email panel.
  */
-function CheckYourEmail({ email }: CheckYourEmailProps) {
+function CheckYourEmail({ email, sendFailed }: CheckYourEmailProps) {
   const [isSending, setIsSending] = useState(false);
   const [resent, setResent] = useState<string | null>(null);
   const [resendError, setResendError] = useState<string | null>(null);
@@ -49,16 +55,27 @@ function CheckYourEmail({ email }: CheckYourEmailProps) {
   return (
     <div className="space-y-6 text-center" role="status">
       <FaEnvelope className="mx-auto text-primary text-3xl" />
-      <h3 className="text-xl font-semibold text-white">Check your email</h3>
-      <p className="text-muted-foreground">
-        We sent a confirmation link to{' '}
-        <span className="font-semibold text-foreground">{email}</span>. Follow
-        it to confirm your address, then sign in.
-      </p>
+      <h3 className="text-xl font-semibold text-white">
+        {sendFailed ? "We couldn't send your email" : 'Check your email'}
+      </h3>
+      {sendFailed ? (
+        <p className="text-muted-foreground">
+          We couldn't send a confirmation link to{' '}
+          <span className="font-semibold text-foreground">{email}</span> right
+          now. Wait a few minutes, then ask for a new one below. You don't need
+          to register again.
+        </p>
+      ) : (
+        <p className="text-muted-foreground">
+          We sent a confirmation link to{' '}
+          <span className="font-semibold text-foreground">{email}</span>. Follow
+          it to confirm your address, then sign in.
+        </p>
+      )}
       <ConfirmationAlert message={resent} />
       <ErrorAlert message={resendError} />
       <p className="text-muted-foreground text-sm">
-        Didn't get it?{' '}
+        {!sendFailed && "Didn't get it? "}
         <button
           type="button"
           onClick={() => void handleResend()}
@@ -87,7 +104,7 @@ function Register() {
   const navigate = useNavigate();
   const [apiError, setApiError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingConfirmation | null>(null);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -114,7 +131,9 @@ function Register() {
       if (result.status === 'registered') {
         void navigate('/login');
       } else if (result.status === 'verification_required') {
-        setPendingEmail(email);
+        setPending({ email, sendFailed: false });
+      } else if (result.status === 'email_unavailable') {
+        setPending({ email, sendFailed: true });
       } else {
         setApiError(result.error);
       }
@@ -152,8 +171,8 @@ function Register() {
           </div>
 
           {/* Form */}
-          {pendingEmail !== null ? (
-            <CheckYourEmail email={pendingEmail} />
+          {pending !== null ? (
+            <CheckYourEmail {...pending} />
           ) : (
             <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
               <div>
