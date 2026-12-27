@@ -11,11 +11,17 @@ Dry run by default: it sends nothing until `--send`, which also needs `--expect 
 pending count the dry run printed. Both refuse a count above `MAX_PENDING`. Output is
 counts only, never an address, a user id, a message id or a link.
 
-One email per person, ever: before each send the user's row is claimed by a conditional
-write of `verification_resent_at`, which every later run skips. The claim is released only
-when SES definitely refused the message. A send whose outcome is unknown, such as a
-timeout, stays claimed and is counted as unconfirmed, because a missed email is better
-than two.
+One email per person, ever: the last thing before each send is a conditional write of
+`verification_resent_at` on the user's row, which every later run skips. The claim is
+released only when SES answered with one of `REFUSAL_CODES`. After a crash, a timeout or any
+other answer it stays, because a missed email is better than two.
+
+One batch per run: at most 10 users when nobody has been mailed yet, else at most 25. A
+batch does not start until every earlier send's result can be read, meaning the settle time
+has passed since the last send and the outcome log holds an event for every message id. A send
+with no recorded message id can never be matched, so it holds the next batch for
+`UNRECORDED_WAIT`. Nothing is selected or sent after `CAMPAIGN_ENDS`, or once the API logs
+no longer reach back to `--mail-working-since`, whichever comes first.
 
 Anyone the API issued a verification link to since `--mail-working-since` is skipped,
 because that email could be delivered. This is read from the API's logs, so the script
@@ -23,10 +29,10 @@ stops when they cannot be read or no longer reach back that far.
 
 Bounces and complaints are matched to this script's own sends in two ways: by message id
 in the outcome log that Terraform's `ses_outcomes.tf` fills, and by address in the SES
-account suppression list. They are checked before the first send, after each batch and
-after the last one. The counts cover every send of every run, so a stopped campaign stays
-stopped until it is run again with different limits. No outcome for a whole batch, or
-feedback that cannot be read, also stops it.
+account suppression list. They are checked before the first send, after the run's first
+message and after its last one. The counts cover every send of every run, and no option
+changes the limits, so a stopped campaign stays stopped until a reviewed change to this file.
+No outcome for a whole batch, or feedback that cannot be read, also stops it.
 
 `--report` only reads, and prints how many sends were delivered, bounced and confirmed.
 
@@ -87,11 +93,57 @@ MIN_SETTLE_SECONDS: Final = 60
 MAX_CONSECUTIVE_FAILURES: Final = 3
 SERVER_ERROR: Final = 500
 
+REFUSAL_CODES: Final = frozenset(
+    {
+        "AccessDeniedException",
+        "AccountSuspendedException",
+        "BadRequestException",
+        "LimitExceededException",
+        "MailFromDomainNotVerifiedException",
+        "MessageRejected",
+        "NotFoundException",
+        "SendingPausedException",
+        "TooManyRequestsException",
+    }
+)
+"""The answers that prove SES did not take a message: its documented `SendEmail` errors, and a denied permission."""
+
+CAMPAIGN_ENDS: Final = datetime(2027, 1, 3, 20, 58, tzinfo=UTC)
+"""Nobody is selected or mailed from this instant on, whatever the command line says."""
+
+API_LOG_RETENTION: Final = timedelta(days=7)
+
+UNRECORDED_WAIT: Final = timedelta(hours=24)
+"""Longer than SES keeps trying to deliver, so a hard bounce is on the suppression list by then."""
+
 LINK_ISSUED_EVENT: Final = "email.verification_sent"
 OUTCOME_TYPES: Final = frozenset({"Delivery", "Bounce", "Complaint", "Reject"})
 REQUIRED_REASONS: Final = frozenset({"BOUNCE", "COMPLAINT"})
 
 SendResult = Literal["sent", "skipped", "refused", "unconfirmed"]
+
+
+def utc_now() -> datetime:
+    """The current time.
+
+    Returns:
+        The time, in UTC.
+    """
+    return datetime.now(UTC)
+
+
+def deadline(mail_working_since: datetime | None = None) -> datetime:
+    """When the campaign ends.
+
+    Args:
+        mail_working_since: When mail began to be delivered, if the run selects users.
+
+    Returns:
+        `CAMPAIGN_ENDS`, or the instant the API logs stop reaching back far enough if sooner.
+    """
+    if mail_working_since is None:
+        return CAMPAIGN_ENDS
+    return min(CAMPAIGN_ENDS, mail_working_since + API_LOG_RETENTION)
 
 
 class LogsUnavailableError(RuntimeError):
@@ -243,8 +295,8 @@ class Limits:
 
     Attributes:
         per_minute: The most sends started in a minute.
-        first_batch: How many sends go out before the first feedback check.
-        batch_size: How many go out between later checks.
+        first_batch: The most users one run mails when nobody has been mailed yet.
+        batch_size: The most users one run mails after that.
         settle_seconds: How long to wait for bounces before each check.
         first_batch_bounces: The bounces that stop the run while no more than
             `first_batch` users have been mailed.
@@ -292,16 +344,16 @@ class Limits:
         """The seconds between two sends."""
         return 60 / self.per_minute
 
-    def ends_batch(self, sends: int) -> bool:
-        """Whether a run that has made this many sends must check feedback.
+    def batch_for(self, mailed: int) -> int:
+        """The most users this run may mail.
 
         Args:
-            sends: The sends made so far.
+            mailed: How many users are already marked as mailed, by any run.
 
         Returns:
-            True after the first batch and after each full batch behind it.
+            The first batch's size when nobody is, else the later size.
         """
-        return sends >= self.first_batch and (sends - self.first_batch) % self.batch_size == 0
+        return self.batch_size if mailed else self.first_batch
 
     def breach(self, tally: Tally) -> str:
         """Which threshold a tally has crossed, or empty.
@@ -536,6 +588,27 @@ class Feedback:
         first = min((entry.sent_at for entry in mailed), default=now)
         return self._logs.outcomes(self._outcome_group, first - timedelta(minutes=1))
 
+    def unreadable(
+        self, mailed: Collection[Mailed], outcomes: Mapping[str, Report], *, now: datetime, settle: timedelta
+    ) -> int:
+        """Count the sends whose result cannot be read yet.
+
+        Args:
+            mailed: The users mailed.
+            outcomes: The report on each message, by message id.
+            now: The current time.
+            settle: How long after a send its result may still be on its way.
+
+        Returns:
+            The sends still inside the settle time, plus those with a message id that has no
+            event, plus those with no message id made less than `UNRECORDED_WAIT` ago.
+        """
+        return sum(
+            now - entry.sent_at < (settle if entry.message_id else UNRECORDED_WAIT)
+            or bool(entry.message_id and entry.message_id not in outcomes)
+            for entry in mailed
+        )
+
     def tally(self, mailed: Collection[Mailed], outcomes: Mapping[str, Report]) -> Tally:
         """Count what became of every send, from both sources.
 
@@ -698,12 +771,13 @@ def record_message(users: Repository, candidate: Candidate, message_id: str) -> 
     )
 
 
-def release(users: Repository, candidate: Candidate) -> None:
-    """Remove a claim whose message was certainly not sent, so a re-run retries it.
+def release(users: Repository, candidate: Candidate, *, claimed_at: datetime) -> None:
+    """Remove this run's own claim on a message SES refused, so a later run retries it.
 
     Args:
         users: The users table.
         candidate: The user whose claim to remove.
+        claimed_at: The time the claim recorded.
     """
     from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
     from webbpulse.dynamodb import ConditionFailed  # noqa: PLC0415
@@ -713,7 +787,7 @@ def release(users: Repository, candidate: Candidate) -> None:
             {USERS.partition_key.name: candidate.user_id},
             update_expression="REMOVE #ledger",
             expression_names={"#ledger": LEDGER_FIELD},
-            condition=Attr(LEDGER_FIELD).exists(),
+            condition=Attr(LEDGER_FIELD).eq(encode_datetime(claimed_at)) & Attr(MESSAGE_FIELD).not_exists(),
         )
     except ConditionFailed:
         return
@@ -797,19 +871,20 @@ def definitely_refused(error: EmailSendFailed) -> bool:
         error: The send failure.
 
     Returns:
-        True for a 4xx answer from SES. A server error, a timeout or a dropped connection
-        is False, since the message may have gone.
+        True for a 4xx answer from SES with one of `REFUSAL_CODES`. A server error, a
+        timeout, a dropped connection or any other code is False, since the message may
+        have gone.
     """
     cause = error.__cause__
     if not isinstance(cause, ClientError):
         return False
     status = cause.response.get("ResponseMetadata", {}).get("HTTPStatusCode", SERVER_ERROR)
-    return status < SERVER_ERROR
+    return status < SERVER_ERROR and error_code(error) in REFUSAL_CODES
 
 
 @dataclass(slots=True)
 class Campaign:
-    """One sending run over a selection.
+    """One sending run, of one batch, over a selection.
 
     Attributes:
         users: The users table, which also holds the ledger.
@@ -817,7 +892,8 @@ class Campaign:
         settings: The identity settings the email renders with.
         sender: The sender for the account's SES identity.
         feedback: The delivery, bounce and complaint reader.
-        limits: The send rate and the stop thresholds.
+        limits: The send rate, the batch sizes and the stop thresholds.
+        ends: The instant from which nothing is sent.
         sleep: Waits a number of seconds.
         clock: The current time, for the ledger.
         mailed: Every user mailed by any run, extended as this one sends.
@@ -831,36 +907,40 @@ class Campaign:
     sender: EmailSender
     feedback: Feedback
     limits: Limits
+    ends: datetime = CAMPAIGN_ENDS
     sleep: Callable[[float], None] = time.sleep
-    clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    clock: Callable[[], datetime] = utc_now
     mailed: list[Mailed] = field(default_factory=list)
     outcome: Outcome = field(default_factory=Outcome)
     canary: str = ""
 
     def run(self, pending: Sequence[Candidate]) -> Outcome:
-        """Mail each pending user, pausing for feedback after the first and after every batch.
+        """Mail one batch of the pending users, pausing for feedback after the first and the last.
 
         Args:
-            pending: The users to mail.
+            pending: The users still to mail, of whom at most one batch is mailed.
 
         Returns:
-            The run's counts, with `stopped` set when it ended early.
+            The run's counts, with `stopped` set when it did not start or ended early.
         """
-        if self._must_stop(batch_start=len(self.mailed)):
+        if self._must_stop(batch_start=len(self.mailed), settled=True):
             return self.outcome
+        batch = pending[: self.limits.batch_for(len(self.mailed))]
         failures = 0
-        batch_start = len(self.mailed)
+        unchecked = len(self.mailed)
         canary_checked = False
-        for index, candidate in enumerate(pending):
-            canary_due = bool(self.canary) and not canary_checked
-            if canary_due or self.limits.ends_batch(index):
-                canary_checked = bool(self.canary)
+        for index, candidate in enumerate(batch):
+            if self.canary and not canary_checked:
+                canary_checked = True
                 self.sleep(max(float(self.limits.settle_seconds), self.limits.interval))
-                if self._must_stop(batch_start=batch_start):
+                if self._must_stop(batch_start=unchecked):
                     return self.outcome
-                batch_start = len(self.mailed)
+                unchecked = len(self.mailed)
             elif index:
                 self.sleep(self.limits.interval)
+            if self.clock() >= self.ends:
+                self.outcome.stopped = "the campaign has ended"
+                return self.outcome
             result = self._attempt(candidate)
             setattr(self.outcome, result, getattr(self.outcome, result) + 1)
             failures = failures + 1 if result in {"refused", "unconfirmed"} else 0
@@ -870,42 +950,51 @@ class Campaign:
             if result == "unconfirmed" and not self.canary:
                 self.outcome.stopped = "the first message could not be confirmed"
                 return self.outcome
-        if len(self.mailed) > batch_start:
+        if len(self.mailed) > unchecked:
             self.sleep(float(self.limits.settle_seconds))
-            self._must_stop(batch_start=batch_start)
+            self._must_stop(batch_start=unchecked)
         return self.outcome
 
-    def _must_stop(self, *, batch_start: int) -> bool:
+    def _must_stop(self, *, batch_start: int, settled: bool = False) -> bool:
         """Read the feedback on every send so far and record a reason to stop.
 
         Args:
-            batch_start: Where in `mailed` the batch just sent begins.
+            batch_start: Where in `mailed` the sends since the last check begin.
+            settled: Whether every send's result must be readable, as before a new batch.
 
         Returns:
             True when a threshold is crossed, or feedback is missing or unreadable.
         """
         try:
-            self.outcome.stopped = self.feedback.problem() or self._verdict(self.mailed[batch_start:])
+            self.outcome.stopped = self.feedback.problem() or self._verdict(self.mailed[batch_start:], settled=settled)
         except LogsUnavailableError as error:
             self.outcome.stopped = str(error)
         except (ClientError, BotoCoreError) as error:
             self.outcome.stopped = f"SES feedback could not be read ({error_code(error)})"
         return bool(self.outcome.stopped)
 
-    def _verdict(self, batch: Sequence[Mailed]) -> str:
+    def _verdict(self, batch: Sequence[Mailed], *, settled: bool) -> str:
         """Why the feedback on every send so far means stopping, or empty.
 
         Args:
             batch: The sends since the last check.
+            settled: Whether every send's result must be readable.
 
         Returns:
-            The crossed threshold, that a whole batch drew no outcome, or that the events on
-            the run's first message do not name the expected configuration set.
+            The crossed threshold, that results are still missing, that a whole batch drew no
+            outcome, or that the events on the run's first message do not name the expected
+            configuration set.
         """
-        outcomes = self.feedback.outcomes(self.mailed, now=self.clock())
+        now = self.clock()
+        outcomes = self.feedback.outcomes(self.mailed, now=now)
         breach = self.limits.breach(self.feedback.tally(self.mailed, outcomes))
         if breach:
             return breach
+        if settled:
+            settle = timedelta(seconds=self.limits.settle_seconds)
+            waiting = self.feedback.unreadable(self.mailed, outcomes, now=now, settle=settle)
+            if waiting:
+                return f"the results of {waiting} earlier sends cannot be read yet"
         if batch and not any(entry.message_id in outcomes for entry in batch):
             return "SES reported no outcome for any message in the last batch"
         if self.canary:
@@ -915,7 +1004,10 @@ class Campaign:
         return ""
 
     def _attempt(self, candidate: Candidate) -> SendResult:
-        """Claim one user, issue their link and send it.
+        """Prepare one user's email, claim the user and send it.
+
+        The claim is the last step before the send, so a failure before it owes nothing and a
+        crash after it leaves the user marked.
 
         Args:
             candidate: The user to mail.
@@ -923,28 +1015,28 @@ class Campaign:
         Returns:
             What happened.
         """
+        issued = self.links.issue(
+            candidate.user_id,
+            "verify_email",
+            attributes={"email": candidate.email.strip().lower()},
+            mailed=False,
+        )
+        message = render(self.settings, to=candidate.email, link=issued.url)
         now = self.clock()
         if not claim(self.users, candidate, now=now):
             return "skipped"
-        try:
-            issued = self.links.issue(
-                candidate.user_id, "verify_email", attributes={"email": candidate.email.strip().lower()}
-            )
-            message = render(self.settings, to=candidate.email, link=issued.url)
-        except Exception:
-            release(self.users, candidate)
-            raise
         try:
             message_id = self.sender.send(message)
         except EmailSendFailed as error:
             code = error_code(error)
             self.outcome.error_codes[code] = self.outcome.error_codes.get(code, 0) + 1
             if definitely_refused(error):
-                release(self.users, candidate)
+                release(self.users, candidate, claimed_at=now)
                 return "refused"
-            self.mailed.append(Mailed(email=candidate.email.lower(), message_id="", sent_at=now))
-            return "unconfirmed"
+            message_id = ""
         self.mailed.append(Mailed(email=candidate.email.lower(), message_id=message_id, sent_at=now))
+        if not message_id:
+            return "unconfirmed"
         record_message(self.users, candidate, message_id)
         self.canary = self.canary or message_id
         return "sent"
@@ -1041,7 +1133,7 @@ def instant(value: str) -> datetime:
         ValueError: When it has no offset or is in the future.
     """
     moment = datetime.fromisoformat(value)
-    if moment.tzinfo is None or moment > datetime.now(UTC):
+    if moment.tzinfo is None or moment > utc_now():
         msg = "The time must name its offset and be in the past."
         raise ValueError(msg)
     return moment
@@ -1054,9 +1146,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         argv: The arguments, or None for `sys.argv`.
 
     Returns:
-        The parsed arguments, with `window` and `limits` built from them.
+        The parsed arguments, with `window` built from them.
     """
-    defaults = Limits()
     parser = argparse.ArgumentParser(
         description="Mail fresh verification links to unverified password accounts. Dry run unless --send is passed."
     )
@@ -1073,21 +1164,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--alert-test", action="store_true", help="only send one message to the SES bounce simulator")
     parser.add_argument("--send", action="store_true", help="actually send; without it only counts are printed")
     parser.add_argument("--expect", type=int, help="the pending count the dry run printed; required with --send")
-    parser.add_argument("--per-minute", type=int, default=defaults.per_minute, help="send rate cap")
-    parser.add_argument("--first-batch", type=int, default=defaults.first_batch, help="sends before the first check")
-    parser.add_argument("--batch-size", type=int, default=defaults.batch_size, help="sends between later checks")
-    parser.add_argument("--settle-seconds", type=int, default=defaults.settle_seconds, help="wait before each check")
-    parser.add_argument(
-        "--first-batch-bounces",
-        type=int,
-        default=defaults.first_batch_bounces,
-        help="bounces that stop the first batch",
-    )
-    parser.add_argument(
-        "--min-bounces", type=int, default=defaults.min_bounces, help="fewest bounces that stop it later"
-    )
-    parser.add_argument("--bounce-rate", type=float, default=defaults.bounce_rate, help="share that must be passed too")
-    parser.add_argument("--max-complaints", type=int, default=defaults.max_complaints, help="complaints tolerated")
     args = parser.parse_args(argv)
     if args.report + args.alert_test + args.send > 1:
         parser.error("--report, --alert-test and --send cannot be combined")
@@ -1099,16 +1175,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error("--send needs --expect, the pending count a dry run printed")
     try:
         args.window = Window.from_dates(args.created_from, args.created_through)
-        args.limits = Limits(
-            per_minute=args.per_minute,
-            first_batch=args.first_batch,
-            batch_size=args.batch_size,
-            settle_seconds=args.settle_seconds,
-            first_batch_bounces=args.first_batch_bounces,
-            min_bounces=args.min_bounces,
-            bounce_rate=args.bounce_rate,
-            max_complaints=args.max_complaints,
-        )
     except ValueError as error:
         parser.error(str(error))
     return args
@@ -1136,8 +1202,12 @@ def report(users: Repository, feedback: Feedback) -> None:
         users: The users table.
         feedback: The delivery, bounce and complaint reader.
     """
+    now = utc_now()
     mailed = mailed_users(users)
-    report_tally(feedback.tally(mailed, feedback.outcomes(mailed, now=datetime.now(UTC))))
+    outcomes = feedback.outcomes(mailed, now=now)
+    report_tally(feedback.tally(mailed, outcomes))
+    settle = timedelta(seconds=Limits().settle_seconds)
+    print(f"    results not readable yet: {feedback.unreadable(mailed, outcomes, now=now, settle=settle)}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1183,6 +1253,11 @@ def run(args: argparse.Namespace) -> int:
     from webbpulse.identity.email import SesV2EmailSender  # noqa: PLC0415
     from webbpulse.identity.verification import LinkService  # noqa: PLC0415
 
+    ends = deadline(args.mail_working_since)
+    if not args.report and utc_now() >= ends:
+        print(f"  REFUSED: the campaign ended at {ends.astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}", file=sys.stderr)
+        return 1
+
     settings, prefix = build_settings(args.environment)
     single_attempt = Config(retries={"total_max_attempts": 1})
     sender = SesV2EmailSender.from_settings(
@@ -1212,7 +1287,7 @@ def run(args: argparse.Namespace) -> int:
         stores.credentials,
         args.window,
         suppressed=feedback.suppressed(),
-        linked=logs.users_issued_links(f"/aws/lambda/{prefix}-api", args.mail_working_since, now=datetime.now(UTC)),
+        linked=logs.users_issued_links(f"/aws/lambda/{prefix}-api", args.mail_working_since, now=utc_now()),
     )
     report_selection(selection)
     if len(selection.pending) > MAX_PENDING:
@@ -1230,8 +1305,10 @@ def run(args: argparse.Namespace) -> int:
         settings=settings,
         sender=sender,
         feedback=feedback,
-        limits=args.limits,
+        limits=Limits(),
+        ends=ends,
         sleep=time.sleep,
+        clock=utc_now,
         mailed=selection.mailed,
     )
     try:

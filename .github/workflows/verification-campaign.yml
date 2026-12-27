@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "dry-run counts, send mails the pending users, report counts earlier sends, alert-test sends one simulated bounce"
+        description: "dry-run counts, send mails one batch of the pending users, report counts earlier sends, alert-test sends one simulated bounce"
         type: choice
         options: [dry-run, send, report, alert-test]
         default: dry-run
@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: verification-campaign-${{ github.ref_name }}
+  group: verification-campaign
   cancel-in-progress: false
 
 jobs:
@@ -128,8 +128,6 @@ jobs:
                 --created-from 2026-09-15
                 --created-through 2026-12-22
                 --mail-working-since "$MAIL_WORKING_SINCE"
-                --first-batch 10
-                --batch-size 25
               )
               ;;
             *) exit 1 ;;
