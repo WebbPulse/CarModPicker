@@ -16,7 +16,12 @@ describe('partsApi', () => {
   });
 
   it('getParts GETs /parts with default undefined params', async () => {
-    const page = { items: [mockPart], next_cursor: null, has_next: false };
+    const page = {
+      items: [mockPart],
+      next_cursor: null,
+      total: null,
+      total_is_lower_bound: false,
+    };
     vi.mocked(apiClient.get).mockResolvedValueOnce({ data: page });
 
     const result = await partsApi.getParts();
@@ -30,7 +35,12 @@ describe('partsApi', () => {
 
   it('getParts GETs /parts forwarding search, cursor and limit', async () => {
     vi.mocked(apiClient.get).mockResolvedValueOnce({
-      data: { items: [mockPart], next_cursor: null, has_next: false },
+      data: {
+        items: [mockPart],
+        next_cursor: null,
+        total: null,
+        total_is_lower_bound: false,
+      },
     });
 
     await partsApi.getParts({
@@ -50,7 +60,12 @@ describe('partsApi', () => {
   });
 
   it('getPartsWithVotes GETs /parts/with-votes with default undefined params', async () => {
-    const paginated = { items: [], next_cursor: null, has_next: false };
+    const paginated = {
+      items: [],
+      next_cursor: null,
+      total: null,
+      total_is_lower_bound: false,
+    };
     vi.mocked(apiClient.get).mockResolvedValueOnce({ data: paginated });
 
     const result = await partsApi.getPartsWithVotes();
@@ -63,7 +78,12 @@ describe('partsApi', () => {
   });
 
   it('getPartsWithVotes GETs /parts/with-votes forwarding rich filter params', async () => {
-    const paginated = { items: [], next_cursor: null, has_next: false };
+    const paginated = {
+      items: [],
+      next_cursor: null,
+      total: null,
+      total_is_lower_bound: false,
+    };
     vi.mocked(apiClient.get).mockResolvedValueOnce({ data: paginated });
 
     await partsApi.getPartsWithVotes({

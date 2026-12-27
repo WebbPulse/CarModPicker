@@ -2006,7 +2006,8 @@
       "CursorPage_BuildListRead_": {
         "properties": {
           "has_next": {
-            "default": false,
+            "description": "Whether another page exists.",
+            "readOnly": true,
             "title": "Has Next",
             "type": "boolean"
           },
@@ -2027,10 +2028,28 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "total_is_lower_bound": {
+            "default": false,
+            "title": "Total Is Lower Bound",
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "has_next"
         ],
         "title": "CursorPage[BuildListRead]",
         "type": "object"
@@ -2038,7 +2057,8 @@
       "CursorPage_CarGenerationRead_": {
         "properties": {
           "has_next": {
-            "default": false,
+            "description": "Whether another page exists.",
+            "readOnly": true,
             "title": "Has Next",
             "type": "boolean"
           },
@@ -2059,10 +2079,28 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "total_is_lower_bound": {
+            "default": false,
+            "title": "Total Is Lower Bound",
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "has_next"
         ],
         "title": "CursorPage[CarGenerationRead]",
         "type": "object"
@@ -2070,7 +2108,8 @@
       "CursorPage_PartManufacturerResponse_": {
         "properties": {
           "has_next": {
-            "default": false,
+            "description": "Whether another page exists.",
+            "readOnly": true,
             "title": "Has Next",
             "type": "boolean"
           },
@@ -2091,10 +2130,28 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "total_is_lower_bound": {
+            "default": false,
+            "title": "Total Is Lower Bound",
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "has_next"
         ],
         "title": "CursorPage[PartManufacturerResponse]",
         "type": "object"
@@ -2102,7 +2159,8 @@
       "CursorPage_PartReadWithVotes_": {
         "properties": {
           "has_next": {
-            "default": false,
+            "description": "Whether another page exists.",
+            "readOnly": true,
             "title": "Has Next",
             "type": "boolean"
           },
@@ -2123,10 +2181,28 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "total_is_lower_bound": {
+            "default": false,
+            "title": "Total Is Lower Bound",
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "has_next"
         ],
         "title": "CursorPage[PartReadWithVotes]",
         "type": "object"
@@ -2134,7 +2210,8 @@
       "CursorPage_PartRead_": {
         "properties": {
           "has_next": {
-            "default": false,
+            "description": "Whether another page exists.",
+            "readOnly": true,
             "title": "Has Next",
             "type": "boolean"
           },
@@ -2155,10 +2232,28 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "total_is_lower_bound": {
+            "default": false,
+            "title": "Total Is Lower Bound",
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "has_next"
         ],
         "title": "CursorPage[PartRead]",
         "type": "object"
@@ -2166,7 +2261,8 @@
       "CursorPage_Union_UserRead__PublicUserRead__": {
         "properties": {
           "has_next": {
-            "default": false,
+            "description": "Whether another page exists.",
+            "readOnly": true,
             "title": "Has Next",
             "type": "boolean"
           },
@@ -2194,10 +2290,28 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "total_is_lower_bound": {
+            "default": false,
+            "title": "Total Is Lower Bound",
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "has_next"
         ],
         "title": "CursorPage[Union[UserRead, PublicUserRead]]",
         "type": "object"
@@ -2205,7 +2319,8 @@
       "CursorPage_UserRead_": {
         "properties": {
           "has_next": {
-            "default": false,
+            "description": "Whether another page exists.",
+            "readOnly": true,
             "title": "Has Next",
             "type": "boolean"
           },
@@ -2226,10 +2341,28 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "total_is_lower_bound": {
+            "default": false,
+            "title": "Total Is Lower Bound",
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "has_next"
         ],
         "title": "CursorPage[UserRead]",
         "type": "object"
@@ -13467,7 +13600,7 @@
     },
     "/api/search": {
       "get": {
-        "description": "Search across build lists, user profiles, and global parts.\n\nReturns results separated by entity type, each as a cursor page.",
+        "description": "Search across build lists, user profiles, and global parts.\n\nReturns results separated by entity type, each as a cursor page. A category answers its\ntotal only when the request sent no cursor for it.",
         "operationId": "search_all_api_search_get",
         "parameters": [
           {

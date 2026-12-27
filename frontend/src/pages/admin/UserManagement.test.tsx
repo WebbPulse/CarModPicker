@@ -38,7 +38,8 @@ const makePaginatedUserList = (
 ): CursorPage<UserRead> => ({
   items,
   next_cursor: null,
-  has_next: false,
+  total: null,
+  total_is_lower_bound: false,
 });
 
 describe('UserManagement page', () => {
@@ -193,7 +194,8 @@ describe('UserManagement page', () => {
     const firstPage: CursorPage<UserRead> = {
       items: [makeAdminUserView()],
       next_cursor: 'cursor-2',
-      has_next: true,
+      total: 1000,
+      total_is_lower_bound: true,
     };
     const secondPage: CursorPage<UserRead> = {
       items: [
@@ -204,10 +206,11 @@ describe('UserManagement page', () => {
         }),
       ],
       next_cursor: null,
-      has_next: false,
+      total: null,
+      total_is_lower_bound: false,
     };
 
-    it('shows a lower-bound count while more pages remain', async () => {
+    it('shows the lower-bound total the server sends', async () => {
       const nextPage = createPendingGate<{ data: CursorPage<UserRead> }>();
       vi.mocked(apiClient.get).mockImplementation((_url, options) =>
         cursorOf(options?.params) === 'cursor-2'
@@ -221,7 +224,7 @@ describe('UserManagement page', () => {
         </BrowserRouter>
       );
 
-      expect(await screen.findByText('1+ users')).toBeInTheDocument();
+      expect(await screen.findByText(/^1,?000\+ users$/)).toBeInTheDocument();
       expect(screen.queryByText('seconduser')).not.toBeInTheDocument();
       nextPage.release({ data: secondPage });
       expect(await screen.findByText('seconduser')).toBeInTheDocument();
@@ -231,7 +234,9 @@ describe('UserManagement page', () => {
       vi.mocked(apiClient.get).mockImplementation((_url, options) =>
         Promise.resolve({
           data:
-            cursorOf(options?.params) === 'cursor-2' ? secondPage : firstPage,
+            cursorOf(options?.params) === 'cursor-2'
+              ? secondPage
+              : { ...firstPage, total: 2, total_is_lower_bound: false },
         })
       );
 

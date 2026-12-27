@@ -72,7 +72,12 @@ describe('buildListsApi', () => {
 
   it('listBuildLists GETs /build-lists with default params', async () => {
     vi.mocked(apiClient.get).mockResolvedValueOnce({
-      data: { items: [mockBuildList], next_cursor: null, has_next: false },
+      data: {
+        items: [mockBuildList],
+        next_cursor: null,
+        total: null,
+        total_is_lower_bound: false,
+      },
     });
 
     await buildListsApi.listBuildLists();
@@ -85,7 +90,12 @@ describe('buildListsApi', () => {
 
   it('listBuildLists GETs /build-lists with cursor and limit', async () => {
     vi.mocked(apiClient.get).mockResolvedValueOnce({
-      data: { items: [mockBuildList], next_cursor: null, has_next: false },
+      data: {
+        items: [mockBuildList],
+        next_cursor: null,
+        total: null,
+        total_is_lower_bound: false,
+      },
     });
 
     await buildListsApi.listBuildLists({ cursor: 'cursor-10', limit: 25 });

@@ -95,15 +95,37 @@ describe('response schemas', () => {
   it('validates every item of a cursor page', () => {
     const page = cursorPageSchema(PartReadSchema);
     expect(
-      page.parse({ items: [mockPart], next_cursor: null, has_next: false })
-    ).toEqual({ items: [mockPart], next_cursor: null, has_next: false });
+      page.parse({
+        items: [mockPart],
+        next_cursor: null,
+        total: null,
+        total_is_lower_bound: false,
+      })
+    ).toEqual({
+      items: [mockPart],
+      next_cursor: null,
+      total: null,
+      total_is_lower_bound: false,
+    });
     expect(
       page.safeParse({
         items: [{ ...mockPart, id: 3 }],
         next_cursor: null,
-        has_next: false,
+        total: null,
+        total_is_lower_bound: false,
       }).success
     ).toBe(false);
+  });
+
+  it('defaults the totals an older API leaves out of a cursor page', () => {
+    expect(
+      cursorPageSchema(PartReadSchema).parse({ items: [], next_cursor: null })
+    ).toEqual({
+      items: [],
+      next_cursor: null,
+      total: null,
+      total_is_lower_bound: false,
+    });
   });
 
   it('validates the items and pagination of a numbered page', () => {

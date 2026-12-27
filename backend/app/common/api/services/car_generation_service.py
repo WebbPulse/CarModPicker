@@ -83,6 +83,7 @@ class CarGenerationService(BaseDynamoCRUDService[CarGeneration, CarGenerationCre
         limit: int,
         cursor: str | None,
         sort_key: Callable[[CarGeneration], str] | None = None,
+        truncated: bool = False,
     ) -> CursorPage[CarGenerationRead]:
         """Paginate generations, hydrating each page in one lookup."""
         models, makes = self._models_and_makes(generations)
@@ -92,6 +93,7 @@ class CarGenerationService(BaseDynamoCRUDService[CarGeneration, CarGenerationCre
             cursor=cursor,
             sort_key=sort_key or (lambda gen: search.datetime_key(gen.created_at, descending=True)),
             transform=lambda gen: self._to_read(gen, models, makes),
+            truncated=truncated,
         )
 
     def list_page_read(self, *, limit: int, cursor: str | None) -> CursorPage[CarGenerationRead]:
@@ -137,12 +139,12 @@ class CarGenerationService(BaseDynamoCRUDService[CarGeneration, CarGenerationCre
         logger: logging.Logger | None = None,
     ) -> CursorPage[CarGenerationRead]:
         """Search car generations by car_make, car_model, or generation name."""
-        generations = self.matching_generations(search_term)
+        matches = self.matching_generations(search_term)
         if logger:
-            logger.info("Retrieved %s car_generations for search", len(generations))
-        return self._paginate(generations, limit=limit, cursor=cursor)
+            logger.info("Retrieved %s car_generations for search", len(matches.items))
+        return self._paginate(matches.items, limit=limit, cursor=cursor, truncated=matches.truncated)
 
-    def matching_generations(self, search_term: str, *, include_years: bool = False) -> list[CarGeneration]:
+    def matching_generations(self, search_term: str, *, include_years: bool = False) -> search.Matches[CarGeneration]:
         """Return generations matching a search term across make, model and name."""
         term = search.normalize_term(search_term)
         matching_make_ids = {make.id for make in self.repos.car_makes.list_all() if search.contains(term, make.name)}

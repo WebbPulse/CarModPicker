@@ -39,7 +39,12 @@ describe('carGenerationsApi', () => {
 
   it('listCars GETs /car-generations forwarding cursor and limit', async () => {
     vi.mocked(apiClient.get).mockResolvedValueOnce({
-      data: { items: [mockCar], next_cursor: null, has_next: false },
+      data: {
+        items: [mockCar],
+        next_cursor: null,
+        total: null,
+        total_is_lower_bound: false,
+      },
     });
 
     await carGenerationsApi.listCars({ cursor: 'cursor-10', limit: 25 });

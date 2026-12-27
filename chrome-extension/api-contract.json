@@ -2304,7 +2304,8 @@
           "schema": {
             "properties": {
               "has_next": {
-                "default": false,
+                "description": "Whether another page exists.",
+                "readOnly": true,
                 "title": "Has Next",
                 "type": "boolean"
               },
@@ -2325,10 +2326,28 @@
                   }
                 ],
                 "title": "Next Cursor"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0.0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Total"
+              },
+              "total_is_lower_bound": {
+                "default": false,
+                "title": "Total Is Lower Bound",
+                "type": "boolean"
               }
             },
             "required": [
-              "items"
+              "items",
+              "has_next"
             ],
             "title": "CursorPage[CarGenerationRead]",
             "type": "object"

@@ -13,7 +13,12 @@ function seedApiClient(buildLists: (typeof mockBuildList)[] = [mockBuildList]) {
     }
     if (url.includes('/car-generations/car-makes/')) {
       return Promise.resolve({
-        data: { items: [mockCar], next_cursor: null, has_next: false },
+        data: {
+          items: [mockCar],
+          next_cursor: null,
+          total: null,
+          total_is_lower_bound: false,
+        },
       });
     }
     if (url.includes('/car-generations/') && !url.includes('stats')) {

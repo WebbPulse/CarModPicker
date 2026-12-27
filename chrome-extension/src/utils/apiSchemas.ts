@@ -144,7 +144,8 @@ export function cursorPageSchema<T>(item: z.ZodType<T>) {
   return z.object({
     items: z.array(item),
     next_cursor: z.string().nullish(),
-    has_next: z.boolean().default(false),
+    total: z.number().nullish(),
+    total_is_lower_bound: z.boolean().default(false),
   });
 }
 
