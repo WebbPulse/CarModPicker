@@ -1,18 +1,13 @@
-"""Create every DynamoDB table the app expects, skipping ones that already exist.
+"""Create the local stack's DynamoDB tables through `webbpulse-tables create-local`.
 
-Meant for local development against DynamoDB Local (``docker compose up -d``
-then ``DYNAMODB_ENDPOINT_URL=http://localhost:8001``). In AWS the tables are
-managed by Terraform from ``terraform/dynamodb_tables.json``.
-
-The identity tables come from ``webbpulse.identity.create_identity_tables``, which
-creates the specs ``platform-modules/aws//modules/identity`` provisions rather than
-describing them again here. ``include_users`` is off because this product names its own
-``users`` table in ``app.common.db.dynamo.tables``. Without the identity tables a local
-stack serves the whole ``/api/auth`` surface against tables that do not exist, so no
-sign-in can succeed.
+The shared CLI creates this product's `TABLES` and every identity table, skipping the
+identity `users` spec because this product declares its own. This entry point only binds
+the CLI to CarModPicker's settings: the `carmodpicker-<APP_ENVIRONMENT>` default prefix,
+the endpoint and the region a `.env` file supplies. It stays while the local e2e job's
+`table-bootstrap-command` names this path.
 
 Usage (from backend/):
-    python scripts/create_dynamo_tables.py
+    uv run python scripts/create_dynamo_tables.py
 """
 
 from __future__ import annotations
@@ -22,32 +17,45 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from webbpulse.dynamodb import create_tables  # noqa: E402
-from webbpulse.identity import create_identity_tables  # noqa: E402
+from webbpulse.ops import tables  # noqa: E402
 
-from app.common.core.config import settings  # noqa: E402
-from app.common.db.dynamo.client import get_client  # noqa: E402
-from app.common.db.dynamo.tables import TABLES  # noqa: E402
+from app.common.core.config import Settings, settings  # noqa: E402
+
+SPECS = "app.common.db.dynamo.tables:TABLES"
+
+
+def arguments(configured: Settings) -> list[str]:
+    """The `webbpulse-tables` arguments that create this product's local tables.
+
+    Args:
+        configured: The settings naming the endpoint, prefix and region.
+
+    Returns:
+        The argument list, without the program name.
+    """
+    argv = [
+        tables.CREATE_LOCAL,
+        "--specs",
+        SPECS,
+        "--import-path",
+        str(Path(__file__).resolve().parents[1]),
+        "--endpoint-url",
+        configured.DYNAMODB_ENDPOINT_URL,
+        "--prefix",
+        configured.dynamodb_table_prefix,
+    ]
+    if configured.aws_region:
+        argv.extend(["--region", configured.aws_region])
+    return argv
 
 
 def main() -> int:
-    """Create any missing table and enable its TTL.
+    """Run `webbpulse-tables create-local` for this product.
 
     Returns:
-        0 on success, or 1 when DYNAMODB_ENDPOINT_URL is unset.
+        The shared CLI's exit code; it refuses without a local `DYNAMODB_ENDPOINT_URL`.
     """
-    if not settings.DYNAMODB_ENDPOINT_URL:
-        print(
-            "DYNAMODB_ENDPOINT_URL is not set; refusing to create tables against a real AWS account.",
-            file=sys.stderr,
-        )
-        return 1
-    client = get_client()
-    for name in create_tables(client, TABLES, settings.dynamodb_table_prefix):
-        print(f"created {name}")
-    for name in create_identity_tables(client, settings.dynamodb_table_prefix, include_users=False):
-        print(f"created {name}")
-    return 0
+    return tables.main(arguments(settings))
 
 
 if __name__ == "__main__":

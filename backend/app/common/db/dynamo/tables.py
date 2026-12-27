@@ -5,7 +5,6 @@ the attributes this product's writes derive from model fields.
 """
 
 from dataclasses import dataclass
-from typing import Literal, TypedDict
 
 from webbpulse.dynamodb import IndexSpec, KeyAttribute, TableSpec
 
@@ -297,67 +296,3 @@ def table_by_logical_name(logical_name: str) -> CarTableSpec:
         if spec.logical_name == logical_name:
             return spec
     raise KeyError(f"no table spec named {logical_name!r}")
-
-
-class TerraformAttribute(TypedDict):
-    """One key attribute in the shape Terraform reads."""
-
-    name: str
-    type: Literal["S", "N", "B"]
-
-
-class TerraformIndex(TypedDict):
-    """One global secondary index in the shape Terraform reads."""
-
-    name: str
-    hash_key: str
-    range_key: str | None
-    projection_type: Literal["ALL", "KEYS_ONLY", "INCLUDE"]
-
-
-class TerraformTable(TypedDict):
-    """One table's keys, indexes and TTL in the shape Terraform reads."""
-
-    hash_key: str
-    range_key: str | None
-    attributes: list[TerraformAttribute]
-    global_secondary_indexes: list[TerraformIndex]
-    ttl_attribute: str | None
-
-
-def export_table_definitions() -> dict[str, TerraformTable]:
-    """Every table's shape keyed by logical name, for Terraform to consume.
-
-    Returns:
-        One definition per declared table.
-    """
-    return {spec.logical_name: _table_definition(spec) for spec in TABLES}
-
-
-def _table_definition(spec: TableSpec) -> TerraformTable:
-    """One table's keys, indexes and TTL in the shape Terraform reads.
-
-    Args:
-        spec: The table to describe.
-
-    Returns:
-        The table definition.
-    """
-    return {
-        "hash_key": spec.partition_key.name,
-        "range_key": spec.sort_key.name if spec.sort_key is not None else None,
-        "attributes": [
-            {"name": definition["AttributeName"], "type": definition["AttributeType"]}
-            for definition in spec.attribute_definitions()
-        ],
-        "global_secondary_indexes": [
-            {
-                "name": index.name,
-                "hash_key": index.hash_key.name,
-                "range_key": index.range_key.name if index.range_key is not None else None,
-                "projection_type": index.projection,
-            }
-            for index in spec.gsis
-        ],
-        "ttl_attribute": spec.ttl_attribute,
-    }

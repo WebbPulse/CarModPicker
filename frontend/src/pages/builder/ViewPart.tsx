@@ -8,7 +8,7 @@ import {
 import { ExternalLink } from 'lucide-react';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { useAuth } from '../../hooks/useAuth';
-import { useDocumentMeta } from '../../hooks/useDocumentMeta';
+import { useDocumentMeta } from '../../lib/documentMeta';
 import { buildListPartsApi } from '../../api/build_list_parts';
 import { carGenerationsApi } from '../../api/car_generations';
 import { categoriesApi } from '../../api/categories';

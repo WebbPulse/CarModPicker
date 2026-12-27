@@ -352,7 +352,7 @@ requires-dist = [
     { name = "typing-extensions", specifier = ">=4.16.0" },
     { name = "uuid6", specifier = ">=2025.0.1" },
     { name = "webauthn", specifier = ">=3.0.1" },
-    { name = "webbpulse", extras = ["fastapi", "otel", "dynamodb", "aws-otel", "security", "identity", "oauth", "passkeys", "stripe", "safe-http"], specifier = "==0.191.0", index = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/" },
+    { name = "webbpulse", extras = ["fastapi", "otel", "dynamodb", "aws-otel", "security", "identity", "oauth", "passkeys", "stripe", "safe-http"], specifier = "==0.222.0", index = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/" },
 ]
 
 [package.metadata.requires-dev]
@@ -378,7 +378,7 @@ e2e = [
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
-    { name = "webbpulse", extras = ["e2e", "fastapi", "dynamodb", "identity", "oauth", "passkeys", "security", "stripe", "safe-http"], specifier = "==0.191.0", index = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/" },
+    { name = "webbpulse", extras = ["e2e", "fastapi", "dynamodb", "identity", "oauth", "passkeys", "security", "stripe", "safe-http"], specifier = "==0.222.0", index = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/" },
 ]
 
 [[package]]
@@ -2722,15 +2722,15 @@ wheels = [
 
 [[package]]
 name = "webbpulse"
-version = "0.191.0"
+version = "0.222.0"
 source = { registry = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/" }
 dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
 ]
-sdist = { url = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/webbpulse/0.191.0/webbpulse-0.191.0.tar.gz", hash = "sha512:50cb8d98b38cfed236430d791352336d4d21a9a52ec86c6ad88603d7f81c5ea50c8042a9cc6f8c529017cbfd6b34ee84f2812398b7b44eb436af635eab456668", size = 982604, upload-time = "2026-12-17T09:57:57.277Z" }
+sdist = { url = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/webbpulse/0.222.0/webbpulse-0.222.0.tar.gz", hash = "sha512:8bc642f1765667acb33edcf96f7392540e40c95c6cb0495115cb0c862a8e19a27ea4cedfd666751888c981070e4708c64243d8d68373ceeffaa563789ff20238", size = 1053140, upload-time = "2026-12-27T04:22:16.854Z" }
 wheels = [
-    { url = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/webbpulse/0.191.0/webbpulse-0.191.0-py3-none-any.whl", hash = "sha512:22577def3342db06e7baa19f922d10863cf3955f226736ac5dd759dde3e9259fd7ad898c8892f02ba8ae0cbf79e0c93ee3e9c1f25944dc27f700b6dc7873d7b8", size = 1076227, upload-time = "2026-12-17T09:57:57.006Z" },
+    { url = "https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/webbpulse/0.222.0/webbpulse-0.222.0-py3-none-any.whl", hash = "sha512:30ecd4ac8872802bb8fbea78809e7e8c350dfd9e7533a49fd16166dab5eb71b6b4cdf2fcb84fa8ea95f685f2675fd2323b0f43957c65e0ab0dfbbe08f3fff87f", size = 1151959, upload-time = "2026-12-27T04:22:16.561Z" },
 ]
 
 [package.optional-dependencies]

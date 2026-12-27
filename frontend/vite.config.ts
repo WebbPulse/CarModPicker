@@ -3,11 +3,12 @@
  */
 
 import tailwindcss from '@tailwindcss/vite';
+import { bundleBudgetPlugin } from '@webbpulse/bundle-budget';
 import react from '@vitejs/plugin-react-swc';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), bundleBudgetPlugin()],
   server: {
     port: 4000,
     proxy: {

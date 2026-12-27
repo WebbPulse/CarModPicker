@@ -52,6 +52,7 @@ const sharedClient = createApiClient({
   baseUrl: appConfig.apiBaseUrl,
   credentials: 'include',
   timeoutMs: 30000,
+  shareReads: { freshMs: 2000 },
   treatGatewayDenialAsUnauthorized: true,
   ...(identityAuth !== null ? { auth: identityAuth } : {}),
 });

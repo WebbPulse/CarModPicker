@@ -6,13 +6,13 @@ database on startup. The backend source code is the source of truth; no create/u
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.schemas.category import CategoryResponse
 from app.common.api.schemas.pagination import CursorPage
 from app.common.api.schemas.part import PartRead
-from app.common.api.utils.cursor_pagination import CursorParams, get_cursor_params
+from app.common.api.utils.cursor_pagination import CursorParamsDep
 from app.common.api.utils.endpoint_decorators import pagination_responses, standard_responses
 from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.db.dynamo import search
@@ -32,35 +32,33 @@ def _get_category_or_404(repos: Repositories, category_id: UUID) -> Category:
 
 @router.get(
     "/count",
-    response_model=dict[str, int],
     responses={200: {"description": "Category count retrieved successfully"}},
 )
-async def count_categories(repos: Repositories = Depends(get_repositories)) -> dict[str, int]:
+async def count_categories(repos: RepositoriesDep) -> dict[str, int]:
     """Return the total number of categories."""
     return {"count": repos.categories.count()}
 
 
-@router.get("", response_model=list[CategoryResponse])
-async def get_categories(repos: Repositories = Depends(get_repositories)) -> list[CategoryResponse]:
+@router.get("")
+async def get_categories(repos: RepositoriesDep) -> list[CategoryResponse]:
     """Get all active categories (seeded from backend source code)."""
     return [CategoryResponse.model_validate(c) for c in repos.categories.list_active()]
 
 
-@router.get("/{category_id}", response_model=CategoryResponse)
-async def get_category(category_id: UUID, repos: Repositories = Depends(get_repositories)) -> CategoryResponse:
+@router.get("/{category_id}")
+async def get_category(category_id: UUID, repos: RepositoriesDep) -> CategoryResponse:
     """Get specific category details."""
     return CategoryResponse.model_validate(_get_category_or_404(repos, category_id))
 
 
 @router.get(
     "/{category_id}/parts",
-    response_model=CursorPage[PartRead],
     responses=pagination_responses("part", allow_public_read=True),
 )
 async def get_parts_by_category(
     category_id: UUID,
-    params: CursorParams = Depends(get_cursor_params),
-    repos: Repositories = Depends(get_repositories),
+    params: CursorParamsDep,
+    repos: RepositoriesDep,
 ) -> CursorPage[PartRead]:
     """Get parts by category with pagination."""
     _get_category_or_404(repos, category_id)
@@ -80,9 +78,7 @@ async def get_parts_by_category(
         not_found=True,
     ),
 )
-async def get_category_parts_count(
-    category_id: UUID, repos: Repositories = Depends(get_repositories)
-) -> dict[str, int]:
+async def get_category_parts_count(category_id: UUID, repos: RepositoriesDep) -> dict[str, int]:
     """Get the count of parts in a specific category."""
     _get_category_or_404(repos, category_id)
     return {"parts_count": repos.parts.count_by_category(category_id)}

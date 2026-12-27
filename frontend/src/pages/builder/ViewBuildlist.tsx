@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { useAuth } from '../../hooks/useAuth';
-import { useDocumentMeta } from '../../hooks/useDocumentMeta';
+import { useDocumentMeta } from '../../lib/documentMeta';
 import { buildListsApi } from '../../api/build_lists';
 import { apiClient } from '../../api/client';
 import { buildListVotesApi } from '../../api/votes';

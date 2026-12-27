@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FaCrown, FaTimes } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 
+import { useAppSettings } from '../../hooks/useAppSettings';
 import { useAuth } from '../../hooks/useAuth';
 import { useCookieConsent } from '../../hooks/useCookieConsent';
 import { useIsPremium } from '../../hooks/useIsPremium';
@@ -12,18 +13,24 @@ const DISMISS_KEY = 'subscription_promo_last_dismissed';
 
 /**
  * Prompts signed-in non-premium users to subscribe, once a day, and only after
- * the cookie consent decision so it does not stack with that banner.
+ * the cookie consent decision so it does not stack with that banner. Waits for
+ * the app settings to settle, because they can switch premium off entirely.
  *
  * @returns The promo banner, or null when it should not show.
  */
 function SubscriptionPromo() {
   const [visible, setVisible] = useState(false);
   const { isAuthenticated, isLoading } = useAuth();
+  const { isLoading: isLoadingSettings } = useAppSettings();
   const isPremiumNow = useIsPremium();
   const { consent } = useCookieConsent();
 
   const isEligible =
-    consent !== null && !isLoading && isAuthenticated && !isPremiumNow;
+    consent !== null &&
+    !isLoading &&
+    !isLoadingSettings &&
+    isAuthenticated &&
+    !isPremiumNow;
 
   if (isEligible && !visible && !isDismissedToday(DISMISS_KEY)) {
     setVisible(true);

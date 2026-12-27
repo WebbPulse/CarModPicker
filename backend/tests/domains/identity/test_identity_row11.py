@@ -57,15 +57,15 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from fastapi import Depends, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from webbpulse.http import REQUEST_CONTEXT_HEADER
 from webbpulse.identity import InvalidToken
 
 from app.common.api.dependencies.auth import (
+    CurrentUser,
+    OptionalCurrentUser,
     create_access_token,
-    get_current_user,
-    get_optional_current_user,
     resolve_identity_user,
 )
 from app.common.api.dependencies.identity_claims import (
@@ -344,12 +344,12 @@ def _dual_mode_app() -> FastAPI:
     app = FastAPI()
 
     @app.get("/whoami")
-    async def whoami(user: User = Depends(get_current_user)) -> dict[str, str]:
+    async def whoami(user: CurrentUser) -> dict[str, str]:
         """Return the authenticated user's id and username."""
         return {"id": str(user.id), "username": user.username}
 
     @app.get("/maybe")
-    async def maybe(user: User | None = Depends(get_optional_current_user)) -> dict[str, str]:
+    async def maybe(user: OptionalCurrentUser) -> dict[str, str]:
         """Return the optional user's id, or an empty id when nobody is signed in."""
         return {"id": str(user.id)} if user is not None else {"id": ""}
 

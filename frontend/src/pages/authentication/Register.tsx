@@ -3,9 +3,74 @@ import { useState } from 'react';
 import { FaEnvelope, FaEye, FaEyeSlash, FaLock, FaUser } from 'react-icons/fa';
 import { GiRaceCar } from 'react-icons/gi';
 import { Link, useNavigate } from 'react-router-dom';
-import { Alert, AlertDescription } from '../../components/ui/alert';
+import {
+  Alert,
+  AlertDescription,
+  ConfirmationAlert,
+  ErrorAlert,
+} from '../../components/ui/alert';
 import { Button, Input } from '@webbpulse/ui';
-import { register } from '../../api/identityAuth';
+import { register, requestVerificationEmail } from '../../api/identityAuth';
+
+/** Props for {@link CheckYourEmail}. */
+interface CheckYourEmailProps {
+  email: string;
+}
+
+/**
+ * What a registration that needs the address confirmed lands on. It reads the
+ * same whether the address was new or already taken, and offers to send the
+ * confirmation link again.
+ *
+ * @param props - The address the user registered with.
+ * @returns The check-your-email panel.
+ */
+function CheckYourEmail({ email }: CheckYourEmailProps) {
+  const [isSending, setIsSending] = useState(false);
+  const [resent, setResent] = useState<string | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
+
+  const handleResend = async () => {
+    setIsSending(true);
+    setResent(null);
+    setResendError(null);
+    try {
+      const outcome = await requestVerificationEmail(email);
+      if (outcome.ok) {
+        setResent(outcome.message);
+      } else {
+        setResendError(outcome.message);
+      }
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 text-center" role="status">
+      <FaEnvelope className="mx-auto text-primary text-3xl" />
+      <h3 className="text-xl font-semibold text-white">Check your email</h3>
+      <p className="text-muted-foreground">
+        We sent a confirmation link to{' '}
+        <span className="font-semibold text-foreground">{email}</span>. Follow
+        it to confirm your address, then sign in.
+      </p>
+      <ConfirmationAlert message={resent} />
+      <ErrorAlert message={resendError} />
+      <p className="text-muted-foreground text-sm">
+        Didn't get it?{' '}
+        <button
+          type="button"
+          onClick={() => void handleResend()}
+          disabled={isSending}
+          className="text-primary hover:text-primary/90 font-semibold transition-colors duration-300 disabled:opacity-50"
+        >
+          {isSending ? 'Sending...' : 'Resend the email'}
+        </button>
+      </p>
+    </div>
+  );
+}
 
 /**
  * Account registration form.
@@ -22,6 +87,7 @@ function Register() {
   const navigate = useNavigate();
   const [apiError, setApiError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -47,6 +113,8 @@ function Register() {
       const result = await register(username, email, password);
       if (result.status === 'registered') {
         void navigate('/login');
+      } else if (result.status === 'verification_required') {
+        setPendingEmail(email);
       } else {
         setApiError(result.error);
       }
@@ -84,154 +152,158 @@ function Register() {
           </div>
 
           {/* Form */}
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
-            <div>
-              <label
-                htmlFor="username"
-                className="block text-sm font-medium text-foreground mb-2"
-              >
-                Username
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                  <FaUser />
-                </span>
-                <Input
-                  id="username"
-                  name="username"
-                  type="text"
-                  autoComplete="username"
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Choose a username"
-                  disabled={isLoading}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-foreground mb-2"
-              >
-                Email address
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                  <FaEnvelope />
-                </span>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  disabled={isLoading}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-foreground mb-2"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                  <FaLock />
-                </span>
-                <Input
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Create a password"
-                  disabled={isLoading}
-                  className="pl-10 pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white transition-colors"
+          {pendingEmail !== null ? (
+            <CheckYourEmail email={pendingEmail} />
+          ) : (
+            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
+              <div>
+                <label
+                  htmlFor="username"
+                  className="block text-sm font-medium text-foreground mb-2"
                 >
-                  {showPassword ? <FaEyeSlash /> : <FaEye />}
-                </button>
+                  Username
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                    <FaUser />
+                  </span>
+                  <Input
+                    id="username"
+                    name="username"
+                    type="text"
+                    autoComplete="username"
+                    required
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="Choose a username"
+                    disabled={isLoading}
+                    className="pl-10"
+                  />
+                </div>
               </div>
-              <div className="mt-2 text-sm text-muted-foreground">
-                Must be at least 8 characters
-              </div>
-            </div>
 
-            <div>
-              <label
-                htmlFor="confirm-password"
-                className="block text-sm font-medium text-foreground mb-2"
-              >
-                Confirm Password
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                  <FaLock />
-                </span>
-                <Input
-                  id="confirm-password"
-                  name="confirm-password"
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm your password"
-                  disabled={isLoading}
-                  aria-invalid={
-                    password !== confirmPassword && !!confirmPassword
-                  }
-                  className="pl-10 pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white transition-colors"
+              <div>
+                <label
+                  htmlFor="email"
+                  className="block text-sm font-medium text-foreground mb-2"
                 >
-                  {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
-                </button>
+                  Email address
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                    <FaEnvelope />
+                  </span>
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    disabled={isLoading}
+                    className="pl-10"
+                  />
+                </div>
               </div>
-              {password !== confirmPassword && confirmPassword && (
-                <div className="mt-2 text-sm text-destructive">
-                  Passwords don't match
+
+              <div>
+                <label
+                  htmlFor="password"
+                  className="block text-sm font-medium text-foreground mb-2"
+                >
+                  Password
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                    <FaLock />
+                  </span>
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Create a password"
+                    disabled={isLoading}
+                    className="pl-10 pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white transition-colors"
+                  >
+                    {showPassword ? <FaEyeSlash /> : <FaEye />}
+                  </button>
+                </div>
+                <div className="mt-2 text-sm text-muted-foreground">
+                  Must be at least 8 characters
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="confirm-password"
+                  className="block text-sm font-medium text-foreground mb-2"
+                >
+                  Confirm Password
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                    <FaLock />
+                  </span>
+                  <Input
+                    id="confirm-password"
+                    name="confirm-password"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirm your password"
+                    disabled={isLoading}
+                    aria-invalid={
+                      password !== confirmPassword && !!confirmPassword
+                    }
+                    className="pl-10 pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white transition-colors"
+                  >
+                    {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
+                  </button>
+                </div>
+                {password !== confirmPassword && confirmPassword && (
+                  <div className="mt-2 text-sm text-destructive">
+                    Passwords don't match
+                  </div>
+                )}
+              </div>
+
+              {apiError && (
+                <div className="animate-slideInUp">
+                  <Alert variant="destructive">
+                    <AlertDescription>{apiError}</AlertDescription>
+                  </Alert>
                 </div>
               )}
-            </div>
 
-            {apiError && (
-              <div className="animate-slideInUp">
-                <Alert variant="destructive">
-                  <AlertDescription>{apiError}</AlertDescription>
-                </Alert>
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              loading={isLoading}
-              disabled={isLoading}
-              className="w-full"
-              size="lg"
-            >
-              {isLoading ? 'Creating account...' : 'Create account'}
-            </Button>
-          </form>
+              <Button
+                type="submit"
+                loading={isLoading}
+                disabled={isLoading}
+                className="w-full"
+                size="lg"
+              >
+                {isLoading ? 'Creating account...' : 'Create account'}
+              </Button>
+            </form>
+          )}
 
           {/* Footer */}
           <div className="mt-8 text-center">

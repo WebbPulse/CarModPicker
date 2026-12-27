@@ -46,8 +46,6 @@ module "identity" {
 
   deletion_protection = var.environment == "production"
 
-  table_policy_actions = local.dynamodb_domain_write_actions
-
   name_tag = true
 }
 

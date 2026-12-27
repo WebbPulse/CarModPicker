@@ -5,12 +5,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
-from app.common.api.dependencies.auth import get_current_admin_user
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.auth import CurrentAdminUser
+from app.common.api.dependencies.repositories import RepositoriesDep
 from app.common.api.utils.endpoint_decorators import standard_responses
-from app.common.db.dynamo.users import User as DBUser
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -25,8 +24,8 @@ router = APIRouter()
     ),
 )
 async def get_admin_table_counts(
-    current_user: DBUser = Depends(get_current_admin_user),
-    repos: Repositories = Depends(get_repositories),
+    current_user: CurrentAdminUser,
+    repos: RepositoriesDep,
 ) -> dict[str, Any]:
     """Admin-only: counts for internal tables not exposed elsewhere, plus votes/reports by entity_type.
 

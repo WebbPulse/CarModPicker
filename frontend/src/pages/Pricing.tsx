@@ -7,7 +7,7 @@ import {
   PREMIUM_MONTHLY_PRICE_USD,
 } from '../constants';
 import { useAuth } from '../hooks/useAuth';
-import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { useDocumentMeta } from '../lib/documentMeta';
 import { isPremium } from '../utils/subscription';
 
 type TierFeature = {

@@ -15,14 +15,13 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import FastAPI, Query, Response
-from fastapi.responses import JSONResponse
 from webbpulse.composition import OTLP_ENDPOINT_ENV, Domain, check_secrets, local_authorizer, scope_for
 from webbpulse.composition import build_domain_app as _build_domain_app
 from webbpulse.composition import configure_tracing as _configure_tracing
-from webbpulse.http import DEFAULT_CORS_ALLOW_HEADERS
+from webbpulse.http import DEFAULT_CORS_ALLOW_HEADERS, health_router
 
 from app.common.composition.service import OPENAPI_VERSION, SERVICE_NAME_TEMPLATE
 from app.common.core.config import settings
@@ -190,64 +189,36 @@ def add_local_authorizer(app: FastAPI) -> bool:
 
 _SITEMAP_CACHE = "public, max-age=3600"
 
+ROOT_SERVICE_NAME = "CarModPicker API"
+"""The service name `/` and `/health` report."""
+
+ROOT_VERSION = "1.0.0"
+"""The version `/` and `/health` report."""
+
 
 def add_root_routes(app: FastAPI, domains: Sequence[Domain] = ()) -> None:
     """`/`, `/health`, `/ready` and the two sitemap routes.
 
-    None of the five is published in the OpenAPI document. The gateway declares a route
-    key for the sitemaps only, so the other three are reachable by direct Lambda invoke
-    alone, which is how the deploy's smoke step probes `/health`. Declaring them would
-    describe three operations the gateway answers its own 404 for.
+    The first three are the package's `health_router`: `/health` is liveness with no I/O,
+    which the Lambda adapter polls, and `/ready` answers 503 with `Retry-After: 2` until a
+    `DescribeTable` on the users table succeeds. None of the five is published in the
+    OpenAPI document. The gateway declares a route key for the sitemaps only, so the other
+    three are reachable by direct Lambda invoke alone, which is how the deploy's smoke step
+    probes `/health`. Declaring them would describe three operations the gateway answers
+    its own 404 for.
+
+    Args:
+        app: The application to add the routes to.
+        domains: The served domains; unused, since every root serves all five routes.
     """
     del domains
 
     from app.common.api.services import sitemap_service
     from app.common.db.dynamo.client import check_db_ready
 
-    @app.get("/", include_in_schema=False)
-    def read_root() -> dict[str, str]:
-        """Name, version and the two probe paths, for a bare hit on the root."""
-        return {
-            "name": "CarModPicker API",
-            "version": "1.0.0",
-            "status": "running",
-            "docs": "/docs",
-            "health": "/health",
-        }
-
-    @app.get("/health", include_in_schema=False)
-    def health_check() -> dict[str, Any]:
-        """Health check endpoint for monitoring (liveness: app is running)."""
-        return {"status": "healthy", "service": "CarModPicker API", "version": "1.0.0"}
-
-    @app.get(
-        "/ready",
-        response_model=None,
-        include_in_schema=False,
-        description=(
-            "Readiness check: returns 200 when DynamoDB is reachable, 503 otherwise.\n\n"
-            "Use this so load balancers or the frontend can wait until the backend\n"
-            "can reach its tables before sending traffic. During a cold start, poll\n"
-            "/ready until 200, then call other endpoints."
-        ),
+    app.include_router(
+        health_router(service=ROOT_SERVICE_NAME, version=ROOT_VERSION, readiness=check_db_ready, include_root=True)
     )
-    def readiness_check() -> dict[str, Any] | JSONResponse:
-        """Return 200 when DynamoDB is reachable and 503 otherwise.
-
-        Lets a load balancer or the frontend hold traffic back until the backend
-        can reach its tables.
-        """
-        if check_db_ready():
-            return {"status": "ready", "database": "up"}
-        return JSONResponse(
-            status_code=503,
-            content={
-                "success": False,
-                "message": "Service starting; database not ready. Please retry.",
-                "error_code": "SERVICE_UNAVAILABLE",
-            },
-            headers={"Retry-After": "2"},
-        )
 
     @app.get("/sitemap.xml", include_in_schema=False)
     def sitemap_index() -> Response:
@@ -261,7 +232,7 @@ def add_root_routes(app: FastAPI, domains: Sequence[Domain] = ()) -> None:
     @app.get("/sitemap-{name}.xml", include_in_schema=False)
     def sitemap_child(
         name: str,
-        page: int = Query(1, ge=1),
+        page: Annotated[int, Query(ge=1)] = 1,
     ) -> Response:
         """One page of a named child sitemap, or 404 when the name is unknown."""
         xml = sitemap_service.generate_child_sitemap(name, page)
@@ -334,7 +305,7 @@ def build_domain_app(
         configure=configure,
         after_routers=[_instrument],
         version=OPENAPI_VERSION,
-        cors_allow_origins=settings.allowed_origins_list,
+        cors_allow_origins=settings.cors_allow_origins,
         cors_allow_headers=CORS_ALLOW_HEADERS,
         include_health=False,
         openapi_url=f"{settings.API_STR}/openapi.json",

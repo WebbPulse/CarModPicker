@@ -3,11 +3,11 @@
 This endpoint provides unified search functionality across:
 """
 
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.repositories import RepositoriesDep
 from app.common.api.schemas.build_list import BuildListRead
 from app.common.api.schemas.pagination import CursorPage
 from app.common.api.schemas.part import PartRead
@@ -15,8 +15,7 @@ from app.common.api.schemas.user import PublicUserRead
 from app.common.api.services.car_generation_service import CarGenerationService
 from app.common.api.services.part_service import PartService
 from app.common.api.utils.common_patterns import (
-    PublicEndpointDeps,
-    get_standard_public_endpoint_dependencies,
+    PublicDeps,
 )
 from app.common.api.utils.cursor_pagination import paginate_in_memory
 from app.common.api.utils.endpoint_decorators import search_responses
@@ -27,17 +26,18 @@ router = APIRouter()
 
 @router.get(
     "",
-    response_model=dict[str, Any],
     responses=search_responses("entities", allow_public_read=True),
 )
 async def search_all(
-    q: str = Query(..., description="Search term to search across all entities"),
-    limit: int = Query(20, ge=1, le=100, description="Maximum number of results to return per category"),
-    build_lists_cursor: str | None = Query(None, description="Opaque cursor for the next page of build list results"),
-    users_cursor: str | None = Query(None, description="Opaque cursor for the next page of user results"),
-    parts_cursor: str | None = Query(None, description="Opaque cursor for the next page of part results"),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    repos: RepositoriesDep,
+    q: Annotated[str, Query(description="Search term to search across all entities")],
+    limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of results to return per category")] = 20,
+    build_lists_cursor: Annotated[
+        str | None, Query(description="Opaque cursor for the next page of build list results")
+    ] = None,
+    users_cursor: Annotated[str | None, Query(description="Opaque cursor for the next page of user results")] = None,
+    parts_cursor: Annotated[str | None, Query(description="Opaque cursor for the next page of part results")] = None,
 ) -> dict[str, Any]:
     """Search across build lists, user profiles, and global parts.
 

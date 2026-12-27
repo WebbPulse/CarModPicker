@@ -9,7 +9,7 @@ import { Card } from '../components/ui/card';
 import CardInfoItem from '../components/ui/card-info-item';
 import { Spinner } from '@webbpulse/ui';
 import useApiRequest from '../hooks/UseApiRequest';
-import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { useDocumentMeta } from '../lib/documentMeta';
 import { buildListsApi } from '../api/build_lists';
 import { apiClient } from '../api/client';
 import type { BuildListRead } from '../types/Api';

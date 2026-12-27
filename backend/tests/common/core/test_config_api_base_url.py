@@ -20,12 +20,12 @@ def _settings(**overrides: object) -> Settings:
         ("development", False, "http://localhost:8000"),
         ("staging", False, "https://api.staging.carmodpicker.com"),
         ("production", False, "https://api.carmodpicker.com"),
-        ("production", True, "http://localhost:8000"),
-        ("staging", True, "http://localhost:8000"),
+        ("production", True, "https://api.carmodpicker.com"),
+        ("staging", True, "https://api.staging.carmodpicker.com"),
     ],
 )
 def test_defaults_when_api_url_unset(app_environment: str, debug: bool, expected: str) -> None:
-    """With no API_URL, the base URL follows the environment and debug flag."""
+    """With no API_URL, the base URL follows the environment; DEBUG never makes a deployment local."""
     s = _settings(APP_ENVIRONMENT=app_environment, DEBUG=debug, API_URL="")
     assert s.api_base_url == expected
 

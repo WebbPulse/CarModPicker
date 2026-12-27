@@ -11,7 +11,7 @@ import { Card } from '../components/ui/card';
 import UserCard from '../components/users/UserCard';
 import { SEARCH_INITIAL_LIMITS, SEARCH_RESULTS_LIMIT } from '../constants';
 import useApiRequest from '../hooks/UseApiRequest';
-import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { useDocumentMeta } from '../lib/documentMeta';
 import {
   searchApi,
   type SearchCategory,

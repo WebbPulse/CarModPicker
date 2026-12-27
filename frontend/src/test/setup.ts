@@ -4,8 +4,10 @@
  */
 
 import '@testing-library/jest-dom';
-import { ApiError } from '@webbpulse/api-client';
-import { vi, beforeAll, afterAll } from 'vitest';
+import { cleanup } from '@testing-library/react';
+import { ApiError, clearSharedReads } from '@webbpulse/api-client';
+import { clearPolledQueryCache } from '@webbpulse/api-client/react';
+import { vi, beforeAll, afterAll, afterEach } from 'vitest';
 
 const mockApiClient = {
   get: vi.fn().mockResolvedValue({ data: null }),
@@ -49,6 +51,12 @@ beforeAll(() => {
     }
     originalWarn.call(console, ...args);
   };
+});
+
+afterEach(() => {
+  cleanup();
+  clearPolledQueryCache();
+  clearSharedReads();
 });
 
 afterAll(() => {

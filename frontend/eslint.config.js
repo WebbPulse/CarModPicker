@@ -13,6 +13,7 @@ export default [
     project: ['./tsconfig.app.json'],
     tsconfigRootDir: import.meta.dirname,
     prettier: true,
+    requestCallees: ['*Api.*', 'executeRequest'],
     plugins: {
       'react-x': reactX,
       'react-dom': reactDom,

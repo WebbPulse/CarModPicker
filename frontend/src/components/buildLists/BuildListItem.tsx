@@ -1,7 +1,13 @@
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useLoadState, usePolledQuery } from '@webbpulse/api-client/react';
+import { Skeleton, SkeletonRegion } from '@webbpulse/ui';
 import { Link } from 'react-router-dom';
 import { carGenerationsApi } from '../../api/car_generations';
+import {
+  LIVE_INTERVAL_MS,
+  queryKeys,
+  REFERENCE_INTERVAL_MS,
+} from '../../api/queryKeys';
 import { buildListVotesApi } from '../../api/votes';
 import type {
   BuildListRead,
@@ -36,37 +42,29 @@ const BuildListItem: React.FC<BuildListItemProps> = ({
   const hasVoteData = 'upvotes' in buildList && 'downvotes' in buildList;
   const buildListWithVotes = hasVoteData ? buildList : null;
 
-  const [voteSummary, setVoteSummary] = useState<VoteSummary | null>(null);
+  const voteQuery = usePolledQuery(
+    async () => (await buildListVotesApi.getVoteSummary(buildList.id)).data,
+    {
+      queryKey: queryKeys.buildListVotes(buildList.id),
+      intervalMs: LIVE_INTERVAL_MS,
+      enabled: !hasVoteData,
+    }
+  );
+  const voteSummary: VoteSummary | null = hasVoteData ? null : voteQuery.data;
 
-  const [carInfo, setCarInfo] = useState<CarGenerationRead | null>(null);
-
-  useEffect(() => {
-    if (hasVoteData || voteSummary) return;
-    let cancelled = false;
-    buildListVotesApi
-      .getVoteSummary(buildList.id)
-      .then((response) => {
-        if (!cancelled) setVoteSummary(response.data);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [buildList.id, hasVoteData, voteSummary]);
-
-  useEffect(() => {
-    if (!buildList.car_id || carInfo) return;
-    let cancelled = false;
-    carGenerationsApi
-      .getCar(buildList.car_id)
-      .then((response) => {
-        if (!cancelled) setCarInfo(normalizeCarRead(response.data) ?? null);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [buildList.car_id, carInfo]);
+  const carId = buildList.car_id;
+  const carQuery = usePolledQuery(
+    async () => (await carGenerationsApi.getCar(carId ?? '')).data,
+    {
+      queryKey: queryKeys.car(carId ?? ''),
+      intervalMs: REFERENCE_INTERVAL_MS,
+      enabled: Boolean(carId),
+    }
+  );
+  const carInfo: CarGenerationRead | null =
+    carId && carQuery.data ? (normalizeCarRead(carQuery.data) ?? null) : null;
+  const voteState = useLoadState(voteQuery);
+  const voteStatus = hasVoteData ? 'ready' : voteState.status;
 
   const upvotes = voteSummary?.upvotes ?? buildListWithVotes?.upvotes ?? 0;
   const downvotes =
@@ -97,38 +95,52 @@ const BuildListItem: React.FC<BuildListItemProps> = ({
               <h3 className="text-lg font-semibold text-info flex-grow">
                 {buildList.name}
               </h3>
-              <div className="flex items-center gap-1 ml-2 flex-shrink-0">
-                <svg
-                  className={`w-4 h-4 ${
-                    netVoteScore > 0
-                      ? 'text-green-400'
-                      : netVoteScore < 0
-                        ? 'text-red-400'
-                        : 'text-gray-400'
-                  }`}
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                  xmlns="http://www.w3.org/2000/svg"
+              {voteStatus === 'idle-pending' && (
+                <div className="ml-2 w-10 flex-shrink-0" />
+              )}
+              {voteStatus === 'loading' && (
+                <SkeletonRegion
+                  label="Loading votes"
+                  busy
+                  className="ml-2 w-10 flex-shrink-0"
                 >
-                  <path
-                    fillRule="evenodd"
-                    d="M3.293 9.707a1 1 0 010-1.414l6-6a1 1 0 011.414 0l6 6a1 1 0 01-1.414 1.414L11 5.414V17a1 1 0 11-2 0V5.414L4.707 9.707a1 1 0 01-1.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span
-                  className={`text-sm font-semibold ${
-                    netVoteScore > 0
-                      ? 'text-green-400'
-                      : netVoteScore < 0
-                        ? 'text-red-400'
-                        : 'text-gray-400'
-                  }`}
-                >
-                  {netVoteScore > 0 ? '+' : ''}
-                  {netVoteScore}
-                </span>
-              </div>
+                  <Skeleton />
+                </SkeletonRegion>
+              )}
+              {voteStatus !== 'idle-pending' && voteStatus !== 'loading' && (
+                <div className="flex items-center gap-1 ml-2 flex-shrink-0">
+                  <svg
+                    className={`w-4 h-4 ${
+                      netVoteScore > 0
+                        ? 'text-green-400'
+                        : netVoteScore < 0
+                          ? 'text-red-400'
+                          : 'text-gray-400'
+                    }`}
+                    fill="currentColor"
+                    viewBox="0 0 20 20"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M3.293 9.707a1 1 0 010-1.414l6-6a1 1 0 011.414 0l6 6a1 1 0 01-1.414 1.414L11 5.414V17a1 1 0 11-2 0V5.414L4.707 9.707a1 1 0 01-1.414 0z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  <span
+                    className={`text-sm font-semibold ${
+                      netVoteScore > 0
+                        ? 'text-green-400'
+                        : netVoteScore < 0
+                          ? 'text-red-400'
+                          : 'text-gray-400'
+                    }`}
+                  >
+                    {netVoteScore > 0 ? '+' : ''}
+                    {netVoteScore}
+                  </span>
+                </div>
+              )}
             </div>
             {buildList.description && (
               <p className="text-sm text-gray-400 mb-2 flex-grow">

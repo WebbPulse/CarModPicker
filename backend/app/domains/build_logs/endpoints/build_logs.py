@@ -3,16 +3,19 @@
 Each build list automatically gets a build log thread.
 """
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Query, status
 
-from app.common.api.dependencies.auth import get_current_user, get_optional_current_user
-from app.common.api.dependencies.repositories import Repositories, get_repositories
+from app.common.api.dependencies.auth import (
+    CurrentUser,
+    OptionalCurrentUser,
+)
+from app.common.api.dependencies.repositories import Repositories, RepositoriesDep
 from app.common.api.utils.common_patterns import (
-    PublicEndpointDeps,
+    PublicDeps,
     create_paginated_response,
-    get_standard_public_endpoint_dependencies,
     validate_pagination_params,
 )
 from app.common.api.utils.endpoint_decorators import crud_responses
@@ -100,14 +103,13 @@ def _authorize_post_change(repos: Repositories, post: BuildLogPost, current_user
 
 @router.get(
     "/posts/count",
-    response_model=dict[str, int],
     responses={
         200: {"description": "Count of build log posts"},
     },
 )
 async def count_build_log_posts(
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    repos: RepositoriesDep,
 ) -> dict[str, int]:
     """Get total count of build log posts.
 
@@ -121,16 +123,15 @@ async def count_build_log_posts(
 
 @router.get(
     "/build-list/{build_list_id}",
-    response_model=BuildLogReadPaginated,
     responses=crud_responses("build log", "read", allow_public_read=True),
 )
 async def get_build_log_by_build_list(
     build_list_id: UUID,
-    skip: int = Query(0, ge=0, description="Number of posts to skip"),
-    limit: int = Query(10, ge=1, le=100, description="Maximum number of posts to return"),
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    repos: Repositories = Depends(get_repositories),
-    current_user: DBUser | None = Depends(get_optional_current_user),
+    deps: PublicDeps,
+    repos: RepositoriesDep,
+    current_user: OptionalCurrentUser,
+    skip: Annotated[int, Query(ge=0, description="Number of posts to skip")] = 0,
+    limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of posts to return")] = 10,
 ) -> BuildLogReadPaginated:
     """Get the build log thread for a specific build list.
 
@@ -190,16 +191,15 @@ async def get_build_log_by_build_list(
 
 @router.post(
     "/build-list/{build_list_id}/posts",
-    response_model=BuildLogPostRead,
     responses=crud_responses("build log post", "create"),
     status_code=status.HTTP_201_CREATED,
 )
 async def create_build_log_post(
     build_list_id: UUID,
     post_data: BuildLogPostCreate,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> BuildLogPostRead:
     """Create a new post in a build log thread.
 
@@ -221,15 +221,14 @@ async def create_build_log_post(
 
 @router.put(
     "/posts/{post_id}",
-    response_model=BuildLogPostRead,
     responses=crud_responses("build log post", "update"),
 )
 async def update_build_log_post(
     post_id: UUID,
     post_data: BuildLogPostUpdate,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    repos: Repositories = Depends(get_repositories),
-    current_user: DBUser = Depends(get_current_user),
+    deps: PublicDeps,
+    repos: RepositoriesDep,
+    current_user: CurrentUser,
 ) -> BuildLogPostRead:
     """Update a build log post.
 
@@ -257,9 +256,9 @@ async def update_build_log_post(
 )
 async def delete_build_log_post(
     post_id: UUID,
-    deps: PublicEndpointDeps = Depends(get_standard_public_endpoint_dependencies),
-    current_user: DBUser = Depends(get_current_user),
-    repos: Repositories = Depends(get_repositories),
+    deps: PublicDeps,
+    current_user: CurrentUser,
+    repos: RepositoriesDep,
 ) -> dict[str, str]:
     """Delete a build log post.
 
