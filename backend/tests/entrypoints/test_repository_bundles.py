@@ -347,7 +347,7 @@ def test_a_read_only_repository_refuses_every_write(dynamo_tables: Any, call: Wr
     assert writable.get(report.id) == report
     assert writable.is_unique_taken("title", report.title)
     assert not writable.is_unique_taken("title", "fresh")
-    assert [stored.id for stored in writable.scan_all()] == [report.id]
+    assert [stored.id for stored in writable.scan_all(reason="completeness-check")] == [report.id]
 
 
 def test_a_read_only_refusal_says_how_to_make_the_repository_writable(dynamo_tables: Any) -> None:
@@ -370,7 +370,7 @@ def test_a_read_only_repository_still_reads(dynamo_tables: Any) -> None:
     assert repository.get(report.id) == report
     assert repository.get_or_raise(report.id) == report
     assert repository.batch_get([report.id]) == [report]
-    assert repository.scan_all() == [report]
+    assert repository.scan_all(reason="completeness-check") == [report]
     assert repository.scan().items == [report]
     assert repository.is_unique_taken("title", report.title)
 
