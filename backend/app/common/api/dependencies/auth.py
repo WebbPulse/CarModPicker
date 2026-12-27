@@ -182,7 +182,7 @@ def resolve_identity_user(request: Request | None, repos: Repositories) -> DBUse
 
 async def get_current_user(
     request: Request,
-    token: BearerToken,
+    token: BearerToken,  # noqa: ARG001
     repos: RepositoriesDep,
 ) -> DBUser:
     """The user this request is for, or 401.
@@ -206,7 +206,7 @@ CurrentUser = Annotated[DBUser, Depends(get_current_user)]
 
 async def get_optional_current_user(
     request: Request,
-    token: OptionalBearerToken,
+    token: OptionalBearerToken,  # noqa: ARG001
     repos: RepositoriesDep,
 ) -> DBUser | None:
     """The user this request is for, or `None` for an anonymous caller.
@@ -222,7 +222,7 @@ OptionalCurrentUser = Annotated[DBUser | None, Depends(get_optional_current_user
 
 async def get_current_active_user_optional(
     request: Request,
-    token: OptionalBearerToken,
+    token: OptionalBearerToken,  # noqa: ARG001
     repos: RepositoriesDep,
 ) -> DBUser | None:
     """The current active user if one is authenticated, otherwise `None`.
@@ -283,7 +283,7 @@ def verify_api_key(presented: str | None) -> bool:
 async def require_api_key_or_admin(
     request: Request,
     api_key: Annotated[str | None, Depends(api_key_header_scheme)],
-    token: OptionalBearerToken,
+    token: OptionalBearerToken,  # noqa: ARG001
     repos: RepositoriesDep,
 ) -> DBUser | None:
     """Allow a valid `X-API-Key`, or an admin identity token, and nothing else.

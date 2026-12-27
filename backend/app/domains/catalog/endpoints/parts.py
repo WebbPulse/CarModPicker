@@ -235,7 +235,7 @@ async def check_product_url_exists(
     responses=standard_responses(success_description="Existing part found", not_found=True),
 )
 async def find_part_by_part_manufacturer_and_part_number_endpoint(
-    current_user: CurrentUser,
+    current_user: CurrentUser,  # noqa: ARG001
     part_manufacturer_id: Annotated[UUID, Query(description="PartManufacturer ID")],
     part_number: Annotated[str, Query(min_length=1, description="Part number or SKU")],
 ) -> PartRead:
@@ -284,7 +284,7 @@ async def get_part_listings(
 async def create_or_update_part_listing(
     part_id: UUID,
     data: PartListingCreate,
-    deps: PublicDeps,
+    deps: PublicDeps,  # noqa: ARG001
     repos: RepositoriesDep,
     current_user: CurrentUser,
 ) -> PartListingReadWithRetailer:
@@ -533,7 +533,7 @@ async def get_part_price_history(
 async def post_batch_price_history(
     body: PriceHistoryBatchRequest,
     deps: PublicDeps,
-    caller: Annotated[DBUser | None, Depends(require_api_key_or_admin)],
+    caller: Annotated[DBUser | None, Depends(require_api_key_or_admin)],  # noqa: ARG001
 ) -> PriceHistoryBatchResponse:
     """Aggregate min/max/last/trend per part for a batch of part IDs (1–100).
 
@@ -606,7 +606,7 @@ base_router = BaseDynamoEndpointRouter(
 async def delete_part(
     part_id: UUID,
     current_user: CurrentUser,
-    deps: PublicDeps,
+    deps: PublicDeps,  # noqa: ARG001
 ) -> PartRead:
     """Delete a part. Only the creator or an admin can delete it."""
     part = part_service.delete(part_id, current_user)

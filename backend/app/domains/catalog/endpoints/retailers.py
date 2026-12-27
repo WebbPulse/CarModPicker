@@ -84,7 +84,7 @@ class RetailerGetOrCreateRequest(BaseModel):
 )
 async def get_or_create_retailer_by_domain(
     body: RetailerGetOrCreateRequest,
-    current_user: CurrentUser,
+    current_user: CurrentUser,  # noqa: ARG001
 ) -> RetailerRead:
     """Get existing retailer by domain or create one.
 
@@ -157,7 +157,7 @@ async def get_retailer(retailer_id: UUID, repos: RepositoriesDep) -> RetailerRea
 )
 async def create_retailer(
     retailer: RetailerCreate,
-    current_user: CurrentAdminUser,
+    current_user: CurrentAdminUser,  # noqa: ARG001
     repos: RepositoriesDep,
 ) -> RetailerRead:
     """Create a new retailer (admin only)."""
@@ -183,7 +183,7 @@ async def create_retailer(
 async def update_retailer(
     retailer_id: UUID,
     retailer: RetailerUpdate,
-    current_user: CurrentAdminUser,
+    current_user: CurrentAdminUser,  # noqa: ARG001
     repos: RepositoriesDep,
 ) -> RetailerRead:
     """Update a retailer (admin only)."""
@@ -209,7 +209,7 @@ async def update_retailer(
 )
 async def delete_retailer(
     retailer_id: UUID,
-    current_user: CurrentAdminUser,
+    current_user: CurrentAdminUser,  # noqa: ARG001
     repos: RepositoriesDep,
 ) -> RetailerRead:
     """Delete a retailer (admin only)."""

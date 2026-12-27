@@ -85,7 +85,7 @@ def require_build_list_part_edit_permission(
         )
 
 
-def can_edit_part_manufacturer(user: DBUser, pm: DBPartManufacturer) -> bool:
+def can_edit_part_manufacturer(user: DBUser, pm: DBPartManufacturer) -> bool:  # noqa: ARG001
     """Whether the user can update a manufacturer. Admin/superuser only."""
     return user.is_admin or user.is_superuser
 

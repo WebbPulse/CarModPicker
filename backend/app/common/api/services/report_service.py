@@ -73,7 +73,6 @@ class ReportService:
         status: str | None = None,
         skip: int = 0,
         limit: int = 100,
-        logger: logging.Logger | None = None,
     ) -> list[ReportRead]:
         """Reports matching the optional filters, newest first."""
         reports = self._filtered(entity_type, status)[skip : skip + limit]
@@ -85,7 +84,6 @@ class ReportService:
         status: str | None = None,
         skip: int = 0,
         limit: int = 100,
-        logger: logging.Logger | None = None,
     ) -> tuple[list[ReportWithDetails], int]:
         """Reports with reporter, reviewer and entity details plus the total count."""
         matching = self._filtered(entity_type, status)
@@ -167,7 +165,6 @@ class ReportService:
         report_id: UUID,
         current_user_id: UUID,
         is_admin: bool = False,
-        logger: logging.Logger | None = None,
     ) -> ReportWithDetails | None:
         """One report with details, or None when missing or not visible to this user."""
         report = self.repos.reports.get(report_id)
