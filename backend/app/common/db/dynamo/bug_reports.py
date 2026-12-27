@@ -47,9 +47,13 @@ def _newest_first(reports: list[BugReport]) -> list[BugReport]:
 class BugReportRepository(DynamoRepository[BugReport]):
     """Bug reports, queryable by submitting user and by triage status."""
 
-    def __init__(self) -> None:
-        """Bind to the bug reports table."""
-        super().__init__(BugReport, BUG_REPORTS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the bug reports table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(BugReport, BUG_REPORTS, read_only=read_only)
 
     def list_by_user(self, user_id: UUID) -> list[BugReport]:
         """This user's reports, newest first."""

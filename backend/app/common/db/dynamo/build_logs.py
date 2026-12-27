@@ -31,9 +31,13 @@ class BuildLogPost(TimestampedDynamoModel):
 class BuildLogRepository(DynamoRepository[BuildLog]):
     """Build log threads, one per build list."""
 
-    def __init__(self) -> None:
-        """Bind to the build logs table."""
-        super().__init__(BuildLog, BUILD_LOGS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the build logs table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(BuildLog, BUILD_LOGS, read_only=read_only)
 
     def for_build_list(self, build_list_id: UUID) -> BuildLog | None:
         """The one build log a build list owns, or None when the invariant is broken."""
@@ -52,9 +56,13 @@ class BuildLogRepository(DynamoRepository[BuildLog]):
 class BuildLogPostRepository(DynamoRepository[BuildLogPost]):
     """Posts within build log threads."""
 
-    def __init__(self) -> None:
-        """Bind to the build log posts table."""
-        super().__init__(BuildLogPost, BUILD_LOG_POSTS)
+    def __init__(self, *, read_only: bool = False) -> None:
+        """Bind to the build log posts table.
+
+        Args:
+            read_only: Refuse every write with `ReadOnlyTable`.
+        """
+        super().__init__(BuildLogPost, BUILD_LOG_POSTS, read_only=read_only)
 
     def list_for_build_log(
         self,
