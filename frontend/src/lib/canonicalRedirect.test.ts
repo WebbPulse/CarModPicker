@@ -24,6 +24,7 @@ describe('stripRedirectMarker', () => {
 
 describe('settleCanonicalRedirect', () => {
   const fetchMock = vi.fn<typeof fetch>();
+  const { origin } = window.location;
 
   beforeEach(() => {
     fetchMock.mockReset().mockResolvedValue(new Response('ok'));
@@ -58,13 +59,27 @@ describe('settleCanonicalRedirect', () => {
     settleCanonicalRedirect();
     const { pathname, search, hash } = window.location;
     expect(`${pathname}${search}${hash}`).toBe(`${url}#frag`);
-    expect(refreshed()).toEqual([url, '/']);
+    expect(refreshed()).toEqual([`${origin}${url}`, `${origin}/`]);
+  });
+
+  it('keeps a path that looks like another host on this origin', () => {
+    window.history.replaceState(
+      null,
+      '',
+      `${origin}//example.com/x?token=t&from_www=1`
+    );
+    settleCanonicalRedirect();
+    expect(window.location.href).toBe(`${origin}//example.com/x?token=t`);
+    expect(refreshed()).toEqual([
+      `${origin}//example.com/x?token=t`,
+      `${origin}/`,
+    ]);
   });
 
   it('refreshes the homepage once', () => {
     window.history.replaceState(null, '', '/?from_www=1');
     settleCanonicalRedirect();
-    expect(refreshed()).toEqual(['/']);
+    expect(refreshed()).toEqual([`${origin}/`]);
   });
 
   it('survives a failed refresh', async () => {

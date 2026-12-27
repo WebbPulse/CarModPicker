@@ -32,21 +32,22 @@ export function stripRedirectMarker(search: string): string | null {
  * Restores the address a www visitor asked for and refreshes the browser's
  * cached copy of it and of the homepage, so later visits skip www.
  *
- * Runs before the router mounts, so no route ever sees the marker. A failed
+ * Runs before the router mounts, so no route ever sees the marker. Addresses
+ * are built on the origin, so a path starting with `//` stays on this host. A failed
  * refresh is ignored: the next visit goes through www and tries again.
  */
 export function settleCanonicalRedirect(): void {
-  const { pathname, search, hash } = globalThis.location;
+  const { origin, pathname, search, hash } = globalThis.location;
   const query = stripRedirectMarker(search);
   if (query === null) return;
 
-  const cleanUrl = `${pathname}${query}`;
+  const cleanUrl = `${origin}${pathname}${query}`;
   globalThis.history.replaceState(
     globalThis.history.state,
     '',
     `${cleanUrl}${hash}`
   );
-  for (const url of new Set([cleanUrl, '/'])) {
+  for (const url of new Set([cleanUrl, `${origin}/`])) {
     fetch(url, { cache: 'reload' }).catch(() => undefined);
   }
 }
