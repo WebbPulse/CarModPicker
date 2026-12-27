@@ -36,6 +36,7 @@ INSIDE = "2026-10-01T12:00:00.000000Z"
 NOW = datetime.now(UTC)
 SINCE = NOW - timedelta(days=2)
 API_GROUP = f"/aws/lambda/{PREFIX}-api"
+CONFIGURATION_SET = "carmodpicker-transactional"
 OUTCOME_GROUP = f"/aws/events/{PREFIX}-ses-outcomes"
 TOKEN = re.compile(r"token=([\w%.~-]+)")
 
@@ -195,6 +196,7 @@ class Harness:
         logs: The fake log groups.
         outcomes: What SES reports for each accepted message, by send number from 1;
             a message not named is delivered.
+        reported_set: The configuration set SES events name.
         sleeps: Every wait the run asked for.
     """
 
@@ -204,6 +206,7 @@ class Harness:
     ses: FakeSes = field(default_factory=FakeSes)
     logs: FakeLogs = field(default_factory=FakeLogs)
     outcomes: dict[int, str] = field(default_factory=dict)
+    reported_set: str = CONFIGURATION_SET
     sleeps: list[float] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -215,7 +218,7 @@ class Harness:
         number = len(self.ses.sent)
         kind = self.outcomes.get(number, "Delivery")
         if kind:
-            self.logs.messages[OUTCOME_GROUP].append(f"{kind} m-{number}")
+            self.logs.messages[OUTCOME_GROUP].append(f"{kind} m-{number} {self.reported_set}".strip())
 
     def add(self, *, password: bool = True, **overrides: Any) -> str:
         """Write a users row, unverified and inside the window unless overridden.
@@ -562,7 +565,7 @@ def test_one_complaint_stops_the_run(harness: Harness) -> None:
     """Any complaint is one too many."""
     for _ in range(12):
         harness.add()
-    harness.outcomes = {1: "Complaint"}
+    harness.outcomes = {3: "Complaint"}
 
     outcome = harness.send()
 
@@ -573,12 +576,49 @@ def test_a_batch_with_no_outcome_stops_the_run(harness: Harness) -> None:
     """Silence means the outcome log is broken, not that nothing bounced."""
     for _ in range(12):
         harness.add()
-    harness.outcomes = dict.fromkeys(range(1, 11), "")
+    harness.outcomes = dict.fromkeys(range(2, 11), "")
 
     outcome = harness.send()
 
     assert outcome.sent == 10
     assert "no outcome" in outcome.stopped
+
+
+@pytest.mark.parametrize("reported_set", ["carmodpicker-simulator", ""])
+def test_the_first_message_must_show_the_expected_configuration_set(harness: Harness, reported_set: str) -> None:
+    """The set is read from the SES event, so a wrong or missing one stops after one message."""
+    for _ in range(3):
+        harness.add()
+    harness.reported_set = reported_set
+
+    outcome = harness.send()
+
+    assert outcome.sent == len(harness.ses.sent) == 1
+    assert "configuration set" in outcome.stopped
+
+
+def test_a_silent_first_message_stops_the_run(harness: Harness) -> None:
+    """Nothing more is sent until SES has reported on the first message."""
+    harness.add()
+    harness.add()
+    harness.outcomes = {1: ""}
+
+    outcome = harness.send()
+
+    assert outcome.sent == len(harness.ses.sent) == 1
+    assert "no outcome" in outcome.stopped
+
+
+def test_an_unconfirmed_first_message_stops_the_run(harness: Harness) -> None:
+    """Without a message id there is no event to check, so no second message goes out."""
+    harness.add()
+    harness.add()
+    harness.ses.failures = [ReadTimeoutError(endpoint_url="https://ses")]
+
+    outcome = harness.send()
+
+    assert (outcome.sent, outcome.unconfirmed) == (0, 1)
+    assert "first message" in outcome.stopped
 
 
 def test_unusable_feedback_sends_nothing(harness: Harness) -> None:

@@ -30,24 +30,28 @@ resource "aws_sesv2_configuration_set_event_destination" "outcomes" {
 }
 
 resource "aws_cloudwatch_event_rule" "ses_outcomes" {
-  name        = "${local.prefix}-ses-outcomes"
-  description = "Delivery, bounce, complaint and reject events for mail sent through this environment's configuration sets"
+  for_each = aws_sesv2_configuration_set_event_destination.outcomes
+
+  name        = "${local.prefix}-ses-outcomes-${each.key}"
+  description = "Delivery, bounce, complaint and reject events that SES tagged with the ${each.key} configuration set"
 
   event_pattern = jsonencode({
     source = ["aws.ses"]
     detail = {
       eventType = ["Delivery", "Bounce", "Complaint", "Reject"]
       mail = {
-        tags = { "ses:configuration-set" = values(local.ses_outcome_sets) }
+        tags = { "ses:configuration-set" = [each.value.configuration_set_name] }
       }
     }
   })
 
-  tags = { Name = "${local.prefix}-ses-outcomes" }
+  tags = { Name = "${local.prefix}-ses-outcomes-${each.key}" }
 }
 
 resource "aws_cloudwatch_event_target" "ses_outcomes" {
-  rule = aws_cloudwatch_event_rule.ses_outcomes.name
+  for_each = aws_sesv2_configuration_set_event_destination.outcomes
+
+  rule = aws_cloudwatch_event_rule.ses_outcomes[each.key].name
   arn  = aws_cloudwatch_log_group.ses_outcomes.arn
 
   input_transformer {
@@ -56,7 +60,7 @@ resource "aws_cloudwatch_event_target" "ses_outcomes" {
       type    = "$.detail.eventType"
       message = "$.detail.mail.messageId"
     }
-    input_template = "{\"timestamp\": \"<time>\", \"message\": \"<type> <message>\"}"
+    input_template = "{\"timestamp\": \"<time>\", \"message\": \"<type> <message> ${each.value.configuration_set_name}\"}"
   }
 
   depends_on = [aws_cloudwatch_log_resource_policy.ses_outcomes]
@@ -88,7 +92,7 @@ resource "aws_cloudwatch_log_resource_policy" "ses_outcomes" {
         Principal = { Service = ["events.amazonaws.com", "delivery.logs.amazonaws.com"] }
         Action    = "logs:PutLogEvents"
         Resource  = "${aws_cloudwatch_log_group.ses_outcomes.arn}:*:*"
-        Condition = { ArnEquals = { "aws:SourceArn" = aws_cloudwatch_event_rule.ses_outcomes.arn } }
+        Condition = { ArnEquals = { "aws:SourceArn" = [for rule in aws_cloudwatch_event_rule.ses_outcomes : rule.arn] } }
       },
     ]
   })

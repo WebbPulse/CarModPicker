@@ -337,6 +337,19 @@ class Outcome:
     error_codes: dict[str, int] = field(default_factory=dict)
 
 
+@dataclass(frozen=True, slots=True)
+class Report:
+    """What the SES events about one message said.
+
+    Attributes:
+        kinds: The event types.
+        configuration_sets: The configuration sets the events named, normally one.
+    """
+
+    kinds: set[str] = field(default_factory=set)
+    configuration_sets: set[str] = field(default_factory=set)
+
+
 class LogReader:
     """Reads whole answers out of CloudWatch log groups, or says that it cannot."""
 
@@ -433,24 +446,28 @@ class LogReader:
                 raise LogsUnavailableError(msg) from error
         return found
 
-    def outcomes(self, group: str, since: datetime) -> dict[str, set[str]]:
+    def outcomes(self, group: str, since: datetime) -> dict[str, Report]:
         """What SES reported about each message from an instant on.
 
         Args:
-            group: The outcome log group, holding one `<type> <message id>` per event.
+            group: The outcome log group, holding one `<type> <message id> <configuration set>`
+                per event.
             since: The first instant to read.
 
         Returns:
-            The event types by message id.
+            The report on each message, by message id.
 
         Raises:
             LogsUnavailableError: When the group cannot be read.
         """
-        found: dict[str, set[str]] = {}
+        found: dict[str, Report] = {}
         for message in self._messages(group, since):
-            kind, _, message_id = message.strip().partition(" ")
+            kind, _, rest = message.strip().partition(" ")
+            message_id, _, configuration_set = rest.partition(" ")
             if kind in OUTCOME_TYPES and message_id:
-                found.setdefault(message_id, set()).add(kind)
+                report = found.setdefault(message_id, Report())
+                report.kinds.add(kind)
+                report.configuration_sets.add(configuration_set)
         return found
 
 
@@ -500,7 +517,7 @@ class Feedback:
                 return found
             response = self._client.list_suppressed_destinations(PageSize=1000, NextToken=token)
 
-    def outcomes(self, mailed: Collection[Mailed], *, now: datetime) -> dict[str, set[str]]:
+    def outcomes(self, mailed: Collection[Mailed], *, now: datetime) -> dict[str, Report]:
         """What SES reported about each message since the first of these sends.
 
         Args:
@@ -509,23 +526,23 @@ class Feedback:
                 the log can be read.
 
         Returns:
-            The event types by message id.
+            The report on each message, by message id.
         """
         first = min((entry.sent_at for entry in mailed), default=now)
         return self._logs.outcomes(self._outcome_group, first - timedelta(minutes=1))
 
-    def tally(self, mailed: Collection[Mailed], outcomes: Mapping[str, set[str]]) -> Tally:
+    def tally(self, mailed: Collection[Mailed], outcomes: Mapping[str, Report]) -> Tally:
         """Count what became of every send, from both sources.
 
         Args:
             mailed: The users mailed.
-            outcomes: The event types by message id.
+            outcomes: The report on each message, by message id.
 
         Returns:
             The counts, each user counted at most once in each.
         """
         suppressed = self.suppressed()
-        kinds = [outcomes.get(entry.message_id, set()) for entry in mailed]
+        kinds = [outcomes.get(entry.message_id, Report()).kinds for entry in mailed]
         reasons = [suppressed.get(entry.email) for entry in mailed]
         return Tally(
             mailed=len(mailed),
@@ -773,6 +790,7 @@ class Campaign:
         clock: The current time, for the ledger.
         mailed: Every user mailed by any run, extended as this one sends.
         outcome: The run's counts so far.
+        canary: The id of the first message this run sent, or empty before it.
     """
 
     users: Repository
@@ -785,9 +803,10 @@ class Campaign:
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     mailed: list[Mailed] = field(default_factory=list)
     outcome: Outcome = field(default_factory=Outcome)
+    canary: str = ""
 
     def run(self, pending: Sequence[Candidate]) -> Outcome:
-        """Mail each pending user, pausing for feedback after every batch.
+        """Mail each pending user, pausing for feedback after the first and after every batch.
 
         Args:
             pending: The users to mail.
@@ -799,8 +818,11 @@ class Campaign:
             return self.outcome
         failures = 0
         batch_start = len(self.mailed)
+        canary_checked = False
         for index, candidate in enumerate(pending):
-            if self.limits.ends_batch(index):
+            canary_due = bool(self.canary) and not canary_checked
+            if canary_due or self.limits.ends_batch(index):
+                canary_checked = bool(self.canary)
                 self.sleep(max(float(self.limits.settle_seconds), self.limits.interval))
                 if self._must_stop(batch_start=batch_start):
                     return self.outcome
@@ -812,6 +834,9 @@ class Campaign:
             failures = failures + 1 if result in {"refused", "unconfirmed"} else 0
             if failures >= MAX_CONSECUTIVE_FAILURES:
                 self.outcome.stopped = f"{failures} sends in a row failed"
+                return self.outcome
+            if result == "unconfirmed" and not self.canary:
+                self.outcome.stopped = "the first message could not be confirmed"
                 return self.outcome
         if len(self.mailed) > batch_start:
             self.sleep(float(self.limits.settle_seconds))
@@ -842,7 +867,8 @@ class Campaign:
             batch: The sends since the last check.
 
         Returns:
-            The crossed threshold, or that a whole batch drew no outcome.
+            The crossed threshold, that a whole batch drew no outcome, or that the events on
+            the run's first message do not name the expected configuration set.
         """
         outcomes = self.feedback.outcomes(self.mailed, now=self.clock())
         breach = self.limits.breach(self.feedback.tally(self.mailed, outcomes))
@@ -850,6 +876,10 @@ class Campaign:
             return breach
         if batch and not any(entry.message_id in outcomes for entry in batch):
             return "SES reported no outcome for any message in the last batch"
+        if self.canary:
+            seen = outcomes.get(self.canary, Report()).configuration_sets
+            if seen != {self.settings.ses_configuration_set}:
+                return "SES events do not show the expected configuration set on the first message"
         return ""
 
     def _attempt(self, candidate: Candidate) -> SendResult:
@@ -884,6 +914,7 @@ class Campaign:
             return "unconfirmed"
         self.mailed.append(Mailed(email=candidate.email.lower(), message_id=message_id, sent_at=now))
         record_message(self.users, candidate, message_id)
+        self.canary = self.canary or message_id
         return "sent"
 
 
