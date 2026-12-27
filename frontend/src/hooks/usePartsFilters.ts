@@ -17,6 +17,8 @@ import type {
 } from '../types/Api';
 import { normalizeCarRead, normalizeCarReadList } from '../utils/carUtils';
 import useApiRequest from './UseApiRequest';
+import { usePolledQuery } from '@webbpulse/api-client/react';
+import { queryKeys, REFERENCE_INTERVAL_MS } from '../api/queryKeys';
 
 const PARTS_PER_PAGE = 100;
 
@@ -187,6 +189,57 @@ export function readFiltersFromUrl(
   };
 }
 
+type FilterOptionsParams = NonNullable<
+  Parameters<typeof partsApi.getFilterOptions>[0]
+>;
+
+type FilterOptions = Awaited<
+  ReturnType<typeof partsApi.getFilterOptions>
+>['data'];
+
+const EMPTY_CATEGORIES: CategoryResponse[] = [];
+const EMPTY_PART_MANUFACTURERS: PartManufacturerResponse[] = [];
+
+/**
+ * Reads the car make stats.
+ *
+ * @returns The part counts keyed by make.
+ */
+async function fetchMakeStats() {
+  return (await carGenerationsApi.getCarMakeStats()).data;
+}
+
+/**
+ * Reads every part category.
+ *
+ * @returns The categories.
+ */
+async function fetchCategories(): Promise<CategoryResponse[]> {
+  return (await categoriesApi.getCategories()).data;
+}
+
+/**
+ * Reads the part manufacturers that have parts.
+ *
+ * @returns The manufacturers.
+ */
+async function fetchPartManufacturers(): Promise<PartManufacturerResponse[]> {
+  return (await partManufacturersApi.getPartManufacturers(true)).data;
+}
+
+/**
+ * Tells whether a read has finished, with data or with an error.
+ *
+ * @param query - The read's state.
+ * @returns True once the read has data or has failed.
+ */
+function isSettled(query: {
+  lastUpdatedAt: number | null;
+  error: unknown;
+}): boolean {
+  return query.lastUpdatedAt !== null || query.error != null;
+}
+
 /**
  * Holds parts list filter state and derives the api query params from it.
  *
@@ -214,31 +267,40 @@ export function usePartsFilters(
   const [priceMin, setPriceMin] = useState<string>('');
   const [priceMax, setPriceMax] = useState<string>('');
   const [sortValue, setSortValue] = useState<string>('votes_desc');
-  const [filterOptions, setFilterOptions] = useState<{
-    category_ids: string[];
-    part_manufacturer_ids: string[];
-    car_ids?: string[];
-    make_names?: string[];
-  } | null>(null);
-
-  const [categories, setCategories] = useState<CategoryResponse[]>([]);
-  const [availablePartManufacturers, setAvailablePartManufacturers] = useState<
-    PartManufacturerResponse[]
-  >([]);
+  const [filterOptions, setFilterOptions] = useState<FilterOptions | null>(
+    null
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const [pageInfo, setPageInfo] = useState<CursorPageInfo | null>(null);
   const [pageCursors, setPageCursors] = useState<Record<number, string>>({});
   const [isInitializedFromUrl, setIsInitializedFromUrl] = useState(false);
 
-  const fetchMakeStatsFn = useCallback(
-    () => carGenerationsApi.getCarMakeStats(),
-    []
+  const makesQuery = usePolledQuery(fetchMakeStats, {
+    queryKey: ['cars', 'make-stats'],
+    intervalMs: REFERENCE_INTERVAL_MS,
+  });
+  const categoriesQuery = usePolledQuery(fetchCategories, {
+    queryKey: ['categories'],
+    intervalMs: REFERENCE_INTERVAL_MS,
+  });
+  const manufacturersQuery = usePolledQuery(fetchPartManufacturers, {
+    queryKey: ['part-manufacturers', 'with-parts'],
+    intervalMs: REFERENCE_INTERVAL_MS,
+  });
+  const makeStats = makesQuery.data;
+  const isLoadingMakes = makesQuery.isLoading;
+  const categories = categoriesQuery.data ?? EMPTY_CATEGORIES;
+  const availablePartManufacturers =
+    manufacturersQuery.data ?? EMPTY_PART_MANUFACTURERS;
+
+  const urlCarId = syncToUrl ? initialSearchParams.get('car_id') || '' : '';
+  const urlCarQuery = usePolledQuery(
+    async () => (await carGenerationsApi.getCar(urlCarId)).data,
+    {
+      queryKey: queryKeys.car(urlCarId),
+      enabled: urlCarId !== '',
+    }
   );
-  const {
-    data: makeStats,
-    isLoading: isLoadingMakes,
-    executeRequest: fetchMakes,
-  } = useApiRequest(fetchMakeStatsFn);
 
   const fetchCarsByMakeFn = useCallback(
     (make: string) =>
@@ -251,83 +313,40 @@ export function usePartsFilters(
     executeRequest: fetchCarsByMake,
   } = useApiRequest(fetchCarsByMakeFn);
 
-  const fetchCarByIdFn = useCallback(
-    (carId: string) => carGenerationsApi.getCar(carId),
-    []
-  );
-  const { executeRequest: fetchCarById } = useApiRequest(fetchCarByIdFn);
+  const optionsSettled =
+    isSettled(makesQuery) &&
+    isSettled(categoriesQuery) &&
+    isSettled(manufacturersQuery) &&
+    (urlCarId === '' || isSettled(urlCarQuery));
 
-  const loadCategories = useCallback(async (): Promise<CategoryResponse[]> => {
-    try {
-      const response = await categoriesApi.getCategories();
-      setCategories(response.data);
-      return response.data;
-    } catch {
-      return [];
+  if (syncToUrl && !isInitializedFromUrl && optionsSettled) {
+    const filters = readFiltersFromUrl(
+      initialSearchParams,
+      new Set(categories.map((c) => c.id)),
+      new Set(availablePartManufacturers.map((m) => m.id)),
+      new Set(Object.keys(makeStats ?? {}))
+    );
+    const carFromUrl = filters.carId
+      ? normalizeCarRead(urlCarQuery.data)
+      : null;
+    setSelectedCategoryIds(filters.categoryIds);
+    setSelectedPartManufacturerIds(filters.partManufacturerIds);
+    if (carFromUrl) {
+      setSelectedMake(carFromUrl.car_make_name);
+      setSelectedModel(carFromUrl.car_model_name);
+      setSelectedGeneration(carFromUrl);
+    } else if (!filters.carId) {
+      setShowUniversalParts(filters.universal);
+      setSelectedMake(filters.make);
+      setSelectedModel(filters.model);
     }
-  }, []);
-
-  const loadPartManufacturers = useCallback(async (): Promise<
-    PartManufacturerResponse[]
-  > => {
-    try {
-      const response = await partManufacturersApi.getPartManufacturers(true);
-      setAvailablePartManufacturers(response.data);
-      return response.data;
-    } catch {
-      return [];
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      const [stats, loadedCategories, loadedManufacturers] = await Promise.all([
-        fetchMakes(),
-        loadCategories(),
-        loadPartManufacturers(),
-      ]);
-      if (cancelled || !syncToUrl) return;
-      const filters = readFiltersFromUrl(
-        initialSearchParams,
-        new Set(loadedCategories.map((c) => c.id)),
-        new Set(loadedManufacturers.map((m) => m.id)),
-        new Set(Object.keys(stats ?? {}))
-      );
-      const carFromUrl = filters.carId
-        ? normalizeCarRead(await fetchCarById(filters.carId))
-        : null;
-      if (cancelled) return;
-      setSelectedCategoryIds(filters.categoryIds);
-      setSelectedPartManufacturerIds(filters.partManufacturerIds);
-      if (carFromUrl) {
-        setSelectedMake(carFromUrl.car_make_name);
-        setSelectedModel(carFromUrl.car_model_name);
-        setSelectedGeneration(carFromUrl);
-      } else if (!filters.carId) {
-        setShowUniversalParts(filters.universal);
-        setSelectedMake(filters.make);
-        setSelectedModel(filters.model);
-      }
-      setSearchTerm(filters.search);
-      setPriceMin(filters.priceMin);
-      setPriceMax(filters.priceMax);
-      setCurrentPage(filters.page);
-      if (filters.sort) setSortValue(filters.sort);
-      setIsInitializedFromUrl(true);
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    fetchMakes,
-    loadCategories,
-    loadPartManufacturers,
-    fetchCarById,
-    syncToUrl,
-    initialSearchParams,
-  ]);
+    setSearchTerm(filters.search);
+    setPriceMin(filters.priceMin);
+    setPriceMax(filters.priceMax);
+    setCurrentPage(filters.page);
+    if (filters.sort) setSortValue(filters.sort);
+    setIsInitializedFromUrl(true);
+  }
 
   useEffect(() => {
     if (selectedMake) void fetchCarsByMake(selectedMake);
@@ -401,30 +420,16 @@ export function usePartsFilters(
   const partManufacturerKey = selectedPartManufacturerIds.join(',');
   const carKey = effectiveCarIds.join(',');
 
-  useEffect(() => {
-    let cancelled = false;
-    const filterOptionsParams: Parameters<typeof partsApi.getFilterOptions>[0] =
-      {};
-    if (categoryKey) filterOptionsParams.category_ids = categoryKey.split(',');
+  const filterOptionsParams = useMemo(() => {
+    const next: FilterOptionsParams = {};
+    if (categoryKey) next.category_ids = categoryKey.split(',');
     if (partManufacturerKey)
-      filterOptionsParams.part_manufacturer_ids =
-        partManufacturerKey.split(',');
-    if (carKey && !showUniversalParts)
-      filterOptionsParams.car_ids = carKey.split(',');
-    if (showUniversalParts) filterOptionsParams.universal = true;
-    if (searchTerm.trim()) filterOptionsParams.search = searchTerm;
-    if (userId !== undefined) filterOptionsParams.user_id = userId;
-    void partsApi
-      .getFilterOptions(filterOptionsParams)
-      .then((res) => {
-        if (!cancelled) setFilterOptions(res.data);
-      })
-      .catch(() => {
-        if (!cancelled) setFilterOptions(null);
-      });
-    return () => {
-      cancelled = true;
-    };
+      next.part_manufacturer_ids = partManufacturerKey.split(',');
+    if (carKey && !showUniversalParts) next.car_ids = carKey.split(',');
+    if (showUniversalParts) next.universal = true;
+    if (searchTerm.trim()) next.search = searchTerm;
+    if (userId !== undefined) next.user_id = userId;
+    return next;
   }, [
     categoryKey,
     partManufacturerKey,
@@ -433,6 +438,23 @@ export function usePartsFilters(
     searchTerm,
     userId,
   ]);
+  const filterOptionsQuery = usePolledQuery(
+    async () => (await partsApi.getFilterOptions(filterOptionsParams)).data,
+    {
+      queryKey: [
+        'parts',
+        'filter-options',
+        JSON.stringify(filterOptionsParams),
+      ],
+      intervalMs: REFERENCE_INTERVAL_MS,
+    }
+  );
+  const settledFilterOptions: FilterOptions | null = filterOptionsQuery.error
+    ? null
+    : (filterOptionsQuery.data ?? filterOptions);
+  if (settledFilterOptions !== filterOptions) {
+    setFilterOptions(settledFilterOptions);
+  }
 
   const syncFiltersToUrl = useCallback(() => {
     if (!syncToUrl || !isInitializedFromUrl) return;

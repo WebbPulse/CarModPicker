@@ -19,6 +19,19 @@ vi.mock('../../hooks/useAuth', () => ({
 import UserManagement from './UserManagement';
 import { objectContaining } from '../../test/matchers';
 import { anyParser } from '../../test/utils/parser';
+import { createPendingGate } from '@webbpulse/vitest-config/pending';
+import type { QueryParams } from '@webbpulse/api-client';
+
+/**
+ * Reads the cursor a mocked GET was sent with.
+ *
+ * @param params - The query params of the call.
+ * @returns The cursor, or undefined for page one.
+ */
+function cursorOf(params: QueryParams | undefined): unknown {
+  if (params instanceof URLSearchParams) return params.get('cursor');
+  return params?.['cursor'];
+}
 
 const makePaginatedUserList = (
   items: UserRead[] = makeUserList()
@@ -174,5 +187,68 @@ describe('UserManagement page', () => {
     expect(
       screen.getByText(/please log in to access user management/i)
     ).toBeInTheDocument();
+  });
+
+  describe('infinite list', () => {
+    const firstPage: CursorPage<UserRead> = {
+      items: [makeAdminUserView()],
+      next_cursor: 'cursor-2',
+      has_next: true,
+    };
+    const secondPage: CursorPage<UserRead> = {
+      items: [
+        makeAdminUserView({
+          id: '22222222-2222-7222-8222-222222222222',
+          username: 'seconduser',
+          email: 'second@example.com',
+        }),
+      ],
+      next_cursor: null,
+      has_next: false,
+    };
+
+    it('shows a lower-bound count while more pages remain', async () => {
+      const nextPage = createPendingGate<{ data: CursorPage<UserRead> }>();
+      vi.mocked(apiClient.get).mockImplementation((_url, options) =>
+        cursorOf(options?.params) === 'cursor-2'
+          ? nextPage.promise
+          : Promise.resolve({ data: firstPage })
+      );
+
+      render(
+        <BrowserRouter>
+          <UserManagement />
+        </BrowserRouter>
+      );
+
+      expect(await screen.findByText('1+ users')).toBeInTheDocument();
+      expect(screen.queryByText('seconduser')).not.toBeInTheDocument();
+      nextPage.release({ data: secondPage });
+      expect(await screen.findByText('seconduser')).toBeInTheDocument();
+    });
+
+    it('reads the next page at the end of the list and stops on the last page', async () => {
+      vi.mocked(apiClient.get).mockImplementation((_url, options) =>
+        Promise.resolve({
+          data:
+            cursorOf(options?.params) === 'cursor-2' ? secondPage : firstPage,
+        })
+      );
+
+      render(
+        <BrowserRouter>
+          <UserManagement />
+        </BrowserRouter>
+      );
+
+      expect(await screen.findByText('seconduser')).toBeInTheDocument();
+      expect(screen.getByText('adminuser')).toBeInTheDocument();
+      expect(await screen.findByText('2 users')).toBeInTheDocument();
+      expect(
+        vi
+          .mocked(apiClient.get)
+          .mock.calls.filter(([url]) => url === '/users/admin/users')
+      ).toHaveLength(2);
+    });
   });
 });

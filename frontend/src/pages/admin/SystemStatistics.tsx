@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { usePolledQuery } from '@webbpulse/api-client/react';
+import { queryKeys } from '../../api/queryKeys';
 
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
@@ -171,6 +173,179 @@ interface EntityCounts {
   webauthnCredentials: number | null;
 }
 
+const EMPTY_COUNTS: EntityCounts = {
+  users: null,
+  cars: null,
+  makes: null,
+  carModels: null,
+  buildLists: null,
+  parts: null,
+  categories: null,
+  part_manufacturers: null,
+  retailers: null,
+  buildLogPosts: null,
+  buildListParts: null,
+  buildListPhases: null,
+  partListings: null,
+  partPriceHistories: null,
+  imageSourceMappings: null,
+  buildLogs: null,
+  partCars: null,
+  votes: null,
+  reports: null,
+  bugReports: null,
+  oauthAccounts: null,
+  webauthnCredentials: null,
+};
+
+/** What one load of the system statistics produced. */
+interface SystemStatisticsResult {
+  counts: EntityCounts;
+  adminTableCounts: AdminTableCountsResponse | null;
+  error: string | null;
+}
+
+/**
+ * Reads every entity count in parallel, keeping what loaded when some fail.
+ *
+ * @returns The counts, the supplemental table counts and any error message.
+ */
+async function loadSystemStatistics(): Promise<SystemStatisticsResult> {
+  const failedEndpoints: string[] = [];
+  let staleApiRoutesNotice = false;
+
+  const fetchCount = async (
+    apiCall: () => Promise<{ data: { count: number } }>,
+    entityName: string
+  ): Promise<number | null> => {
+    try {
+      const response = await apiCall();
+      return response.data.count;
+    } catch {
+      failedEndpoints.push(entityName);
+      return null;
+    }
+  };
+
+  const fetchAdminTableStats =
+    async (): Promise<AdminTableCountsResponse | null> => {
+      try {
+        const response = await adminApi.getTableCounts();
+        return response.data;
+      } catch (e) {
+        const status = getHttpStatus(e);
+        if (status === 404) {
+          staleApiRoutesNotice = true;
+          return null;
+        }
+        failedEndpoints.push('admin supplemental table counts');
+        return null;
+      }
+    };
+
+  try {
+    const [
+      usersCount,
+      carsCount,
+      makesCount,
+      carModelsCount,
+      buildListsCount,
+      partsCount,
+      categoriesCount,
+      partManufacturersCount,
+      retailersCount,
+      adminTable,
+      buildLogPostsCount,
+      buildListPartsCount,
+      votesCount,
+      reportsCount,
+      bugReportsCount,
+    ] = await Promise.all([
+      fetchCount(() => usersApi.countUsers(), 'users'),
+      fetchCount(() => carGenerationsApi.countCars(), 'cars'),
+      fetchCount(() => carGenerationsApi.countMakes(), 'makes'),
+      fetchCount(() => carGenerationsApi.countCarModels(), 'car models'),
+      fetchCount(() => buildListsApi.countBuildLists(), 'build lists'),
+      fetchCount(() => partsApi.countParts(), 'global parts'),
+      fetchCount(() => categoriesApi.countCategories(), 'categories'),
+      fetchCount(
+        () => partManufacturersApi.countPartManufacturers(),
+        'part manufacturers'
+      ),
+      fetchCount(() => retailersApi.countRetailers(), 'retailers'),
+      fetchAdminTableStats(),
+      fetchCount(() => buildLogsApi.countBuildLogPosts(), 'build log posts'),
+      fetchCount(
+        () => buildListPartsApi.countBuildListParts(),
+        'build list parts'
+      ),
+      fetchCount(() => votesApi.countVotes(), 'votes'),
+      fetchCount(() => reportsApi.countReports(), 'reports'),
+      fetchCount(() => bugReportsApi.countBugReports(), 'bug reports'),
+    ]);
+
+    const counts: EntityCounts = {
+      users: usersCount,
+      cars: carsCount,
+      makes: makesCount,
+      carModels: carModelsCount,
+      buildLists: buildListsCount,
+      parts: partsCount,
+      categories: categoriesCount,
+      part_manufacturers: partManufacturersCount,
+      retailers: retailersCount,
+      buildLogPosts: buildLogPostsCount,
+      buildListParts: buildListPartsCount,
+      buildListPhases: adminTable?.build_list_phases ?? null,
+      partListings: adminTable?.part_listings ?? null,
+      partPriceHistories: adminTable?.part_price_histories ?? null,
+      imageSourceMappings: adminTable?.image_source_mappings ?? null,
+      buildLogs: adminTable?.build_logs ?? null,
+      partCars: adminTable?.part_cars ?? null,
+      votes: votesCount,
+      reports: reportsCount,
+      bugReports: bugReportsCount,
+      oauthAccounts: adminTable?.oauth_accounts ?? null,
+      webauthnCredentials: adminTable?.webauthn_credentials ?? null,
+    };
+
+    const allFailed =
+      usersCount === null &&
+      carsCount === null &&
+      makesCount === null &&
+      carModelsCount === null &&
+      buildListsCount === null &&
+      partsCount === null &&
+      categoriesCount === null &&
+      partManufacturersCount === null &&
+      retailersCount === null &&
+      adminTable === null &&
+      buildLogPostsCount === null &&
+      buildListPartsCount === null &&
+      votesCount === null &&
+      reportsCount === null &&
+      bugReportsCount === null;
+
+    let error: string | null = null;
+    if (allFailed) {
+      error =
+        'Failed to load statistics. Please check your connection and try refreshing the page.';
+    } else if (failedEndpoints.length > 0) {
+      error = `Some statistics could not be loaded: ${failedEndpoints.join(', ')}. Other data is shown below.`;
+    } else if (staleApiRoutesNotice) {
+      error =
+        'The API process looks out of date (new routes returned 404). Restart the backend so it loads the latest code, for example: uvicorn app.main:app --reload --host 0.0.0.0 --port 8000. Until then, supplemental table counts stay empty.';
+    }
+    return { counts, adminTableCounts: adminTable, error };
+  } catch {
+    return {
+      counts: EMPTY_COUNTS,
+      adminTableCounts: null,
+      error: 'An unexpected error occurred. Please try refreshing the page.',
+    };
+  }
+}
+
 /**
  * Admin dashboard of system wide counts and storage metrics.
  *
@@ -179,36 +354,8 @@ interface EntityCounts {
 function SystemStatistics() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [counts, setCounts] = useState<EntityCounts>({
-    users: null,
-    cars: null,
-    makes: null,
-    carModels: null,
-    buildLists: null,
-    parts: null,
-    categories: null,
-    part_manufacturers: null,
-    retailers: null,
-    buildLogPosts: null,
-    buildListParts: null,
-    buildListPhases: null,
-    partListings: null,
-    partPriceHistories: null,
-    imageSourceMappings: null,
-    buildLogs: null,
-    partCars: null,
-    votes: null,
-    reports: null,
-    bugReports: null,
-    oauthAccounts: null,
-    webauthnCredentials: null,
-  });
   const [bucketEntitySummary, setBucketEntitySummary] =
     useState<BucketEntityTypeCountResponse | null>(null);
-  const [adminTableCounts, setAdminTableCounts] =
-    useState<AdminTableCountsResponse | null>(null);
-  const [isLoadingCounts, setIsLoadingCounts] = useState(true);
-  const [countsError, setCountsError] = useState<string | null>(null);
   const [isLoadingBuckets, setIsLoadingBuckets] = useState(false);
   const [bucketsError, setBucketsError] = useState<string | null>(null);
 
@@ -218,152 +365,16 @@ function SystemStatistics() {
     }
   }, [user, navigate]);
 
-  const fetchCounts = useCallback(async () => {
-    if (!user?.is_admin) return;
-
-    setIsLoadingCounts(true);
-    setCountsError(null);
-
-    const failedEndpoints: string[] = [];
-    let staleApiRoutesNotice = false;
-
-    const fetchCount = async (
-      apiCall: () => Promise<{ data: { count: number } }>,
-      entityName: string
-    ): Promise<number | null> => {
-      try {
-        const response = await apiCall();
-        return response.data.count;
-      } catch {
-        failedEndpoints.push(entityName);
-        return null;
-      }
-    };
-
-    const fetchAdminTableStats =
-      async (): Promise<AdminTableCountsResponse | null> => {
-        try {
-          const response = await adminApi.getTableCounts();
-          return response.data;
-        } catch (e) {
-          const status = getHttpStatus(e);
-          if (status === 404) {
-            staleApiRoutesNotice = true;
-            return null;
-          }
-          failedEndpoints.push('admin supplemental table counts');
-          return null;
-        }
-      };
-
-    try {
-      const [
-        usersCount,
-        carsCount,
-        makesCount,
-        carModelsCount,
-        buildListsCount,
-        partsCount,
-        categoriesCount,
-        partManufacturersCount,
-        retailersCount,
-        adminTable,
-        buildLogPostsCount,
-        buildListPartsCount,
-        votesCount,
-        reportsCount,
-        bugReportsCount,
-      ] = await Promise.all([
-        fetchCount(() => usersApi.countUsers(), 'users'),
-        fetchCount(() => carGenerationsApi.countCars(), 'cars'),
-        fetchCount(() => carGenerationsApi.countMakes(), 'makes'),
-        fetchCount(() => carGenerationsApi.countCarModels(), 'car models'),
-        fetchCount(() => buildListsApi.countBuildLists(), 'build lists'),
-        fetchCount(() => partsApi.countParts(), 'global parts'),
-        fetchCount(() => categoriesApi.countCategories(), 'categories'),
-        fetchCount(
-          () => partManufacturersApi.countPartManufacturers(),
-          'part manufacturers'
-        ),
-        fetchCount(() => retailersApi.countRetailers(), 'retailers'),
-        fetchAdminTableStats(),
-        fetchCount(() => buildLogsApi.countBuildLogPosts(), 'build log posts'),
-        fetchCount(
-          () => buildListPartsApi.countBuildListParts(),
-          'build list parts'
-        ),
-        fetchCount(() => votesApi.countVotes(), 'votes'),
-        fetchCount(() => reportsApi.countReports(), 'reports'),
-        fetchCount(() => bugReportsApi.countBugReports(), 'bug reports'),
-      ]);
-
-      setAdminTableCounts(adminTable);
-
-      setCounts({
-        users: usersCount,
-        cars: carsCount,
-        makes: makesCount,
-        carModels: carModelsCount,
-        buildLists: buildListsCount,
-        parts: partsCount,
-        categories: categoriesCount,
-        part_manufacturers: partManufacturersCount,
-        retailers: retailersCount,
-        buildLogPosts: buildLogPostsCount,
-        buildListParts: buildListPartsCount,
-        buildListPhases: adminTable?.build_list_phases ?? null,
-        partListings: adminTable?.part_listings ?? null,
-        partPriceHistories: adminTable?.part_price_histories ?? null,
-        imageSourceMappings: adminTable?.image_source_mappings ?? null,
-        buildLogs: adminTable?.build_logs ?? null,
-        partCars: adminTable?.part_cars ?? null,
-        votes: votesCount,
-        reports: reportsCount,
-        bugReports: bugReportsCount,
-        oauthAccounts: adminTable?.oauth_accounts ?? null,
-        webauthnCredentials: adminTable?.webauthn_credentials ?? null,
-      });
-
-      const allFailed =
-        usersCount === null &&
-        carsCount === null &&
-        makesCount === null &&
-        carModelsCount === null &&
-        buildListsCount === null &&
-        partsCount === null &&
-        categoriesCount === null &&
-        partManufacturersCount === null &&
-        retailersCount === null &&
-        adminTable === null &&
-        buildLogPostsCount === null &&
-        buildListPartsCount === null &&
-        votesCount === null &&
-        reportsCount === null &&
-        bugReportsCount === null;
-
-      if (allFailed) {
-        setCountsError(
-          'Failed to load statistics. Please check your connection and try refreshing the page.'
-        );
-      } else if (failedEndpoints.length > 0) {
-        setCountsError(
-          `Some statistics could not be loaded: ${failedEndpoints.join(', ')}. Other data is shown below.`
-        );
-      } else if (staleApiRoutesNotice) {
-        setCountsError(
-          'The API process looks out of date (new routes returned 404). Restart the backend so it loads the latest code, for example: uvicorn app.main:app --reload --host 0.0.0.0 --port 8000. Until then, supplemental table counts stay empty.'
-        );
-      } else {
-        setCountsError(null);
-      }
-    } catch {
-      setCountsError(
-        'An unexpected error occurred. Please try refreshing the page.'
-      );
-    } finally {
-      setIsLoadingCounts(false);
-    }
-  }, [user]);
+  const isAdmin = Boolean(user?.is_admin);
+  const statsQuery = usePolledQuery(loadSystemStatistics, {
+    queryKey: queryKeys.systemStatistics(),
+    enabled: isAdmin,
+  });
+  const counts = statsQuery.data?.counts ?? EMPTY_COUNTS;
+  const adminTableCounts = statsQuery.data?.adminTableCounts ?? null;
+  const countsError = statsQuery.data?.error ?? null;
+  const isLoadingCounts = statsQuery.data === null || statsQuery.isFetching;
+  const refetchCounts = statsQuery.refetch;
 
   const fetchBucketSummaries = useCallback(async () => {
     if (!user?.is_admin) return;
@@ -406,10 +417,6 @@ function SystemStatistics() {
 
     setIsLoadingBuckets(false);
   }, [user]);
-
-  useEffect(() => {
-    void fetchCounts();
-  }, [fetchCounts]);
 
   if (!user) {
     return (
@@ -471,7 +478,7 @@ function SystemStatistics() {
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={() => void fetchCounts()}
+                  onClick={() => void refetchCounts()}
                 >
                   Refresh
                 </Button>

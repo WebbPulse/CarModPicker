@@ -1,10 +1,13 @@
 /**
- * Batch loads price history summaries for a set of parts, keyed on the sorted
- * ids so an unchanged set does not refetch.
+ * Batch loads price history summaries for a set of parts through the shared
+ * polled query cache, keyed on the sorted ids so an unchanged set does not
+ * refetch.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
+import { usePolledQuery } from '@webbpulse/api-client/react';
 import { partsApi } from '../api/parts';
+import { queryKeys, REFERENCE_INTERVAL_MS } from '../api/queryKeys';
 import type {
   PriceHistoryBatchRequest,
   PriceHistorySummary,
@@ -49,51 +52,36 @@ export function usePartPriceSummaries(
     () => (sortedKey === '' ? [] : sortedKey.split(',')),
     [sortedKey]
   );
-  const stableKey = sortedKey === '' ? '' : `${sortedKey}|${window ?? '90d'}`;
+  const resolvedWindow = window ?? '90d';
+  const enabled = sortedKey !== '';
 
-  const lastKeyRef = useRef<string | null>(null);
-  const [summaries, setSummaries] =
-    useState<Record<string, PriceHistorySummary>>(EMPTY_SUMMARIES);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (lastKeyRef.current === stableKey) return;
-    lastKeyRef.current = stableKey;
-
-    if (stableKey === '') {
-      setSummaries(EMPTY_SUMMARIES);
-      setIsLoading(false);
-      setError(null);
-      return;
-    }
-
-    let cancelled = false;
-    setIsLoading(true);
-    setError(null);
-
-    partsApi
-      .getBatchPriceHistorySummary({
-        part_ids: sortedIds,
-        ...(window !== undefined ? { window } : {}),
-      })
-      .then((res) => {
-        if (cancelled) return;
-        setSummaries(res.data.summaries);
-        setIsLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
+  const query = usePolledQuery(
+    async () => {
+      try {
+        const response = await partsApi.getBatchPriceHistorySummary({
+          part_ids: sortedIds,
+          window: resolvedWindow,
+        });
+        return response.data.summaries;
+      } catch (err: unknown) {
         console.warn('[usePartPriceSummaries]', err);
-        setError(errorMessage(err));
-        setSummaries(EMPTY_SUMMARIES);
-        setIsLoading(false);
-      });
+        throw err;
+      }
+    },
+    {
+      queryKey: queryKeys.partPriceSummaries(sortedKey, resolvedWindow),
+      intervalMs: REFERENCE_INTERVAL_MS,
+      enabled,
+    }
+  );
 
-    return () => {
-      cancelled = true;
-    };
-  }, [stableKey, sortedIds, window]);
+  const summaries =
+    enabled && query.data !== null ? query.data : EMPTY_SUMMARIES;
+  const isLoading = enabled && query.isLoading;
+  const error =
+    enabled && query.error !== null && query.error !== undefined
+      ? errorMessage(query.error)
+      : null;
 
   return { summaries, isLoading, error };
 }

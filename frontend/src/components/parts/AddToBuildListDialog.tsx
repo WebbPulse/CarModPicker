@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useLoadState, usePolledQuery } from '@webbpulse/api-client/react';
 import { useAuth } from '../../hooks/useAuth';
 import { buildListPartsApi } from '../../api/build_list_parts';
 import { buildListsApi } from '../../api/build_lists';
+import { queryKeys } from '../../api/queryKeys';
 import type {
   BuildListPartCreate,
   BuildListPhaseRead,
@@ -11,7 +13,7 @@ import type {
 
 import ImageWithPlaceholder from '../images/ImageWithPlaceholder';
 import { ErrorAlert } from '../ui/alert';
-import { Button, Dialog, Spinner } from '@webbpulse/ui';
+import { Button, Dialog, SkeletonRows } from '@webbpulse/ui';
 import { Card } from '../ui/card';
 
 interface AddToBuildListDialogProps {
@@ -39,13 +41,6 @@ function AddToBuildListDialog({
   const [quantity, setQuantity] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [buildLists, setBuildLists] = useState<BuildListRead[]>([]);
-  const [isLoadingBuildLists, setIsLoadingBuildLists] = useState(false);
-  const [buildListsError, setBuildListsError] = useState<string | null>(null);
-  const [loadedPhases, setLoadedPhases] = useState<{
-    buildListId: string;
-    phases: BuildListPhaseRead[];
-  } | null>(null);
   const [selectedPhaseId, setSelectedPhaseId] = useState<string | null>(null);
   const [wasOpen, setWasOpen] = useState(isOpen);
 
@@ -72,11 +67,27 @@ function AddToBuildListDialog({
     setSelectedPhaseId(null);
   }
 
-  const phases =
-    loadedPhases != null &&
-    loadedPhases.buildListId === singleSelectedBuildListId
-      ? loadedPhases.phases
-      : [];
+  const userId = user?.id ?? '';
+  const buildListsQuery = usePolledQuery(
+    async () => (await buildListsApi.getBuildListsByUser(userId)).data,
+    {
+      queryKey: queryKeys.userBuildLists(userId),
+      enabled: isOpen && userId !== '',
+    }
+  );
+  const buildListsState = useLoadState(buildListsQuery);
+  const buildLists: BuildListRead[] = buildListsQuery.data ?? [];
+
+  const phasesBuildListKey = singleSelectedBuildListId ?? '';
+  const phasesQuery = usePolledQuery(
+    async () => (await buildListsApi.getPhases(phasesBuildListKey)).data,
+    {
+      queryKey: queryKeys.buildListPhases(phasesBuildListKey),
+      enabled: phasesBuildListKey !== '',
+    }
+  );
+  const phases: BuildListPhaseRead[] =
+    phasesBuildListKey !== '' ? (phasesQuery.data ?? []) : [];
 
   const toggleBuildListSelection = (id: string) => {
     setSelectedBuildListIds((prev) => {
@@ -100,54 +111,6 @@ function AddToBuildListDialog({
         buildList?.car_id != null && !part.car_ids.includes(buildList.car_id)
       );
     });
-
-  useEffect(() => {
-    if (isOpen && user) {
-      const fetchUserBuildLists = async () => {
-        try {
-          setIsLoadingBuildLists(true);
-          const response = await buildListsApi.getBuildListsByUser(user.id);
-          setBuildLists(response.data);
-        } catch (error) {
-          setBuildListsError(
-            error instanceof Error
-              ? error.message
-              : 'Failed to load build lists'
-          );
-        } finally {
-          setIsLoadingBuildLists(false);
-        }
-      };
-
-      void fetchUserBuildLists();
-    }
-  }, [isOpen, user]);
-
-  useEffect(() => {
-    if (singleSelectedBuildListId == null) {
-      return;
-    }
-    let cancelled = false;
-    const fetchPhases = async () => {
-      try {
-        const response = await buildListsApi.getPhases(
-          singleSelectedBuildListId
-        );
-        if (!cancelled) {
-          setLoadedPhases({
-            buildListId: singleSelectedBuildListId,
-            phases: response.data,
-          });
-        }
-      } catch {
-        if (!cancelled) setLoadedPhases(null);
-      }
-    };
-    void fetchPhases();
-    return () => {
-      cancelled = true;
-    };
-  }, [singleSelectedBuildListId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -282,11 +245,12 @@ function AddToBuildListDialog({
             once.
           </p>
 
-          {isLoadingBuildLists ? (
-            <Spinner className="flex justify-center" />
-          ) : buildListsError ? (
+          {buildListsState.status ===
+          'idle-pending' ? null : buildListsState.status === 'loading' ? (
+            <SkeletonRows count={3} label="Loading build lists" />
+          ) : buildListsState.status === 'error' ? (
             <ErrorAlert message="Failed to load build lists" />
-          ) : buildLists && buildLists.length > 0 ? (
+          ) : buildListsState.status === 'ready' ? (
             <div className="max-h-64 overflow-y-auto space-y-1">
               {buildLists.map((buildList: BuildListRead) => {
                 const isSelected = selectedBuildListIds.has(buildList.id);
