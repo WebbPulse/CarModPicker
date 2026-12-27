@@ -23,7 +23,7 @@ resource "aws_sesv2_configuration_set_event_destination" "outcomes" {
 
   event_destination {
     enabled              = true
-    matching_event_types = ["DELIVERY", "BOUNCE", "COMPLAINT", "REJECT"]
+    matching_event_types = ["DELIVERY", "BOUNCE", "COMPLAINT", "REJECT", "DELIVERY_DELAY"]
 
     event_bridge_destination {
       event_bus_arn = "arn:aws:events:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:event-bus/default"
