@@ -6,8 +6,8 @@ real gateway, the real authorizer and the real table. These flows do, one per do
 that has a resource a non admin user may own.
 
 Every created resource is named with `e2e_env.resource_prefix` and registered with
-`track` before the flow deletes it, so a flow that fails part way still hands the
-cleanup hook a delete path rather than leaving the row for the next run's stale sweep.
+`track` before the flow deletes it, so a flow that fails part way still has the row
+deleted at teardown, by its owner, while that owner still exists.
 """
 
 from __future__ import annotations
@@ -144,10 +144,10 @@ class TestCatalogDomain:
 
         Manufacturers are one global deduped namespace rather than a per user resource:
         the create route is get-or-create by name and the row carries no creator, so
-        `can_delete_part_manufacturer` is admin or superuser only. The durable e2e user is
+        `can_delete_part_manufacturer` is admin or superuser only. The e2e user is
         deliberately not an admin, so the delete asserts the 403 the rule gives rather than
-        a success the product never offers. The row stays tracked, so the cleanup hook
-        still carries its delete path.
+        a success the product never offers. The row stays tracked, so the teardown's
+        refused delete is reported as a leftover warning rather than lost silently.
         """
         body = {"name": _name(e2e_env, "manufacturer")}
         created = _created(api.post("/api/part-manufacturers", json=body), "part manufacturer")
@@ -307,8 +307,8 @@ class TestIdentityDomain:
     def test_signed_in_user_is_the_session_user(self, api: Any, credentials: Any) -> None:
         """The token the real login route issued resolves to the user this run signed in as.
 
-        That is the run's own ephemeral user where it has one and the durable e2e user
-        otherwise, so the case reads the plugin's credentials rather than the environment.
+        That is the run's own ephemeral user where it has one and the local stack's seeded
+        user otherwise, so the case reads the plugin's credentials rather than the environment.
         """
         response = api.get("/api/users/me")
         assert response.status_code == 200, response.text[:400]
