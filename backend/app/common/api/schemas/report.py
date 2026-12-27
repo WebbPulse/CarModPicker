@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 
-class ReportReason(str, Enum):
+class ReportReason(str, Enum):  # noqa: UP042
     """Why a user reported an entity."""
 
     INAPPROPRIATE_CONTENT = "inappropriate_content"
@@ -17,7 +17,7 @@ class ReportReason(str, Enum):
     OTHER = "other"
 
 
-class ReportStatus(str, Enum):
+class ReportStatus(str, Enum):  # noqa: UP042
     """Moderation state of a report."""
 
     PENDING = "pending"
@@ -26,7 +26,7 @@ class ReportStatus(str, Enum):
     DISMISSED = "dismissed"
 
 
-class ReportEntityType(str, Enum):
+class ReportEntityType(str, Enum):  # noqa: UP042
     """Kind of entity a report targets."""
 
     BUILD_LIST = "build_list"

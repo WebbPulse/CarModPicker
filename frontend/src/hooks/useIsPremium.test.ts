@@ -4,8 +4,13 @@
 
 import { createElement, type ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
+import {
+  createAuthWrapper,
+  createStubAuthClient,
+} from '@webbpulse/auth/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { useIsPremium, useIsPremiumSystemDisabled } from './useIsPremium';
+import { TypedAuthProvider } from './useAuth';
 import {
   AppSettingsContext,
   type AppSettingsContextType,
@@ -13,7 +18,6 @@ import {
 import type { AppSettings } from '../api/app_settings';
 import type { UserRead } from '../types/Api';
 import { mockUser } from '../test/mocks/api';
-import { authHarness } from '../test/utils/authHarness';
 import { testScenarios } from '../test/utils/test-utils';
 
 function settingsValue(settings: AppSettings | null): AppSettingsContextType {
@@ -32,13 +36,17 @@ function settingsValue(settings: AppSettings | null): AppSettingsContextType {
 const wrap = (
   scenario: (typeof testScenarios)[keyof typeof testScenarios],
   settings: AppSettingsContextType,
-  userOverride?: UserRead | null
+  userOverride?: UserRead
 ) => {
   const { initialAuthState } = scenario;
-  const { Wrapper: AuthWrapper } = authHarness({
-    status: initialAuthState.isAuthenticated ? 'authenticated' : 'anonymous',
-    user: userOverride ?? null,
-  });
+  const AuthWrapper = createAuthWrapper(
+    createStubAuthClient<UserRead>(
+      initialAuthState.isAuthenticated
+        ? { user: userOverride ?? mockUser }
+        : 'signed-out'
+    ),
+    { provider: TypedAuthProvider }
+  );
   const Wrapper = ({ children }: { children: ReactNode }) =>
     createElement(
       AuthWrapper,

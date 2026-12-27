@@ -80,22 +80,19 @@ async def create_bug_report(
     ),
 )
 async def list_bug_reports(
-    deps: PublicDeps,
-    current_user: CurrentAdminUser,
+    deps: PublicDeps,  # noqa: ARG001
+    current_user: CurrentAdminUser,  # noqa: ARG001
     status: Annotated[str | None, Query(description="Filter by status")] = None,
     priority: Annotated[str | None, Query(description="Filter by priority")] = None,
     skip: Annotated[int, Query(ge=0, description="Number of bug reports to skip")] = 0,
     limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of bug reports to return")] = 100,
 ) -> list[BugReportRead]:
     """List bug reports with optional filtering. Admin only."""
-    logger = deps["logger"]
-
     return bug_report_service.get_bug_reports(
         status=status,
         priority=priority,
         skip=skip,
         limit=limit,
-        logger=logger,
     )
 
 
@@ -108,22 +105,19 @@ async def list_bug_reports(
     ),
 )
 async def list_bug_reports_with_details(
-    deps: PublicDeps,
-    current_user: CurrentAdminUser,
+    deps: PublicDeps,  # noqa: ARG001
+    current_user: CurrentAdminUser,  # noqa: ARG001
     status: Annotated[str | None, Query(description="Filter by status")] = None,
     priority: Annotated[str | None, Query(description="Filter by priority")] = None,
     skip: Annotated[int, Query(ge=0, description="Number of bug reports to skip")] = 0,
     limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of bug reports to return")] = 100,
 ) -> dict[str, Any]:
     """List bug reports with detailed information. Admin only."""
-    logger = deps["logger"]
-
     bug_reports, total_count = bug_report_service.get_bug_reports_with_details(
         status=status,
         priority=priority,
         skip=skip,
         limit=limit,
-        logger=logger,
     )
 
     return create_paginated_response(
@@ -147,7 +141,7 @@ async def list_bug_reports_with_details(
 async def update_bug_report(
     bug_report_id: UUID,
     bug_report_update: BugReportUpdate,
-    current_user: CurrentAdminUser,
+    current_user: CurrentAdminUser,  # noqa: ARG001
 ) -> BugReportRead:
     """Update a bug report (typically for admin review). Admin only."""
     bug_report = bug_report_service.update_bug_report(
@@ -169,7 +163,7 @@ async def update_bug_report(
 )
 async def delete_bug_report(
     bug_report_id: UUID,
-    current_user: CurrentAdminUser,
+    current_user: CurrentAdminUser,  # noqa: ARG001
 ) -> dict[str, str]:
     """Delete a bug report (admin only)."""
     bug_report_service.delete_bug_report(
@@ -190,12 +184,11 @@ async def delete_bug_report(
 )
 async def get_bug_report(
     bug_report_id: UUID,
-    current_user: CurrentAdminUser,
+    current_user: CurrentAdminUser,  # noqa: ARG001
 ) -> BugReportWithDetails:
     """Get a specific bug report with details. Admin only."""
     bug_report = bug_report_service.get_bug_report_by_id(
         bug_report_id=bug_report_id,
-        logger=logger,
     )
 
     if not bug_report:

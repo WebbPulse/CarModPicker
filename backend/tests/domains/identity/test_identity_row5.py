@@ -115,7 +115,7 @@ def identity_app(identity_env: None, private_key: rsa.RSAPrivateKey, monkeypatch
 
     from app.domains.identity.entrypoint import build_app
 
-    yield build_app()
+    return build_app()
 
 
 @pytest.fixture
@@ -597,7 +597,7 @@ def test_mark_email_verified_raises_for_an_unknown_user(
     hooks: CarModPickerIdentityHooks,
 ) -> None:
     """A consumed link naming no user raises rather than reporting success."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="mark_email_verified found no user with"):
         hooks.mark_email_verified(str(uuid4()))
 
 
@@ -608,7 +608,7 @@ def test_mark_email_verified_raises_for_a_value_that_is_not_an_id(
 
     That is a bug in the caller.
     """
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="mark_email_verified was given"):
         hooks.mark_email_verified("not-a-uuid")
 
 

@@ -311,7 +311,7 @@ def test_upload_profile_picture_success(client: TestClient, db_session: Any) -> 
     """Test uploading a profile picture."""
     from PIL import Image
 
-    user_info, token = create_and_login_user(client, "profile_pic_upload")
+    _user_info, token = create_and_login_user(client, "profile_pic_upload")
     headers = get_auth_headers(token)
 
     img = Image.new("RGB", (100, 100), color="red")
@@ -345,7 +345,7 @@ def test_upload_profile_picture_unauthorized(client: TestClient) -> None:
 
 def test_upload_profile_picture_invalid_file_type(client: TestClient, db_session: Any) -> None:
     """Test uploading a non-image file as profile picture."""
-    user_info, token = create_and_login_user(client, "profile_pic_invalid")
+    _user_info, token = create_and_login_user(client, "profile_pic_invalid")
     headers = get_auth_headers(token)
 
     files = {"file": ("test.txt", io.BytesIO(b"not an image"), "text/plain")}
@@ -358,7 +358,7 @@ def test_delete_profile_picture_success(client: TestClient, db_session: Any) -> 
     """Test deleting a profile picture."""
     from PIL import Image
 
-    user_info, token = create_and_login_user(client, "profile_pic_delete")
+    _user_info, token = create_and_login_user(client, "profile_pic_delete")
     headers = get_auth_headers(token)
 
     img = Image.new("RGB", (100, 100), color="red")
@@ -380,7 +380,7 @@ def test_delete_profile_picture_success(client: TestClient, db_session: Any) -> 
 
 def test_delete_profile_picture_not_found(client: TestClient, db_session: Any) -> None:
     """Test deleting a profile picture when none exists."""
-    user_info, token = create_and_login_user(client, "profile_pic_no_pic")
+    _user_info, token = create_and_login_user(client, "profile_pic_no_pic")
     headers = get_auth_headers(token)
 
     response = client.delete(f"{settings.API_STR}/users/me/profile-picture", headers=headers)
@@ -397,7 +397,7 @@ def test_upload_profile_picture_replaces_old_one(client: TestClient, db_session:
     """Test that uploading a new profile picture replaces the old one."""
     from PIL import Image
 
-    user_info, token = create_and_login_user(client, "profile_pic_replace")
+    _user_info, token = create_and_login_user(client, "profile_pic_replace")
     headers = get_auth_headers(token)
 
     img1 = Image.new("RGB", (100, 100), color="red")
@@ -428,7 +428,7 @@ def test_delete_profile_picture_idempotency(client: TestClient, db_session: Any)
     """Test that deleting profile picture twice is idempotent (second should return 404)."""
     from PIL import Image
 
-    user_info, token = create_and_login_user(client, "profile_delete_idempotent")
+    _user_info, token = create_and_login_user(client, "profile_delete_idempotent")
     headers = get_auth_headers(token)
 
     img = Image.new("RGB", (100, 100), color="red")
@@ -453,7 +453,7 @@ def test_upload_profile_picture_max_file_size(client: TestClient, db_session: An
 
     from app.common.core.config import settings
 
-    user_info, token = create_and_login_user(client, "profile_max_size")
+    _user_info, token = create_and_login_user(client, "profile_max_size")
     headers = get_auth_headers(token)
 
     large_img = Image.new("RGB", (2000, 2000), color="blue")
@@ -471,7 +471,7 @@ def test_upload_profile_picture_min_file_size(client: TestClient, db_session: An
     """Test profile picture upload with minimum file size (very small images)."""
     from PIL import Image
 
-    user_info, token = create_and_login_user(client, "profile_min_size")
+    _user_info, token = create_and_login_user(client, "profile_min_size")
     headers = get_auth_headers(token)
 
     tiny_img = Image.new("RGB", (1, 1), color="red")
@@ -489,7 +489,7 @@ def test_upload_profile_picture_non_square(client: TestClient, db_session: Any) 
     """Test profile picture upload with non-square image (verify auto-cropping/resizing to square)."""
     from PIL import Image
 
-    user_info, token = create_and_login_user(client, "profile_nonsquare")
+    _user_info, token = create_and_login_user(client, "profile_nonsquare")
     headers = get_auth_headers(token)
 
     rect_img = Image.new("RGB", (200, 150), color="green")
@@ -513,7 +513,7 @@ def test_upload_profile_picture_concurrent_requests(client: TestClient, db_sessi
 
     from PIL import Image
 
-    user_info, token = create_and_login_user(client, "profile_concurrent")
+    _user_info, token = create_and_login_user(client, "profile_concurrent")
     headers = get_auth_headers(token)
 
     img1 = Image.new("RGB", (100, 100), color="red")

@@ -9,25 +9,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { authHarness } from '../../test/utils/authHarness';
-import type { StubAuthClient } from '../../test/utils/authHarness';
+import {
+  createAuthWrapper,
+  createStubAuthClient,
+  type StubAuthClient,
+} from '@webbpulse/auth/testing';
 import GuestRoute from '../../components/routes/GuestRoute';
 import type { LoginOutcome } from '@webbpulse/auth';
+import { TypedAuthProvider } from '../../hooks/useAuth';
 import type { UserRead } from '../../types/Api';
 
 const navigate = vi.fn();
 
 /** The stub the running test drives, set when its tree is mounted. */
-let stub: StubAuthClient;
+let stub: StubAuthClient<UserRead>;
 
 /**
  * Mirrors the package client: the store goes to `loading` for the duration of
  * the call and back to `anonymous` when the answer is an MFA challenge.
  */
 const login = vi.fn(async (): Promise<LoginOutcome<UserRead>> => {
-  stub.setState({ status: 'loading' });
+  stub.patch({ status: 'loading' });
   await Promise.resolve();
-  stub.setState({ status: 'anonymous' });
+  stub.patch({ status: 'anonymous' });
   return { mfaRequired: true, ticket: 'tick-1', factors: ['totp'] };
 });
 
@@ -61,12 +65,12 @@ vi.mock('../../api/identityClient', async (importOriginal) => {
 
 /** Mounts Login behind the real GuestRoute, over the real session store. */
 const renderGuardedLogin = async () => {
-  const harness = authHarness({ status: 'anonymous' });
-  stub = harness.stub;
-  stub.login.mockImplementation(login);
+  stub = createStubAuthClient<UserRead>('signed-out');
+  vi.spyOn(stub, 'login').mockImplementation(login);
+  const Wrapper = createAuthWrapper(stub, { provider: TypedAuthProvider });
   const { default: Login } = await import('./Login');
   return render(
-    <harness.Wrapper>
+    <Wrapper>
       <MemoryRouter initialEntries={['/login']}>
         <Routes>
           <Route element={<GuestRoute />}>
@@ -75,7 +79,7 @@ const renderGuardedLogin = async () => {
           <Route path="/" element={<div>home</div>} />
         </Routes>
       </MemoryRouter>
-    </harness.Wrapper>
+    </Wrapper>
   );
 };
 

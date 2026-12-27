@@ -20,6 +20,9 @@ from app.common.core.config import settings
 if TYPE_CHECKING:  # pragma: no cover
     import httpx
     from webbpulse.http.safe_client import Clock, ErrorCategory
+from http import HTTPStatus
+
+REDIRECT_STATUS_CLASS: int = 3
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +78,7 @@ def safe_client(
     Returns:
         The configured client.
     """
-    from webbpulse.http.safe_client import safe_client as build_safe_client
+    from webbpulse.http.safe_client import safe_client as build_safe_client  # noqa: PLC0415
 
     return build_safe_client(
         max_redirects=max_redirects,
@@ -110,7 +113,7 @@ def remote_image_error(exc: httpx.HTTPError) -> RemoteImageError:
     Returns:
         The client-safe error to raise in its place.
     """
-    from webbpulse.http.safe_client import classify
+    from webbpulse.http.safe_client import classify  # noqa: PLC0415
 
     category = classify(exc)
     if category == "too_large":
@@ -133,7 +136,7 @@ def check_source_url(url: str) -> None:
     Raises:
         RemoteImageError: The URL is not https or names a non-public literal host.
     """
-    from webbpulse.http.safe_client import UnsafeDestination, parse_destination
+    from webbpulse.http.safe_client import UnsafeDestination, parse_destination  # noqa: PLC0415
 
     try:
         parse_destination(url)
@@ -175,10 +178,10 @@ def _read_image(response: httpx.Response) -> tuple[bytes, str]:
             not a 200, is not an allowed image type, or has an empty body.
         httpx.HTTPError: Reading the body failed or ran past the client's caps.
     """
-    if response.status_code // 100 == 3:
+    if response.status_code // 100 == REDIRECT_STATUS_CLASS:
         msg = "Image URL redirected without a destination"
         raise RemoteImageError(msg)
-    if response.status_code != 200:
+    if response.status_code != HTTPStatus.OK:
         msg = f"Image host returned status {response.status_code}"
         raise RemoteImageError(
             msg,
@@ -205,8 +208,8 @@ def fetch_remote_image(url: str) -> tuple[bytes, str]:
         RemoteImageError: The URL or any redirect hop is refused, the upstream
             fails, or the response is not an acceptable image.
     """
-    import httpx
-    from webbpulse.http.safe_client import classify
+    import httpx  # noqa: PLC0415
+    from webbpulse.http.safe_client import classify  # noqa: PLC0415
 
     with safe_client(
         max_redirects=MAX_REDIRECTS,

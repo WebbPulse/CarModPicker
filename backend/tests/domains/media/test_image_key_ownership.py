@@ -103,7 +103,8 @@ def test_append_another_users_key_is_refused(client: TestClient, test_user: DBUs
     )
     assert response.status_code == 403, response.text
     stored = BuildListRepository().get(UUID(build_list["id"]))
-    assert stored is not None and not stored.image_urls
+    assert stored is not None
+    assert not stored.image_urls
 
 
 def test_removing_another_users_key_keeps_the_object(client: TestClient, test_user: DBUser, db_session: Any) -> None:
@@ -119,4 +120,5 @@ def test_removing_another_users_key_keeps_the_object(client: TestClient, test_us
     assert response.status_code == 200, response.text
     delete.assert_not_called()
     stored = BuildListRepository().get(UUID(build_list["id"]))
-    assert stored is not None and not stored.image_urls
+    assert stored is not None
+    assert not stored.image_urls

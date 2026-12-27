@@ -10,7 +10,10 @@ import functools
 import hashlib
 import json
 from importlib.resources import files
-from importlib.resources.abc import Traversable
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from importlib.resources.abc import Traversable
 
 SEED_DIRECTORY = "car_generations_seed"
 """The package directory, under `app.common.seeds`, holding one JSON file per make."""
@@ -47,12 +50,20 @@ def load_car_generations() -> dict:
     """Load and memoize the merged car generations dict from the seed directory.
 
     Each file is a single-key object keyed by make, and make keys must be unique
-    across files, which an assertion checks.
+    across files.
+
+    Returns:
+        The merged mapping of make to its models.
+
+    Raises:
+        ValueError: A make key appears in more than one seed file.
     """
     merged: dict = {}
     for entry in _seed_files():
         payload = json.loads(entry.read_text(encoding="utf-8"))
         for make, models in payload.items():
-            assert make not in merged, f"Duplicate make key '{make}' across seed files (found again in {entry.name})"
+            if make in merged:
+                msg = f"Duplicate make key '{make}' across seed files (found again in {entry.name})"
+                raise ValueError(msg)
             merged[make] = models
     return merged

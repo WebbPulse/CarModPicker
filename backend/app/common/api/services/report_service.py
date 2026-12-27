@@ -2,7 +2,7 @@
 
 import logging
 from datetime import UTC, datetime
-from typing import Any, Union
+from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -73,7 +73,6 @@ class ReportService:
         status: str | None = None,
         skip: int = 0,
         limit: int = 100,
-        logger: logging.Logger | None = None,
     ) -> list[ReportRead]:
         """Reports matching the optional filters, newest first."""
         reports = self._filtered(entity_type, status)[skip : skip + limit]
@@ -85,7 +84,6 @@ class ReportService:
         status: str | None = None,
         skip: int = 0,
         limit: int = 100,
-        logger: logging.Logger | None = None,
     ) -> tuple[list[ReportWithDetails], int]:
         """Reports with reporter, reviewer and entity details plus the total count."""
         matching = self._filtered(entity_type, status)
@@ -166,8 +164,8 @@ class ReportService:
         self,
         report_id: UUID,
         current_user_id: UUID,
+        *,
         is_admin: bool = False,
-        logger: logging.Logger | None = None,
     ) -> ReportWithDetails | None:
         """One report with details, or None when missing or not visible to this user."""
         report = self.repos.reports.get(report_id)
@@ -205,9 +203,9 @@ class ReportService:
             reviewer_username=reviewer_username,
         )
 
-    def _get_entity_or_404(self, entity_type: EntityType, entity_id: UUID) -> Union[DBBuildList, Part]:
+    def _get_entity_or_404(self, entity_type: EntityType, entity_id: UUID) -> DBBuildList | Part:
         """Fetch the reported entity or raise 404."""
-        entity: Union[DBBuildList, Part, None]
+        entity: DBBuildList | Part | None
         if entity_type == EntityType.BUILD_LIST:
             entity = self.repos.build_lists.get(entity_id)
         elif entity_type == EntityType.PART:

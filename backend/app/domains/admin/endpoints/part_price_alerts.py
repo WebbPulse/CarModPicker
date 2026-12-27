@@ -85,7 +85,7 @@ async def list_my_active_alerts(current_user: CurrentUser) -> list[PartPriceAler
     return [PartPriceAlertRead.model_validate(a) for a in alerts]
 
 
-def _unsubscribe_redirect_url(success: bool, message: str) -> str:
+def _unsubscribe_redirect_url(*, success: bool, message: str) -> str:
     """Build the redirect target for the unsubscribe-via-token flow.
 
     Uses ``settings.frontend_base_url``, the same per-environment SPA origin
@@ -168,8 +168,10 @@ async def unsubscribe_via_token(token: Annotated[str, Query()]) -> RedirectRespo
         A 302 to `/account/alerts` carrying the outcome.
     """
     if _unsubscribe(token):
-        return RedirectResponse(url=_unsubscribe_redirect_url(True, "Unsubscribed"), status_code=302)
-    return RedirectResponse(url=_unsubscribe_redirect_url(False, "Invalid+or+expired+link"), status_code=302)
+        return RedirectResponse(url=_unsubscribe_redirect_url(success=True, message="Unsubscribed"), status_code=302)
+    return RedirectResponse(
+        url=_unsubscribe_redirect_url(success=False, message="Invalid+or+expired+link"), status_code=302
+    )
 
 
 @router.post(
@@ -220,7 +222,6 @@ async def update_my_alert(
     alert = part_price_alert_service.get_alert_for_owner(alert_id, current_user.id)
     if alert is None:
         ResponsePatterns.raise_not_found("Price alert", alert_id)
-    assert alert is not None
 
     alert = part_price_alert_service.update_alert(alert, threshold_cents=payload.threshold_cents, active=payload.active)
     return PartPriceAlertRead.model_validate(alert)
@@ -247,4 +248,3 @@ async def delete_my_alert(
     deactivated = part_price_alert_service.deactivate_alert(alert_id, current_user.id)
     if not deactivated:
         ResponsePatterns.raise_not_found("Price alert", alert_id)
-    return None

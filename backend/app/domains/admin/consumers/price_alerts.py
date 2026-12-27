@@ -20,14 +20,14 @@ from app.common.db.dynamo.streams import stream_images
 logger = logging.getLogger(__name__)
 
 
-class PriceDrop:
+class PriceDrop:  # noqa: PLW1641
     """One evaluated listing record: what to evaluate its part's alerts against.
 
     An object rather than a tuple, because two UUIDs and an int in a row is the
     shape that eventually gets passed in the wrong order.
     """
 
-    __slots__ = ("part_id", "retailer_id", "price_cents", "observed_at")
+    __slots__ = ("observed_at", "part_id", "price_cents", "retailer_id")
 
     def __init__(
         self,
@@ -205,7 +205,7 @@ def evaluate(repos: Any, drop: PriceDrop) -> None:
     A thin call into `evaluate_alerts_for_listing`, which stays the single
     implementation of the threshold, cooldown and per-alert isolation rules.
     """
-    from app.domains.admin.services.part_price_alert_service import evaluate_alerts_for_listing
+    from app.domains.admin.services.part_price_alert_service import evaluate_alerts_for_listing  # noqa: PLC0415
 
     evaluate_alerts_for_listing(
         part_id=drop.part_id,

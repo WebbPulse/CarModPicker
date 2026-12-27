@@ -489,8 +489,8 @@ class TestEntrypoint:
         """The consumer's service name is distinct from the domain's."""
         from app.domains.catalog.consumers import votes_entrypoint as entrypoint
 
-        assert entrypoint.SERVICE_NAME == f"{entrypoint.DOMAIN.service_name}-votes-consumer"
-        assert entrypoint.SERVICE_NAME != entrypoint.DOMAIN.service_name
+        assert f"{entrypoint.DOMAIN.service_name}-votes-consumer" == entrypoint.SERVICE_NAME
+        assert entrypoint.DOMAIN.service_name != entrypoint.SERVICE_NAME
 
     def test_the_events_path_matches_the_adapter_default(self) -> None:
         """The events path matches the adapter pass through path.

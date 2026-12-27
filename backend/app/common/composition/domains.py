@@ -9,7 +9,6 @@ loaders and the repository lists are this product's.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from webbpulse.composition import Domain, DomainRegistry
@@ -21,6 +20,8 @@ API_PREFIX = settings.API_STR
 """Every domain row mounts its routers under this, which the package does not default."""
 
 if TYPE_CHECKING:  # pragma: no cover
+    from collections.abc import Sequence
+
     from fastapi import APIRouter
 
 RouterSpec = tuple["APIRouter", str, tuple[str, ...]]
@@ -164,7 +165,7 @@ _CATALOG_REPOSITORIES = (
     "votes",
 )
 
-_VEHICLES_REPOSITORIES = _CATALOG_REPOSITORIES + ("build_lists",)
+_VEHICLES_REPOSITORIES = (*_CATALOG_REPOSITORIES, "build_lists")
 
 _BUILD_LISTS_REPOSITORIES = (
     "users",

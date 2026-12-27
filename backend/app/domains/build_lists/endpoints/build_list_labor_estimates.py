@@ -30,7 +30,6 @@ def _require_estimate(repos: Repositories, labor_estimate_id: UUID) -> BuildList
     estimate = repos.build_list_labor_estimates.get(labor_estimate_id)
     if estimate is None:
         ResponsePatterns.raise_not_found("build list labor estimate", labor_estimate_id)
-    assert estimate is not None
     return estimate
 
 
@@ -39,7 +38,6 @@ def _require_build_list(repos: Repositories, build_list_id: UUID) -> BuildList:
     build_list = repos.build_lists.get(build_list_id)
     if build_list is None:
         ResponsePatterns.raise_not_found("build list", build_list_id)
-    assert build_list is not None
     return build_list
 
 

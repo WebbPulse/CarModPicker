@@ -50,8 +50,7 @@ def _make_retailer(db: Any, slug: str) -> DBRetailer:
         base_url=f"https://{slug}.example.com",
         is_active=True,
     )
-    retailer = save_catalog(retailer)
-    return retailer
+    return save_catalog(retailer)
 
 
 def _make_part(
@@ -69,8 +68,7 @@ def _make_part(
         is_universal=True,
         canonical_part_id=canonical_part_id,
     )
-    part = save_catalog(part)
-    return part
+    return save_catalog(part)
 
 
 def _make_listing(db: Any, part: DBPart, retailer: DBRetailer) -> DBPartListing:
@@ -80,8 +78,7 @@ def _make_listing(db: Any, part: DBPart, retailer: DBRetailer) -> DBPartListing:
         retailer_id=retailer.id,
         product_url=f"https://{retailer.domain}/p/{uuid.uuid4().hex[:8]}",
     )
-    listing = save_catalog(listing)
-    return listing
+    return save_catalog(listing)
 
 
 def _add_history(
@@ -97,8 +94,7 @@ def _add_history(
         price_cents=price_cents,
         observed_at=observed_at,
     )
-    row = save_catalog(row)
-    return row
+    return save_catalog(row)
 
 
 def test_get_price_history_default_window_returns_summary_object(

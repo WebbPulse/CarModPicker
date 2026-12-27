@@ -29,7 +29,7 @@ def build_identity_settings(settings: Settings) -> Any:
     Every field arrives through an `IDENTITY_*` variable Terraform sets, so this
     is a bare constructor call. Raises `ValidationError` on a bad environment.
     """
-    from webbpulse.identity import IdentitySettings
+    from webbpulse.identity import IdentitySettings  # noqa: PLC0415
 
     del settings
     return IdentitySettings()  # pyright: ignore[reportCallIssue]
@@ -45,10 +45,10 @@ def build_router(settings: Settings) -> APIRouter:
     this router publishes needs no amendment here. The KMS and SES clients are built on
     first use, so building the router creates no boto3 client.
     """
-    from webbpulse.identity import build_dynamo_router
-    from webbpulse.identity.email import build_email_sender
+    from webbpulse.identity import build_dynamo_router  # noqa: PLC0415
+    from webbpulse.identity.email import build_email_sender  # noqa: PLC0415
 
-    from app.domains.identity.lazy_clients import lazy_sesv2_client, lazy_signing_client
+    from app.domains.identity.lazy_clients import lazy_sesv2_client, lazy_signing_client  # noqa: PLC0415
 
     prefix = settings.dynamodb_table_prefix
     endpoint_url = settings.DYNAMODB_ENDPOINT_URL or None
@@ -79,7 +79,7 @@ def build_identity_stores(settings: Settings) -> IdentityStores:
     Returns:
         Every identity store `build_router` and `build_identity_flows` read.
     """
-    from webbpulse.identity import dynamo_stores
+    from webbpulse.identity import dynamo_stores  # noqa: PLC0415
 
     return dynamo_stores(settings.dynamodb_table_prefix, endpoint_url=settings.DYNAMODB_ENDPOINT_URL or None)
 
@@ -93,7 +93,7 @@ def build_identity_hooks(stores: IdentityStores) -> CarModPickerIdentityHooks:
     Returns:
         The hooks the router and the purge flows run.
     """
-    from app.domains.identity.identity_hooks import CarModPickerIdentityHooks
+    from app.domains.identity.identity_hooks import CarModPickerIdentityHooks  # noqa: PLC0415
 
     return CarModPickerIdentityHooks(package_passkeys=stores.passkeys, package_oauth_links=stores.oauth_links)
 
@@ -116,7 +116,7 @@ def build_identity_flows(settings: Settings) -> IdentityFlows:
     Raises:
         pydantic.ValidationError: When the `IDENTITY_*` environment is incomplete.
     """
-    from webbpulse.identity import IdentityFlows, TokenService, signing_client
+    from webbpulse.identity import IdentityFlows, TokenService, signing_client  # noqa: PLC0415
 
     identity_settings = build_identity_settings(settings)
     stores = build_identity_stores(settings)
@@ -155,9 +155,9 @@ def build_oauth_client_secrets(settings: Settings) -> Mapping[str, str]:
     Returns:
         The client secrets by provider, read from the app secret on first access.
     """
-    import os
+    import os  # noqa: PLC0415
 
-    from webbpulse.security import LazySecrets
+    from webbpulse.security import LazySecrets  # noqa: PLC0415
 
     arn = os.environ.get("APP_SECRETS_ARN", "") or settings.APP_SECRETS_ARN
 
@@ -171,7 +171,7 @@ def build_oauth_client_secrets(settings: Settings) -> Mapping[str, str]:
         Returns:
             The client secrets by provider, omitting any with no value.
         """
-        from webbpulse.security import app_secrets
+        from webbpulse.security import app_secrets  # noqa: PLC0415
 
         loaded = app_secrets(arn)
         return {

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, field_serializer, field_validator, model_validator
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, EmailStr, field_serializer, field_validator, model_validator
 
 from app.common.api.schemas.auth import OAuthAccountRead
 from app.common.api.schemas.part import apply_image_url_presigning
@@ -39,8 +39,6 @@ def _validate_social_url(value: Any, platform: str, allowed_hosts: list[str]) ->
     if value is None or not (isinstance(value, str) and value.strip()):
         return None
     value = value.strip()
-    from pydantic import AnyHttpUrl
-
     try:
         url = AnyHttpUrl(value)
     except Exception as exc:

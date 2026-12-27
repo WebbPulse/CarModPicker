@@ -110,7 +110,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -132,6 +132,8 @@ from app.common.db.dynamo.serialization import UNIQUE_KEY_PREFIX  # noqa: E402
 from app.common.db.dynamo.tables import USERS  # noqa: E402
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
+    from collections.abc import Iterable
+
     from webbpulse.identity import TotpFactorStore
 
 LEGACY_SEED_FIELD = "totp_secret"
@@ -150,7 +152,7 @@ PROFILES: str = (
 )
 
 
-class SeedConflict(Exception):
+class SeedConflict(Exception):  # noqa: N818
     """A user already holds a sealed factor that is not this plaintext seed.
 
     Raised rather than resolved. A factor written through the identity enrolment
@@ -193,14 +195,14 @@ class Decision(NamedTuple):
     created_at: str = ""
 
 
-def build_store(prefix: str, endpoint_url: str | None = None, region_name: str | None = None) -> "TotpFactorStore":
+def build_store(prefix: str, endpoint_url: str | None = None, region_name: str | None = None) -> TotpFactorStore:
     """The package's `DynamoTotpFactorStore` over the `totp-factors` table.
 
     The same construction the running identity function builds, so the rows this
     writes are the rows `MfaService` reads.
     """
-    from webbpulse.dynamodb import Repository
-    from webbpulse.identity import DynamoTotpFactorStore
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
+    from webbpulse.identity import DynamoTotpFactorStore  # noqa: PLC0415
 
     return DynamoTotpFactorStore(
         Repository(
@@ -221,7 +223,7 @@ def build_cipher(data_key_arn: str, kms_client: Any = None) -> EnvelopeCipher:
     whose second factor stopped working with nothing in the logs to say why.
     """
     if kms_client is None:
-        import boto3
+        import boto3  # noqa: PLC0415
 
         kms_client = boto3.client("kms")
     return EnvelopeCipher(data_key_arn, kms_client)
@@ -236,8 +238,8 @@ def iter_user_rows(
     `totp_secret` from the model, and this script has to keep reading rows
     written before that.
     """
-    from boto3.dynamodb.conditions import Attr
-    from webbpulse.dynamodb import Repository
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
 
     repository = Repository(
         USERS.logical_name,
@@ -268,7 +270,7 @@ def _seed_of(user: dict[str, Any]) -> str:
 
 def plan(
     user_rows: Iterable[dict[str, Any]],
-    store: "TotpFactorStore",
+    store: TotpFactorStore,
     cipher: EnvelopeCipher,
 ) -> list[tuple[Decision, dict[str, Any]]]:
     """Decide what each user needs, writing nothing.
@@ -345,7 +347,7 @@ def _open(factor: Any, user_id: str, cipher: EnvelopeCipher) -> str | None:
 
 def migrate(
     user_rows: Iterable[dict[str, Any]],
-    store: "TotpFactorStore",
+    store: TotpFactorStore,
     cipher: EnvelopeCipher,
     *,
     apply: bool = False,
@@ -359,7 +361,7 @@ def migrate(
     Returns only the decisions, never the `(decision, row)` pairs, so the caller
     and anything it logs cannot reach a plaintext seed.
     """
-    from webbpulse.identity import TotpFactorRecord
+    from webbpulse.identity import TotpFactorRecord  # noqa: PLC0415
 
     pairs = plan(user_rows, store, cipher)
     decisions = [decision for decision, _ in pairs]
@@ -368,7 +370,7 @@ def migrate(
     if conflicts and not replace:
         raise SeedConflict(conflicts)
 
-    summary = {action: 0 for action in ACTIONS}
+    summary = dict.fromkeys(ACTIONS, 0)
     for decision, user in pairs:
         summary[decision.action] += 1
         if decision.action in ("unchanged", "skip"):
@@ -393,7 +395,7 @@ def migrate(
 
 def verify(
     user_rows: Iterable[dict[str, Any]],
-    store: "TotpFactorStore",
+    store: TotpFactorStore,
     cipher: EnvelopeCipher,
 ) -> tuple[dict[str, int], list[Decision]]:
     """Open every sealed factor and check it against the plaintext still stored.
@@ -403,7 +405,7 @@ def verify(
     destroying it without having read the sealed one back is how a user loses a
     second factor to a key policy nobody noticed.
     """
-    summary = {action: 0 for action in VERIFY_ACTIONS}
+    summary = dict.fromkeys(VERIFY_ACTIONS, 0)
     decisions: list[Decision] = []
     for user in user_rows:
         user_id = str(user["id"])
@@ -436,7 +438,7 @@ def verify(
 
 def clear_plaintext(
     user_rows: Iterable[dict[str, Any]],
-    store: "TotpFactorStore",
+    store: TotpFactorStore,
     cipher: EnvelopeCipher,
     *,
     prefix: str,
@@ -457,7 +459,7 @@ def clear_plaintext(
     away entirely, which is what `totp_secret: str | None = None` reads back as,
     and it leaves nothing on the row a later reader could mistake for a seed.
     """
-    from webbpulse.dynamodb import Repository
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
 
     repository = Repository(
         USERS.logical_name,
@@ -466,7 +468,7 @@ def clear_plaintext(
         region_name=region_name or None,
     )
 
-    summary = {action: 0 for action in CLEAR_ACTIONS}
+    summary = dict.fromkeys(CLEAR_ACTIONS, 0)
     decisions: list[Decision] = []
     for user in user_rows:
         user_id = str(user["id"])

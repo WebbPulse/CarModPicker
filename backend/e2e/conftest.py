@@ -33,6 +33,8 @@ pytest_plugins = ["webbpulse.e2e", "webbpulse.e2e.page_budget"]
 
 STALE_SECONDS = 3600
 
+IDENTITY_PATH_PREFIX = "/api/auth/"
+
 CORS_REQUEST_HEADERS = (
     "authorization",
     "content-type",
@@ -87,6 +89,9 @@ def _identity_environment() -> dict[str, str]:
     }
 
 
+os.environ.update(_identity_environment())
+
+
 def _bind_json_response() -> None:
     """Put `JSONResponse` in the namespace of every module that annotates a route with it.
 
@@ -98,10 +103,10 @@ def _bind_json_response() -> None:
     nothing has needed this before. Binding the name is enough to resolve the reference and
     changes no served behaviour.
     """
-    from fastapi.responses import JSONResponse
-    from webbpulse.identity import oauth_routes, passkey_routes, router
+    from fastapi.responses import JSONResponse  # noqa: PLC0415
+    from webbpulse.identity import oauth_routes, passkey_routes, router  # noqa: PLC0415
 
-    from app.domains.identity import extension as identity_extension
+    from app.domains.identity import extension as identity_extension  # noqa: PLC0415
 
     for module in (router, oauth_routes, passkey_routes, identity_extension):
         module.JSONResponse = JSONResponse  # type: ignore[attr-defined]
@@ -118,13 +123,30 @@ def e2e_openapi_document() -> Mapping[str, Any]:
 
     Called at collection time, before any fixture runs, because the coverage and
     reachability groups are parametrised per operation.
+
+    `app.common.core.config` builds its settings once, at import, so the identity
+    environment is applied when this conftest is imported. pytest imports it before any test
+    module, which leaves a test module free to import `app` at its top.
+
+    Returns:
+        The merged OpenAPI document.
+
+    Raises:
+        pytest.UsageError: The document declares no identity route, so the run would
+            silently leave every `/api/auth` operation untested.
     """
-    os.environ.update(_identity_environment())
     _bind_json_response()
 
-    from app.common.composition.app import build_app
+    from app.common.composition.app import build_app  # noqa: PLC0415
 
-    return build_app().openapi()
+    document = build_app().openapi()
+    if not any(path.startswith(IDENTITY_PATH_PREFIX) for path in document["paths"]):
+        msg = (
+            f"The e2e OpenAPI document declares no {IDENTITY_PATH_PREFIX} route, so the app settings were "
+            "built before e2e/conftest.py set the IDENTITY_* environment. Import nothing from `app` ahead of it."
+        )
+        raise pytest.UsageError(msg)
+    return document
 
 
 @pytest.fixture(scope="session")
@@ -163,7 +185,7 @@ def _sweep_stale(client: Any, prefix: str) -> list[str]:
     left is the `e2e-` prefix on the name. Anything newer than the cutoff is left alone,
     because a concurrent run owns it.
     """
-    import time
+    import time  # noqa: PLC0415
 
     leftovers: list[str] = []
     cutoff = time.time() - STALE_SECONDS
@@ -202,13 +224,13 @@ def _created_after(item: Mapping[str, Any], cutoff: float) -> bool:
     An unparseable or absent timestamp counts as recent, so a resource another run may
     still be using is never deleted on a guess.
     """
-    from datetime import datetime
+    from datetime import datetime  # noqa: PLC0415
 
     raw = item.get("created_at")
     if not raw:
         return True
     try:
-        stamp = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        stamp = datetime.fromisoformat(str(raw))
     except ValueError:
         return True
     return stamp.timestamp() > cutoff
@@ -274,13 +296,13 @@ def _cleanup_client(env: Any) -> Any:
     session end after it has closed, so it builds its own client rather than reaching for
     one.
     """
-    from webbpulse.e2e import GATE_HEADER
-    from webbpulse.e2e.client import DEFAULT_PER_MINUTE, E2EClient
-    from webbpulse.e2e.identity import login
+    from webbpulse.e2e import GATE_HEADER  # noqa: PLC0415
+    from webbpulse.e2e.client import DEFAULT_PER_MINUTE, E2EClient  # noqa: PLC0415
+    from webbpulse.e2e.identity import login  # noqa: PLC0415
 
     gate: dict[str, str] = {}
     if env.gate_ssm_parameter:
-        import boto3
+        import boto3  # noqa: PLC0415
 
         parameter = (
             boto3.session.Session(region_name=env.aws_region)
@@ -326,7 +348,7 @@ def track(created_resources: list[Any]) -> Iterator[Any]:
         created_resources.append(path)
         return path
 
-    yield _track
+    return _track
 
 
 PUBLIC_ROUTES = (

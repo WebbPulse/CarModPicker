@@ -33,11 +33,11 @@ from __future__ import annotations
 
 import argparse
 import csv
-import datetime as _dt
+import datetime as dt
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 REMEDIATION_NOTE = "Perf gate missed. Open R036 (materialized part_price_summary) per D004 — see .gsd/REQUIREMENTS.md."
 
@@ -49,29 +49,27 @@ DEFAULT_POST_BUDGET_MS = 500
 
 def _utc_iso() -> str:
     """Current UTC time as the compact timestamp used in evidence filenames."""
-    return _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
 
 
-def _read_stats_rows(csv_path: Path) -> List[Dict[str, str]]:
+def _read_stats_rows(csv_path: Path) -> list[dict[str, str]]:
     """Read every data row of a locust stats CSV as a dict keyed by column name."""
-    rows: List[Dict[str, str]] = []
     with csv_path.open("r", encoding="utf-8", newline="") as fh:
-        reader = csv.DictReader(fh)
-        for row in reader:
-            rows.append(row)
-    return rows
+        return list(csv.DictReader(fh))
 
 
-def _find_row(rows: List[Dict[str, str]], type_: str, name: str) -> Optional[Dict[str, str]]:
-    """Locust uses Type=GET/POST and Name=label. Match both so an Aggregated
-    row with the same Name doesn't shadow the per-method row."""
+def _find_row(rows: list[dict[str, str]], type_: str, name: str) -> dict[str, str] | None:
+    """Find the per-method row, matching Locust's Type=GET/POST and Name=label.
+
+    Matching both keeps an Aggregated row with the same Name from shadowing the per-method row.
+    """
     for row in rows:
         if row.get("Type", "").strip() == type_ and row.get("Name", "").strip() == name:
             return row
     return None
 
 
-def _coerce_float(row: Dict[str, str], column: str) -> float:
+def _coerce_float(row: dict[str, str], column: str) -> float:
     """Read one CSV column as a float, raising ValueError when empty or non-numeric."""
     raw = row.get(column, "").strip()
     if raw in ("", "N/A"):
@@ -84,7 +82,7 @@ def _coerce_float(row: Dict[str, str], column: str) -> float:
         raise ValueError(msg) from exc
 
 
-def _coerce_int(row: Dict[str, str], column: str) -> int:
+def _coerce_int(row: dict[str, str], column: str) -> int:
     """Read one CSV column as an int, raising ValueError when empty or non-numeric."""
     raw = row.get(column, "").strip()
     if raw in ("", "N/A"):
@@ -97,7 +95,7 @@ def _coerce_int(row: Dict[str, str], column: str) -> int:
         raise ValueError(msg) from exc
 
 
-def _extract_endpoint_stats(rows: List[Dict[str, str]], type_: str, name: str) -> Dict[str, Any]:
+def _extract_endpoint_stats(rows: list[dict[str, str]], type_: str, name: str) -> dict[str, Any]:
     """Return p50/p95/p99/max/requests/failures for one endpoint row.
 
     Locust columns of interest:
@@ -120,7 +118,7 @@ def _extract_endpoint_stats(rows: List[Dict[str, str]], type_: str, name: str) -
     }
 
 
-def _print_breakdown(label: str, stats: Dict[str, Any], budget_ms: int) -> None:
+def _print_breakdown(label: str, stats: dict[str, Any], budget_ms: int) -> None:
     """Print one endpoint's request counts and latency percentiles against its budget."""
     print(
         f"  {label}: requests={stats['requests']} failures={stats['failures']} "
@@ -170,7 +168,7 @@ def evaluate(
         )
         return 5
 
-    failures: List[str] = []
+    failures: list[str] = []
     if get_stats["p95_ms"] >= get_budget_ms:
         failures.append(f"GET p95={get_stats['p95_ms']:.0f}ms >= budget {get_budget_ms}ms")
     if post_stats["p95_ms"] >= post_budget_ms:
@@ -184,7 +182,7 @@ def evaluate(
     evidence_dir.mkdir(parents=True, exist_ok=True)
     out_path = evidence_dir / f"price-history-{verdict}-{timestamp}.json"
 
-    payload: Dict[str, Any] = {
+    payload: dict[str, Any] = {
         "verdict": verdict,
         "generated_at_utc": timestamp,
         "csv_source": str(csv_path),
@@ -220,7 +218,7 @@ def evaluate(
     return 0
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Parse CLI arguments and return the exit code from `evaluate`."""
     parser = argparse.ArgumentParser(description="Parse locust stats CSV and enforce p95 budget.")
     parser.add_argument("--csv", required=True, type=Path, help="Path to locust *_stats.csv")

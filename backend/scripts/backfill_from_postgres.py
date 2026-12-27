@@ -35,7 +35,7 @@ import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable, Sequence
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid5
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -45,9 +45,7 @@ if str(BACKEND_DIR) not in sys.path:
 from app.common.api.dependencies.repositories import Repositories, get_repositories  # noqa: E402
 from app.common.db.dynamo.build_logs import BuildLog  # noqa: E402
 from app.common.db.dynamo.catalog import PartCar, UniqueCatalogRepository  # noqa: E402
-from app.common.db.dynamo.models import DynamoModel  # noqa: E402
 from app.common.db.dynamo.moderation import DOWNVOTE, UPVOTE  # noqa: E402
-from app.common.db.dynamo.repository import DynamoRepository  # noqa: E402
 from app.common.db.dynamo.serialization import composite_key, encode_bytes  # noqa: E402
 from app.common.db.dynamo.users import (  # noqa: E402
     CREDENTIAL_ID,
@@ -56,6 +54,12 @@ from app.common.db.dynamo.users import (  # noqa: E402
     USER_PROVIDER,
     USERNAME,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Sequence
+
+    from app.common.db.dynamo.models import DynamoModel
+    from app.common.db.dynamo.repository import DynamoRepository
 
 logger = logging.getLogger("backfill")
 
@@ -110,9 +114,9 @@ def fetch_rows(conn: Any, tables: Sequence[str] = TABLE_NAMES) -> Rows:
     rows: Rows = {}
     with conn.cursor() as cur:
         for table in tables:
-            cur.execute(f'SELECT * FROM "{table}"')  # nosec B608
+            cur.execute(f'SELECT * FROM "{table}"')  # nosec B608  # noqa: S608
             columns = [column[0] for column in cur.description]
-            rows[table] = [_clean_row(dict(zip(columns, values))) for values in cur.fetchall()]
+            rows[table] = [_clean_row(dict(zip(columns, values, strict=False))) for values in cur.fetchall()]
             logger.info("fetched %-28s %6d rows", table, len(rows[table]))
     return rows
 
@@ -129,7 +133,7 @@ def connect(database_url: str) -> Any:
     running this script.
     """
     try:
-        import psycopg2  # type: ignore[import-not-found]
+        import psycopg2  # type: ignore[import-not-found]  # noqa: PLC0415
     except ImportError as exc:  # pragma: no cover - depends on the operator's environment
         msg = "psycopg2 is required: pip install psycopg2-binary"
         raise BackfillError(msg) from exc
@@ -218,7 +222,7 @@ def _missing_build_logs(rows: Rows, existing: Iterable[DynamoModel]) -> list[Bui
     them as strings. The synthetic log id is derived from the build list id so a
     rerun rewrites the same item instead of adding another one.
     """
-    covered = {str(getattr(log, "build_list_id")) for log in existing}
+    covered = {str(log.build_list_id) for log in existing}
     return [
         BuildLog(
             id=uuid5(BUILD_LOG_NAMESPACE, str(row["id"])),

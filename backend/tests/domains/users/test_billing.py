@@ -75,7 +75,7 @@ class FakeGateway(FakeStripeGateway):
 
 
 @pytest.fixture
-def gateway() -> Generator[FakeGateway, None, None]:
+def gateway() -> Generator[FakeGateway]:
     """A fake gateway wired into the app in place of Stripe."""
     fake = FakeGateway()
     fastapi_app.dependency_overrides[get_gateway_factory] = lambda: lambda _settings: fake

@@ -1,7 +1,7 @@
 """User profile routes: reads, updates and deletion. Passwords live in identity."""
 
 import logging
-from typing import Annotated, Any, Union
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
@@ -76,11 +76,11 @@ def _full_user_page(users: list[DBUser], params: CursorParams, repos: Repositori
 
 def _user_page(
     users: list[DBUser], params: CursorParams, repos: Repositories, full: bool
-) -> CursorPage[Union[UserRead, PublicUserRead]]:
+) -> CursorPage[UserRead | PublicUserRead]:
     """Return one page of users, as full or public reads."""
     if full:
         full_page = _full_user_page(users, params, repos)
-        return CursorPage[Union[UserRead, PublicUserRead]](
+        return CursorPage[UserRead | PublicUserRead](
             items=list(full_page.items), next_cursor=full_page.next_cursor, has_next=full_page.has_next
         )
     return paginate_in_memory(
@@ -206,7 +206,7 @@ async def get_user(
     user_id: UUID,
     repos: RepositoriesDep,
     current_user: OptionalCurrentUser,
-) -> Union[UserRead, PublicUserRead]:
+) -> UserRead | PublicUserRead:
     """Get a user by ID.
 
     Returns full UserRead (with email_verified and totp_enabled) if:
@@ -216,13 +216,11 @@ async def get_user(
         ResponsePatterns.raise_not_found("User", user_id)
 
     if current_user is not None and (current_user.id == user_id or current_user.is_admin or current_user.is_superuser):
-        assert current_user is not None
         logger.info("User %s retrieved full user data for user %s", current_user.id, user_id)
         return user_read(db_user, repos)
-    else:
-        user_id_str = "anonymous" if current_user is None else str(current_user.id)
-        logger.info("User %s retrieved public user data for user %s", user_id_str, user_id)
-        return PublicUserRead.model_validate(db_user)
+    user_id_str = "anonymous" if current_user is None else str(current_user.id)
+    logger.info("User %s retrieved public user data for user %s", user_id_str, user_id)
+    return PublicUserRead.model_validate(db_user)
 
 
 @router.get(
@@ -236,7 +234,7 @@ async def list_users(
     repos: RepositoriesDep,
     current_user: OptionalCurrentUser,
     search: Annotated[str | None, Query(description="Search in usernames, and in emails for admins")] = None,
-) -> CursorPage[Union[UserRead, PublicUserRead]]:
+) -> CursorPage[UserRead | PublicUserRead]:
     """List users with pagination and search.
 
     Admins and superusers get full UserRead items and a search that also matches
@@ -247,8 +245,7 @@ async def list_users(
 
     page = _user_page(users, params, repos, full=can_see_sensitive_fields)
 
-    if can_see_sensitive_fields:
-        assert current_user is not None
+    if can_see_sensitive_fields and current_user is not None:
         logger.info("Admin/superuser %s retrieved %s users with full data", current_user.id, len(page.items))
     else:
         user_id_str = "anonymous" if current_user is None else str(current_user.id)

@@ -48,7 +48,6 @@ class BugReportService:
         priority: str | None = None,
         skip: int = 0,
         limit: int = 100,
-        logger: logging.Logger | None = None,
     ) -> list[BugReportRead]:
         """Bug reports matching the optional status/priority filters, newest first."""
         reports, _ = self._list(status, priority, skip, limit)
@@ -60,7 +59,6 @@ class BugReportService:
         priority: str | None = None,
         skip: int = 0,
         limit: int = 100,
-        logger: logging.Logger | None = None,
     ) -> tuple[list[BugReportWithDetails], int]:
         """Bug reports with reporter/assignee usernames, plus the unpaginated total."""
         reports, total_count = self._list(status, priority, skip, limit)
@@ -123,7 +121,6 @@ class BugReportService:
     def get_bug_report_by_id(
         self,
         bug_report_id: UUID,
-        logger: logging.Logger | None = None,
     ) -> BugReportWithDetails | None:
         """A single bug report with reporter/assignee usernames, or None."""
         bug_report = self.repos.bug_reports.get(bug_report_id)

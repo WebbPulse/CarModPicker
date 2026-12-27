@@ -23,7 +23,7 @@ from app.common.db.dynamo.serialization import (
 from app.common.db.dynamo.tables import PARTS, USERS, VOTES
 
 
-class Color(str, Enum):
+class Color(str, Enum):  # noqa: UP042
     """A string enum used to check enum serialization."""
 
     RED = "red"
@@ -38,8 +38,8 @@ class Sample(TimestampedDynamoModel):
     score: int = 0
     ratio: float | None = None
     price: Decimal | None = None
-    tags: list[str] = []
-    meta: dict[str, Any] = {}
+    tags: list[str] = []  # noqa: RUF012
+    meta: dict[str, Any] = {}  # noqa: RUF012
     color: Color = Color.RED
     missing: str | None = None
 
@@ -70,7 +70,7 @@ def test_touch_bumps_updated_at() -> None:
 
 def test_datetime_encoding_is_fixed_width_utc() -> None:
     """Datetimes encode to fixed width UTC, so string comparison sorts them."""
-    naive = datetime(2026, 1, 2, 3, 4, 5)
+    naive = datetime(2026, 1, 2, 3, 4, 5)  # noqa: DTZ001
     aware = datetime(2026, 1, 2, 5, 4, 5, tzinfo=timezone(timedelta(hours=2)))
     assert encode_datetime(naive) == "2026-01-02T03:04:05.000000Z"
     assert encode_datetime(aware) == "2026-01-02T03:04:05.000000Z"
@@ -79,7 +79,7 @@ def test_datetime_encoding_is_fixed_width_utc() -> None:
 
 def test_bytes_round_trip_without_padding() -> None:
     """Bytes round trip through an unpadded encoding."""
-    raw = bytes(range(0, 40))
+    raw = bytes(range(40))
     encoded = encode_bytes(raw)
     assert "=" not in encoded
     assert decode_bytes(encoded) == raw
@@ -100,10 +100,10 @@ def test_to_dynamo_value_conversions() -> None:
 
 def test_from_dynamo_value_decimals() -> None:
     """Whole Decimals come back as ints and fractional ones as floats, recursively."""
-    assert from_dynamo_value(Decimal("3")) == 3
-    assert isinstance(from_dynamo_value(Decimal("3")), int)
+    assert from_dynamo_value(Decimal(3)) == 3
+    assert isinstance(from_dynamo_value(Decimal(3)), int)
     assert from_dynamo_value(Decimal("2.5")) == 2.5
-    assert from_dynamo_value({"n": [Decimal("1"), Decimal("0.5")]}) == {"n": [1, 0.5]}
+    assert from_dynamo_value({"n": [Decimal(1), Decimal("0.5")]}) == {"n": [1, 0.5]}
 
 
 def test_to_item_drops_none_and_round_trips() -> None:

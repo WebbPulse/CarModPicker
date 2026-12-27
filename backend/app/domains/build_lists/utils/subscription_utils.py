@@ -12,9 +12,10 @@ def is_premium_system_disabled() -> bool:
 
 
 def is_user_premium(user: DBUser, *, check_kill_switch: bool = False) -> bool:
-    """Return True if the user has an active premium subscription, OR (when
+    """Return whether the user is treated as premium.
 
-    ``check_kill_switch`` is set) if the admin kill switch has disabled the
+    True when the user has an active premium subscription, or (when
+    ``check_kill_switch`` is set) when the admin kill switch has disabled the
     premium system entirely, in which case every user is treated as premium
     """
     if check_kill_switch and is_premium_system_disabled():
@@ -23,6 +24,4 @@ def is_user_premium(user: DBUser, *, check_kill_switch: bool = False) -> bool:
         return False
     if user.subscription_status != "active":
         return False
-    if user.subscription_expires_at is not None and user.subscription_expires_at <= datetime.now(UTC):
-        return False
-    return True
+    return not (user.subscription_expires_at is not None and user.subscription_expires_at <= datetime.now(UTC))

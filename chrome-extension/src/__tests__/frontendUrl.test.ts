@@ -4,9 +4,9 @@ import { frontendUrlFor } from '../utils/frontendUrl';
 
 describe('frontendUrlFor', () => {
   it('maps a missing or non-string setting to production', () => {
-    expect(frontendUrlFor(undefined)).toBe('https://www.carmodpicker.com');
-    expect(frontendUrlFor('')).toBe('https://www.carmodpicker.com');
-    expect(frontendUrlFor(42)).toBe('https://www.carmodpicker.com');
+    expect(frontendUrlFor(undefined)).toBe('https://carmodpicker.com');
+    expect(frontendUrlFor('')).toBe('https://carmodpicker.com');
+    expect(frontendUrlFor(42)).toBe('https://carmodpicker.com');
   });
 
   it('maps local API URLs to the local dev server', () => {
@@ -26,7 +26,7 @@ describe('frontendUrlFor', () => {
 
   it('maps the production API to the production web app', () => {
     expect(frontendUrlFor('https://api.carmodpicker.com/api')).toBe(
-      'https://www.carmodpicker.com'
+      'https://carmodpicker.com'
     );
   });
 });

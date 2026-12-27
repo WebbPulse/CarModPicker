@@ -243,7 +243,7 @@ def test_the_report_never_prints_a_hash(store: Any, users: Any, capsys: Any) -> 
 
 
 @pytest.mark.parametrize(
-    "value,supported",
+    ("value", "supported"),
     [
         ("$2b$12$" + "a" * 53, True),
         ("$2a$12$" + "a" * 53, True),

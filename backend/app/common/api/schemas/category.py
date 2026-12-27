@@ -13,14 +13,12 @@ class CategoryBase(BaseModel):
     display_name: str = Field(..., description="Human-readable display name (e.g., 'Exhaust Systems')")
     description: str | None = Field(None, description="Category description")
     icon: str | None = Field(None, description="Icon identifier for the category")
-    is_active: bool = Field(True, description="Whether the category is active")
+    is_active: bool = Field(default=True, description="Whether the category is active")
     sort_order: int = Field(0, description="Sort order for display")
 
 
 class CategoryCreate(CategoryBase):
     """Request body for creating a category."""
-
-    pass
 
 
 class CategoryUpdate(BaseModel):
@@ -46,5 +44,3 @@ class CategoryInDB(CategoryBase):
 
 class CategoryResponse(CategoryInDB):
     """A category as returned to clients."""
-
-    pass

@@ -16,14 +16,16 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from fastapi import Request
-from fastapi.responses import Response
 from webbpulse.http import client_ip
 from webbpulse.ratelimit import LimitClass
 
 from app.common.core.config import settings
+
+if TYPE_CHECKING:
+    from fastapi import Request
+    from fastapi.responses import Response
 
 logger = logging.getLogger(__name__)
 
@@ -140,7 +142,7 @@ def client_identity(request: Request) -> str:
 
 def build_rate_limit_middleware(**kwargs: Any) -> Any:
     """The configured shared middleware: four classes over the first-request window."""
-    from webbpulse.ratelimit import rate_limit_middleware as shared_middleware
+    from webbpulse.ratelimit import rate_limit_middleware as shared_middleware  # noqa: PLC0415
 
     return shared_middleware(
         limit_classes(),

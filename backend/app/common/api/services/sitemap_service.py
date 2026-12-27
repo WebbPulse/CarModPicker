@@ -8,10 +8,13 @@ from __future__ import annotations
 
 from datetime import datetime
 from html import escape as _html_escape
+from typing import TYPE_CHECKING
 
 from app.common.api.dependencies.repositories import get_repositories
 from app.common.core.config import settings
-from app.common.db.dynamo.models import TimestampedDynamoModel
+
+if TYPE_CHECKING:
+    from app.common.db.dynamo.models import TimestampedDynamoModel
 
 URLS_PER_PAGE = 20_000
 
@@ -34,7 +37,7 @@ _STATIC_PAGES: list[tuple[str, str, str]] = [
 
 
 def _base_url() -> str:
-    """SPA origin without trailing slash, e.g. https://www.carmodpicker.com."""
+    """SPA origin without trailing slash, e.g. https://carmodpicker.com."""
     return settings.frontend_base_url.rstrip("/")
 
 
@@ -42,7 +45,8 @@ def _api_base_url() -> str:
     """Origin the sitemap files themselves are served from (this backend).
 
     The index must reference child sitemaps by absolute URL, and they live on
-    the API host, not the SPA host."""
+    the API host, not the SPA host.
+    """
     return settings.api_base_url.rstrip("/")
 
 
@@ -180,9 +184,9 @@ def _dynamo_sitemap(
 def generate_child_sitemap(name: str, page: int) -> str | None:
     """Render child sitemap ``name`` page ``page`` (1-based).
 
-    Returns None for an unknown name so the route can 404."""
-    if page < 1:
-        page = 1
+    Returns None for an unknown name so the route can 404.
+    """
+    page = max(page, 1)
     if name == SITEMAP_STATIC:
         return generate_static_sitemap()
     if name == SITEMAP_PARTS:

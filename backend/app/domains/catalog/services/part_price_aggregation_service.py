@@ -6,9 +6,8 @@ Two public functions:
 from __future__ import annotations
 
 import statistics
-from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from typing import TYPE_CHECKING
 
 from app.common.api.dependencies.repositories import get_repositories
 from app.common.api.schemas.part_price_history import (
@@ -19,7 +18,14 @@ from app.common.api.schemas.part_price_history import (
     PriceTrend,
     RetailerPriceBreakdown,
 )
-from app.common.db.dynamo.catalog import PartPriceHistory, Retailer
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from uuid import UUID
+
+    from app.common.db.dynamo.catalog import PartPriceHistory, Retailer
+
+MIN_PRICES_FOR_TREND: int = 2
 
 _VALID_WINDOWS = {"7d", "30d", "90d", "180d", "1y", "all"}
 ALLOWED_WINDOWS: list[str] = sorted(_VALID_WINDOWS)
@@ -79,7 +85,7 @@ def _compute_trend(prices_chronological: list[int]) -> PriceTrend:
     to ±1% of the mean. With <2 observations or zero mean, trend is flat.
     """
     n = len(prices_chronological)
-    if n < 2:
+    if n < MIN_PRICES_FOR_TREND:
         return "flat"
     mean = statistics.fmean(prices_chronological)
     if mean == 0:
@@ -114,8 +120,9 @@ def _history_rows(
     retailers = repos.retailers.get_many(listing.retailer_id for listing in listings)
     rows: list[tuple[PartPriceHistory, UUID]] = []
     for listing in listings:
-        for entry in repos.part_price_history.list_by_listing(listing.id, since=since):
-            rows.append((entry, listing.retailer_id))
+        rows.extend(
+            (entry, listing.retailer_id) for entry in repos.part_price_history.list_by_listing(listing.id, since=since)
+        )
     rows.sort(key=lambda row: (row[0].observed_at, str(row[0].id)), reverse=True)
     return rows, retailers
 

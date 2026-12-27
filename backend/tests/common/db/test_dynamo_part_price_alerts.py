@@ -27,7 +27,8 @@ def test_defaults_active_and_no_last_fired(dynamo_tables: Any) -> None:
     assert stored.active is True
     assert stored.last_fired_at is None
     assert stored.threshold_cents == 1500
-    assert stored.created_at is not None and stored.updated_at is not None
+    assert stored.created_at is not None
+    assert stored.updated_at is not None
     assert PartPriceAlertRead.model_validate(stored).id == created.id
 
 
@@ -41,7 +42,8 @@ def test_upsert_reuses_the_user_part_pair(dynamo_tables: Any) -> None:
     second = service.create_or_update_alert(user_id, part_id, 7500)
 
     assert second.id == first.id
-    assert second.threshold_cents == 7500 and second.active is True
+    assert second.threshold_cents == 7500
+    assert second.active is True
     assert len(repo.list_by_part(part_id)) == 1
     assert repo.get_for_user_part(user_id, part_id) is not None
     assert repo.get_for_user_part(user_id, uuid7()) is None
@@ -104,6 +106,7 @@ def test_schemas_enforce_non_negative_threshold() -> None:
     with pytest.raises(ValidationError):
         PartPriceAlertUpdate(threshold_cents=-5)
     empty = PartPriceAlertUpdate()
-    assert empty.threshold_cents is None and empty.active is None
+    assert empty.threshold_cents is None
+    assert empty.active is None
     with pytest.raises(ValidationError):
         PartPriceAlert(user_id=uuid7(), part_id=uuid7(), threshold_cents=-1)

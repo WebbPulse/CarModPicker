@@ -55,7 +55,8 @@ def loaded_modules() -> list[str]:
     """
     probe = _probe()
     routes = probe["routes"]
-    assert isinstance(routes, int) and routes > 0
+    assert isinstance(routes, int)
+    assert routes > 0
     modules = probe["modules"]
     assert isinstance(modules, list)
     return [str(name) for name in modules]

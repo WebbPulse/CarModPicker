@@ -43,8 +43,7 @@ def _seed_part(
         part_number_normalized=part_number_normalized,
         is_universal=True,
     )
-    part = save_catalog(part)
-    return part
+    return save_catalog(part)
 
 
 def test_linker_matches_across_styling_drift(

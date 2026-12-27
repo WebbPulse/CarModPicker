@@ -7,8 +7,7 @@ redelivery harmless. Tombstoned entities are skipped and failures reported per r
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from webbpulse.events import batch_item_failures, event_records, record_id
@@ -16,6 +15,9 @@ from webbpulse.events import batch_item_failures, event_records, record_id
 from app.common.db.dynamo.repository import ItemNotFound
 from app.common.db.dynamo.streams import stream_images
 from app.common.db.dynamo.tombstones import is_tombstoned
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 logger = logging.getLogger(__name__)
 

@@ -13,6 +13,7 @@ from uuid import UUID
 from app.common.api.dependencies.repositories import get_repositories
 from app.common.api.schemas.part_listing import PartListingRead, PartListingReadWithRetailer, listing_url_error
 from app.common.api.schemas.retailer import RetailerRead
+from app.common.api.services.page_parser import part_number_canonical
 from app.common.api.utils.response_patterns import ResponsePatterns
 from app.common.db.dynamo.catalog import Part, PartListing, PartManufacturer, PartPriceHistory, Retailer
 from app.common.db.dynamo.repository import transact_write
@@ -228,7 +229,7 @@ def normalize_part_number(part_number: str | None) -> str | None:
     for pattern in prefixes:
         s = re.sub(pattern, "", s, flags=re.IGNORECASE)
     s = s.strip()
-    return s if s else None
+    return s or None
 
 
 def _owned_by(part: Part, creator_id: UUID | None) -> bool:
@@ -278,8 +279,6 @@ def find_part_by_part_manufacturer_and_part_number(
     Uses ``part_number_normalized`` (the canonical alphanumeric-uppercase
     form) for matching so styling drift between ``"AEM-30-2400"`` and
     """
-    from app.common.api.services.page_parser import part_number_canonical
-
     canonical = part_number_canonical(part_number)
     if not canonical:
         return None
@@ -295,7 +294,7 @@ def normalize_gtin(gtin: str | None) -> str | None:
     if not gtin or not gtin.strip():
         return None
     digits = "".join(c for c in gtin.strip() if c.isdigit())
-    return digits if digits else None
+    return digits or None
 
 
 def find_part_by_gtin(
@@ -324,9 +323,8 @@ def find_existing_part_for_create(
     creator_id: UUID,
     product_url: str | None = None,
 ) -> tuple[Part, str] | None:
-    """Decide whether a part-create attempt should be denied in favor of an
+    """Decide whether a part-create attempt should be denied in favor of an existing part the user owns.
 
-    existing part the same user already owns.
     Policy — URL-only, per-user matching: if the creator already has a part
     """
     if not product_url or not product_url.strip():
@@ -493,10 +491,7 @@ def listings_with_retailers(listings: Iterable[PartListing]) -> list[PartListing
 def delete_part_cascade_actions(part: Part) -> list[dict[str, Any]]:
     """Build the writes that unlink a part from its cars."""
     repos = get_repositories()
-    actions: list[dict[str, Any]] = []
-    for car_id in part.car_ids:
-        actions.append(repos.part_cars.unlink_action(part.id, car_id))
-    return actions
+    return [repos.part_cars.unlink_action(part.id, car_id) for car_id in part.car_ids]
 
 
 def delete_listing_with_history(listing: PartListing) -> None:

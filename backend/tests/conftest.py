@@ -58,22 +58,22 @@ class TestDatabase:
     """
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def db_session(dynamo_tables: Any) -> TestDatabase:
     """Yield the per-test marker tests accept as db_session."""
     return TestDatabase()
 
 
 @pytest.fixture
-def client(db_session: TestDatabase, dynamo_tables: Any) -> Generator[TestClient, None, None]:
+def client(db_session: TestDatabase, dynamo_tables: Any) -> Generator[TestClient]:
     """A test client over the current test's mocked DynamoDB tables.
 
     Not a context manager on purpose: lifespan would seed thousands of car rows per test.
     """
-    yield TestClient(fastapi_app)
+    return TestClient(fastapi_app)
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def test_user(db_session: TestDatabase, dynamo_tables: Any) -> User:
     """Create a test user for testing."""
     user = User(
@@ -87,7 +87,7 @@ def test_user(db_session: TestDatabase, dynamo_tables: Any) -> User:
     return UserRepository().create_user(user)
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def premium_test_user(db_session: TestDatabase, dynamo_tables: Any) -> User:
     """Create a test user with premium subscription (unlimited build lists)."""
     user = User(
@@ -104,7 +104,7 @@ def premium_test_user(db_session: TestDatabase, dynamo_tables: Any) -> User:
     return UserRepository().create_user(user)
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def test_category(db_session: TestDatabase, dynamo_tables: Any) -> Category:
     """Create a test category for testing."""
     category = Category(
@@ -117,7 +117,7 @@ def test_category(db_session: TestDatabase, dynamo_tables: Any) -> Category:
     return CategoryRepository().create_unique(category)
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def test_part_manufacturer(db_session: TestDatabase, dynamo_tables: Any) -> PartManufacturer:
     """Create a test part_manufacturer for testing."""
     part_manufacturer = PartManufacturer(
@@ -128,7 +128,7 @@ def test_part_manufacturer(db_session: TestDatabase, dynamo_tables: Any) -> Part
     return PartManufacturerRepository().create_unique(part_manufacturer)
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def test_admin_user(db_session: TestDatabase, dynamo_tables: Any) -> User:
     """Create an admin user for testing."""
     user = User(
@@ -142,7 +142,7 @@ def test_admin_user(db_session: TestDatabase, dynamo_tables: Any) -> User:
     return UserRepository().create_user(user)
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def test_superuser_user(db_session: TestDatabase, dynamo_tables: Any) -> User:
     """Create a superuser for testing."""
     user = User(
@@ -412,7 +412,7 @@ def caplog_with_context(caplog: pytest.LogCaptureFixture) -> pytest.LogCaptureFi
 
 
 @pytest.fixture
-def mock_s3(monkeypatch: pytest.MonkeyPatch) -> Generator[dict[str, Any], None, None]:
+def mock_s3(monkeypatch: pytest.MonkeyPatch) -> Generator[dict[str, Any]]:
     """An in-memory S3 through moto, with the storage service pointed at it."""
     from moto import mock_aws
 
@@ -437,7 +437,7 @@ def mock_s3(monkeypatch: pytest.MonkeyPatch) -> Generator[dict[str, Any], None, 
 
 
 @pytest.fixture(autouse=True)
-def _isolate_log_context() -> Generator[None, None, None]:
+def _isolate_log_context() -> Generator[None]:
     """Reset the request and user id context variables to UNSET after every test.
 
     `resolve_identity_user` and the other production setters bind these for the
@@ -466,7 +466,7 @@ def _primary_keys_only(primary_keys_only: "list[CheckedKey]") -> "list[CheckedKe
 
 
 @pytest.fixture
-def dynamo_tables(monkeypatch: pytest.MonkeyPatch) -> Generator[Any, None, None]:
+def dynamo_tables(monkeypatch: pytest.MonkeyPatch) -> Generator[Any]:
     """Create every DynamoDB table under moto for one test and reset the clients around it.
 
     Also the identity package's `totp-factors` table, because every full user read

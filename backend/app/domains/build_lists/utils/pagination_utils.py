@@ -20,7 +20,7 @@ class PaginationParams:
         self,
         skip: int = Query(0, ge=0, description="Number of items to skip"),
         limit: int = Query(100, ge=1, le=1000, description="Maximum number of items to return"),
-    ):
+    ) -> None:
         """Capture the validated skip and limit query parameters."""
         self.skip = skip
         self.limit = limit
@@ -34,12 +34,11 @@ def get_pagination_params(
     return validate_pagination_params(skip=skip, limit=limit)
 
 
-def create_paginated_response(
+def create_paginated_response[ModelType](
     data: list[ModelType],
     total: int,
     skip: int,
     limit: int,
-    entity_name: str = "items",
 ) -> dict[str, Any]:
     """Create a standardized paginated response."""
     current_page = (skip // limit) + 1

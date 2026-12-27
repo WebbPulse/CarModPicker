@@ -1,6 +1,6 @@
-"""Generic page-parsing helpers for the Chrome extension's `POST /crawled-pages/scrape`
+"""Generic page-parsing helpers for the Chrome extension's `POST /crawled-pages/scrape` flow.
 
-flow. Extracts product details from a fetched HTML payload using JSON-LD Product
+Extracts product details from a fetched HTML payload using JSON-LD Product
 schema first, then OpenGraph / DOM fallbacks for price and image. No retailer-
 """
 
@@ -15,6 +15,10 @@ from urllib.parse import urlparse
 
 if TYPE_CHECKING:  # pragma: no cover
     from bs4 import BeautifulSoup, Tag
+
+MIN_CANONICAL_IDENTIFIER_LENGTH: int = 4
+LAST_ASCII_CONTROL_CODE_POINT: int = 0x1F
+MIN_DESCRIPTION_LENGTH: int = 10
 
 
 @dataclass
@@ -77,7 +81,7 @@ def parse_price_cents(text: str) -> int | None:
         return None
     if dollars < 0:
         return None
-    return int(round(dollars * 100))
+    return round(dollars * 100)
 
 
 def normalize_description_text(raw: str | None, max_len: int = 2000) -> str | None:
@@ -86,7 +90,7 @@ def normalize_description_text(raw: str | None, max_len: int = 2000) -> str | No
         return None
     s = raw.strip()
     if "<" in s and ">" in s:
-        from bs4 import BeautifulSoup
+        from bs4 import BeautifulSoup  # noqa: PLC0415
 
         s = BeautifulSoup(s, "html.parser").get_text(separator=" ", strip=True)
     else:
@@ -120,7 +124,7 @@ def part_number_canonical(raw: str | None) -> str | None:
     if not normalized:
         return None
     canonical = re.sub(r"[^A-Za-z0-9]", "", normalized).upper()
-    if not canonical or len(canonical) < 4:
+    if not canonical or len(canonical) < MIN_CANONICAL_IDENTIFIER_LENGTH:
         return None
     if canonical.lower() in _PART_NUMBER_CAR_MODEL_BLACKLIST:
         return None
@@ -129,7 +133,7 @@ def part_number_canonical(raw: str | None) -> str | None:
 
 def _meta_content(tag: Tag | None) -> str | None:
     """Return a meta tag's content attribute when it is a string."""
-    from bs4 import Tag
+    from bs4 import Tag  # noqa: PLC0415
 
     if not isinstance(tag, Tag):
         return None
@@ -206,7 +210,7 @@ def _escape_json_control_chars(raw: str) -> str:
                 in_str = False
                 out.append(ch)
                 continue
-            if cp <= 0x1F:
+            if cp <= LAST_ASCII_CONTROL_CODE_POINT:
                 out.append(f"\\u{cp:04x}")
                 continue
             out.append(ch)
@@ -228,7 +232,7 @@ def _json_ld_type_is_product(t: Any) -> bool:
 
 def _extract_json_ld_product(html: str, *, product_url: str | None = None) -> dict[str, Any] | None:
     """Find the JSON-LD Product block matching ``product_url`` (or first Product if no URL)."""
-    from bs4 import BeautifulSoup
+    from bs4 import BeautifulSoup  # noqa: PLC0415
 
     want_key = _canonical_url_key(product_url)
     soup = BeautifulSoup(html, "html.parser")
@@ -246,10 +250,10 @@ def _extract_json_ld_product(html: str, *, product_url: str | None = None) -> di
                 continue
         items: list[dict[str, Any]] = []
         if isinstance(data, list):
-            items = cast(list[dict[str, Any]], data)
+            items = cast("list[dict[str, Any]]", data)
         elif isinstance(data, dict):
             if "@graph" in data and isinstance(data["@graph"], list):
-                items = cast(list[dict[str, Any]], data["@graph"])
+                items = cast("list[dict[str, Any]]", data["@graph"])
             else:
                 items = [data]
         for item in items:
@@ -284,7 +288,7 @@ def _price_from_json_ld(item: dict[str, Any]) -> int | None:
     offers = item.get("offers")
     offer: dict[str, Any] | None
     if isinstance(offers, list) and offers:
-        offer = cast(dict[str, Any], offers[0])
+        offer = cast("dict[str, Any]", offers[0])
     elif isinstance(offers, dict):
         offer = offers
     else:
@@ -301,7 +305,7 @@ def _price_from_json_ld(item: dict[str, Any]) -> int | None:
             continue
         if num <= 0:
             continue
-        return int(round(num * 100))
+        return round(num * 100)
     return None
 
 
@@ -333,7 +337,7 @@ def _images_from_json_ld(item: dict[str, Any]) -> list[str]:
 
 def _extract_dom_price(soup: BeautifulSoup) -> int | None:
     """OpenGraph price meta first, then first ``$NN.NN`` in body text."""
-    from bs4 import Tag
+    from bs4 import Tag  # noqa: PLC0415
 
     for prop in ("product:price:amount", "og:price:amount"):
         meta = soup.find("meta", property=prop)
@@ -361,7 +365,7 @@ def parse_page(html: str, product_url: str) -> ParsedPage | None:
     Tries JSON-LD Product first; falls back to OpenGraph + ``<title>`` + DOM price. Returns ``None``
     when no usable name.
     """
-    from bs4 import BeautifulSoup, Tag
+    from bs4 import BeautifulSoup, Tag  # noqa: PLC0415
 
     item = _extract_json_ld_product(html, product_url=product_url)
     if item is not None:
@@ -371,7 +375,7 @@ def parse_page(html: str, product_url: str) -> ParsedPage | None:
             name = html_module.unescape(name)
             desc_val = item.get("description")
             description: str | None = None
-            if isinstance(desc_val, str) and len(desc_val.strip()) > 10:
+            if isinstance(desc_val, str) and len(desc_val.strip()) > MIN_DESCRIPTION_LENGTH:
                 description = normalize_description_text(desc_val, max_len=2000)
             sku_val = item.get("sku") or item.get("mpn")
             part_number = normalize_part_number(sku_val) if isinstance(sku_val, str) else None

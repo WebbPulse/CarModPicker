@@ -330,7 +330,7 @@ def test_no_base_path_mixes_the_slashed_and_bare_spellings() -> None:
     than redirecting, which breaks callers that still send the slash.
     """
     spellings: dict[str, set[str]] = {}
-    for method, path, _ in _application_routes():
+    for _method, path, _ in _application_routes():
         base = path.rstrip("/") or "/"
         spellings.setdefault(base, set()).add(path)
     offenders = sorted(base for base, seen in spellings.items() if len(seen) > 1)
@@ -351,7 +351,7 @@ def test_anonymous_routes_are_not_captured_by_a_named_path_parameter_key() -> No
         right = request_path.strip("/").split("/")
         if len(left) != len(right):
             return False
-        return all(a == b or (a.startswith("{") and a.endswith("}")) for a, b in zip(left, right))
+        return all(a == b or (a.startswith("{") and a.endswith("}")) for a, b in zip(left, right, strict=False))
 
     for anonymous in sorted(application_anonymous_route_keys()):
         method, path = anonymous.split(" ", 1)
@@ -409,7 +409,7 @@ def test_the_ephemeral_keys_are_present_and_match_the_paths_the_package_declares
         f"DELETE {IDENTITY_PREFIX}{EPHEMERAL_USER_ITEM_PATH}",
     }
 
-    assert IDENTITY_EPHEMERAL_ROUTE_KEYS == expected
+    assert expected == IDENTITY_EPHEMERAL_ROUTE_KEYS
     assert set(terraform_ephemeral_route_keys()) == expected
 
 

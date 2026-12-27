@@ -57,9 +57,11 @@ def test_backfill_is_a_dry_run_then_idempotent(dynamo_tables: Any) -> None:
     assert script.backfill(script_table, apply=True) == _summary(missing=2, written=2)
     assert sorted(str(part.id) for part in repo.list_canonical()) == sorted([older, newer])
     duplicate_item = table.get_item(Key={"id": duplicate}).get("Item", {})
-    assert duplicate_item and PART_CANONICAL_LISTING_ATTRIBUTE not in duplicate_item
+    assert duplicate_item
+    assert PART_CANONICAL_LISTING_ATTRIBUTE not in duplicate_item
     sentinel = table.get_item(Key={"id": unique_lookup_key("gtin", "012345678905")}).get("Item", {})
-    assert sentinel and PART_CANONICAL_LISTING_ATTRIBUTE not in sentinel
+    assert sentinel
+    assert PART_CANONICAL_LISTING_ATTRIBUTE not in sentinel
 
     assert script.backfill(script_table, apply=True) == _summary()
 
@@ -79,7 +81,8 @@ def test_backfill_drops_the_key_from_tombstoned_rows(dynamo_tables: Any) -> None
     assert script.backfill(script_table, apply=True) == _summary(tombstoned=1, cleared=1)
     for part_id in (keyed, unkeyed):
         item = table.get_item(Key={"id": part_id}).get("Item", {})
-        assert item and PART_CANONICAL_LISTING_ATTRIBUTE not in item
+        assert item
+        assert PART_CANONICAL_LISTING_ATTRIBUTE not in item
 
     assert script.backfill(script_table, apply=True) == _summary()
 

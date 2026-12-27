@@ -3,6 +3,7 @@
 Each build list automatically gets a build log thread.
 """
 
+import logging
 from typing import Annotated
 from uuid import UUID
 
@@ -40,17 +41,15 @@ def _require_build_list(repos: Repositories, build_list_id: UUID) -> BuildList:
     build_list = repos.build_lists.get(build_list_id)
     if build_list is None:
         ResponsePatterns.raise_not_found("build list", build_list_id)
-    assert build_list is not None
     return build_list
 
 
-def _require_build_log(repos: Repositories, build_list_id: UUID, logger) -> BuildLog:
+def _require_build_log(repos: Repositories, build_list_id: UUID, logger: logging.Logger) -> BuildLog:
     """The build log for a build list; every build list is created with one."""
     build_log = repos.build_logs.for_build_list(build_list_id)
     if build_log is None:
         logger.error("Orphan build_list %s has no build_log; DATA-08 invariant violated", build_list_id)
         ResponsePatterns.raise_not_found("build log", build_list_id)
-    assert build_log is not None
     return build_log
 
 
@@ -59,7 +58,6 @@ def _require_post(repos: Repositories, post_id: UUID) -> BuildLogPost:
     post = repos.build_log_posts.get(post_id)
     if post is None:
         ResponsePatterns.raise_not_found("build log post", post_id)
-    assert post is not None
     return post
 
 
@@ -74,7 +72,9 @@ def _post_with_author(post: BuildLogPost, author: DBUser | None) -> BuildLogPost
     return post_data
 
 
-def _authorize_post_change(repos: Repositories, post: BuildLogPost, current_user: DBUser, action: str, logger) -> None:
+def _authorize_post_change(
+    repos: Repositories, post: BuildLogPost, current_user: DBUser, action: str, logger: logging.Logger
+) -> None:
     """Refuse a change to a post unless the caller may make it.
 
     A post may be changed by its author, by the owner of the build list the thread belongs to, or
@@ -83,18 +83,13 @@ def _authorize_post_change(repos: Repositories, post: BuildLogPost, current_user
     build_log = repos.build_logs.get(post.build_log_id)
     if build_log is None:
         ResponsePatterns.raise_not_found("build log", post.build_log_id)
-    assert build_log is not None
 
     build_list = repos.build_lists.get(build_log.build_list_id)
     if build_list is None:
         ResponsePatterns.raise_not_found("build list", build_log.build_list_id)
-    assert build_list is not None
 
     allowed = (
-        post.user_id == current_user.id
-        or build_list.user_id == current_user.id
-        or current_user.is_admin
-        or current_user.is_superuser
+        current_user.id in {post.user_id, build_list.user_id} or current_user.is_admin or current_user.is_superuser
     )
     if not allowed:
         logger.warning("Access denied: User %s attempted to %s build log post %s", current_user.id, action, post.id)

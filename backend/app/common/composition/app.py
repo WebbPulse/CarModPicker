@@ -6,13 +6,14 @@ identical paths and the same OpenAPI document.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from app.common.composition.domains import DOMAINS
 from app.common.composition.wiring import configure_logging
 
 if TYPE_CHECKING:  # pragma: no cover
+    from collections.abc import Callable
+
     from fastapi import FastAPI
 
 

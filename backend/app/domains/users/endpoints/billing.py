@@ -94,7 +94,7 @@ def create_checkout_session(
             "You already have an active premium subscription",
             error_code="ALREADY_PREMIUM",
         )
-    import stripe
+    import stripe  # noqa: PLC0415
 
     gateway = gateway_factory(_settings_or_503())
     try:
@@ -126,7 +126,7 @@ def create_portal_session(
             "There is no billing account to manage yet",
             error_code="NO_BILLING_ACCOUNT",
         )
-    import stripe
+    import stripe  # noqa: PLC0415
 
     gateway = gateway_factory(_settings_or_503())
     try:

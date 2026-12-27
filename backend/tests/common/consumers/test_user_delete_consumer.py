@@ -768,7 +768,7 @@ class TestIdempotency:
 
         def list_with_a_ghost(user: UUID) -> list[FakeRow]:
             """List the user's parts plus one that purge will find already gone."""
-            return list(listed(user)) + [FakeRow("ghost", user)]
+            return [*list(listed(user)), FakeRow("ghost", user)]
 
         repos.parts.list_by_user = list_with_a_ghost  # type: ignore[method-assign]
 
@@ -817,7 +817,8 @@ class TestIdempotency:
             queue_record(user_id=bad, message_id="m3"),
         ]
         assert process_queue_records(repos, batch) == ["m3"]
-        assert repos.is_empty_for(good_a) and repos.is_empty_for(good_b)
+        assert repos.is_empty_for(good_a)
+        assert repos.is_empty_for(good_b)
 
         repos.votes.fail_for.clear()
         assert process_queue_records(repos, batch) == []
@@ -1092,8 +1093,8 @@ class TestEntrypoint:
         """The consumer's service name is distinct from the domain's."""
         from app.domains.users.consumers import delete_entrypoint as entrypoint
 
-        assert entrypoint.SERVICE_NAME == f"{entrypoint.DOMAIN.service_name}-delete-consumer"
-        assert entrypoint.SERVICE_NAME != entrypoint.DOMAIN.service_name
+        assert f"{entrypoint.DOMAIN.service_name}-delete-consumer" == entrypoint.SERVICE_NAME
+        assert entrypoint.DOMAIN.service_name != entrypoint.SERVICE_NAME
 
     def test_the_events_path_matches_the_adapter_contract(self) -> None:
         """The events path is /events and is actually mounted."""

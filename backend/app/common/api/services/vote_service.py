@@ -2,7 +2,7 @@
 
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any, Union
+from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -21,7 +21,7 @@ from app.common.db.dynamo.catalog import CarGeneration, Part
 from app.common.db.dynamo.moderation import DOWNVOTE, Vote
 from app.common.db.dynamo.tombstones import drop_tombstoned_values
 
-VotableEntity = Union[CarGeneration, DBBuildList, Part]
+VotableEntity = CarGeneration | DBBuildList | Part
 
 FLAG_MIN_VOTES = 5
 FLAG_DOWNVOTE_RATIO = 0.3
@@ -100,7 +100,6 @@ class VoteService:
         entity_type: EntityType,
         entity_id: UUID,
         user_id: UUID | None = None,
-        logger: logging.Logger | None = None,
     ) -> VoteSummary:
         """Vote summary for an entity; raises 404 if the entity doesn't exist."""
         self._get_entity_or_404(entity_type, entity_id)
@@ -125,7 +124,6 @@ class VoteService:
         self,
         entity_type: EntityType,
         limit: int = 50,
-        logger: logging.Logger | None = None,
     ) -> list[FlaggedEntitySummary]:
         """Entities of one type that votes have flagged.
 
@@ -170,7 +168,7 @@ class VoteService:
                 FlaggedEntitySummary(
                     entity_id=entity.id,
                     entity_type=entity_type.value,
-                    entity_name=self._get_entity_name(entity, entity_type),
+                    entity_name=self._get_entity_name(entity),
                     entity_description=getattr(entity, "description", None),
                     upvotes=upvotes,
                     downvotes=downvotes,
@@ -225,10 +223,10 @@ class VoteService:
             raise HTTPException(status_code=404, detail=f"{entity_type.value.title()} not found")
         return entity
 
-    def _get_entity_name(self, entity: VotableEntity, entity_type: EntityType) -> str:
+    def _get_entity_name(self, entity: VotableEntity) -> str:
         """Get the display name for an entity."""
         if isinstance(entity, CarGeneration):
-            from app.common.api.services.car_generation_service import CarGenerationService
+            from app.common.api.services.car_generation_service import CarGenerationService  # noqa: PLC0415
 
             read = CarGenerationService(self.repos).hydrate_one(entity)
             return (

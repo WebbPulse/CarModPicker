@@ -7,6 +7,7 @@ import hashlib
 import logging
 import os
 import re
+import sys
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable
@@ -28,6 +29,8 @@ if TYPE_CHECKING:
 else:
     S3Client = object  # type: ignore[misc,assignment]
 
+UPLOAD_KEY_SEGMENTS: int = 3
+
 logger = logging.getLogger(__name__)
 
 _STANDARD_IMAGE_OBJECT_KEY = re.compile(r"^([a-z_]+)/[a-f0-9]{16}/[^/]+$")
@@ -39,13 +42,9 @@ def _is_test_environment() -> bool:
     """Check if we're running in a test environment."""
     if "PYTEST_CURRENT_TEST" in os.environ:
         return True
-    import sys
-
     if "pytest" in sys.modules:
         return True
-    if os.environ.get("TESTING", "").lower() in ("true", "1", "yes"):
-        return True
-    return False
+    return os.environ.get("TESTING", "").lower() in ("true", "1", "yes")
 
 
 MAX_IMAGE_DIMENSION = 10000
@@ -119,16 +118,15 @@ class StorageService:
                             "created and variables are referenced correctly."
                         ),
                     ) from e
-                elif error_code == "403":
+                if error_code == "403":
                     raise HTTPException(
                         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                         detail=f"Access denied to S3 bucket '{self.bucket_name}'. Check bucket credentials.",
                     ) from e
-                else:
-                    raise HTTPException(
-                        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                        detail=f"Error accessing S3 bucket: {e!s}",
-                    ) from e
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"Error accessing S3 bucket: {e!s}",
+                ) from e
 
             self.s3_client = s3_client
 
@@ -141,7 +139,7 @@ class StorageService:
 
     def _validate_file(self, file: UploadFile) -> tuple[str, bytes]:
         """Validate uploaded file for security."""
-        from PIL import Image
+        from PIL import Image  # noqa: PLC0415
 
         file_content = file.file.read()
         file.file.seek(0)
@@ -198,7 +196,7 @@ class StorageService:
         The image is cropped to the center square of the original image,
         then resized to the target size.
         """
-        from PIL import Image
+        from PIL import Image  # noqa: PLC0415
 
         try:
             image = Image.open(BytesIO(file_content))
@@ -235,10 +233,7 @@ class StorageService:
 
         user_hash = hashlib.sha256(str(user_id).encode()).hexdigest()[:16]
 
-        if entity_id:
-            filename = f"{entity_id}-{unique_id}.{file_extension}"
-        else:
-            filename = f"{unique_id}.{file_extension}"
+        filename = f"{entity_id}-{unique_id}.{file_extension}" if entity_id else f"{unique_id}.{file_extension}"
 
         return f"{entity_type}/{user_hash}/{filename}"
 
@@ -248,7 +243,7 @@ class StorageService:
             return False
 
         parts = file_key.split("/")
-        if len(parts) < 3:
+        if len(parts) < UPLOAD_KEY_SEGMENTS:
             return False
 
         user_hash_in_key = parts[1]
@@ -319,7 +314,6 @@ class StorageService:
         if not self.s3_client or not self.bucket_name:
             return False
         try:
-            assert self.bucket_name is not None
             self.s3_client.head_object(Bucket=self.bucket_name, Key=key)
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") == "404":
@@ -338,6 +332,7 @@ class StorageService:
         entity_type: str,
         user_id: UUID,
         entity_id: UUID | None = None,
+        *,
         force_square: bool = False,
     ) -> str:
         """Upload an image file to S3 bucket and return a presigned URL.
@@ -363,7 +358,6 @@ class StorageService:
         try:
             content_type = f"image/{file_extension}" if file_extension != "jpg" else "image/jpeg"
 
-            assert self.bucket_name is not None
             self.s3_client.put_object(
                 Bucket=self.bucket_name,
                 Key=file_key,
@@ -427,7 +421,7 @@ class StorageService:
                 self.bucket_name,
                 file_key,
                 min(expiration_time, MAX_EXPIRES_IN),
-                client=cast(S3Presigner, self.s3_client),
+                client=cast("S3Presigner", self.s3_client),
             )
 
         except Exception as e:
@@ -453,7 +447,6 @@ class StorageService:
             return False
 
         try:
-            assert self.bucket_name is not None
             self.s3_client.delete_object(Bucket=self.bucket_name, Key=file_key)
             logger.info("Successfully deleted image from S3 bucket: %s", file_key)
 
@@ -476,8 +469,6 @@ class StorageService:
             )
 
         try:
-            assert self.bucket_name is not None
-
             total_count = 0
             continuation_token = None
 
@@ -521,9 +512,9 @@ class StorageService:
             return total_count
 
     def count_bucket_objects_by_entity_prefix(self) -> dict[str, Any]:
-        """Single S3 list pass: total object count plus counts grouped by first path segment
+        """Single S3 list pass: total object count plus counts grouped by first path segment.
 
-        for keys matching the standard upload layout (entity_type/user_hash/filename).
+        Grouping applies to keys matching the standard upload layout (entity_type/user_hash/filename).
         Keys that do not match are counted under ``other`` (legacy or stray objects).
         """
         self._ensure_client()
@@ -534,8 +525,6 @@ class StorageService:
             )
 
         try:
-            assert self.bucket_name is not None
-
             total = 0
             total_bytes = 0
             other = 0
@@ -616,7 +605,6 @@ class StorageService:
             )
 
         try:
-            assert self.bucket_name is not None
             keys: list[str] = []
             continuation_token = None
 
@@ -628,9 +616,7 @@ class StorageService:
                 response = self.s3_client.list_objects_v2(**list_kwargs)
 
                 if "Contents" in response:
-                    for obj in response["Contents"]:
-                        if "Key" in obj:
-                            keys.append(obj["Key"])
+                    keys.extend(obj["Key"] for obj in response["Contents"] if "Key" in obj)
 
                 if response.get("IsTruncated", False):
                     continuation_token = response.get("NextContinuationToken")

@@ -55,7 +55,6 @@ def _require_part(repos: Repositories, part_id: UUID) -> Part:
     part = repos.parts.get(str(part_id))
     if part is None or is_tombstoned(part):
         ResponsePatterns.raise_not_found("part", part_id)
-    assert part is not None
     return part
 
 
@@ -64,7 +63,6 @@ def _require_build_list(repos: Repositories, build_list_id: UUID) -> BuildList:
     build_list = repos.build_lists.get(build_list_id)
     if build_list is None:
         ResponsePatterns.raise_not_found("build list", build_list_id)
-    assert build_list is not None
     return build_list
 
 
@@ -73,7 +71,6 @@ def _require_build_list_part(repos: Repositories, build_list_part_id: UUID) -> B
     build_list_part = repos.build_list_parts.get(build_list_part_id)
     if build_list_part is None:
         ResponsePatterns.raise_not_found("build list part", build_list_part_id)
-    assert build_list_part is not None
     return build_list_part
 
 
@@ -90,7 +87,6 @@ def _require_part_in_build_list(repos: Repositories, build_list_id: UUID, part_i
     build_list_part = _find_part_in_build_list(repos, build_list_id, part_id)
     if build_list_part is None:
         ResponsePatterns.raise_not_found("Build list part not found in build list")
-    assert build_list_part is not None
     return build_list_part
 
 
@@ -132,7 +128,6 @@ def _validate_phase_belongs_to_build_list(repos: Repositories, phase_id: UUID | 
     phase = repos.build_list_phases.get(phase_id)
     if phase is None:
         ResponsePatterns.raise_not_found("build list phase", phase_id)
-    assert phase is not None
     if phase.build_list_id != build_list_id:
         ResponsePatterns.raise_not_found("Build list phase does not belong to this build list")
 
@@ -370,8 +365,7 @@ async def create_part_and_add_to_build_list(
 
     existing_part = part_by_gtin or part_by_url or part_by_part_manufacturer
     if existing_part:
-        if wants_listing and can_edit_part(current_user, existing_part):
-            assert request.retailer_id is not None
+        if wants_listing and request.retailer_id is not None and can_edit_part(current_user, existing_part):
             create_or_update_listing_and_price(
                 existing_part.id,
                 request.retailer_id,

@@ -71,9 +71,8 @@ class TestVerifyUserAccessOrAdmin:
     def test_other_user_forbidden(self, caplog: pytest.LogCaptureFixture) -> None:
         """An unrelated user gets a 403 naming the action, and the denial is logged."""
         user = _user()
-        with caplog.at_level(logging.WARNING):
-            with pytest.raises(HTTPException) as excinfo:
-                verify_user_access_or_admin(user, uuid7(), "edit profile", logger=logging.getLogger("test"))
+        with caplog.at_level(logging.WARNING), pytest.raises(HTTPException) as excinfo:
+            verify_user_access_or_admin(user, uuid7(), "edit profile", logger=logging.getLogger("test"))
         assert excinfo.value.status_code == 403
         assert "edit profile" in str(excinfo.value.detail)
         assert any("Access denied" in rec.getMessage() for rec in caplog.records)

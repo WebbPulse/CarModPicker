@@ -3,6 +3,8 @@
 import os
 from typing import Any
 
+import pytest
+
 from app.common.api.services.car_generation_service import CarGenerationService
 from app.common.db.dynamo.catalog import CarGenerationRepository
 from app.common.db.dynamo.users import User
@@ -178,12 +180,11 @@ class TestCarService:
         """Test deleting a non-existent car."""
         service = CarGenerationService()
 
+        import uuid
+
         from fastapi import HTTPException
 
-        try:
-            import uuid
-
+        with pytest.raises(HTTPException) as exc_info:
             service.delete(uuid.uuid4(), test_user)
-            assert False, "Should have raised HTTPException"
-        except HTTPException as e:
-            assert e.status_code == 404
+        e = exc_info.value
+        assert e.status_code == 404

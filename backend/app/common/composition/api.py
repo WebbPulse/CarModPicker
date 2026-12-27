@@ -8,7 +8,6 @@ because tracing has to be configured before the middleware stack exists.
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from webbpulse.composition import OTLP_ENDPOINT_ENV
@@ -19,6 +18,8 @@ from app.common.composition.wiring import build_domain_app, check_signing_key, c
 from app.common.core.config import settings
 
 if TYPE_CHECKING:  # pragma: no cover
+    from collections.abc import Callable
+
     from fastapi import FastAPI
 
 SERVICE_NAME = SERVICE_NAME_TEMPLATE.format(domain="api")

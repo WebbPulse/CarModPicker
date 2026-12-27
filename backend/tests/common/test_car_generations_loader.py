@@ -1,5 +1,10 @@
 """QUAL-01: car_generations JSON loader + @lru_cache memoization + shim equivalence."""
 
+import json
+from pathlib import Path
+
+import pytest
+
 
 def test_load_returns_dict_with_expected_top_level_makes() -> None:
     """Loader returns a dict containing verified top-level make keys."""
@@ -49,3 +54,18 @@ def test_seed_directory_exists_and_each_file_parses() -> None:
     assert "Toyota" in merged
     assert "Plymouth" in merged
     assert "Chrysler" in merged
+
+
+def test_duplicate_make_across_files_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A make key repeated in a second seed file is refused even under python -O."""
+    from app.common.seeds import car_generations
+
+    (tmp_path / "a.json").write_text(json.dumps({"Honda": {}}), encoding="utf-8")
+    (tmp_path / "b.json").write_text(json.dumps({"Honda": {}}), encoding="utf-8")
+    monkeypatch.setattr(car_generations, "_seed_files", lambda: sorted(tmp_path.iterdir(), key=lambda p: p.name))
+    car_generations.load_car_generations.cache_clear()
+    try:
+        with pytest.raises(ValueError, match="Duplicate make key 'Honda'"):
+            car_generations.load_car_generations()
+    finally:
+        car_generations.load_car_generations.cache_clear()

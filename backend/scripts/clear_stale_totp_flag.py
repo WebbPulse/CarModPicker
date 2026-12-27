@@ -29,19 +29,20 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from webbpulse.identity import TOTP_FACTORS_TABLE  # noqa: E402
+from webbpulse.identity import TOTP_FACTORS_TABLE
 
-from app.common.db.dynamo.serialization import UNIQUE_KEY_PREFIX  # noqa: E402
-from app.common.db.dynamo.tables import USERS  # noqa: E402
+from app.common.db.dynamo.serialization import UNIQUE_KEY_PREFIX
+from app.common.db.dynamo.tables import USERS
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
+    from collections.abc import Iterable, Iterator
+
     from webbpulse.dynamodb import Repository
 
 STALE_FIELD = "totp_enabled"
@@ -81,7 +82,7 @@ def build_repository(
     Returns:
         The repository bound to `<prefix>-<logical_name>`.
     """
-    from webbpulse.dynamodb import Repository
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
 
     return Repository(
         logical_name,
@@ -104,7 +105,7 @@ def iter_flagged_rows(users: Repository) -> Iterator[tuple[str, Any]]:
     Yields:
         The row's id and its `totp_enabled` value.
     """
-    from boto3.dynamodb.conditions import Attr
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
 
     condition = ~Attr(USERS.partition_key.name).begins_with(UNIQUE_KEY_PREFIX) & Attr(STALE_FIELD).exists()
     start_key: dict[str, Any] | None = None
@@ -133,7 +134,7 @@ def count_user_rows(users: Repository) -> int:
     Returns:
         How many user rows the table holds.
     """
-    from boto3.dynamodb.conditions import Attr
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
 
     condition = ~Attr(USERS.partition_key.name).begins_with(UNIQUE_KEY_PREFIX)
     total = 0
@@ -175,8 +176,8 @@ def remove_flag(users: Repository, user_id: str) -> bool:
     Returns:
         True when the attribute was removed, False when it was already gone.
     """
-    from boto3.dynamodb.conditions import Attr
-    from webbpulse.dynamodb import ConditionFailed
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
+    from webbpulse.dynamodb import ConditionFailed  # noqa: PLC0415
 
     try:
         users.update(

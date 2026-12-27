@@ -1,8 +1,18 @@
 {
   "runs": 5,
   "pages": {
-    "home": {"max_ready_ms": 4000, "max_lcp_ms": 4000},
-    "build_lists": {"max_ready_ms": 5000, "max_lcp_ms": 4000},
-    "builder": {"max_ready_ms": 5000, "max_lcp_ms": 4000}
+    "home": {"max_ready_ms": 4800, "max_lcp_ms": 2300},
+    "build_lists": {"max_ready_ms": 4900, "max_lcp_ms": 2500},
+    "builder": {"max_ready_ms": 3500, "max_lcp_ms": 1500}
+  },
+  "baseline": {
+    "run_id": 52080755145,
+    "runner": "ubuntu24",
+    "date": "2026-12-27",
+    "pages": {
+      "home": {"ready_ms": 2670, "lcp_ms": 1080, "inp_ms": null},
+      "build_lists": {"ready_ms": 2503, "lcp_ms": 1116, "inp_ms": null},
+      "builder": {"ready_ms": 2041, "lcp_ms": 680, "inp_ms": null}
+    }
   }
 }

@@ -126,7 +126,6 @@ async def get_vote_summary(
         entity_type=entity_type,
         entity_id=entity_id,
         user_id=user_id,
-        logger=logger,
     )
 
 
@@ -140,12 +139,11 @@ async def get_vote_summary(
 )
 async def get_flagged_entities(
     entity_type: EntityType,
-    current_user: CurrentAdminUser,
+    current_user: CurrentAdminUser,  # noqa: ARG001
     limit: Annotated[int, Query(ge=1, le=100, description="Maximum number of flagged entities to return")] = 50,
 ) -> list[FlaggedEntitySummary]:
     """Get flagged entities (those with high downvote ratios or reports). Admin only."""
     return vote_service.get_flagged_entities(
         entity_type=entity_type,
         limit=limit,
-        logger=logger,
     )

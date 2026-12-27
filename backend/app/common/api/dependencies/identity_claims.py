@@ -22,7 +22,6 @@ key ARNs instead would let every one of them mint tokens, since `kms:Sign` and
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from webbpulse.identity import bearer_credential, verified_bearer_subject
@@ -33,6 +32,8 @@ from webbpulse.identity.claims import (
 )
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
+    from collections.abc import Callable, Mapping
+
     from fastapi import Request
 
 __all__ = [
@@ -56,7 +57,7 @@ def verify_bearer_subject(request: Request) -> str:
     route is an anonymous caller and not an error. No verifier is built for a
     request that carries no Bearer credential.
     """
-    from app.common.core.config import settings
+    from app.common.core.config import settings  # noqa: PLC0415
 
     if not settings.IDENTITY_ISSUER.strip():
         return ""
@@ -107,17 +108,17 @@ def _build_verifier() -> Callable[[str], Mapping[str, Any]]:
     Raises:
         ValueError: Neither signing keys nor an issuer and audience are configured.
     """
-    from app.common.core.config import settings as app_settings
+    from app.common.core.config import settings as app_settings  # noqa: PLC0415
 
     if _signing_key_arns_present():
-        import boto3
-        from webbpulse.identity import TokenService
+        import boto3  # noqa: PLC0415
+        from webbpulse.identity import TokenService  # noqa: PLC0415
 
-        from app.domains.identity.package_glue import build_identity_settings
+        from app.domains.identity.package_glue import build_identity_settings  # noqa: PLC0415
 
         service = TokenService(build_identity_settings(app_settings), boto3.client("kms"))
         return service.verify_access_token
-    from webbpulse.identity import cached_verifier
+    from webbpulse.identity import cached_verifier  # noqa: PLC0415
 
     verifier = cached_verifier(
         app_settings.IDENTITY_ISSUER,
@@ -132,7 +133,7 @@ def _build_verifier() -> Callable[[str], Mapping[str, Any]]:
 
 def _signing_key_arns_present() -> bool:
     """Whether this function holds identity signing keys, which only `identity` does."""
-    import os
+    import os  # noqa: PLC0415
 
     return bool(os.environ.get("IDENTITY_SIGNING_KEY_ARNS", "").strip())
 
@@ -141,7 +142,7 @@ def reset_token_service() -> None:
     """Drop the memoised verifier and the shared verifier cache. For tests that change the environment."""
     global _verifier_cache, _verifier_failed
 
-    from webbpulse.identity import clear_verifier_cache
+    from webbpulse.identity import clear_verifier_cache  # noqa: PLC0415
 
     _verifier_cache = None
     _verifier_failed = False

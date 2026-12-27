@@ -26,7 +26,7 @@ class PublicEndpointDeps(TypedDict):
 
 
 from app.common.api.utils.endpoint_decorators import (  # noqa: E402
-    validate_pagination_params as validate_pagination_params,
+    validate_pagination_params as validate_pagination_params,  # noqa: PLC0414
 )
 
 
@@ -56,7 +56,7 @@ def verify_user_access_or_admin(
         ResponsePatterns.raise_forbidden(f"Not authorized to {action_description}")
 
 
-def create_paginated_response(
+def create_paginated_response[ModelT: HasId](
     data: list[ModelT],
     total: int,
     skip: int,

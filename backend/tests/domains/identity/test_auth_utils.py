@@ -1,6 +1,6 @@
 """Covers password hashing, verification and access token minting in the auth dependency."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 
@@ -59,8 +59,8 @@ def test_create_access_token() -> None:
     assert payload["sub"] == "testuser"
     assert "exp" in payload
 
-    expected_exp_datetime = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    actual_exp_datetime = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
+    expected_exp_datetime = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    actual_exp_datetime = datetime.fromtimestamp(payload["exp"], tz=UTC)
     assert abs((expected_exp_datetime - actual_exp_datetime).total_seconds()) < 5
 
 
@@ -73,8 +73,8 @@ def test_create_access_token_custom_expiry() -> None:
     payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM], audience=PRICE_ALERT_UNSUBSCRIBE_AUDIENCE)
     assert payload["sub"] == "testuser_custom_exp"
 
-    expected_exp_datetime = datetime.now(timezone.utc) + custom_delta
-    actual_exp_datetime = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
+    expected_exp_datetime = datetime.now(UTC) + custom_delta
+    actual_exp_datetime = datetime.fromtimestamp(payload["exp"], tz=UTC)
     assert abs((expected_exp_datetime - actual_exp_datetime).total_seconds()) < 5
 
 

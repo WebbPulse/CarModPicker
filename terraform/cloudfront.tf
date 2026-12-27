@@ -4,19 +4,19 @@ locals {
 
 module "frontend" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/spa-frontend"
-  version = "2.89.0"
+  version = "2.98.0"
 
   name                       = "${local.prefix}-frontend"
   origin_access_control_name = "${local.prefix}-frontend-oac"
   origin_id                  = "${local.prefix}-frontend-s3"
   bucket_policy_sid          = "AllowCloudFrontOAC"
 
-  aliases             = local.custom_domain ? ["www.${local.domain_name}", local.domain_name] : []
+  aliases             = local.custom_domain ? [local.domain_name, "www.${local.domain_name}"] : []
   acm_certificate_arn = module.certificate.certificate_arn
 
   viewer_request_function = {
     domain         = local.active_domain
-    canonical_host = "www"
+    canonical_host = "apex"
   }
 
   origin_request_policy_id = "88a5eaf4-2fd4-4709-b370-b4c650ea3fcf" # CORS-S3Origin

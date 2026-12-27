@@ -58,7 +58,7 @@ def repositories() -> Any:
     """
     global _repos
     if _repos is None:
-        from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY
+        from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY  # noqa: PLC0415
 
         _repos = REPOSITORY_REGISTRY.bundle(REPOSITORIES, name=SERVICE_NAME)
     return _repos
@@ -72,9 +72,9 @@ def sqs_client() -> Any:
     """
     global _sqs
     if _sqs is None:
-        import boto3
+        import boto3  # noqa: PLC0415
 
-        from app.common.core.config import settings
+        from app.common.core.config import settings  # noqa: PLC0415
 
         _sqs = boto3.client("sqs", region_name=settings.AWS_REGION)
     return _sqs
@@ -88,9 +88,9 @@ def billing_gateway() -> Any:
     """
     global _billing, _billing_resolved
     if not _billing_resolved:
-        from webbpulse.integrations.stripe import StripeGateway, StripeNotConfigured
+        from webbpulse.integrations.stripe import StripeGateway, StripeNotConfigured  # noqa: PLC0415
 
-        from app.domains.users.services.billing_service import load_billing_settings
+        from app.domains.users.services.billing_service import load_billing_settings  # noqa: PLC0415
 
         try:
             _billing = StripeGateway(load_billing_settings())
@@ -108,7 +108,7 @@ def handle_batch(event: Mapping[str, Any]) -> dict[str, list[dict[str, str]]]:
 
     `is_queue_event` decides which by `eventSource`, so both mappings share one path.
     """
-    from app.domains.users.consumers.user_delete import handle_queue, handle_stream, is_queue_event
+    from app.domains.users.consumers.user_delete import handle_queue, handle_stream, is_queue_event  # noqa: PLC0415
 
     if is_queue_event(event):
         return handle_queue(event, repositories(), billing_gateway())
@@ -117,7 +117,7 @@ def handle_batch(event: Mapping[str, Any]) -> dict[str, list[dict[str, str]]]:
 
 def build_app() -> FastAPI:
     """The consumer's application: shared consumer scaffolding over the batch handler."""
-    from webbpulse.events import stream_consumer_app
+    from webbpulse.events import stream_consumer_app  # noqa: PLC0415
 
     return stream_consumer_app(
         handle_batch,
@@ -129,7 +129,7 @@ def build_app() -> FastAPI:
 
 def main() -> None:
     """Process-wide setup, then serve. Not run by importing this module."""
-    from webbpulse.lambda_entry import run_uvicorn
+    from webbpulse.lambda_entry import run_uvicorn  # noqa: PLC0415
 
     configure_logging(service=SERVICE_NAME)
     configure_tracing(DOMAIN)

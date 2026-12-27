@@ -16,5 +16,5 @@ export function frontendUrlFor(apiUrlSetting: unknown): string {
   if (apiUrl.includes('staging')) {
     return 'https://staging.carmodpicker.com';
   }
-  return 'https://www.carmodpicker.com';
+  return 'https://carmodpicker.com';
 }

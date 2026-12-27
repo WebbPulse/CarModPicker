@@ -1,6 +1,6 @@
-"""
-M002/S03/T02: One-shot retrofit helper that inserts a
-``category_targets: ClassVar[list[str]] = [...]`` line into every concrete
+"""M002/S03/T02: one-shot retrofit helper that inserts adapter category targets.
+
+It writes a ``category_targets: ClassVar[list[str]] = [...]`` line into every concrete
 adapter under ``backend/app/crawlers/adapters/{tier0_http,tier1_tls,tier2_browser}``.
 
 The mapping is owned here (not spread across 108 diffs) so the
@@ -59,7 +59,9 @@ def _format_targets(targets: list[str]) -> str:
 
 
 def _process_file(path: Path) -> tuple[str, list[str] | None]:
-    """Return ``(status, targets)`` where status is one of:
+    """Return ``(status, targets)`` for one adapter file.
+
+    The status is one of:
 
     - ``"updated"`` — wrote the file.
     - ``"already-present"`` — file already declares ``category_targets``; skipped.
@@ -113,7 +115,6 @@ def main() -> int:
             counts[status] += 1
             rel = f"{tier}/{path.name}"
             if status == "updated":
-                assert targets is not None
                 print(f"{rel}: category_targets = {targets}")
             elif status == "already-present":
                 print(f"{rel}: SKIP (already declares category_targets)")

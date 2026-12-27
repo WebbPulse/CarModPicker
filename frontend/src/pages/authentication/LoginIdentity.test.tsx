@@ -3,7 +3,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ApiError } from '@webbpulse/api-client';
 import type { LoginOutcome } from '@webbpulse/auth';
-import { authHarness } from '../../test/utils/authHarness';
+import {
+  createAuthWrapper,
+  createStubAuthClient,
+} from '@webbpulse/auth/testing';
+import { TypedAuthProvider } from '../../hooks/useAuth';
 import type { UserRead } from '../../types/Api';
 
 const navigate = vi.fn();
@@ -155,13 +159,14 @@ vi.mock('../../api/identityClient', async (importOriginal) => {
  */
 const renderLogin = async () => {
   const { default: Login } = await import('./Login');
-  const { Wrapper, stub } = authHarness({ status: 'anonymous' });
-  stub.login.mockImplementation(() =>
+  const stub = createStubAuthClient<UserRead>('signed-out');
+  vi.spyOn(stub, 'login').mockImplementation(() =>
     loginOutcome instanceof ApiError
       ? Promise.reject(loginOutcome)
       : Promise.resolve(loginOutcome)
   );
-  stub.completeTotp.mockImplementation(completeTotp);
+  vi.spyOn(stub, 'completeTotp').mockImplementation(completeTotp);
+  const Wrapper = createAuthWrapper(stub, { provider: TypedAuthProvider });
   return render(
     <Wrapper>
       <MemoryRouter>

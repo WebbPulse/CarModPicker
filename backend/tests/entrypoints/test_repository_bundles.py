@@ -153,9 +153,9 @@ def _bundle_accesses(tree: ast.AST) -> set[str]:
         if not isinstance(node, ast.Attribute) or node.attr not in REPOSITORY_SPECS:
             continue
         receiver = node.value
-        if isinstance(receiver, ast.Name) and receiver.id == "repos":
-            found.add(node.attr)
-        elif isinstance(receiver, ast.Attribute) and receiver.attr == "repos":
+        if (isinstance(receiver, ast.Name) and receiver.id == "repos") or (
+            isinstance(receiver, ast.Attribute) and receiver.attr == "repos"
+        ):
             found.add(node.attr)
     return found
 
@@ -231,7 +231,7 @@ def test_every_table_has_exactly_one_owner() -> None:
     assert set(TABLE_OWNERS.values()) <= set(DOMAIN_NAMES)
 
 
-@pytest.mark.parametrize("table,owner", sorted(TABLE_OWNERS.items()))
+@pytest.mark.parametrize(("table", "owner"), sorted(TABLE_OWNERS.items()))
 def test_the_owning_domain_carries_the_table_it_owns(table: str, owner: str) -> None:
     """An owner that cannot reach its own table cannot serve its own routes."""
     assert table in tables_for_domain(DOMAINS[owner]), f"{owner} owns {table} but its bundle does not carry it"
@@ -267,7 +267,7 @@ def test_a_refusal_names_the_table_and_where_to_declare_it() -> None:
     """The registry's hint points at this product's domains file and its IAM grant."""
     bundle = REPOSITORY_REGISTRY.bundle(DOMAINS["media"].repositories, name="media")
     with pytest.raises(RepositoryNotInBundle) as raised:
-        bundle.app_settings
+        bundle.app_settings  # noqa: B018
     assert raised.value.table == "app_settings"
     assert "app/common/composition/domains.py" in str(raised.value)
     assert "IAM grant" in str(raised.value)

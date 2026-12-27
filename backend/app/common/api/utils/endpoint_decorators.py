@@ -6,11 +6,16 @@ and error handling patterns to FastAPI endpoints.
 
 from collections.abc import Awaitable, Callable
 from functools import wraps
-from typing import Annotated, Any, ParamSpec, TypeVar, cast
+from typing import TYPE_CHECKING, Annotated, Any, ParamSpec, TypeVar, cast
 
 from fastapi import Query
 
 from app.common.api.utils.response_patterns import ResponsePatterns
+
+if TYPE_CHECKING:
+    from app.common.db.dynamo.users import User as DBUser
+
+MAX_PAGE_LIMIT: int = 1000
 
 P = ParamSpec("P")
 T = TypeVar("T")
@@ -18,6 +23,7 @@ T = TypeVar("T")
 
 def standard_responses(
     success_description: str = "Operation completed successfully",
+    *,
     not_found: bool = False,
     unauthorized: bool = False,
     forbidden: bool = False,
@@ -46,8 +52,7 @@ def standard_responses(
         responses[409] = {"description": "Resource conflict"}
 
     if custom_responses:
-        for key, value in custom_responses.items():
-            responses[key] = value
+        responses.update(custom_responses)
 
     return responses
 
@@ -55,6 +60,7 @@ def standard_responses(
 def crud_responses(
     entity_name: str,
     operation: str,
+    *,
     allow_public_read: bool = False,
     custom_responses: dict[int | str, dict[str, Any]] | None = None,
 ) -> dict[int | str, dict[str, Any]]:
@@ -111,14 +117,14 @@ def crud_responses(
             }
 
     if custom_responses:
-        for key, value in custom_responses.items():
-            base_responses[key] = value
+        base_responses.update(custom_responses)
 
     return base_responses
 
 
 def pagination_responses(
     entity_name: str,
+    *,
     allow_public_read: bool = False,
     custom_responses: dict[int | str, dict[str, Any]] | None = None,
 ) -> dict[int | str, dict[str, Any]]:
@@ -132,14 +138,14 @@ def pagination_responses(
         base_responses[403] = {"description": f"Not authorized to list {entity_name}s"}
 
     if custom_responses:
-        for key, value in custom_responses.items():
-            base_responses[key] = value
+        base_responses.update(custom_responses)
 
     return base_responses
 
 
 def search_responses(
     entity_name: str,
+    *,
     allow_public_read: bool = False,
     custom_responses: dict[int | str, dict[str, Any]] | None = None,
 ) -> dict[int | str, dict[str, Any]]:
@@ -154,8 +160,7 @@ def search_responses(
         base_responses[403] = {"description": f"Not authorized to search {entity_name}s"}
 
     if custom_responses:
-        for key, value in custom_responses.items():
-            base_responses[key] = value
+        base_responses.update(custom_responses)
 
     return base_responses
 
@@ -174,28 +179,25 @@ def validate_pagination_params(skip: int, limit: int) -> tuple[int, int]:
     Silently clamps out-of-range inputs to the nearest legal value
     (``skip<0`` → 0, ``limit<1`` → 1, ``limit>1000`` → 1000) and
     """
-    if skip < 0:
-        skip = 0
+    skip = max(skip, 0)
     if limit < 1:
         limit = 1
-    elif limit > 1000:
+    elif limit > MAX_PAGE_LIMIT:
         limit = 1000
 
     return skip, limit
 
 
-def admin_only(func: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
+def admin_only[**P, T](func: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
     """Decorator to ensure only admin users can access an endpoint."""
 
     @wraps(func)
     async def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
         """Reject a non admin caller before running the endpoint."""
-        from app.common.db.dynamo.users import User as DBUser
-
         user_value = kwargs.get("current_user")
         if not user_value:
             ResponsePatterns.raise_forbidden("Admin access required")
-        current_user = cast(DBUser, user_value)
+        current_user = cast("DBUser", user_value)
         if not current_user.is_admin:
             ResponsePatterns.raise_forbidden("Admin access required")
         return await func(*args, **kwargs)
@@ -203,7 +205,7 @@ def admin_only(func: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
     return wrapper
 
 
-def public_read_optional(func: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
+def public_read_optional[**P, T](func: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
     """Decorator to make an endpoint optionally public readable."""
 
     @wraps(func)

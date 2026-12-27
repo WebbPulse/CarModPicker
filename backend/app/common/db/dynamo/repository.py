@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 
 from boto3.dynamodb.conditions import Attr, ConditionBase, Key
 from webbpulse.dynamodb import (
@@ -36,7 +36,7 @@ TModel = TypeVar("TModel", bound=DynamoModel)
 
 
 @dataclass(frozen=True)
-class Page(Generic[TModel]):
+class Page[TModel: DynamoModel]:
     """One page of results and the cursor that continues it, None when exhausted."""
 
     items: list[TModel]
@@ -123,7 +123,7 @@ def decode_cursor(cursor: str | None) -> dict[str, Any] | None:
     return decode_start_key(cursor)
 
 
-class ForbiddenAttribute(ValueError):
+class ForbiddenAttribute(ValueError):  # noqa: N818
     """A write named an attribute its repository must never persist."""
 
     def __init__(self, table: str, attributes: Iterable[str]) -> None:
@@ -144,7 +144,7 @@ READ_ONLY_HINT = (
 )
 
 
-class DynamoRepository(Generic[TModel]):
+class DynamoRepository[TModel: DynamoModel]:
     """Typed access to one table: reads, writes, pagination and transaction actions.
 
     `forbidden_attributes` names attributes no write through this repository may
@@ -554,9 +554,9 @@ class DynamoRepository(Generic[TModel]):
     def _coerce_key(self, key: Any) -> dict[str, Any]:
         """Normalise a key given as a dict, a tuple, or a bare partition value."""
         if isinstance(key, dict):
-            return {name: to_dynamo_value(value) for name, value in cast(dict[str, Any], key).items()}
+            return {name: to_dynamo_value(value) for name, value in cast("dict[str, Any]", key).items()}
         if isinstance(key, tuple):
-            partition_value, sort_value = cast(tuple[Any, Any], key)
+            partition_value, sort_value = cast("tuple[Any, Any]", key)
             return self.key(partition_value, sort_value)
         return self.key(key)
 

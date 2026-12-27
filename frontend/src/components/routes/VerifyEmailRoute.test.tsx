@@ -1,8 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  createAuthWrapper,
+  createStubAuthClient,
+} from '@webbpulse/auth/testing';
 import VerifyEmailRoute from './VerifyEmailRoute';
-import { authHarness } from '../../test/utils/authHarness';
+import { TypedAuthProvider } from '../../hooks/useAuth';
+import { mockUser } from '../../test/mocks/api';
+import type { UserRead } from '../../types/Api';
 
 /**
  * Mounts the guard over the real session store, a stub page and a stub login
@@ -13,9 +19,12 @@ import { authHarness } from '../../test/utils/authHarness';
  * @returns The render result.
  */
 const renderAt = (route: string, isAuthenticated: boolean) => {
-  const { Wrapper } = authHarness({
-    status: isAuthenticated ? 'authenticated' : 'anonymous',
-  });
+  const Wrapper = createAuthWrapper(
+    createStubAuthClient<UserRead>(
+      isAuthenticated ? { user: mockUser } : 'signed-out'
+    ),
+    { provider: TypedAuthProvider }
+  );
   return render(
     <Wrapper>
       <MemoryRouter initialEntries={[route]}>

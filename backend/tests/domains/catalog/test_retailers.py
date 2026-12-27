@@ -145,7 +145,8 @@ class TestRetailers:
         response = client.get(f"{settings.API_STR}/retailers/{INVALID_UUID_STR}")
         assert response.status_code == 404
         msg = response.json().get("message", response.json().get("detail", ""))
-        assert "retailer" in msg.lower() and "not found" in msg.lower()
+        assert "retailer" in msg.lower()
+        assert "not found" in msg.lower()
 
     def test_post_get_or_create_success_new(self, client: TestClient, db_session: Any) -> None:
         """Test get-or-create creates new retailer when domain does not exist (authenticated)."""

@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _init_result(success: bool, message: str) -> dict[str, Any]:
+def _init_result(*, success: bool, message: str) -> dict[str, Any]:
     """Standard response for init endpoints."""
     return {"success": success, "message": message}
 
@@ -53,7 +53,7 @@ async def init_car_generations_endpoint(
     try:
         logger.info("Admin %s triggered car generations init", current_user.id)
         init_car_generations()
-        return _init_result(True, "Car generations initialized successfully")
+        return _init_result(success=True, message="Car generations initialized successfully")
     except Exception as e:
         logger.exception("Car generations init failed")
         raise HTTPException(
@@ -81,7 +81,7 @@ async def init_part_categories_endpoint(
     try:
         logger.info("Admin %s triggered part categories init", current_user.id)
         init_part_categories()
-        return _init_result(True, "Part categories initialized successfully")
+        return _init_result(success=True, message="Part categories initialized successfully")
     except Exception as e:
         logger.exception("Part categories init failed")
         raise HTTPException(

@@ -108,7 +108,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -127,6 +127,8 @@ from app.common.db.dynamo.serialization import UNIQUE_KEY_PREFIX  # noqa: E402
 from app.common.db.dynamo.tables import USERS  # noqa: E402
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
+    from collections.abc import Iterable
+
     from webbpulse.identity import CredentialStore
 
 LEGACY_HASH_FIELD = "hashed_password"
@@ -143,7 +145,7 @@ PROFILES: str = (
 )
 
 
-class CredentialConflict(Exception):
+class CredentialConflict(Exception):  # noqa: N818
     """A user already holds a credential whose secret is not the legacy hash.
 
     Raised rather than resolved, because the two ways to get here want opposite
@@ -191,14 +193,14 @@ def is_supported_hash(value: Any) -> bool:
     return value.startswith(BCRYPT_PREFIXES) and len(value) == BCRYPT_LENGTH
 
 
-def build_store(prefix: str, endpoint_url: str | None = None, region_name: str | None = None) -> "CredentialStore":
+def build_store(prefix: str, endpoint_url: str | None = None, region_name: str | None = None) -> CredentialStore:
     """The package's `DynamoCredentialStore` over the `credentials` table.
 
     The same construction the running identity function uses, so the items this
     writes are the items that flow reads.
     """
-    from webbpulse.dynamodb import Repository
-    from webbpulse.identity import DynamoCredentialStore
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
+    from webbpulse.identity import DynamoCredentialStore  # noqa: PLC0415
 
     return DynamoCredentialStore(
         Repository(
@@ -232,8 +234,8 @@ def iter_user_rows(
     disabled user's credential here would make reactivating them a password
     reset. A hard deleted row is simply not there to scan.
     """
-    from boto3.dynamodb.conditions import Attr
-    from webbpulse.dynamodb import Repository
+    from boto3.dynamodb.conditions import Attr  # noqa: PLC0415
+    from webbpulse.dynamodb import Repository  # noqa: PLC0415
 
     repository = Repository(
         USERS.logical_name,
@@ -256,7 +258,7 @@ def iter_user_rows(
             return
 
 
-def plan(user_rows: Iterable[dict[str, Any]], store: "CredentialStore") -> list[Decision]:
+def plan(user_rows: Iterable[dict[str, Any]], store: CredentialStore) -> list[Decision]:
     """Decide what each user needs, touching nothing.
 
     Returns a list of `Decision`, whose `action` is one of `write`, `unchanged`,
@@ -314,7 +316,7 @@ def plan(user_rows: Iterable[dict[str, Any]], store: "CredentialStore") -> list[
 
 def migrate(
     user_rows: Iterable[dict[str, Any]],
-    store: "CredentialStore",
+    store: CredentialStore,
     *,
     apply: bool = False,
     replace: bool = False,
@@ -325,7 +327,7 @@ def migrate(
     `replace` was not passed, **before writing anything at all**: a run that
     partially applied and then refused is worse than one that refuses first.
     """
-    from webbpulse.identity import CredentialRecord
+    from webbpulse.identity import CredentialRecord  # noqa: PLC0415
 
     decisions = plan(user_rows, store)
 
@@ -333,7 +335,7 @@ def migrate(
     if conflicts and not replace:
         raise CredentialConflict(conflicts)
 
-    summary = {action: 0 for action in ACTIONS}
+    summary = dict.fromkeys(ACTIONS, 0)
     for decision in decisions:
         summary[decision.action] += 1
         if decision.action in ("unchanged", "skip", "skip_oauth_only"):
@@ -352,7 +354,7 @@ def migrate(
     return summary, decisions
 
 
-def report(summary: dict[str, int], decisions: list[Decision], apply: bool) -> None:
+def report(summary: dict[str, int], decisions: list[Decision], *, apply: bool) -> None:
     """Print the plan and the totals.
 
     User ids only. A bcrypt hash is not a plaintext but it is still a
@@ -421,7 +423,7 @@ def main(argv: list[str] | None = None) -> int:
     except CredentialConflict as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    report(summary, decisions, args.apply)
+    report(summary, decisions, apply=args.apply)
     return 0
 
 

@@ -35,7 +35,9 @@ def test_anonymous_reports_have_no_user_and_purge_by_user(dynamo_tables: Any) ->
     owned = repo.create(_bug_report(user_id=user_id))
 
     fetched = repo.get_or_raise(anonymous.id)
-    assert fetched.user_id is None and fetched.status == "pending" and fetched.priority == "medium"
+    assert fetched.user_id is None
+    assert fetched.status == "pending"
+    assert fetched.priority == "medium"
     assert [report.id for report in repo.list_by_user(user_id)] == [owned.id]
 
     assert repo.delete_for_user(user_id) == 1
@@ -49,14 +51,17 @@ def test_app_settings_singleton_round_trip(dynamo_tables: Any) -> None:
     assert repo.premium_disabled() is False
 
     created = repo.get_or_create()
-    assert created.id == SETTINGS_ID and created.premium_disabled is False
+    assert created.id == SETTINGS_ID
+    assert created.premium_disabled is False
     assert repo.get_or_create().updated_at == created.updated_at
 
     updated = repo.update_settings(premium_disabled=True)
-    assert updated.id == SETTINGS_ID and updated.premium_disabled is True
+    assert updated.id == SETTINGS_ID
+    assert updated.premium_disabled is True
     assert updated.updated_at >= created.updated_at
     assert repo.premium_disabled() is True
-    assert repo.get(SETTINGS_ID) is not None and repo.get(SETTINGS_ID).premium_disabled is True  # type: ignore[union-attr]
+    assert repo.get(SETTINGS_ID) is not None
+    assert repo.get(SETTINGS_ID).premium_disabled is True
 
     assert repo.update_settings().premium_disabled is True
     assert repo.update_settings(premium_disabled=False).premium_disabled is False

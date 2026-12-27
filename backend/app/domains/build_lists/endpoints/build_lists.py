@@ -58,7 +58,6 @@ def _require_build_list(repos: Repositories, build_list_id: UUID) -> BuildList:
     build_list = repos.build_lists.get(build_list_id)
     if build_list is None:
         ResponsePatterns.raise_not_found("build list", build_list_id)
-    assert build_list is not None
     return build_list
 
 
@@ -196,7 +195,7 @@ async def read_build_lists_with_votes(
     logger.info("Retrieved %s build lists (skip: %s, limit: %s)", len(build_lists), skip, limit)
 
     if not build_lists:
-        return create_paginated_response(data=[], total=total, skip=skip, limit=limit, entity_name="build lists")
+        return create_paginated_response(data=[], total=total, skip=skip, limit=limit)
 
     load_costs(build_lists)
 
@@ -216,9 +215,7 @@ async def read_build_lists_with_votes(
         build_list_dict["total_labor_cost_cents"] = labor_cost.get(build_list.id)
         build_lists_data.append(BuildListReadWithVotes(**build_list_dict))
 
-    return create_paginated_response(
-        data=cast(list[Any], build_lists_data), total=total, skip=skip, limit=limit, entity_name="build lists"
-    )
+    return create_paginated_response(data=cast("list[Any]", build_lists_data), total=total, skip=skip, limit=limit)
 
 
 @router.post(
@@ -427,9 +424,7 @@ async def read_build_lists_by_car(
         logger.info("%s: Build Lists retrieved for car %s: %s", user_info, car_id, [bl.id for bl in build_lists])
 
     build_lists_data = [BuildListRead.model_validate(build_list) for build_list in build_lists]
-    return create_paginated_response(
-        data=build_lists_data, total=len(matching), skip=skip, limit=limit, entity_name="build lists"
-    )
+    return create_paginated_response(data=build_lists_data, total=len(matching), skip=skip, limit=limit)
 
 
 @router.get(
@@ -456,9 +451,7 @@ async def read_my_build_lists(
         logger.info("Build Lists retrieved for user %s: %s", current_user.id, [bl.id for bl in build_lists])
 
     build_lists_data = [BuildListRead.model_validate(build_list) for build_list in build_lists]
-    return create_paginated_response(
-        data=build_lists_data, total=len(owned), skip=skip, limit=limit, entity_name="build lists"
-    )
+    return create_paginated_response(data=build_lists_data, total=len(owned), skip=skip, limit=limit)
 
 
 @router.get(
@@ -468,7 +461,7 @@ async def read_my_build_lists(
 async def read_build_lists_by_user(
     user_id: UUID,
     deps: PublicDeps,
-    current_user: OptionalCurrentUser,
+    current_user: OptionalCurrentUser,  # noqa: ARG001
     skip: Annotated[int, Query(ge=0, description="Number of build lists to skip")] = 0,
     limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of build lists to return")] = 100,
 ) -> list[BuildListRead]:
@@ -562,7 +555,7 @@ async def append_images_to_build_list(
     repos: RepositoriesDep,
 ) -> BuildListRead:
     """Append image file keys to a build list's gallery."""
-    from app.common.api.services.storage_service import storage_service
+    from app.common.api.services.storage_service import storage_service  # noqa: PLC0415
 
     build_list = _require_owned_build_list(repos, build_list_id, current_user, deps["logger"])
 
@@ -602,8 +595,8 @@ async def remove_image_from_build_list(
     repos: RepositoriesDep,
 ) -> BuildListRead:
     """Remove the image at the given index from the build list's gallery."""
-    from app.common.api.services.storage_service import storage_service
-    from app.common.api.utils.image_utils import is_file_key
+    from app.common.api.services.storage_service import storage_service  # noqa: PLC0415
+    from app.common.api.utils.image_utils import is_file_key  # noqa: PLC0415
 
     build_list = _require_owned_build_list(repos, build_list_id, current_user, deps["logger"])
 
@@ -617,7 +610,7 @@ async def remove_image_from_build_list(
     removed_key = file_keys[image_index]
     new_keys = [fk for i, fk in enumerate(file_keys) if i != image_index]
 
-    updated = repos.build_lists.update(build_list.id, image_urls=new_keys if new_keys else None)
+    updated = repos.build_lists.update(build_list.id, image_urls=new_keys or None)
 
     if removed_key and is_file_key(removed_key):
         try:

@@ -29,10 +29,10 @@ def _not_tombstoned() -> Any:
     `attribute_not_exists` is the half that matters: every row written before
     row 23 lacks `deleted` entirely, and must still read as live.
     """
-    return Attr(DELETED_ATTRIBUTE).not_exists() | Attr(DELETED_ATTRIBUTE).eq(False)
+    return Attr(DELETED_ATTRIBUTE).not_exists() | Attr(DELETED_ATTRIBUTE).eq(False)  # noqa: FBT003
 
 
-class UniqueAttributeTaken(DynamoError):
+class UniqueAttributeTaken(DynamoError):  # noqa: N818
     """A username, email, provider link or credential id is already claimed."""
 
     def __init__(self, attribute: str) -> None:
@@ -104,7 +104,7 @@ def run_unique_transaction(actions: list[dict[str, Any]], labels: list[str | Non
     try:
         transact_write(actions)
     except TransactionCanceled as exc:
-        for reason, label in zip(exc.reasons, labels):
+        for reason, label in zip(exc.reasons, labels, strict=False):
             if label is not None and reason.get("Code") == "ConditionalCheckFailed":
                 raise UniqueAttributeTaken(label) from exc
         raise
@@ -152,7 +152,7 @@ class UserRepository(DynamoRepository[User]):
         """Every user, tombstoned ones included."""
         return self.scan_all(reason="operator-listing")
 
-    def search(self, term: str, include_email: bool = False) -> list[User]:
+    def search(self, term: str, *, include_email: bool = False) -> list[User]:
         """Users whose username contains `term`, excluding tombstoned rows.
 
         The only user read that surfaces profiles as results rather than as an
@@ -173,12 +173,13 @@ class UserRepository(DynamoRepository[User]):
     def list_active_superusers(self) -> list[User]:
         """Superusers that are not disabled."""
         return self.scan_all(
-            filter_expression=Attr("is_superuser").eq(True) & Attr("disabled").eq(False), reason="lookup-without-index"
+            filter_expression=Attr("is_superuser").eq(True) & Attr("disabled").eq(False),  # noqa: FBT003
+            reason="lookup-without-index",
         )
 
     def list_service_accounts(self) -> list[User]:
         """Accounts flagged as service accounts."""
-        return self.scan_all(filter_expression=Attr("is_service_account").eq(True), reason="lookup-without-index")
+        return self.scan_all(filter_expression=Attr("is_service_account").eq(True), reason="lookup-without-index")  # noqa: FBT003
 
     def create_actions(self, user: User) -> tuple[list[dict[str, Any]], list[str | None]]:
         """The actions and labels that create a user and claim its username and email."""

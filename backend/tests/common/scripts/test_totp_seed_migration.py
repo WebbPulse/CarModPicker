@@ -25,9 +25,9 @@ OTHER_SEED = base64.b32encode(b"jihgfedcba9876543210").decode("ascii").rstrip("=
 
 
 @pytest.fixture
-def kms(totp_factors_table: Any) -> Generator[Any, None, None]:
+def kms(totp_factors_table: Any) -> Generator[Any]:
     """A moto KMS client and a symmetric key, as `module.identity` creates one."""
-    yield boto3.client("kms", region_name=REGION)
+    return boto3.client("kms", region_name=REGION)
 
 
 @pytest.fixture
@@ -103,7 +103,9 @@ def test_apply_writes_the_factor_in_the_packages_shape(store: Any, cipher: Any, 
     factor = store.get(user_id)
     assert factor is not None
     assert factor.user_id == user_id
-    assert factor.secret_ciphertext and factor.secret_nonce and factor.wrapped_data_key
+    assert factor.secret_ciphertext
+    assert factor.secret_nonce
+    assert factor.wrapped_data_key
     for value in (factor.secret_ciphertext, factor.secret_nonce, factor.wrapped_data_key):
         base64.b64decode(value.encode("ascii"), validate=True)
     assert factor.created_at

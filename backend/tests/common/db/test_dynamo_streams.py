@@ -33,23 +33,23 @@ def record_with(new_image: dict[str, Any] | None, old_image: dict[str, Any] | No
     ("wire", "expected"),
     [
         pytest.param({"S": "text"}, "text", id="S"),
-        pytest.param({"N": "1999"}, Decimal("1999"), id="N"),
+        pytest.param({"N": "1999"}, Decimal(1999), id="N"),
         pytest.param({"B": b"\x00\x01"}, Binary(b"\x00\x01"), id="B"),
         pytest.param({"BOOL": True}, True, id="BOOL"),
         pytest.param({"BOOL": False}, False, id="BOOL-false"),
         pytest.param({"NULL": True}, None, id="NULL"),
         pytest.param(
             {"M": {"make": {"S": "Mazda"}, "year": {"N": "1991"}, "tags": {"L": [{"S": "na"}]}}},
-            {"make": "Mazda", "year": Decimal("1991"), "tags": ["na"]},
+            {"make": "Mazda", "year": Decimal(1991), "tags": ["na"]},
             id="M",
         ),
         pytest.param(
             {"L": [{"S": "a"}, {"N": "2"}, {"BOOL": True}, {"NULL": True}, {"M": {"k": {"S": "v"}}}]},
-            ["a", Decimal("2"), True, None, {"k": "v"}],
+            ["a", Decimal(2), True, None, {"k": "v"}],
             id="L",
         ),
         pytest.param({"SS": ["a", "b"]}, {"a", "b"}, id="SS"),
-        pytest.param({"NS": ["1", "2.5"]}, {Decimal("1"), Decimal("2.5")}, id="NS"),
+        pytest.param({"NS": ["1", "2.5"]}, {Decimal(1), Decimal("2.5")}, id="NS"),
         pytest.param({"BS": [b"\x01", b"\x02"]}, {Binary(b"\x01"), Binary(b"\x02")}, id="BS"),
     ],
 )
@@ -77,14 +77,14 @@ def test_no_attribute_is_left_in_its_wire_shape() -> None:
     new_image, _ = stream_images(record_with(item))
     assert new_image == {
         "id": "u-1",
-        "count": Decimal("3"),
+        "count": Decimal(3),
         "blob": Binary(b"x"),
         "active": True,
         "gone": None,
-        "meta": {"a": Decimal("1")},
+        "meta": {"a": Decimal(1)},
         "items": ["x"],
         "names": {"n"},
-        "nums": {Decimal("4")},
+        "nums": {Decimal(4)},
         "blobs": {Binary(b"y")},
     }
 

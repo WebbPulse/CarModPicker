@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Self
 from uuid import UUID, uuid5
 
 import pytest
@@ -111,7 +111,7 @@ class TestBuildPlan:
         rows = sample_rows()
         plan = backfill.build_plan(rows, get_repositories())
 
-        assert {table for table in plan.models} == set(backfill.TABLE_NAMES)
+        assert set(plan.models) == set(backfill.TABLE_NAMES)
         for table, table_rows in rows.items():
             if table != "build_logs":
                 assert plan.row_count(table) == len(table_rows), table
@@ -179,16 +179,19 @@ class TestWritePlan:
         backfill.write_plan(plan, repos)
 
         alice = repos.users.get_by_username("alice")
-        assert alice is not None and alice.email == "Alice@Example.com"
+        assert alice is not None
+        assert alice.email == "Alice@Example.com"
         assert repos.users.is_unique_taken(USERNAME, "alice")
         assert repos.users.is_unique_taken(EMAIL, "alice@example.com")
         credential = repos.webauthn_credentials.get_by_credential_id(b"cred-1")
-        assert credential is not None and credential.public_key == b"\x00\x01"
+        assert credential is not None
+        assert credential.public_key == b"\x00\x01"
         assert repos.webauthn_credentials.is_unique_taken(CREDENTIAL_ID, credential and "Y3JlZC0x")
         assert repos.car_makes.get_by_name("honda") is not None
         assert repos.app_settings.get(1) is not None
         part = repos.parts.get_or_raise(str(rows["parts"][0]["id"]))
-        assert part.best_price_cents == 9900 and part.net_votes == 2
+        assert part.best_price_cents == 9900
+        assert part.net_votes == 2
         assert repos.build_logs.for_build_list(rows["build_lists"][0]["id"]) is not None
 
         counts = backfill.verify_counts(plan, repos)
@@ -216,13 +219,13 @@ class FakeCursor:
         """Start with no executed statements recorded."""
         self.executed: list[str] = []
 
-    def __enter__(self) -> FakeCursor:
+    def __enter__(self) -> Self:
         """Return self so the cursor works as a context manager."""
         return self
 
-    def __exit__(self, *args: Any) -> None:
+    def __exit__(self, *args: object) -> None:
         """Exit the context manager without suppressing anything."""
-        return None
+        return
 
     def execute(self, sql: str) -> None:
         """Record the SQL statement instead of running it."""
@@ -246,7 +249,7 @@ class FakeConnection:
 
     def close(self) -> None:
         """Close is a no-op for the fake connection."""
-        return None
+        return
 
 
 class TestFetchRows:

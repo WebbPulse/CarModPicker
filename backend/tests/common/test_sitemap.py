@@ -135,11 +135,13 @@ def test_pagination_offsets_results(client: TestClient, db_session: Any, test_us
 
     page1 = client.get("/sitemap-parts.xml")
     page2 = client.get("/sitemap-parts.xml", params={"page": 2})
-    assert page1.status_code == 200 and page2.status_code == 200
+    assert page1.status_code == 200
+    assert page2.status_code == 200
 
     locs1 = _locs(page1.text)
     locs2 = _locs(page2.text)
-    assert len(locs1) == 1 and len(locs2) == 1
+    assert len(locs1) == 1
+    assert len(locs2) == 1
     all_ids = {str(p1.id), str(p2.id)}
     seen = {loc.rsplit("/", 1)[-1] for loc in locs1 + locs2}
     assert seen == all_ids

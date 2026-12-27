@@ -47,28 +47,20 @@ class HasResolutionNotes(Protocol):
 class BaseModel(HasId, Protocol):
     """Protocol for base SQLAlchemy models with id."""
 
-    pass
-
 
 @runtime_checkable
 class UserOwnedModel(HasId, HasUserId, Protocol):
     """Protocol for models that are owned by a user."""
-
-    pass
 
 
 @runtime_checkable
 class VoteModel(HasId, HasUserId, HasVoteType, Protocol):
     """Protocol for vote models."""
 
-    pass
-
 
 @runtime_checkable
 class ReportModel(HasId, HasUserId, HasStatus, HasResolutionNotes, Protocol):
     """Protocol for report models."""
-
-    pass
 
 
 @runtime_checkable

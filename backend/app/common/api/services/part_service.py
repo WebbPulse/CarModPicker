@@ -100,10 +100,11 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
         self,
         entity_id: UUID,
         current_user: DBUser | None = None,
+        *,
         allow_public: bool = False,
     ) -> Part:
         """The generic CRUD fetch, with a tombstoned part treated as absent."""
-        entity = super().get_by_id(entity_id, current_user, allow_public)
+        entity = super().get_by_id(entity_id, current_user, allow_public=allow_public)
         if is_tombstoned(entity):
             raise self.not_found()
         return entity
@@ -349,11 +350,10 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
             part.best_price_cents is None or part.best_price_cents < filters.min_price_cents
         ):
             return False
-        if filters.max_price_cents is not None and (
-            part.best_price_cents is None or part.best_price_cents > filters.max_price_cents
-        ):
-            return False
-        return True
+        return not (
+            filters.max_price_cents is not None
+            and (part.best_price_cents is None or part.best_price_cents > filters.max_price_cents)
+        )
 
     def _sort_key(self, sort: str | None, parts: list[Part]) -> Callable[[Part], str]:
         """Return the sort key function for a sort option."""
@@ -523,7 +523,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
         )
 
 
-def purge_related_rows_for_parts(part_ids: Iterable[UUID]) -> None:
+def purge_related_rows_for_parts(part_ids: Iterable[UUID]) -> None:  # noqa: ARG001
     """Ensure the cross domain rows referencing these parts are removed.
 
     A no op: the cascade is driven by the tombstone PartService.purge writes and

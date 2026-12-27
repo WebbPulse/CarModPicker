@@ -80,7 +80,7 @@ def every_route_app(
 
     from app.domains.identity.entrypoint import build_app
 
-    yield build_app()
+    return build_app()
 
 
 def _declared(app: Any) -> dict[tuple[str, str], set[int]]:

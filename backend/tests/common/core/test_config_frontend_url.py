@@ -34,7 +34,7 @@ def _settings(**overrides: object) -> Settings:
         (
             "production",
             False,
-            "https://www.carmodpicker.com",
+            "https://carmodpicker.com",
             "carmodpicker.com",
             ["https://carmodpicker.com", "https://www.carmodpicker.com"],
         ),

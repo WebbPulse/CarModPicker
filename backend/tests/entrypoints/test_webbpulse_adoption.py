@@ -37,8 +37,10 @@ def test_unmatched_route_returns_the_envelope(media_client: TestClient) -> None:
     assert body["success"] is False
     assert body["status"] == 404
     assert body["error_code"] == "NOT_FOUND"
-    assert isinstance(body["message"], str) and body["message"]
-    assert isinstance(body["request_id"], str) and body["request_id"] != "-"
+    assert isinstance(body["message"], str)
+    assert body["message"]
+    assert isinstance(body["request_id"], str)
+    assert body["request_id"] != "-"
 
 
 def test_handled_error_returns_the_envelope(media_client: TestClient) -> None:
@@ -51,7 +53,8 @@ def test_handled_error_returns_the_envelope(media_client: TestClient) -> None:
     assert body["status"] == 401
     assert body["message"] == "Not authenticated"
     assert body["error_code"] == "UNAUTHORIZED"
-    assert isinstance(body["request_id"], str) and body["request_id"] != "-"
+    assert isinstance(body["request_id"], str)
+    assert body["request_id"] != "-"
 
 
 def test_validation_error_returns_the_envelope_with_details() -> None:
@@ -77,8 +80,10 @@ def test_validation_error_returns_the_envelope_with_details() -> None:
     assert body["success"] is False
     assert body["status"] == 422
     assert body["error_code"] == "VALIDATION_ERROR"
-    assert isinstance(body["request_id"], str) and body["request_id"] != "-"
-    assert isinstance(body["details"], list) and body["details"]
+    assert isinstance(body["request_id"], str)
+    assert body["request_id"] != "-"
+    assert isinstance(body["details"], list)
+    assert body["details"]
     assert set(body["details"][0]) == {"field", "message", "type"}
 
 

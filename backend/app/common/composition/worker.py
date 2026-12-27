@@ -26,7 +26,7 @@ import os
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from typing import TYPE_CHECKING, Any, Final, Literal, TypedDict, get_args
 
-from fastapi import Request
+from fastapi import Request  # noqa: TC002
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, RootModel, model_validator
 
@@ -34,6 +34,9 @@ from app.common.composition.service import SERVICE_NAME_TEMPLATE
 
 if TYPE_CHECKING:  # pragma: no cover
     from fastapi import FastAPI
+from http import HTTPStatus
+
+ARN_WITH_VERSION_SEGMENTS: int = 8
 
 logger = logging.getLogger(__name__)
 
@@ -79,11 +82,11 @@ TaskName = Literal["seed-car-generations"]
 """Every one-off task the worker runs when Terraform invokes it directly."""
 
 
-class UnroutableBatch(RuntimeError):
+class UnroutableBatch(RuntimeError):  # noqa: N818
     """A batch the routing table cannot hand to exactly one consumer."""
 
 
-class StaleSeedData(RuntimeError):
+class StaleSeedData(RuntimeError):  # noqa: N818
     """The worker's bundled seed data is not the data the task asked it to seed."""
 
 
@@ -264,7 +267,7 @@ def require_error_passthrough(environ: Mapping[str, str]) -> None:
     except ValueError as exc:
         msg = f"{LWA_ERROR_STATUS_CODES_ENV}={spec!r} is not a list of codes and ranges."
         raise RuntimeError(msg) from exc
-    if 500 not in codes:
+    if HTTPStatus.INTERNAL_SERVER_ERROR not in codes:
         msg = f"{LWA_ERROR_STATUS_CODES_ENV} must include 500, or a batch the worker refuses is reported as handled."
         raise RuntimeError(msg)
 
@@ -290,7 +293,7 @@ def invoked_alias(lambda_context: str | None) -> str | None:
     if not isinstance(arn, str):
         return None
     parts = arn.split(":")
-    return parts[7] if len(parts) == 8 and parts[7] else None
+    return parts[7] if len(parts) == ARN_WITH_VERSION_SEGMENTS and parts[7] else None
 
 
 def batch_source(event: Mapping[str, Any]) -> str | None:

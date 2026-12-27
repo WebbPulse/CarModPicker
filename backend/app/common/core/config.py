@@ -17,6 +17,8 @@ from pydantic import Field, model_validator
 from pydantic_settings import SettingsConfigDict
 from webbpulse.config import APP_SECRETS_ARN_ENV, BaseServiceSettings, BaseUrls, MissingSecretsError
 
+APEX_DOMAIN_LABELS: int = 2
+
 SECRET_FIELDS = ("SECRET_KEY", "EXTENSION_API_KEY")
 
 PRODUCTION_HOST = "carmodpicker.com"
@@ -101,9 +103,9 @@ class Settings(BaseServiceSettings):
             parsed = urlparse(self.frontend_base_url)
             origin = f"{parsed.scheme}://{parsed.netloc}"
             labels = (parsed.hostname or "").split(".")
-            if len(labels) == 2:
+            if len(labels) == APEX_DOMAIN_LABELS:
                 return [origin, f"{parsed.scheme}://www.{parsed.netloc}"]
-            if len(labels) == 3 and labels[0] == "www":
+            if len(labels) == APEX_DOMAIN_LABELS + 1 and labels[0] == "www":
                 return [origin, f"{parsed.scheme}://{parsed.netloc[4:]}"]
             return [origin]
         if not self.is_deployed:
@@ -119,9 +121,9 @@ class Settings(BaseServiceSettings):
     def _derived_base_urls(self) -> BaseUrls:
         """The SPA and API origins the base derives for this environment.
 
-        Production serves the SPA at `www.`; a local run's API is on `PORT`.
+        Production serves the SPA at the apex; a local run's API is on `PORT`.
         """
-        return self.base_urls(PRODUCTION_HOST, frontend_prefix="www.", local_api=f"http://localhost:{self.PORT}")
+        return self.base_urls(PRODUCTION_HOST, local_api=f"http://localhost:{self.PORT}")
 
     @property
     def frontend_base_url(self) -> str:
@@ -167,7 +169,7 @@ class Settings(BaseServiceSettings):
         self._mirror_base_fields()
         return self
 
-    _ENVIRONMENT_ALIASES = {
+    _ENVIRONMENT_ALIASES = {  # noqa: RUF012
         "development": "local",
         "dev": "local",
         "local": "local",
@@ -406,7 +408,7 @@ class Settings(BaseServiceSettings):
         return configured or super().resolve_secret(name)
 
     @property
-    def SECRET_KEY(self) -> str:
+    def SECRET_KEY(self) -> str:  # noqa: N802
         """The JWT signing key, resolved on access.
 
         On a deployment an empty key raises instead of signing with it, because the
@@ -422,7 +424,7 @@ class Settings(BaseServiceSettings):
         return value or ""
 
     @property
-    def EXTENSION_API_KEY(self) -> str:
+    def EXTENSION_API_KEY(self) -> str:  # noqa: N802
         """The shared X-API-Key secret for ingestion routes, resolved on access."""
         return self.resolve_secret("EXTENSION_API_KEY") or ""
 
@@ -459,7 +461,7 @@ class Settings(BaseServiceSettings):
     )
 
 
-@lru_cache()
+@lru_cache
 def get_settings() -> Settings:
     """The process-wide `Settings`, cached so the env is parsed once.
 

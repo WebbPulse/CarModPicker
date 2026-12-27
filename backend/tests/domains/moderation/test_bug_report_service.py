@@ -4,6 +4,7 @@ import logging
 import os
 from typing import Any
 
+import pytest
 from uuid6 import uuid7
 
 from app.common.api.schemas.bug_report import BugReportCreate, BugReportPriority, BugReportStatus, BugReportUpdate
@@ -92,7 +93,7 @@ class TestBugReportService:
                 logger=logger,
             )
 
-        reports = service.get_bug_reports(logger=logger)
+        reports = service.get_bug_reports()
 
         assert isinstance(reports, list)
         assert len(reports) >= 3
@@ -129,7 +130,7 @@ class TestBugReportService:
             logger=logger,
         )
 
-        reports = service.get_bug_reports(status="pending", logger=logger)
+        reports = service.get_bug_reports(status="pending")
 
         assert isinstance(reports, list)
         assert all(report.status == "pending" for report in reports)
@@ -167,7 +168,7 @@ class TestBugReportService:
             logger=logger,
         )
 
-        reports = service.get_bug_reports(priority="high", logger=logger)
+        reports = service.get_bug_reports(priority="high")
 
         assert isinstance(reports, list)
         assert all(report.priority == "high" for report in reports)
@@ -188,7 +189,7 @@ class TestBugReportService:
             logger=logger,
         )
 
-        reports, total_count = service.get_bug_reports_with_details(logger=logger)
+        reports, total_count = service.get_bug_reports_with_details()
 
         assert isinstance(reports, list)
         assert total_count >= 1
@@ -213,7 +214,7 @@ class TestBugReportService:
             logger=logger,
         )
 
-        reports, total_count = service.get_bug_reports_with_details(logger=logger)
+        reports, total_count = service.get_bug_reports_with_details()
 
         assert isinstance(reports, list)
         assert total_count >= 1
@@ -288,16 +289,15 @@ class TestBugReportService:
 
         from fastapi import HTTPException
 
-        try:
+        with pytest.raises(HTTPException) as exc_info:
             service.update_bug_report(
                 uuid7(),
                 update_data,
                 logger=logger,
             )
-            assert False, "Should have raised HTTPException"
-        except HTTPException as e:
-            assert e.status_code == 404
-            assert "not found" in e.detail.lower()
+        e = exc_info.value
+        assert e.status_code == 404
+        assert "not found" in e.detail.lower()
 
     def test_delete_bug_report(self, dynamo_tables: Any, test_user: User) -> None:
         """Test deleting a bug report."""
@@ -328,15 +328,14 @@ class TestBugReportService:
 
         from fastapi import HTTPException
 
-        try:
+        with pytest.raises(HTTPException) as exc_info:
             service.delete_bug_report(
                 uuid7(),
                 logger=logger,
             )
-            assert False, "Should have raised HTTPException"
-        except HTTPException as e:
-            assert e.status_code == 404
-            assert "not found" in e.detail.lower()
+        e = exc_info.value
+        assert e.status_code == 404
+        assert "not found" in e.detail.lower()
 
     def test_get_bug_report_by_id(self, dynamo_tables: Any, test_user: User) -> None:
         """Test getting a bug report by ID."""
@@ -355,7 +354,6 @@ class TestBugReportService:
 
         result = service.get_bug_report_by_id(
             bug_report.id,
-            logger=logger,
         )
 
         assert result is not None
@@ -366,11 +364,9 @@ class TestBugReportService:
     def test_get_bug_report_by_id_not_found(self, dynamo_tables: Any) -> None:
         """Test getting a non-existent bug report by ID."""
         service = BugReportService()
-        logger = logging.getLogger(__name__)
 
         result = service.get_bug_report_by_id(
             uuid7(),
-            logger=logger,
         )
 
         assert result is None
@@ -394,7 +390,6 @@ class TestBugReportService:
         reports_page1, total_count = service.get_bug_reports_with_details(
             skip=0,
             limit=2,
-            logger=logger,
         )
 
         assert len(reports_page1) == 2
@@ -403,7 +398,6 @@ class TestBugReportService:
         reports_page2, _ = service.get_bug_reports_with_details(
             skip=2,
             limit=2,
-            logger=logger,
         )
 
         assert len(reports_page2) == 2

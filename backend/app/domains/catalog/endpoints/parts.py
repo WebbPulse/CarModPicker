@@ -66,7 +66,6 @@ def _get_part_or_404(repos: Repositories, part_id: UUID) -> Part:
     part = repos.parts.get(str(part_id))
     if part is None or is_tombstoned(part):
         ResponsePatterns.raise_not_found("Part")
-    assert part is not None
     return part
 
 
@@ -235,7 +234,7 @@ async def check_product_url_exists(
     responses=standard_responses(success_description="Existing part found", not_found=True),
 )
 async def find_part_by_part_manufacturer_and_part_number_endpoint(
-    current_user: CurrentUser,
+    current_user: CurrentUser,  # noqa: ARG001
     part_manufacturer_id: Annotated[UUID, Query(description="PartManufacturer ID")],
     part_number: Annotated[str, Query(min_length=1, description="Part number or SKU")],
 ) -> PartRead:
@@ -284,7 +283,7 @@ async def get_part_listings(
 async def create_or_update_part_listing(
     part_id: UUID,
     data: PartListingCreate,
-    deps: PublicDeps,
+    deps: PublicDeps,  # noqa: ARG001
     repos: RepositoriesDep,
     current_user: CurrentUser,
 ) -> PartListingReadWithRetailer:
@@ -299,7 +298,6 @@ async def create_or_update_part_listing(
     retailer = repos.retailers.get(str(data.retailer_id))
     if retailer is None:
         ResponsePatterns.raise_not_found("Retailer")
-    assert retailer is not None
     if data.part_id != part_id:
         ResponsePatterns.raise_conflict(
             message="Body part_id must match path part_id.",
@@ -326,7 +324,7 @@ async def append_images_to_part(
     repos: RepositoriesDep,
 ) -> PartRead:
     """Append image file keys to a part's gallery."""
-    from app.common.api.services.storage_service import storage_service
+    from app.common.api.services.storage_service import storage_service  # noqa: PLC0415
 
     part = _get_part_or_404(repos, part_id)
     require_part_edit_permission(current_user, part)
@@ -367,8 +365,8 @@ async def remove_image_from_part(
     repos: RepositoriesDep,
 ) -> PartRead:
     """Remove the image at the given index from the part's gallery."""
-    from app.common.api.services.storage_service import storage_service
-    from app.common.api.utils.image_utils import is_file_key
+    from app.common.api.services.storage_service import storage_service  # noqa: PLC0415
+    from app.common.api.utils.image_utils import is_file_key  # noqa: PLC0415
 
     part = _get_part_or_404(repos, part_id)
     require_part_edit_permission(current_user, part)
@@ -393,7 +391,7 @@ async def remove_image_from_part(
                 e,
             )
 
-    part = part_service.apply_changes(part, image_urls=new_keys if new_keys else None)
+    part = part_service.apply_changes(part, image_urls=new_keys or None)
     return PartRead.model_validate(part)
 
 
@@ -452,7 +450,6 @@ async def get_part_best_listing(
             "No listing with price for this part",
             error_code="NOT_FOUND",
         )
-    assert best is not None
     return best
 
 
@@ -533,13 +530,13 @@ async def get_part_price_history(
 async def post_batch_price_history(
     body: PriceHistoryBatchRequest,
     deps: PublicDeps,
-    caller: Annotated[DBUser | None, Depends(require_api_key_or_admin)],
+    caller: Annotated[DBUser | None, Depends(require_api_key_or_admin)],  # noqa: ARG001
 ) -> PriceHistoryBatchResponse:
     """Aggregate min/max/last/trend per part for a batch of part IDs (1–100).
 
     POST (not GET) so the body can carry up to 100 UUIDs without hitting proxy
     URL-length limits. The endpoint never 404s on a per-id basis — unknown IDs
-    """
+    """  # noqa: RUF002
     logger = deps["logger"]
 
     try:
@@ -606,7 +603,7 @@ base_router = BaseDynamoEndpointRouter(
 async def delete_part(
     part_id: UUID,
     current_user: CurrentUser,
-    deps: PublicDeps,
+    deps: PublicDeps,  # noqa: ARG001
 ) -> PartRead:
     """Delete a part. Only the creator or an admin can delete it."""
     part = part_service.delete(part_id, current_user)

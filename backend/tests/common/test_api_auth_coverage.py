@@ -89,7 +89,7 @@ def _api_routes() -> list[tuple[str, str]]:
     for method, path in schema_routes():
         if not path.startswith("/api/"):
             continue
-        if path.startswith("/api/admin") or path.startswith("/api/auth"):
+        if path.startswith(("/api/admin", "/api/auth")):
             continue
         out.append((method, path))
     return out
@@ -104,7 +104,7 @@ def _fill_path_params(path: str) -> str:
     return re.sub(r"\{[^}]+\}", "00000000-0000-0000-0000-000000000000", path)
 
 
-@pytest.mark.parametrize("method,path", PROTECTED_ROUTES)
+@pytest.mark.parametrize(("method", "path"), PROTECTED_ROUTES)
 def test_api_route_requires_auth(method: str, path: str, client: TestClient) -> None:
     """An anonymous request to a protected route is a 401."""
     resp = client.request(method, _fill_path_params(path))

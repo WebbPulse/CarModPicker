@@ -73,7 +73,8 @@ def test_linking_and_unlinking_moves_a_part_through_the_canonical_index(
     linked = repo.update_unique(part, canonical_part_id=target.id)
     assert {p.id for p in repo.list_canonical()} == {target.id}
     stored = dynamo_client.get_table(PARTS).get_item(Key={"id": str(part.id)}).get("Item", {})
-    assert stored and PART_CANONICAL_LISTING_ATTRIBUTE not in stored
+    assert stored
+    assert PART_CANONICAL_LISTING_ATTRIBUTE not in stored
 
     repo.update_unique(linked, canonical_part_id=None)
     assert {p.id for p in repo.list_canonical()} == {target.id, part.id}
@@ -89,7 +90,8 @@ def test_soft_deleted_canonical_part_leaves_the_sitemap(
 
     repo.update(str(deleted.id), deleted=True)
     stored = dynamo_client.get_table(PARTS).get_item(Key={"id": str(deleted.id)}).get("Item", {})
-    assert stored and PART_CANONICAL_LISTING_ATTRIBUTE not in stored
+    assert stored
+    assert PART_CANONICAL_LISTING_ATTRIBUTE not in stored
     assert [p.id for p in repo.list_canonical()] == [kept.id]
 
     assert client.get("/sitemap.xml").status_code == 200
@@ -104,7 +106,8 @@ def test_full_put_of_a_tombstoned_part_omits_the_canonical_index_key(db_session:
     part = _part(db_session, test_user, "Part")
     PartRepository().put(part.model_copy(update={"deleted": True}))
     stored = dynamo_client.get_table(PARTS).get_item(Key={"id": str(part.id)}).get("Item", {})
-    assert stored and PART_CANONICAL_LISTING_ATTRIBUTE not in stored
+    assert stored
+    assert PART_CANONICAL_LISTING_ATTRIBUTE not in stored
 
 
 def test_list_canonical_filters_tombstoned_rows_still_keyed(
@@ -124,14 +127,14 @@ def test_list_canonical_filters_tombstoned_rows_still_keyed(
 def test_partial_update_clearing_the_tombstone_is_refused(db_session: Any, test_user: User) -> None:
     """Clearing a tombstone needs a full put, since only that can restore the canonical index key."""
     part = _part(db_session, test_user, "Part")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="clearing 'deleted' requires a full put"):
         PartRepository().update(str(part.id), deleted=False)
 
 
 def test_partial_update_of_canonical_part_id_is_refused(db_session: Any, test_user: User) -> None:
     """A partial update cannot change canonical_part_id, so the sparse key never goes stale."""
     part = _part(db_session, test_user, "Part")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="updating \\('canonical_part_id', 'id'\\)"):
         PartRepository().update(str(part.id), canonical_part_id=None)
 
 

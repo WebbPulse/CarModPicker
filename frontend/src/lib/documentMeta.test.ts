@@ -77,10 +77,10 @@ describe('useDocumentMeta', () => {
     );
 
     expect(canonical?.getAttribute('href')).toBe(
-      'https://www.carmodpicker.com/parts'
+      'https://carmodpicker.com/parts'
     );
     expect(ogUrl?.getAttribute('content')).toBe(
-      'https://www.carmodpicker.com/parts'
+      'https://carmodpicker.com/parts'
     );
   });
 
@@ -111,13 +111,13 @@ describe('useDocumentMeta', () => {
     renderHook(() =>
       useDocumentMeta({
         title: 'Parts',
-        canonicalPath: 'https://www.carmodpicker.com/parts',
+        canonicalPath: 'https://carmodpicker.com/parts',
       })
     );
 
     expect(
       document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')
-    ).toBe('https://www.carmodpicker.com/parts');
+    ).toBe('https://carmodpicker.com/parts');
   });
 
   it('rewrites the tags when the route meta changes', () => {
@@ -139,79 +139,79 @@ describe('useDocumentMeta', () => {
       'CarModPicker | Plan, track, and share your car build',
       '/',
       'CarModPicker | Plan, track, and share your car build',
-      'https://www.carmodpicker.com/',
+      'https://carmodpicker.com/',
     ],
     [
       'About',
       '/about',
       'About | CarModPicker',
-      'https://www.carmodpicker.com/about',
+      'https://carmodpicker.com/about',
     ],
     [
       'Pricing',
       '/pricing',
       'Pricing | CarModPicker',
-      'https://www.carmodpicker.com/pricing',
+      'https://carmodpicker.com/pricing',
     ],
     [
       'Support CarModPicker',
       '/support',
       'Support CarModPicker',
-      'https://www.carmodpicker.com/support',
+      'https://carmodpicker.com/support',
     ],
     [
       'Contact Us',
       '/contact-us',
       'Contact Us | CarModPicker',
-      'https://www.carmodpicker.com/contact-us',
+      'https://carmodpicker.com/contact-us',
     ],
     [
       'Privacy Policy',
       '/privacy-policy',
       'Privacy Policy | CarModPicker',
-      'https://www.carmodpicker.com/privacy-policy',
+      'https://carmodpicker.com/privacy-policy',
     ],
     [
       'Terms of Service',
       '/terms-of-service',
       'Terms of Service | CarModPicker',
-      'https://www.carmodpicker.com/terms-of-service',
+      'https://carmodpicker.com/terms-of-service',
     ],
     [
       'Search',
       '/search',
       'Search | CarModPicker',
-      'https://www.carmodpicker.com/search',
+      'https://carmodpicker.com/search',
     ],
     [
       'Build Lists',
       '/build-lists',
       'Build Lists | CarModPicker',
-      'https://www.carmodpicker.com/build-lists',
+      'https://carmodpicker.com/build-lists',
     ],
     [
       "alice's Profile",
       '/user/42',
       "alice's Profile | CarModPicker",
-      'https://www.carmodpicker.com/user/42',
+      'https://carmodpicker.com/user/42',
     ],
     [
       'Car Generation',
       '/car-generations/7',
       'Car Generation | CarModPicker',
-      'https://www.carmodpicker.com/car-generations/7',
+      'https://carmodpicker.com/car-generations/7',
     ],
     [
       'Build List',
       '/build-lists/9',
       'Build List | CarModPicker',
-      'https://www.carmodpicker.com/build-lists/9',
+      'https://carmodpicker.com/build-lists/9',
     ],
     [
       'Part',
       '/parts/3',
       'Part | CarModPicker',
-      'https://www.carmodpicker.com/parts/3',
+      'https://carmodpicker.com/parts/3',
     ],
   ])(
     'keeps the %s route title and canonical URL',

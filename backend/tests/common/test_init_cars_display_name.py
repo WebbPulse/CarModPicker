@@ -66,7 +66,7 @@ class _CatalogQuery:
 class _Catalog:
     """A minimal query entrypoint over the catalog repositories."""
 
-    _repositories = {
+    _repositories = {  # noqa: RUF012
         CarGeneration: CarGenerationRepository,
         CarModel: CarModelRepository,
         CarMake: CarMakeRepository,

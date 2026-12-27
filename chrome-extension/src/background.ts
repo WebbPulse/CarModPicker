@@ -10,11 +10,28 @@ import type {
   ExtensionMessage,
   PartCreate,
   PartRead,
-  ImageUploadResponse,
+  PartListing,
   PartListingCreate,
   Retailer,
+  ScrapeResponse,
   User,
 } from './types';
+import {
+  cachedImageSchema,
+  carSchema,
+  categorySchema,
+  cursorPageSchema,
+  imageUploadResponseSchema,
+  parseApiBody,
+  partListingSchema,
+  partManufacturerSchema,
+  partReadSchema,
+  productUrlCheckSchema,
+  retailerSchema,
+  scrapeResponseSchema,
+  userSchema,
+} from './utils/apiSchemas';
+import { z } from 'zod';
 import { isRecord, readNumber, readString } from './utils/guards';
 import {
   identityTokenRequest,
@@ -104,11 +121,14 @@ async function removeToken(): Promise<void> {
 /**
  * Make authenticated API request
  * @param endpoint
+ * @param schema - The schema a successful response body must satisfy.
  * @param options
- * @returns The parsed response body on success, or the error the API reported.
+ * @returns The validated response body on success, or the error the API
+ *   reported, or an unexpected response failure when the body fails `schema`.
  */
 async function apiRequest<T>(
   endpoint: string,
+  schema: z.ZodType<T>,
   options: RequestInit = {}
 ): Promise<ApiResponse<T>> {
   const apiUrl = await getApiUrl();
@@ -151,8 +171,7 @@ async function apiRequest<T>(
       return failure;
     }
 
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the API's JSON body is trusted to match T until responses are schema-validated (CAR-105)
-    return { success: true, data: data as T };
+    return parseApiBody(schema, data);
   } catch (error) {
     const errorMessage =
       error instanceof Error ? error.message : 'Request failed';
@@ -521,7 +540,7 @@ async function completeIdentityAuth(
  * @returns The signed in user.
  */
 async function getCurrentUser(): Promise<ApiResponse<User>> {
-  return apiRequest<User>('/users/me', { method: 'GET' });
+  return apiRequest('/users/me', userSchema, { method: 'GET' });
 }
 
 /**
@@ -529,23 +548,20 @@ async function getCurrentUser(): Promise<ApiResponse<User>> {
  * @returns Every part category.
  */
 async function getCategories(): Promise<ApiResponse<Category[]>> {
-  return apiRequest<Category[]>('/categories', { method: 'GET' });
-}
-
-/** One page of a cursor paged list route. */
-interface CursorPage<T> {
-  items: T[];
-  next_cursor: string | null;
-  has_next: boolean;
+  return apiRequest('/categories', z.array(categorySchema), { method: 'GET' });
 }
 
 /**
  * Unwrap the items of a cursor paged response.
  * @param endpoint
+ * @param item - The schema of one listed item.
  * @returns The items of the first page.
  */
-async function cursorPageItems<T>(endpoint: string): Promise<ApiResponse<T[]>> {
-  const { data, ...rest } = await apiRequest<CursorPage<T>>(endpoint, {
+async function cursorPageItems<T>(
+  endpoint: string,
+  item: z.ZodType<T>
+): Promise<ApiResponse<T[]>> {
+  const { data, ...rest } = await apiRequest(endpoint, cursorPageSchema(item), {
     method: 'GET',
   });
   return data ? { ...rest, data: data.items } : rest;
@@ -557,7 +573,7 @@ async function cursorPageItems<T>(endpoint: string): Promise<ApiResponse<T[]>> {
  * @returns Up to `limit` car generations.
  */
 async function getCars(limit: number = 1000): Promise<ApiResponse<Car[]>> {
-  return cursorPageItems<Car>(`/car-generations?limit=${limit}`);
+  return cursorPageItems(`/car-generations?limit=${limit}`, carSchema);
 }
 
 /**
@@ -570,8 +586,9 @@ async function searchCars(
   searchTerm: string,
   limit: number = 100
 ): Promise<ApiResponse<Car[]>> {
-  return cursorPageItems<Car>(
-    `/car-generations/search?q=${encodeURIComponent(searchTerm)}&limit=${limit}`
+  return cursorPageItems(
+    `/car-generations/search?q=${encodeURIComponent(searchTerm)}&limit=${limit}`,
+    carSchema
   );
 }
 
@@ -583,8 +600,9 @@ async function searchCars(
 async function getPartManufacturers(
   activeOnly: boolean = true
 ): Promise<ApiResponse<PartManufacturer[]>> {
-  return apiRequest<PartManufacturer[]>(
+  return apiRequest(
     `/part-manufacturers/?active_only=${activeOnly}`,
+    z.array(partManufacturerSchema),
     {
       method: 'GET',
     }
@@ -601,8 +619,9 @@ async function searchPartManufacturers(
   searchTerm: string,
   limit: number = 100
 ): Promise<ApiResponse<PartManufacturer[]>> {
-  return cursorPageItems<PartManufacturer>(
-    `/part-manufacturers/search?q=${encodeURIComponent(searchTerm)}&limit=${limit}`
+  return cursorPageItems(
+    `/part-manufacturers/search?q=${encodeURIComponent(searchTerm)}&limit=${limit}`,
+    partManufacturerSchema
   );
 }
 
@@ -614,7 +633,7 @@ async function searchPartManufacturers(
 async function createPartManufacturer(
   name: string
 ): Promise<ApiResponse<PartManufacturer>> {
-  return apiRequest<PartManufacturer>('/part-manufacturers/', {
+  return apiRequest('/part-manufacturers/', partManufacturerSchema, {
     method: 'POST',
     body: JSON.stringify({ name: name.trim(), is_active: true }),
   });
@@ -628,9 +647,11 @@ async function createPartManufacturer(
 async function getRetailers(
   activeOnly: boolean = true
 ): Promise<ApiResponse<Retailer[]>> {
-  return apiRequest<Retailer[]>(`/retailers/?active_only=${activeOnly}`, {
-    method: 'GET',
-  });
+  return apiRequest(
+    `/retailers/?active_only=${activeOnly}`,
+    z.array(retailerSchema),
+    { method: 'GET' }
+  );
 }
 
 /**
@@ -650,7 +671,7 @@ async function getOrCreateRetailerByDomain(
   };
   if (name?.trim()) body.name = name.trim();
   if (baseUrl?.trim()) body.base_url = baseUrl.trim();
-  return apiRequest<Retailer>('/retailers/get-or-create', {
+  return apiRequest('/retailers/get-or-create', retailerSchema, {
     method: 'POST',
     body: JSON.stringify(body),
   });
@@ -664,8 +685,9 @@ async function getOrCreateRetailerByDomain(
 async function checkProductUrl(
   productUrl: string
 ): Promise<ApiResponse<{ existing_part_id: string | null }>> {
-  return apiRequest<{ existing_part_id: string | null }>(
+  return apiRequest(
     `/parts/check-url?product_url=${encodeURIComponent(productUrl)}`,
+    productUrlCheckSchema,
     { method: 'GET' }
   );
 }
@@ -676,7 +698,7 @@ async function checkProductUrl(
  * @returns The part with its listings.
  */
 async function getPart(partId: string): Promise<ApiResponse<PartRead>> {
-  return apiRequest<PartRead>(`/parts/${partId}`, {
+  return apiRequest(`/parts/${partId}`, partReadSchema, {
     method: 'GET',
   });
 }
@@ -699,7 +721,7 @@ async function findExistingPartByPartManufacturerAndPartNumber(
   const url = `/parts/find-by-part-manufacturer-and-part-number?part_manufacturer_id=${encodeURIComponent(
     part_manufacturerId
   )}&part_number=${encodeURIComponent(trimmed)}`;
-  return apiRequest<PartRead>(url, { method: 'GET' });
+  return apiRequest(url, partReadSchema, { method: 'GET' });
 }
 
 /**
@@ -712,7 +734,7 @@ async function appendImagesToPart(
   partId: string,
   fileKeys: string[]
 ): Promise<ApiResponse<PartRead>> {
-  return apiRequest<PartRead>(`/parts/${partId}/append-images`, {
+  return apiRequest(`/parts/${partId}/append-images`, partReadSchema, {
     method: 'POST',
     body: JSON.stringify({ file_keys: fileKeys }),
   });
@@ -766,8 +788,8 @@ async function checkUncachedImageUrls(
  */
 async function addPartListing(
   data: PartListingCreate
-): Promise<ApiResponse<unknown>> {
-  return apiRequest(`/parts/${data.part_id}/listings`, {
+): Promise<ApiResponse<PartListing>> {
+  return apiRequest(`/parts/${data.part_id}/listings`, partListingSchema, {
     method: 'POST',
     body: JSON.stringify(data),
   });
@@ -778,8 +800,10 @@ async function addPartListing(
  * @param partData
  * @returns The API response for the created part.
  */
-async function createPart(partData: PartCreate): Promise<ApiResponse<unknown>> {
-  return apiRequest('/parts/', {
+async function createPart(
+  partData: PartCreate
+): Promise<ApiResponse<PartRead>> {
+  return apiRequest('/parts/', partReadSchema, {
     method: 'POST',
     body: JSON.stringify(partData),
   });
@@ -793,8 +817,9 @@ async function createPart(partData: PartCreate): Promise<ApiResponse<unknown>> {
 async function getImageBySourceUrl(
   sourceUrl: string
 ): Promise<ApiResponse<{ fileKey: string }>> {
-  const res = await apiRequest<{ file_key: string }>(
+  const res = await apiRequest(
     `/images/by-source-url?source_url=${encodeURIComponent(sourceUrl)}`,
+    cachedImageSchema,
     { method: 'GET' }
   );
   if (res.success && res.data) {
@@ -825,14 +850,18 @@ async function uploadImage(
     return { success: true, data: { fileKey: cached.data.fileKey } };
   }
 
-  const res = await apiRequest<ImageUploadResponse>('/images/fetch-from-url', {
-    method: 'POST',
-    body: JSON.stringify({
-      source_url: getCanonicalImageUrl(imageUrl),
-      entity_type: 'part',
-      ...(entityId != null ? { entity_id: entityId } : {}),
-    }),
-  });
+  const res = await apiRequest(
+    '/images/fetch-from-url',
+    imageUploadResponseSchema,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        source_url: getCanonicalImageUrl(imageUrl),
+        entity_type: 'part',
+        ...(entityId != null ? { entity_id: entityId } : {}),
+      }),
+    }
+  );
 
   if (res.success && res.data) {
     return { success: true, data: { fileKey: res.data.file_key } };
@@ -850,38 +879,8 @@ async function uploadImage(
 async function scrapeAndParsePage(
   url: string,
   html: string
-): Promise<
-  ApiResponse<{
-    name: string | null;
-    description: string | null;
-    price: number | null;
-    image_urls: string[];
-    product_url: string;
-    part_manufacturer: string | null;
-    part_number: string | null;
-    adapter_used: string;
-    inferred_category: string | null;
-    archived: boolean;
-    html_size_bytes: number;
-    html_sha256: string;
-    archive_skipped_duplicate: boolean;
-  }>
-> {
-  const res = await apiRequest<{
-    name: string | null;
-    description: string | null;
-    price: number | null;
-    image_urls: string[];
-    product_url: string;
-    part_manufacturer: string | null;
-    part_number: string | null;
-    adapter_used: string;
-    inferred_category: string | null;
-    archived: boolean;
-    html_size_bytes: number;
-    html_sha256: string;
-    archive_skipped_duplicate: boolean;
-  }>('/crawled-pages/scrape', {
+): Promise<ApiResponse<ScrapeResponse>> {
+  const res = await apiRequest('/crawled-pages/scrape', scrapeResponseSchema, {
     method: 'POST',
     body: JSON.stringify({ url, html }),
   });

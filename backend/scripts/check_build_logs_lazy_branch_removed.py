@@ -1,6 +1,7 @@
 #!/usr/bin/env python
-"""Phase 4 DATA-08 (plan 04-02 task 2) — verify the two lazy auto-create branches
-have been removed from backend/app/api/endpoints/build_logs.py.
+"""Phase 4 DATA-08 (plan 04-02 task 2): verify the two lazy auto-create branches are gone.
+
+The branches lived in backend/app/api/endpoints/build_logs.py.
 
 Replaces an inline `python -c "..."` shell invocation whose nested quote escaping
 was fragile under the plan's XML-embedded <automated> block (WARN 11).
@@ -10,6 +11,8 @@ from __future__ import annotations
 
 import pathlib
 import sys
+
+MIN_RAISE_NOT_FOUND_CALLS: int = 2
 
 
 def main() -> int:
@@ -44,7 +47,7 @@ def main() -> int:
     checks.append(
         (
             f"raise_not_found count >= 2 (got {raise_count})",
-            raise_count >= 2,
+            raise_count >= MIN_RAISE_NOT_FOUND_CALLS,
         )
     )
 
