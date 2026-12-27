@@ -33,6 +33,8 @@ pytest_plugins = ["webbpulse.e2e", "webbpulse.e2e.page_budget"]
 
 STALE_SECONDS = 3600
 
+IDENTITY_PATH_PREFIX = "/api/auth/"
+
 CORS_REQUEST_HEADERS = (
     "authorization",
     "content-type",
@@ -87,6 +89,9 @@ def _identity_environment() -> dict[str, str]:
     }
 
 
+os.environ.update(_identity_environment())
+
+
 def _bind_json_response() -> None:
     """Put `JSONResponse` in the namespace of every module that annotates a route with it.
 
@@ -118,13 +123,30 @@ def e2e_openapi_document() -> Mapping[str, Any]:
 
     Called at collection time, before any fixture runs, because the coverage and
     reachability groups are parametrised per operation.
+
+    `app.common.core.config` builds its settings once, at import, so the identity
+    environment is applied when this conftest is imported. pytest imports it before any test
+    module, which leaves a test module free to import `app` at its top.
+
+    Returns:
+        The merged OpenAPI document.
+
+    Raises:
+        pytest.UsageError: The document declares no identity route, so the run would
+            silently leave every `/api/auth` operation untested.
     """
-    os.environ.update(_identity_environment())
     _bind_json_response()
 
     from app.common.composition.app import build_app  # noqa: PLC0415
 
-    return build_app().openapi()
+    document = build_app().openapi()
+    if not any(path.startswith(IDENTITY_PATH_PREFIX) for path in document["paths"]):
+        msg = (
+            f"The e2e OpenAPI document declares no {IDENTITY_PATH_PREFIX} route, so the app settings were "
+            "built before e2e/conftest.py set the IDENTITY_* environment. Import nothing from `app` ahead of it."
+        )
+        raise pytest.UsageError(msg)
+    return document
 
 
 @pytest.fixture(scope="session")
