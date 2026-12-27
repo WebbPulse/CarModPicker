@@ -219,7 +219,6 @@ class ResponsePatterns:
     @staticmethod
     def raise_unauthorized(
         message: str = "Authentication required",
-        error_code: str = "UNAUTHORIZED",
         headers: dict[str, str] | None = None,
     ) -> NoReturn:
         """Raise a standardized 401 HTTPException."""

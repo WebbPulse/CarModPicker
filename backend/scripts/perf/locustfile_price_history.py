@@ -77,7 +77,7 @@ def _load_pool() -> List[str]:
 
 
 @events.test_start.add_listener
-def _on_test_start(environment: Environment, **_: object) -> None:
+def _on_test_start(environment: Environment, **_: object) -> None:  # noqa: ARG001
     """Load the part-id pool exactly once before any user spawns."""
     global _PART_ID_POOL
     _PART_ID_POOL = _load_pool()

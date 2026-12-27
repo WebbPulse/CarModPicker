@@ -523,7 +523,7 @@ class PartService(BaseDynamoCRUDService[Part, PartCreate, PartUpdate]):
         )
 
 
-def purge_related_rows_for_parts(part_ids: Iterable[UUID]) -> None:
+def purge_related_rows_for_parts(part_ids: Iterable[UUID]) -> None:  # noqa: ARG001
     """Ensure the cross domain rows referencing these parts are removed.
 
     A no op: the cascade is driven by the tombstone PartService.purge writes and

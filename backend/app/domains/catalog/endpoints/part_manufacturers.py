@@ -122,7 +122,7 @@ async def get_parts_by_part_manufacturer(
 )
 async def create_part_manufacturer(
     part_manufacturer: PartManufacturerCreate,
-    current_user: CurrentUser,
+    current_user: CurrentUser,  # noqa: ARG001
     repos: RepositoriesDep,
 ) -> PartManufacturerResponse:
     """Create a manufacturer.

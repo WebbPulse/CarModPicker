@@ -196,7 +196,7 @@ async def read_build_lists_with_votes(
     logger.info("Retrieved %s build lists (skip: %s, limit: %s)", len(build_lists), skip, limit)
 
     if not build_lists:
-        return create_paginated_response(data=[], total=total, skip=skip, limit=limit, entity_name="build lists")
+        return create_paginated_response(data=[], total=total, skip=skip, limit=limit)
 
     load_costs(build_lists)
 
@@ -216,9 +216,7 @@ async def read_build_lists_with_votes(
         build_list_dict["total_labor_cost_cents"] = labor_cost.get(build_list.id)
         build_lists_data.append(BuildListReadWithVotes(**build_list_dict))
 
-    return create_paginated_response(
-        data=cast(list[Any], build_lists_data), total=total, skip=skip, limit=limit, entity_name="build lists"
-    )
+    return create_paginated_response(data=cast(list[Any], build_lists_data), total=total, skip=skip, limit=limit)
 
 
 @router.post(
@@ -427,9 +425,7 @@ async def read_build_lists_by_car(
         logger.info("%s: Build Lists retrieved for car %s: %s", user_info, car_id, [bl.id for bl in build_lists])
 
     build_lists_data = [BuildListRead.model_validate(build_list) for build_list in build_lists]
-    return create_paginated_response(
-        data=build_lists_data, total=len(matching), skip=skip, limit=limit, entity_name="build lists"
-    )
+    return create_paginated_response(data=build_lists_data, total=len(matching), skip=skip, limit=limit)
 
 
 @router.get(
@@ -456,9 +452,7 @@ async def read_my_build_lists(
         logger.info("Build Lists retrieved for user %s: %s", current_user.id, [bl.id for bl in build_lists])
 
     build_lists_data = [BuildListRead.model_validate(build_list) for build_list in build_lists]
-    return create_paginated_response(
-        data=build_lists_data, total=len(owned), skip=skip, limit=limit, entity_name="build lists"
-    )
+    return create_paginated_response(data=build_lists_data, total=len(owned), skip=skip, limit=limit)
 
 
 @router.get(
@@ -468,7 +462,7 @@ async def read_my_build_lists(
 async def read_build_lists_by_user(
     user_id: UUID,
     deps: PublicDeps,
-    current_user: OptionalCurrentUser,
+    current_user: OptionalCurrentUser,  # noqa: ARG001
     skip: Annotated[int, Query(ge=0, description="Number of build lists to skip")] = 0,
     limit: Annotated[int, Query(ge=1, le=1000, description="Maximum number of build lists to return")] = 100,
 ) -> list[BuildListRead]:

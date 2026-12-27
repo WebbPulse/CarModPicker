@@ -82,7 +82,7 @@ async def report_entity(
     ),
 )
 async def list_reports(
-    current_user: CurrentAdminUser,
+    current_user: CurrentAdminUser,  # noqa: ARG001
     entity_type: Annotated[EntityType | None, Query(description="Filter by entity type")] = None,
     status: Annotated[str | None, Query(description="Filter by status")] = None,
     skip: Annotated[int, Query(ge=0, description="Number of reports to skip")] = 0,
@@ -94,7 +94,6 @@ async def list_reports(
         status=status,
         skip=skip,
         limit=limit,
-        logger=logger,
     )
 
 
@@ -129,7 +128,7 @@ async def get_my_reports(
     ),
 )
 async def list_reports_with_details(
-    current_user: CurrentAdminUser,
+    current_user: CurrentAdminUser,  # noqa: ARG001
     entity_type: Annotated[EntityType | None, Query(description="Filter by entity type")] = None,
     status: Annotated[str | None, Query(description="Filter by status")] = None,
     skip: Annotated[int, Query(ge=0, description="Number of reports to skip")] = 0,
@@ -141,7 +140,6 @@ async def list_reports_with_details(
         status=status,
         skip=skip,
         limit=limit,
-        logger=logger,
     )
 
     return create_paginated_response(
@@ -189,7 +187,7 @@ async def update_report(
 )
 async def delete_report(
     report_id: UUID,
-    current_user: CurrentAdminUser,
+    current_user: CurrentAdminUser,  # noqa: ARG001
 ) -> dict[str, str]:
     """Delete a report (admin only)."""
     report_service.delete_report(
@@ -215,7 +213,6 @@ async def get_report(
         report_id=report_id,
         current_user_id=current_user.id,
         is_admin=current_user.is_admin,
-        logger=logger,
     )
 
     if not report:

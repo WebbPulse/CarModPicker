@@ -37,7 +37,7 @@ class TestPaginatedResponse:
     def test_create_paginated_response_first_page(self) -> None:
         """The first page reports page one, a next page and no previous page."""
         data = [{"id": i} for i in range(10)]
-        response = create_paginated_response(data=data, total=25, skip=0, limit=10, entity_name="items")
+        response = create_paginated_response(data=data, total=25, skip=0, limit=10)
 
         assert len(response["data"]) == 10
         assert response["total"] == 25
@@ -51,7 +51,7 @@ class TestPaginatedResponse:
     def test_create_paginated_response_middle_page(self) -> None:
         """A middle page reports both a next and a previous page."""
         data = [{"id": i} for i in range(10, 20)]
-        response = create_paginated_response(data=data, total=30, skip=10, limit=10, entity_name="items")
+        response = create_paginated_response(data=data, total=30, skip=10, limit=10)
 
         assert response["pagination"]["current_page"] == 2
         assert response["pagination"]["total_pages"] == 3
@@ -61,7 +61,7 @@ class TestPaginatedResponse:
     def test_create_paginated_response_last_page(self) -> None:
         """The last page returns the partial remainder and reports no next page."""
         data = [{"id": i} for i in range(20, 25)]
-        response = create_paginated_response(data=data, total=25, skip=20, limit=10, entity_name="items")
+        response = create_paginated_response(data=data, total=25, skip=20, limit=10)
 
         assert len(response["data"]) == 5
         assert response["pagination"]["current_page"] == 3
@@ -72,7 +72,7 @@ class TestPaginatedResponse:
     def test_create_paginated_response_single_page(self) -> None:
         """A single page result reports neither a next nor a previous page."""
         data = [{"id": i} for i in range(5)]
-        response = create_paginated_response(data=data, total=5, skip=0, limit=10, entity_name="items")
+        response = create_paginated_response(data=data, total=5, skip=0, limit=10)
 
         assert response["pagination"]["current_page"] == 1
         assert response["pagination"]["total_pages"] == 1
@@ -82,7 +82,7 @@ class TestPaginatedResponse:
     def test_create_paginated_response_empty(self) -> None:
         """An empty result reports zero items and zero pages."""
         data: list[dict[str, int]] = []
-        response = create_paginated_response(data=data, total=0, skip=0, limit=10, entity_name="items")
+        response = create_paginated_response(data=data, total=0, skip=0, limit=10)
 
         assert len(response["data"]) == 0
         assert response["pagination"]["total_items"] == 0

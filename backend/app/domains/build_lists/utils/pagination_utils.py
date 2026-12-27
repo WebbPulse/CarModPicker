@@ -39,7 +39,6 @@ def create_paginated_response(
     total: int,
     skip: int,
     limit: int,
-    entity_name: str = "items",
 ) -> dict[str, Any]:
     """Create a standardized paginated response."""
     current_page = (skip // limit) + 1

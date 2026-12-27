@@ -205,7 +205,7 @@ class CatalogRepository(DynamoRepository[TModel]):
 class UniqueCatalogRepository(CatalogRepository[TTimestamped]):
     """A catalogue table whose writes also maintain uniqueness reservations."""
 
-    def unique_pairs(self, model: TTimestamped) -> list[UniquePair]:
+    def unique_pairs(self, model: TTimestamped) -> list[UniquePair]:  # noqa: ARG002
         """The attribute and value pairs this model must hold exclusively."""
         return []
 
