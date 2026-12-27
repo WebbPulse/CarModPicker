@@ -29,7 +29,7 @@ from webbpulse.e2e import (
     RouteSpec,
 )
 
-pytest_plugins = ["webbpulse.e2e"]
+pytest_plugins = ["webbpulse.e2e", "webbpulse.e2e.page_budget"]
 
 STALE_SECONDS = 3600
 

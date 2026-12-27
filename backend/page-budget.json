@@ -1,0 +1,8 @@
+{
+  "runs": 5,
+  "pages": {
+    "home": {"max_ready_ms": 4000, "max_lcp_ms": 4000},
+    "build_lists": {"max_ready_ms": 5000, "max_lcp_ms": 4000},
+    "builder": {"max_ready_ms": 5000, "max_lcp_ms": 4000}
+  }
+}
