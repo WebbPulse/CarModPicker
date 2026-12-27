@@ -730,7 +730,7 @@ def test_unsubscribe_is_registered_before_parameterised_routes() -> None:
     """The unsubscribe literal is registered ahead of every parameterised sibling route."""
     from app.domains.admin.endpoints.part_price_alerts import router
 
-    paths = [route.path for route in router.routes if getattr(route, "path", None)]
+    paths = [path for route in router.routes if (path := getattr(route, "path", None))]
 
     assert "/unsubscribe" in paths, paths
     unsubscribe_index = paths.index("/unsubscribe")

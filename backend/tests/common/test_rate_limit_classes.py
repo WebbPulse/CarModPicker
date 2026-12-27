@@ -12,7 +12,7 @@ import io
 import json
 import logging
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError
@@ -29,6 +29,9 @@ from app.common.api.middleware.rate_limiter import (
     client_identity,
     limit_classes,
 )
+
+if TYPE_CHECKING:
+    from mypy_boto3_dynamodb.service_resource import Table
 
 LIMITER_LOGGER = "webbpulse.ratelimit"
 
@@ -116,7 +119,7 @@ def make_limiter(
         anchor="first_request",
         count_attribute=COUNT_ATTRIBUTE,
     )
-    limiter._table = table
+    limiter._table = cast("Table", table)
     return limiter
 
 
@@ -224,7 +227,7 @@ def test_fail_open_is_logged_at_warning(
 
     records = [record for record in caplog.records if record.levelno == logging.WARNING]
     assert records, "the fail-open path must log at WARNING"
-    assert records[0].rate_limit_failed_open is True
+    assert vars(records[0])["rate_limit_failed_open"] is True
 
 
 def test_fail_open_emits_a_top_level_json_boolean(

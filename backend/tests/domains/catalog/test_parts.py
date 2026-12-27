@@ -210,7 +210,7 @@ class TestParts:
         data: list[Any] = response.json()["items"]
         assert isinstance(data, list)
         assert len(data) >= 1
-        assert any(unique_name in part["name"] for part in data)  # type: ignore[misc]
+        assert any(unique_name in part["name"] for part in data)
 
     def test_get_part_by_id(
         self, client: TestClient, test_user: User, test_category: Category, test_part_manufacturer: PartManufacturer

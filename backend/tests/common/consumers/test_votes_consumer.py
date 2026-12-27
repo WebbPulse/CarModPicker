@@ -52,6 +52,13 @@ def stream_record(
     }
 
 
+def _stored_net_votes(part_id: UUID) -> int:
+    """The net vote count persisted on a part."""
+    part = PartRepository().get(part_id)
+    assert part is not None
+    return part.net_votes
+
+
 class FakeParts:
     """A parts repository recording its reads and writes."""
 
@@ -344,10 +351,10 @@ class TestAgainstRealRepositories:
         result = handle({"Records": [stream_record(entity_id=str(part.id))]}, RealRepos())
 
         assert result == {"batchItemFailures": []}
-        assert PartRepository().get(part.id).net_votes == 2
+        assert _stored_net_votes(part.id) == 2
 
         handle({"Records": [stream_record(entity_id=str(part.id))]}, RealRepos())
-        assert PartRepository().get(part.id).net_votes == 2
+        assert _stored_net_votes(part.id) == 2
 
 
 class TestEntrypoint:
@@ -532,7 +539,7 @@ class TestEntrypoint:
         """
         from app.domains.catalog.consumers import votes_entrypoint as entrypoint
 
-        mounted = {middleware.cls.__name__ for middleware in entrypoint.app.user_middleware}
+        mounted = {getattr(middleware.cls, "__name__", "") for middleware in entrypoint.app.user_middleware}
 
         assert "CORSMiddleware" not in mounted
         assert not any("RateLimit" in name for name in mounted)

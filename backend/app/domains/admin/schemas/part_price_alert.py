@@ -16,8 +16,8 @@ class PartPriceAlertCreate(BaseModel):
 class PartPriceAlertUpdate(BaseModel):
     """Body for PATCH /api/part-price-alerts/{id}."""
 
-    threshold_cents: int | None = Field(None, ge=0, description="New threshold in cents")
-    active: bool | None = Field(None, description="Whether the alert is active")
+    threshold_cents: int | None = Field(default=None, ge=0, description="New threshold in cents")
+    active: bool | None = Field(default=None, description="Whether the alert is active")
 
 
 class PartPriceAlertRead(BaseModel):

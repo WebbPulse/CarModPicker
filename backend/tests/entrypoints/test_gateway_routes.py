@@ -142,7 +142,7 @@ def _effective_routes(app: object) -> Iterator[Any]:
     """Flatten every route an application serves, across both Starlette router shapes."""
     for route in getattr(app, "routes", []):
         contexts = getattr(route, "effective_route_contexts", None)
-        if callable(contexts):
+        if contexts is not None:
             yield from contexts()
         else:
             yield route

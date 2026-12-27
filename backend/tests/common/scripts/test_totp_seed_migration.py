@@ -137,7 +137,7 @@ def test_a_sealed_seed_verifies_through_the_packages_mfa_service(
     store: Any, cipher: Any, users: Any, data_key_arn: str, kms: Any
 ) -> None:
     """A sealed seed satisfies a challenge through the package's MFA service."""
-    import pyotp
+    from pyotp.totp import TOTP
     from webbpulse.identity import IdentityStores
     from webbpulse.identity.mfa import AMR_OTP, MfaService
     from webbpulse.identity.settings import IdentitySettings
@@ -161,7 +161,7 @@ def test_a_sealed_seed_verifies_through_the_packages_mfa_service(
 
     assert service.factors_for(user_id) == ["totp"]
 
-    code = pyotp.TOTP(SEED).now()
+    code = TOTP(SEED).now()
     assert service.verify_challenge(user_id, code) == AMR_OTP
 
 
@@ -189,8 +189,8 @@ def test_a_pending_enrolment_is_not_a_factor_the_service_challenges(
     service = MfaService(
         settings,
         IdentityStores(totp_factors=store),
-        tokens=None,
-        kms_client=kms,  # type: ignore[arg-type]
+        tokens=None,  # type: ignore[arg-type]
+        kms_client=kms,
     )
     assert service.factors_for(user_id) == []
 

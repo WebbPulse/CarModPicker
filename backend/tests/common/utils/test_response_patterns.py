@@ -1,9 +1,17 @@
 """Tests for response patterns utility functions."""
 
+from typing import Any
+
 import pytest
 from fastapi import HTTPException
 
 from app.common.api.utils.response_patterns import ResponsePatterns
+
+
+def _structured(detail: object) -> dict[str, Any]:
+    """Return an exception detail as the mapping it must be."""
+    assert isinstance(detail, dict)
+    return detail
 
 
 class TestResponsePatterns:
@@ -15,12 +23,12 @@ class TestResponsePatterns:
             ResponsePatterns.raise_not_found("Resource", 123)
         e = exc_info.value
         assert e.status_code == 404
-        assert isinstance(e.detail, dict)
-        assert "message" in e.detail
-        assert "error_code" in e.detail
-        assert "Resource" in e.detail["message"]
-        assert "123" in e.detail["message"]
-        assert e.detail["error_code"] == "NOT_FOUND"
+        detail = _structured(e.detail)
+        assert "message" in detail
+        assert "error_code" in detail
+        assert "Resource" in detail["message"]
+        assert "123" in detail["message"]
+        assert detail["error_code"] == "NOT_FOUND"
 
     def test_raise_unauthorized(self) -> None:
         """Test raising an unauthorized exception."""
@@ -37,11 +45,11 @@ class TestResponsePatterns:
             ResponsePatterns.raise_forbidden("Access denied")
         e = exc_info.value
         assert e.status_code == 403
-        assert isinstance(e.detail, dict)
-        assert "message" in e.detail
-        assert "error_code" in e.detail
-        assert "Access denied" in e.detail["message"]
-        assert e.detail["error_code"] == "FORBIDDEN"
+        detail = _structured(e.detail)
+        assert "message" in detail
+        assert "error_code" in detail
+        assert "Access denied" in detail["message"]
+        assert detail["error_code"] == "FORBIDDEN"
 
     def test_raise_bad_request(self) -> None:
         """Test raising a bad request exception."""
@@ -49,11 +57,11 @@ class TestResponsePatterns:
             ResponsePatterns.raise_bad_request("Invalid input")
         e = exc_info.value
         assert e.status_code == 400
-        assert isinstance(e.detail, dict)
-        assert "message" in e.detail
-        assert "error_code" in e.detail
-        assert "Invalid input" in e.detail["message"]
-        assert e.detail["error_code"] == "BAD_REQUEST"
+        detail = _structured(e.detail)
+        assert "message" in detail
+        assert "error_code" in detail
+        assert "Invalid input" in detail["message"]
+        assert detail["error_code"] == "BAD_REQUEST"
 
     def test_raise_conflict(self) -> None:
         """Test raising a conflict exception."""
@@ -61,11 +69,11 @@ class TestResponsePatterns:
             ResponsePatterns.raise_conflict("Resource already exists")
         e = exc_info.value
         assert e.status_code == 409
-        assert isinstance(e.detail, dict)
-        assert "message" in e.detail
-        assert "error_code" in e.detail
-        assert "Resource already exists" in e.detail["message"]
-        assert e.detail["error_code"] == "CONFLICT"
+        detail = _structured(e.detail)
+        assert "message" in detail
+        assert "error_code" in detail
+        assert "Resource already exists" in detail["message"]
+        assert detail["error_code"] == "CONFLICT"
 
     def test_raise_validation_error(self) -> None:
         """Test raising a validation error exception."""
@@ -73,11 +81,11 @@ class TestResponsePatterns:
             ResponsePatterns.raise_validation_error("Validation failed")
         e = exc_info.value
         assert e.status_code == 422
-        assert isinstance(e.detail, dict)
-        assert "message" in e.detail
-        assert "error_code" in e.detail
-        assert "Validation failed" in e.detail["message"]
-        assert e.detail["error_code"] == "VALIDATION_ERROR"
+        detail = _structured(e.detail)
+        assert "message" in detail
+        assert "error_code" in detail
+        assert "Validation failed" in detail["message"]
+        assert detail["error_code"] == "VALIDATION_ERROR"
 
     def test_raise_internal_server_error(self) -> None:
         """Test raising an internal server error exception."""
@@ -85,8 +93,8 @@ class TestResponsePatterns:
             ResponsePatterns.raise_internal_server_error("Server error")
         e = exc_info.value
         assert e.status_code == 500
-        assert isinstance(e.detail, dict)
-        assert "message" in e.detail
-        assert "error_code" in e.detail
-        assert "Server error" in e.detail["message"]
-        assert e.detail["error_code"] == "INTERNAL_ERROR"
+        detail = _structured(e.detail)
+        assert "message" in detail
+        assert "error_code" in detail
+        assert "Server error" in detail["message"]
+        assert detail["error_code"] == "INTERNAL_ERROR"

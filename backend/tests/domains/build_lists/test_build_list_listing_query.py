@@ -1,6 +1,5 @@
 """Public build list reads go through index Queries, never a table Scan (CAR-24, CAR-35)."""
 
-from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -54,7 +53,7 @@ def no_child_scans(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def queried_indexes(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str | None]]:
+def queried_indexes(monkeypatch: pytest.MonkeyPatch) -> list[str | None]:
     """Record the index of every build lists Query, one page or a full walk, the request issues."""
     seen: list[str | None] = []
 

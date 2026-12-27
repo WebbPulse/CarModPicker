@@ -122,7 +122,7 @@ def _effective_routes(app: object) -> Iterator[Any]:
     """
     for route in getattr(app, "routes", []):
         contexts = getattr(route, "effective_route_contexts", None)
-        if callable(contexts):
+        if contexts is not None:
             yield from contexts()
         else:
             yield route
@@ -159,7 +159,7 @@ def _root_b(domain: str) -> set[tuple[str, str]]:
 
 def test_root_a_matches_the_committed_route_contract() -> None:
     """The monolith's routing table matches the committed fixture."""
-    expected: list[tuple[str, str]] = [tuple(pair) for pair in json.loads(CONTRACT_PATH.read_text())]  # type: ignore[misc]
+    expected: list[tuple[str, str]] = [tuple(pair) for pair in json.loads(CONTRACT_PATH.read_text())]
     actual = sorted(_root_a())
     assert actual == sorted(expected), (
         "Route drift detected. Review the diff on backend/tests/fixtures/route_contract.json; "

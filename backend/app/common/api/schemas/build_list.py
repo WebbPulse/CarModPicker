@@ -17,7 +17,7 @@ class BuildListCreate(BaseModel):
     description: str | None = None
     car_id: UUID = Field(..., description="Car ID is required - build lists must be associated with a car")
     image_urls: list[str] | None = Field(
-        None,
+        default=None,
         max_length=MAX_IMAGES_PER_BUILDLIST,
         description=(
             "Images: file keys (from images/upload) and/or external URLs; max 12. "
@@ -25,7 +25,7 @@ class BuildListCreate(BaseModel):
         ),
     )
     base_price_cents: int = Field(
-        0,
+        default=0,
         ge=0,
         description="Donor car purchase price in cents. Folded into total build cost.",
     )

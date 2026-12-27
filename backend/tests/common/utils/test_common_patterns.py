@@ -88,7 +88,7 @@ class TestResponseHelpers:
 
     def test_create_paginated_response_envelope(self) -> None:
         """The envelope reports success, the message and the derived page numbers."""
-        result = create_paginated_response([{"id": 1}, {"id": 2}], total=5, skip=2, limit=2, message="ok")
+        result = create_paginated_response([_user(), _user()], total=5, skip=2, limit=2, message="ok")
         assert result["success"] is True
         assert result["message"] == "ok"
         assert result["pagination"]["current_page"] == 2

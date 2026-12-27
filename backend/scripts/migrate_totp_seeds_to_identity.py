@@ -139,10 +139,10 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 LEGACY_SEED_FIELD = "totp_secret"
 LEGACY_ENABLED_FIELD = "totp_enabled"
 
-ACTIONS = ("seal", "unchanged", "conflict", "skip")
+ACTIONS: tuple[str, ...] = ("seal", "unchanged", "conflict", "skip")
 
-VERIFY_ACTIONS = ("verified", "mismatch", "unreadable", "missing", "skip")
-CLEAR_ACTIONS = ("cleared", "already_clear", "refused", "skip")
+VERIFY_ACTIONS: tuple[str, ...] = ("verified", "mismatch", "unreadable", "missing", "skip")
+CLEAR_ACTIONS: tuple[str, ...] = ("cleared", "already_clear", "refused", "skip")
 
 PROFILES: str = (
     "Profiles: a dry run, --verify and --clear-plaintext without --apply write nothing. Before any factor"

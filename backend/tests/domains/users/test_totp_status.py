@@ -108,7 +108,9 @@ def test_a_new_user_row_carries_no_totp_flag(db_session: Any) -> None:
     """Creating a user no longer writes the attribute that went stale."""
     user = make_user("fresh_row")
 
-    item = dynamo_client.get_table(USERS).get_item(Key={"id": str(user.id)})["Item"]
+    response = dynamo_client.get_table(USERS).get_item(Key={"id": str(user.id)})
+    assert "Item" in response
+    item = response["Item"]
 
     assert "totp_enabled" not in item
 

@@ -759,7 +759,7 @@ class TestEntrypoint:
         """
         from app.domains.admin.consumers import price_alerts_entrypoint as entrypoint
 
-        mounted = {middleware.cls.__name__ for middleware in entrypoint.app.user_middleware}
+        mounted = {getattr(middleware.cls, "__name__", "") for middleware in entrypoint.app.user_middleware}
 
         assert "CORSMiddleware" not in mounted
         assert not any("RateLimit" in name for name in mounted)
