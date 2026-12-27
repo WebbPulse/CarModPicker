@@ -6,12 +6,14 @@ claims, and creates the row a package registration needs.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from webbpulse.dynamodb import ItemNotFound
 from webbpulse.identity import AuthenticationRefused, LoginRejected
 
+from app.common.api.services.user_projection import project_users
 from app.common.db.dynamo.users import (
     OAuthAccountRepository,
     UniqueAttributeTaken,
@@ -23,8 +25,11 @@ from app.common.db.dynamo.users import (
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from webbpulse.identity import SessionPayload
     from webbpulse.identity.oauth import OAuthLinkStore
     from webbpulse.identity.storage import PasskeyStore
+
+logger = logging.getLogger(__name__)
 
 REFUSAL_MESSAGE = "This account may not sign in."
 
@@ -118,6 +123,31 @@ class CarModPickerIdentityHooks:
         if user.get("is_admin"):
             roles.append(ADMIN_ROLE)
         return {"roles": roles, "username": user["username"]}
+
+    def session_payload(self, user: Mapping[str, Any]) -> SessionPayload | None:
+        """The caller's own profile for a token response, exactly as `/users/me` answers it.
+
+        Saves the web app the profile read that otherwise follows every startup
+        refresh. Built from the row the flow already loaded plus the caller's OAuth
+        links and TOTP status. An account `/users/me` would refuse, or a deleted one,
+        gets `None`. So does any failure, because the package revokes the session when
+        this raises on a refresh and the client reads the profile itself without it.
+
+        Args:
+            user: The row the flow loaded for the user it authenticated.
+
+        Returns:
+            The profile under `user`, or `None` to answer the tokens alone.
+        """
+        try:
+            row = User.model_validate(user)
+            if row.deleted or row.disabled or not row.email_verified:
+                return None
+            profile = project_users([row], self._oauth_accounts)[0]
+            return {"user": profile.model_dump(mode="json")}
+        except Exception:
+            logger.exception("session payload unavailable; answering the token without it")
+            return None
 
     def has_other_sign_in_method(self, user_id: str) -> bool:
         """Whether this user holds a sign-in method that `unlink` does not count.
