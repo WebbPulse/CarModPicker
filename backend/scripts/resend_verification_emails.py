@@ -197,7 +197,7 @@ class Selection:
         mailed: Every user this script has mailed before, in any window.
         scanned: How many user rows the table holds.
         unverified: How many enabled, unverified accounts the window holds.
-        without_password: How many of those have no password credential.
+        oauth_only: How many of those have no password credential.
         already_sent: How many of those an earlier run mailed.
         suppressed: How many of those SES would refuse to deliver to.
         has_working_link: How many of those were issued a link since mail began to work.
@@ -207,7 +207,7 @@ class Selection:
     mailed: list[Mailed] = field(default_factory=list)
     scanned: int = 0
     unverified: int = 0
-    without_password: int = 0
+    oauth_only: int = 0
     already_sent: int = 0
     suppressed: int = 0
     has_working_link: int = 0
@@ -597,7 +597,7 @@ def select(
         selection.unverified += 1
         user_id = str(row[USERS.partition_key.name])
         if credentials.get(user_id, PASSWORD_CREDENTIAL_TYPE) is None:
-            selection.without_password += 1
+            selection.oauth_only += 1
         elif entry is not None:
             selection.already_sent += 1
         elif email.lower() in suppressed:
@@ -928,7 +928,7 @@ def report_selection(selection: Selection) -> None:
     """
     print(f"  user rows scanned: {selection.scanned}")
     print(f"  unverified accounts in the window: {selection.unverified}")
-    print(f"    without a password: {selection.without_password}")
+    print(f"    without a password: {selection.oauth_only}")
     print(f"    already mailed: {selection.already_sent}")
     print(f"    suppressed by SES: {selection.suppressed}")
     print(f"    sent a working link since: {selection.has_working_link}")
