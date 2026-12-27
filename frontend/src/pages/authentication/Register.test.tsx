@@ -14,6 +14,12 @@ vi.mock('../../api/identityAuth', () => ({
   requestVerificationEmail: vi.fn(),
 }));
 
+let providerList: { id: string; displayName: string }[] = [];
+
+vi.mock('@webbpulse/discovery/react', () => ({
+  useOAuthProviders: () => providerList,
+}));
+
 const registerMock = vi.mocked(register);
 const requestVerificationEmailMock = vi.mocked(requestVerificationEmail);
 
@@ -45,6 +51,54 @@ const fillAndSubmit = (values: {
 describe('Register page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    providerList = [];
+  });
+
+  it('leads with the OAuth providers and says confirmation emails are delayed', () => {
+    providerList = [
+      { id: 'google', displayName: 'Google' },
+      { id: 'github', displayName: 'GitHub' },
+    ];
+
+    render(<Register />, testScenarios.unauthenticated);
+
+    expect(screen.getByRole('note')).toHaveTextContent(
+      /confirmation emails are delayed/i
+    );
+    const google = screen.getByRole('link', { name: /continue with google/i });
+    expect(
+      screen.getByRole('link', { name: /continue with github/i })
+    ).toBeInTheDocument();
+    const { username } = getInputs();
+    expect(
+      google.compareDocumentPosition(username) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('returns an OAuth sign-up to the login page, which reads the callback', () => {
+    providerList = [{ id: 'google', displayName: 'Google' }];
+
+    render(<Register />, testScenarios.unauthenticated);
+
+    const href = screen
+      .getByRole('link', { name: /continue with google/i })
+      .getAttribute('href');
+    const start = new URL(href ?? '', 'https://api.test');
+    expect(start.pathname).toMatch(/\/oauth\/google\/start$/);
+    expect(start.searchParams.get('return_to')).toBe('/login');
+  });
+
+  it('shows only the password form when no OAuth provider is offered', () => {
+    render(<Register />, testScenarios.unauthenticated);
+
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/or sign up with email/i)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /create account/i })
+    ).toBeInTheDocument();
   });
 
   it('renders the register form with username, email, password and confirm fields', () => {
@@ -102,6 +156,10 @@ describe('Register page', () => {
       await screen.findByRole('heading', { name: /check your email/i })
     ).toBeInTheDocument();
     expect(screen.getByText('new@example.com')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /confirmation emails are delayed/i
+    );
+    expect(screen.queryByText(/we sent/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /create account/i })

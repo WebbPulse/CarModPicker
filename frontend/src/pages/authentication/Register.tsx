@@ -10,7 +10,45 @@ import {
   ErrorAlert,
 } from '../../components/ui/alert';
 import { Button, Input } from '@webbpulse/ui';
+import OAuthProviderButtons from '../../components/authentication/OAuthProviderButtons';
 import { register, requestVerificationEmail } from '../../api/identityAuth';
+
+/**
+ * The page an OAuth sign-up returns to. The login page reads the callback
+ * markers, so a refusal or a second-factor step is shown there.
+ */
+const OAUTH_RETURN_PATH = '/login';
+
+/**
+ * The OAuth sign-up options that lead the page while confirmation emails are
+ * delayed. Renders nothing when the identity service offers no provider.
+ *
+ * @param props - Whether the buttons are disabled.
+ * @returns The delay note, the provider buttons and a divider.
+ */
+function OAuthSignUp({ disabled }: { disabled: boolean }) {
+  return (
+    <OAuthProviderButtons
+      returnTo={OAUTH_RETURN_PATH}
+      disabled={disabled}
+      before={
+        <p role="note" className="pb-2 text-sm text-muted-foreground">
+          Confirmation emails are delayed right now. To start right away, use
+          one of these options instead of a password.
+        </p>
+      }
+      after={
+        <div className="flex items-center gap-3 py-4">
+          <div className="h-px flex-1 bg-muted"></div>
+          <span className="text-xs text-muted-foreground uppercase tracking-wider">
+            or sign up with email
+          </span>
+          <div className="h-px flex-1 bg-muted"></div>
+        </div>
+      }
+    />
+  );
+}
 
 /** Props for {@link CheckYourEmail}. */
 interface CheckYourEmailProps {
@@ -51,9 +89,10 @@ function CheckYourEmail({ email }: CheckYourEmailProps) {
       <FaEnvelope className="mx-auto text-primary text-3xl" />
       <h3 className="text-xl font-semibold text-white">Check your email</h3>
       <p className="text-muted-foreground">
-        We sent a confirmation link to{' '}
-        <span className="font-semibold text-foreground">{email}</span>. Follow
-        it to confirm your address, then sign in.
+        You need to confirm{' '}
+        <span className="font-semibold text-foreground">{email}</span> before
+        you can sign in. Confirmation emails are delayed right now, so the link
+        may not arrive yet. Follow it when it does, then sign in.
       </p>
       <ConfirmationAlert message={resent} />
       <ErrorAlert message={resendError} />
@@ -152,6 +191,7 @@ function Register() {
           </div>
 
           {/* Form */}
+          {pendingEmail === null && <OAuthSignUp disabled={isLoading} />}
           {pendingEmail !== null ? (
             <CheckYourEmail email={pendingEmail} />
           ) : (

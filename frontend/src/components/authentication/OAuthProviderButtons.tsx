@@ -4,17 +4,22 @@
  * URL. Rendered as anchors because the start route redirects to a host that
  * sends no CORS headers, so it must be a real navigation.
  */
+import type { ReactNode } from 'react';
 import { FaGithub, FaGoogle, FaSignInAlt } from 'react-icons/fa';
 import { GITHUB_PROVIDER, GOOGLE_PROVIDER } from '@webbpulse/auth';
 import { useOAuthProviderLinks } from '@webbpulse/auth/react';
 import { useOAuthProviders } from '@webbpulse/discovery/react';
 import { getIdentityClient, identityOrigin } from '../../api/identityClient';
 
-/** Props for OAuthProviderButtons: where to land after the callback. */
+/** Props for OAuthProviderButtons: where to land, and what to frame it with. */
 export interface OAuthProviderButtonsProps {
   /** Where to land after the callback, as a path on this frontend. */
   returnTo?: string;
   disabled?: boolean;
+  /** Shown above the buttons, only when a provider is offered. */
+  before?: ReactNode;
+  /** Shown below the buttons, only when a provider is offered. */
+  after?: ReactNode;
 }
 
 /**
@@ -36,6 +41,8 @@ const ProviderIcon: React.FC<{ provider: string }> = ({ provider }) => {
 function OAuthProviderButtons({
   returnTo,
   disabled,
+  before,
+  after,
 }: OAuthProviderButtonsProps) {
   const providers = useOAuthProviders({ identityOrigin: identityOrigin() });
   const links = useOAuthProviderLinks({
@@ -48,6 +55,7 @@ function OAuthProviderButtons({
 
   return (
     <div className="space-y-2">
+      {before}
       {links.map((link) => (
         <a
           key={link.id}
@@ -61,6 +69,7 @@ function OAuthProviderButtons({
           <span>Continue with {link.displayName}</span>
         </a>
       ))}
+      {after}
     </div>
   );
 }
