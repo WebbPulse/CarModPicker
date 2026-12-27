@@ -307,6 +307,36 @@ def test_self_update_refuses_email_alongside_other_fields(client: TestClient, db
     assert stored.instagram_url is None
 
 
+def test_stored_lookalike_social_link_is_not_served(client: TestClient, db_session: Any) -> None:
+    """A lookalike link saved before the host check is hidden from everyone, and stays stored."""
+    lookalike = "https://instagram.com.evil.example/x"
+    valid = "https://www.youtube.com/@someone"
+    owner = UserRepository().create_user(
+        DBUser(
+            username="user_test_lookalike",
+            email="user_test_lookalike@example.com",
+            email_verified=True,
+            instagram_url=lookalike,
+            youtube_url=valid,
+        )
+    )
+    _, owner_token = create_and_login_user(client, "lookalike")
+    _, viewer_token = create_and_login_user(client, "lookalike_viewer")
+
+    own = client.get(f"{settings.API_STR}/users/me", headers=get_auth_headers(owner_token))
+    public = client.get(f"{settings.API_STR}/users/{owner.id}", headers=get_auth_headers(viewer_token))
+
+    for response in (own, public):
+        assert response.status_code == 200, response.text
+        assert response.json()["instagram_url"] is None
+        assert response.json()["youtube_url"] == valid
+    assert "email" not in public.json()
+
+    stored = UserRepository().get(owner.id)
+    assert stored is not None
+    assert stored.instagram_url == lookalike
+
+
 def test_upload_profile_picture_success(client: TestClient, db_session: Any) -> None:
     """Test uploading a profile picture."""
     from PIL import Image
