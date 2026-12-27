@@ -11,6 +11,8 @@ import useApiRequest from '../../hooks/UseApiRequest';
 import { useContainerWidth } from '../../hooks/useContainerWidth';
 import { useResponsiveColumns } from '../../hooks/useResponsiveColumns';
 import { carGenerationsApi } from '../../api/car_generations';
+import { queryKeys, REFERENCE_INTERVAL_MS } from '../../api/queryKeys';
+import { usePolledQuery } from '@webbpulse/api-client/react';
 import { partsApi } from '../../api/parts';
 import { partVotesApi } from '../../api/votes';
 import type {
@@ -38,8 +40,6 @@ interface CachedData {
   timestamp: number;
 }
 const partsCache = new Map<string, CachedData>();
-
-const carByIdCache: Record<string, CarGenerationRead> = {};
 
 type TableColumnKey =
   | 'part'
@@ -443,32 +443,25 @@ function PartList({
       return cached?.pagination ?? null;
     });
 
-  const [localCarsById, setLocalCarsById] = useState<
-    Record<string, CarGenerationRead>
-  >(() => ({ ...carByIdCache }));
-
-  useEffect(() => {
-    const needed = [
-      ...new Set(displayData.flatMap((p) => p.car_ids ?? [])),
-    ].filter((id) => !(id in carByIdCache));
-    if (!needed.length) return;
-
-    carGenerationsApi
-      .getCarsByIds(needed)
-      .then((res) => {
-        const incoming: Record<string, CarGenerationRead> = {};
-        for (const car of res.data ?? []) {
-          if (car.id != null) {
-            carByIdCache[car.id] = car;
-            incoming[car.id] = car;
-          }
-        }
-        if (Object.keys(incoming).length > 0) {
-          setLocalCarsById((prev) => ({ ...prev, ...incoming }));
-        }
-      })
-      .catch(() => {});
-  }, [displayData]);
+  const neededCarIds = useMemo(
+    () => [...new Set(displayData.flatMap((p) => p.car_ids ?? []))].sort(),
+    [displayData]
+  );
+  const carsQuery = usePolledQuery(
+    async () => (await carGenerationsApi.getCarsByIds(neededCarIds)).data,
+    {
+      queryKey: queryKeys.carsByIds(neededCarIds),
+      intervalMs: REFERENCE_INTERVAL_MS,
+      enabled: neededCarIds.length > 0,
+    }
+  );
+  const localCarsById = useMemo(() => {
+    const byId: Record<string, CarGenerationRead> = {};
+    for (const car of carsQuery.data ?? []) {
+      byId[car.id] = car;
+    }
+    return byId;
+  }, [carsQuery.data]);
 
   const effectiveCarsById = useMemo(
     () => ({ ...localCarsById, ...carsById }),

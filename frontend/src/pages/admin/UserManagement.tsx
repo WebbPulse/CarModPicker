@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { useAuth } from '../../hooks/useAuth';
 import { usersApi } from '../../api/users';
-import type { AdminUserUpdate, CursorPage, UserRead } from '../../types/Api';
+import type { AdminUserUpdate, UserRead } from '../../types/Api';
+import { Count, useInfiniteList } from '@webbpulse/api-client/react';
+import { toPagedResponse } from '../../api/pagedResponse';
 
 import PageHeader from '../../components/layout/PageHeader';
 import SectionHeader from '../../components/layout/SectionHeader';
@@ -11,18 +13,7 @@ import { ErrorAlert } from '../../components/ui/alert';
 import { Button, ConfirmDialog, Dialog, Input, Spinner } from '@webbpulse/ui';
 import { Card } from '../../components/ui/card';
 import { LoadingOverlay } from '../../components/ui/loading-overlay';
-import CursorPager from '../../components/ui/cursor-pager';
 import { ADMIN_ITEMS_PER_PAGE } from '../../constants';
-
-/** Query params for one page of the admin users list. */
-interface UsersPageParams {
-  cursor?: string;
-  limit?: number;
-  search?: string;
-}
-
-const fetchUsersRequestFn = (params?: UsersPageParams) =>
-  usersApi.getAllUsers(params);
 
 const updateUserRequestFn = (payload: {
   userId: string;
@@ -41,8 +32,6 @@ function UserManagement() {
   const { user: currentUser } = useAuth();
   const navigate = useNavigate();
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageCursors, setPageCursors] = useState<Record<number, string>>({});
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const wasFocusedRef = useRef(false);
@@ -60,13 +49,6 @@ function UserManagement() {
     subscription_status: null,
     subscription_expires_at: null,
   });
-
-  const {
-    data: usersData,
-    isLoading: isLoadingUsers,
-    error: usersError,
-    executeRequest: fetchUsers,
-  } = useApiRequest<CursorPage<UserRead>, UsersPageParams>(fetchUsersRequestFn);
 
   const {
     isLoading: isUpdating,
@@ -97,38 +79,26 @@ function UserManagement() {
     };
   }, [searchTerm]);
 
-  const [pagedSearchTerm, setPagedSearchTerm] = useState(debouncedSearchTerm);
-
-  if (pagedSearchTerm !== debouncedSearchTerm) {
-    setPagedSearchTerm(debouncedSearchTerm);
-    setCurrentPage(1);
-    setPageCursors({});
-  }
-
-  const pageCursor = currentPage > 1 ? pageCursors[currentPage] : undefined;
-
-  if (currentPage > 1 && pageCursor === undefined) setCurrentPage(1);
-
-  const usersParams = useMemo(() => {
-    const params: UsersPageParams = { limit: ADMIN_ITEMS_PER_PAGE };
-    if (pageCursor) params.cursor = pageCursor;
-    if (debouncedSearchTerm) params.search = debouncedSearchTerm;
-    return params;
-  }, [pageCursor, debouncedSearchTerm]);
-
-  useEffect(() => {
-    if (currentPage > 1 && pageCursor === undefined) return;
-    const page = currentPage;
-    void fetchUsers(usersParams).then((result) => {
-      const nextCursor = result?.has_next ? result.next_cursor : null;
-      if (!nextCursor) return;
-      setPageCursors((prev) =>
-        prev[page + 1] === nextCursor
-          ? prev
-          : { ...prev, [page + 1]: nextCursor }
-      );
-    });
-  }, [fetchUsers, usersParams, currentPage, pageCursor]);
+  const usersList = useInfiniteList<UserRead>({
+    queryKey: ['admin', 'users', debouncedSearchTerm],
+    fetchPage: async (cursor) => {
+      const response = await usersApi.getAllUsers({
+        limit: ADMIN_ITEMS_PER_PAGE,
+        ...(cursor !== undefined && { cursor }),
+        ...(debouncedSearchTerm !== '' && { search: debouncedSearchTerm }),
+      });
+      return toPagedResponse(response.data);
+    },
+  });
+  const usersData = usersList.items;
+  const isLoadingUsers = usersList.isLoading;
+  const usersError =
+    usersList.error == null
+      ? null
+      : usersList.error instanceof Error
+        ? usersList.error.message
+        : 'Request failed';
+  const refetchUsers = usersList.refetch;
 
   useEffect(() => {
     if (wasFocusedRef.current) {
@@ -147,7 +117,7 @@ function UserManagement() {
     }
   }, [usersData, searchTerm]);
 
-  const users = usersData?.items || [];
+  const users = usersData ?? [];
 
   if (!currentUser) {
     return (
@@ -204,7 +174,7 @@ function UserManagement() {
         subscription_status: null,
         subscription_expires_at: null,
       });
-      void fetchUsers(usersParams);
+      refetchUsers();
     }
   };
 
@@ -216,7 +186,7 @@ function UserManagement() {
     }
     setIsDeleteDialogOpen(false);
     setSelectedUser(null);
-    void fetchUsers(usersParams);
+    refetchUsers();
   };
 
   const openEditDialog = (user: UserRead) => {
@@ -321,6 +291,15 @@ function UserManagement() {
         <Card className="relative">
           <LoadingOverlay visible={isLoadingUsers} />
           <SectionHeader title="Users" />
+          <p className="text-sm text-muted-foreground mb-2">
+            <Count
+              total={usersList.total}
+              totalIsLowerBound={usersList.totalIsLowerBound}
+              loadedCount={usersList.loadedCount}
+              hasMore={usersList.hasMore}
+            />{' '}
+            users
+          </p>
           {/* M003/S06 IA decision: 11-col table accepted as horizontal-scroll
               at narrow viewports per M003-UAT.md #5(a) and MEM179. */}
           <div className="overflow-x-auto">
@@ -465,12 +444,12 @@ function UserManagement() {
             </table>
           </div>
 
-          {/* Pagination */}
-          <CursorPager
-            currentPage={currentPage}
-            hasNext={usersData?.has_next ?? false}
-            onPageChange={setCurrentPage}
-          />
+          <div ref={usersList.sentinelRef} data-testid="users-list-end" />
+          {usersList.isFetchingNext && (
+            <div className="flex justify-center py-4">
+              <Spinner />
+            </div>
+          )}
         </Card>
       ) : users && users.length === 0 && !isLoadingUsers ? (
         <Card>
