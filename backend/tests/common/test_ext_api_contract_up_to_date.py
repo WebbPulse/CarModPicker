@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -66,3 +67,14 @@ def test_api_contract_documents_every_endpoint_the_app_serves() -> None:
         assert endpoint["summary"], f"{label} is missing from app.openapi()"
         success = [code for code in endpoint["responses"] if code.startswith("2")]
         assert success, f"{label} documents no 2xx response"
+
+
+def test_api_contract_resolves_every_reference() -> None:
+    """Every ``$ref`` in the contract, components included, names a schema the contract carries."""
+    committed = CONTRACT_PATH.read_text(encoding="utf-8")
+    schemas = json.loads(committed)["components"]["schemas"]
+
+    referenced = set(re.findall(r'"\$ref": "#/components/schemas/([^"]+)"', committed))
+
+    assert "CategoryResponse" in referenced
+    assert referenced == set(schemas)
