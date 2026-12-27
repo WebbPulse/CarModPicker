@@ -4,6 +4,8 @@
  * The refresh token stays an httpOnly cookie on this origin; only a single use
  * code crosses to the extension, in the fragment, after the redirect target is
  * validated against the allowlist so this page cannot become an open redirect.
+ * The code is bound to the extension's PKCE challenge, so only the extension
+ * holding the verifier can spend it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -24,11 +26,37 @@ import {
 /** Backend route that exchanges a validated handoff for a code. */
 export const EXTENSION_HANDOFF_PATH = '/api/auth/extension/handoff';
 
+/** The only PKCE method the handoff accepts, implied by the extension's launch URL. */
+const CHALLENGE_METHOD = 'S256';
+
+/** The refusal the backend gives a request that carries no usable PKCE challenge. */
+const INVALID_REQUEST_ERROR = 'HANDOFF_INVALID_REQUEST';
+
 type State =
   | { kind: 'working' }
   | { kind: 'refused'; message: string }
   | { kind: 'coming-soon' }
   | { kind: 'handing-off' };
+
+/**
+ * Reads the `error_code` of a refusal in the shared error envelope.
+ *
+ * @param response - The refused response.
+ * @returns The error code, or an empty string when the body carries none.
+ */
+async function errorCodeOf(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    return typeof body === 'object' &&
+      body !== null &&
+      'error_code' in body &&
+      typeof body.error_code === 'string'
+      ? body.error_code
+      : '';
+  } catch {
+    return '';
+  }
+}
 
 /**
  * Signs the user in, validates the extension redirect target, and hands back a
@@ -44,6 +72,7 @@ function ExtensionHandoff() {
 
   const redirectUri = searchParams.get('redirect_uri');
   const extensionState = searchParams.get('state') ?? '';
+  const codeChallenge = searchParams.get('code_challenge') ?? '';
 
   const run = useCallback(async () => {
     const target = validateRedirectUri(redirectUri, allowedExtensionIds());
@@ -74,7 +103,11 @@ function ExtensionHandoff() {
           'content-type': 'application/json',
           authorization: `Bearer ${identity.getAccessToken() ?? ''}`,
         },
-        body: JSON.stringify({ redirect_uri: target, state: extensionState }),
+        body: JSON.stringify({
+          code_challenge: codeChallenge,
+          code_challenge_method: CHALLENGE_METHOD,
+          redirect_uri: target,
+        }),
       });
     } catch {
       setState({
@@ -91,7 +124,10 @@ function ExtensionHandoff() {
     if (!response.ok) {
       setState({
         kind: 'refused',
-        message: 'The sign in service refused the handoff.',
+        message:
+          (await errorCodeOf(response)) === INVALID_REQUEST_ERROR
+            ? 'This version of the extension is out of date. Update it and try signing in again.'
+            : 'The sign in service refused the handoff.',
       });
       return;
     }
@@ -118,7 +154,7 @@ function ExtensionHandoff() {
     if (extensionState !== '') fragment.set('state', extensionState);
     setState({ kind: 'handing-off' });
     globalThis.location.replace(`${target}#${fragment.toString()}`);
-  }, [redirectUri, extensionState]);
+  }, [redirectUri, extensionState, codeChallenge]);
 
   useEffect(() => {
     if (attempted.current) return;
