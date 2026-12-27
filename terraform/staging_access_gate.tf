@@ -12,7 +12,7 @@ module "staging_access_gate" {
   allowed_emails   = var.staging_access_users
   http_api_id      = module.api.api_id
 
-  viewer_request_handler_js = module.frontend.viewer_request_handler_js
+  viewer_request_handler_js = local.frontend_viewer_request_handler_js
 
   identity_jwt = local.identity_jwt_gate_enforced ? {
     issuer   = local.identity_issuer
