@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { ExtensionHandoffMintOutcome } from '@webbpulse/auth';
 import { render, screen, waitFor } from '../../test/utils/test-utils';
 import { mockUser } from '../../test/mocks/api';
 import ExtensionHandoff from './ExtensionHandoff';
@@ -6,14 +7,24 @@ import ExtensionHandoff from './ExtensionHandoff';
 const EXTENSION_ID = 'dbglgmnnfandmnacdpibkfggkadjikkg';
 const REDIRECT_URI = `chrome-extension://${EXTENSION_ID}/auth-callback.html`;
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+const CALLBACK_URL = `${REDIRECT_URI}#code=one-time-code&state=nonce-1`;
+
+const mintExtensionHandoff =
+  vi.fn<
+    (input: {
+      codeChallenge: string;
+      redirectUri: string;
+      state?: string;
+    }) => Promise<ExtensionHandoffMintOutcome>
+  >();
+let clientIsNull = false;
 
 vi.mock('../../api/identityClient', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('../../api/identityClient')>();
   return {
     ...actual,
-    getIdentityClient: () => ({ getAccessToken: () => 'access-token' }),
-    identityUrl: (path: string) => `https://api.test${path}`,
+    getIdentityClient: () => (clientIsNull ? null : { mintExtensionHandoff }),
   };
 });
 
@@ -58,86 +69,111 @@ const renderHandoff = (route: string) => {
   });
 };
 
-describe('ExtensionHandoff page', () => {
-  const fetchMock = vi.fn<typeof fetch>();
+/**
+ * A refusal the shared client answers with.
+ *
+ * @param reason - The refusal reason.
+ * @returns The outcome.
+ */
+const refusal = (
+  reason: Exclude<ExtensionHandoffMintOutcome, { ok: true }>['reason']
+): ExtensionHandoffMintOutcome => ({
+  ok: false,
+  reason,
+  code: undefined,
+  message: 'package message',
+});
 
+describe('ExtensionHandoff page', () => {
   beforeEach(() => {
-    vi.stubEnv('VITE_ALLOWED_EXTENSION_IDS', EXTENSION_ID);
-    vi.stubGlobal('fetch', fetchMock);
+    clientIsNull = false;
   });
 
   afterEach(() => {
-    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
-    fetchMock.mockReset();
+    mintExtensionHandoff.mockReset();
     replace.mockReset();
   });
 
-  it('posts the PKCE challenge and hands the code back in the fragment', async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ code: 'one-time-code', expires_in: 60 }), {
-        status: 200,
-      })
-    );
+  it('mints through the shared client and hands the code back in the fragment', async () => {
+    mintExtensionHandoff.mockResolvedValue({
+      ok: true,
+      code: 'one-time-code',
+      expiresIn: 60,
+      target: {
+        kind: 'chrome-extension',
+        extensionId: EXTENSION_ID,
+        redirectUri: REDIRECT_URI,
+      },
+      callbackUrl: CALLBACK_URL,
+    });
 
     renderHandoff(handoffRoute());
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith(
-        `${REDIRECT_URI}#code=one-time-code&state=nonce-1`
-      );
+      expect(replace).toHaveBeenCalledWith(CALLBACK_URL);
     });
-    const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe('https://api.test/api/auth/extension/handoff');
-    const body = init?.body;
-    expect(typeof body).toBe('string');
-    expect(JSON.parse(typeof body === 'string' ? body : '')).toEqual({
-      code_challenge: CHALLENGE,
-      code_challenge_method: 'S256',
-      redirect_uri: REDIRECT_URI,
+    expect(mintExtensionHandoff).toHaveBeenCalledTimes(1);
+    expect(mintExtensionHandoff).toHaveBeenCalledWith({
+      codeChallenge: CHALLENGE,
+      redirectUri: REDIRECT_URI,
+      state: 'nonce-1',
     });
+    expect(screen.getByText(/returning to the extension/i)).toBeInTheDocument();
   });
 
-  it('asks for an extension update when the backend finds no usable challenge', async () => {
-    fetchMock.mockResolvedValue(
-      new Response(
-        JSON.stringify({ error_code: 'HANDOFF_INVALID_REQUEST', message: 'x' }),
-        { status: 400 }
-      )
-    );
+  it('passes a missing challenge through so the client refuses it', async () => {
+    mintExtensionHandoff.mockResolvedValue(refusal('invalid-request'));
 
     renderHandoff(handoffRoute({ code_challenge: '' }));
 
     await waitFor(() => {
       expect(screen.getByText(/extension is out of date/i)).toBeInTheDocument();
     });
+    expect(mintExtensionHandoff).toHaveBeenCalledWith(
+      expect.objectContaining({ codeChallenge: '' })
+    );
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it('refuses an extension that is not on the allowlist without calling the backend', async () => {
-    renderHandoff(
-      handoffRoute({
-        redirect_uri:
-          'chrome-extension://aaaabbbbccccddddeeeeffffgggghhhh/x.html',
-      })
-    );
+  it('refuses an extension the allowlist does not name', async () => {
+    mintExtensionHandoff.mockResolvedValue(refusal('scheme-not-allowed'));
+
+    renderHandoff(handoffRoute());
 
     await waitFor(() => {
       expect(
         screen.getByText(/that extension is not recognised/i)
       ).toBeInTheDocument();
     });
-    expect(fetchMock).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it('reports any other refusal generically', async () => {
-    fetchMock.mockResolvedValue(
-      new Response(
-        JSON.stringify({ error_code: 'HANDOFF_SCHEME_NOT_ALLOWED' }),
-        { status: 400 }
-      )
-    );
+  it('says the handoff is coming soon when the service does not offer it', async () => {
+    mintExtensionHandoff.mockResolvedValue(refusal('unavailable'));
+
+    renderHandoff(handoffRoute());
+
+    await waitFor(() => {
+      expect(screen.getByText(/not switched on/i)).toBeInTheDocument();
+    });
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('asks the user to wait when rate limited', async () => {
+    mintExtensionHandoff.mockResolvedValue(refusal('rate-limited'));
+
+    renderHandoff(handoffRoute());
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/too many sign in attempts/i)
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('reports a session the service would not hand off generically', async () => {
+    mintExtensionHandoff.mockResolvedValue(refusal('not-authenticated'));
 
     renderHandoff(handoffRoute());
 
@@ -146,5 +182,31 @@ describe('ExtensionHandoff page', () => {
         screen.getByText(/the sign in service refused the handoff/i)
       ).toBeInTheDocument();
     });
+  });
+
+  it('reports an unreachable service when the client throws', async () => {
+    mintExtensionHandoff.mockRejectedValue(new Error('network down'));
+
+    renderHandoff(handoffRoute());
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/could not reach the sign in service/i)
+      ).toBeInTheDocument();
+    });
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('refuses when sign in is not available in this deployment', async () => {
+    clientIsNull = true;
+
+    renderHandoff(handoffRoute());
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/sign in is not available in this deployment/i)
+      ).toBeInTheDocument();
+    });
+    expect(mintExtensionHandoff).not.toHaveBeenCalled();
   });
 });

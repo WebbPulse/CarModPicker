@@ -118,3 +118,33 @@ describe('CURRENT_USER_PATH', () => {
     }
   });
 });
+
+describe('the extension handoff allowlist', () => {
+  const extensionId = 'dbglgmnnfandmnacdpibkfggkadjikkg';
+  const redirectUri = `chrome-extension://${extensionId}/auth-callback.html`;
+  const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+
+  it('lets the client target an extension VITE_ALLOWED_EXTENSION_IDS names', async () => {
+    vi.stubEnv('VITE_ALLOWED_EXTENSION_IDS', extensionId);
+    resetIdentityClientForTests();
+
+    const outcome = await getIdentityClient()?.mintExtensionHandoff({
+      codeChallenge: challenge,
+      redirectUri,
+    });
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'not-authenticated' });
+  });
+
+  it('refuses every extension when the variable is unset', async () => {
+    vi.stubEnv('VITE_ALLOWED_EXTENSION_IDS', '');
+    resetIdentityClientForTests();
+
+    const outcome = await getIdentityClient()?.mintExtensionHandoff({
+      codeChallenge: challenge,
+      redirectUri,
+    });
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'scheme-not-allowed' });
+  });
+});
