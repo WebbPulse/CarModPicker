@@ -21,7 +21,7 @@ module "alarms" {
 
 resource "aws_cloudwatch_metric_alarm" "identity_email_send_failed" {
   alarm_name        = "${local.prefix}-identity-email-send-failed"
-  alarm_description = "An identity email (verification, password reset or account notice) could not be sent. Resend and reset answer 200 either way, so this alarm is the only sign. Look for email.send_failed in the API function's log."
+  alarm_description = "A CarModPicker account email could not be sent; search the API function log for email.send_failed."
 
   comparison_operator = "GreaterThanThreshold"
   threshold           = 0

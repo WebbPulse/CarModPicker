@@ -7,6 +7,7 @@ the two colliding routes.
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 from uuid import uuid4
 
@@ -1083,18 +1084,64 @@ def test_resend_and_reset_answer_200_for_any_address_when_the_email_fails(
     assert fake_ses.recipients == [known]
 
 
-def test_registering_an_ephemeral_e2e_user_never_reaches_ses(
-    identity_tables: Any, identity_app: Any, fake_ses: FakeSes
+def _events(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """The `event` names logged so far."""
+    return [str(getattr(record, "event", "")) for record in caplog.records]
+
+
+def test_registering_at_a_reserved_address_never_reaches_ses_or_counts_as_sent(
+    identity_tables: Any, identity_app: Any, fake_ses: FakeSes, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The deployed suite's sign-up still succeeds where SES refuses its undeliverable address."""
+    """The deployed suite's sign-up still succeeds where SES refuses its undeliverable address.
+
+    No event may claim the mail was sent, since the sign-up counts read those events.
+    """
     from fastapi.testclient import TestClient
 
     fake_ses.failing = True
-    response = TestClient(identity_app).post(
-        "/api/auth/register",
-        json={"email": f"e2e-{uuid4().hex[:8]}@e2e.invalid", "password": "a-long-enough-password-1"},
-    )
+    with caplog.at_level(logging.INFO):
+        response = TestClient(identity_app).post(
+            "/api/auth/register",
+            json={"email": f"e2e-{uuid4().hex[:8]}@e2e.invalid", "password": "a-long-enough-password-1"},
+        )
 
     assert response.status_code == 403
     assert response.json()["error_code"] == "EMAIL_VERIFICATION_REQUIRED"
     assert fake_ses.recipients == []
+    assert "email.skipped_reserved_recipient" in _events(caplog)
+    assert "email.verification_sent" not in _events(caplog)
+
+
+def test_a_delivered_sign_up_after_a_skipped_one_still_counts_as_sent(
+    identity_tables: Any, identity_app: Any, fake_ses: FakeSes, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A skip hides only its own event, never the next person's."""
+    from fastapi.testclient import TestClient
+
+    client = TestClient(identity_app)
+    with caplog.at_level(logging.INFO):
+        for domain in ("e2e.invalid", "example.com"):
+            client.post(
+                "/api/auth/register",
+                json={"email": f"e2e-{uuid4().hex[:8]}@{domain}", "password": "a-long-enough-password-1"},
+            )
+
+    assert _events(caplog).count("email.verification_sent") == 1
+    assert len(fake_ses.recipients) == 1
+
+
+def test_a_failed_sign_up_email_is_not_logged_as_sent(
+    identity_tables: Any, identity_app: Any, fake_ses: FakeSes, caplog: pytest.LogCaptureFixture
+) -> None:
+    """`email.verification_sent` means SES accepted the message."""
+    from fastapi.testclient import TestClient
+
+    fake_ses.failing = True
+    with caplog.at_level(logging.INFO):
+        TestClient(identity_app).post(
+            "/api/auth/register",
+            json={"email": f"real-{uuid4().hex[:8]}@example.com", "password": "a-long-enough-password-1"},
+        )
+
+    assert "email.send_failed" in _events(caplog)
+    assert "email.verification_sent" not in _events(caplog)
