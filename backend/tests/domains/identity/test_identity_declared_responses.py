@@ -10,7 +10,6 @@ the first full staging run.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -63,7 +62,7 @@ def every_route_app(
     every_route_env: None,
     private_key: rsa.RSAPrivateKey,
     monkeypatch: pytest.MonkeyPatch,
-) -> Iterator[Any]:
+) -> Any:
     """The identity application with every route group mounted, built without network."""
     import boto3
 

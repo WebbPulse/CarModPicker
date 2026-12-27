@@ -498,11 +498,11 @@ def test_the_hooks_receive_the_same_store_objects_the_package_does(
         captured["stores"] = stores
         return original(settings, hooks, stores, **kwargs)
 
-    package.build_identity_router = capture  # type: ignore[assignment]
+    package.build_identity_router = capture
     try:
         build_router(app_settings)
     finally:
-        package.build_identity_router = original  # type: ignore[assignment]
+        package.build_identity_router = original
 
     hooks = captured["hooks"]
     stores = captured["stores"]
@@ -540,11 +540,11 @@ def test_the_four_new_stores_are_supplied_unconditionally(
         captured["stores"] = stores
         return original(settings, hooks, stores, **kwargs)
 
-    package.build_identity_router = capture  # type: ignore[assignment]
+    package.build_identity_router = capture
     try:
         build_router(app_settings)
     finally:
-        package.build_identity_router = original  # type: ignore[assignment]
+        package.build_identity_router = original
 
     stores = captured["stores"]
     assert stores.passkeys is not None

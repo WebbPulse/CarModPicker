@@ -196,8 +196,8 @@ def test_case_sensitivity_override_keeps_the_secret_alias_intact() -> None:
     """Case sensitivity stays on, so the secret alias and its shadow field do not collide."""
     from app.common.core.config import Settings
 
-    assert Settings.model_config["case_sensitive"] is True
-    assert Settings.model_config["populate_by_name"] is True
+    assert Settings.model_config.get("case_sensitive") is True
+    assert Settings.model_config.get("populate_by_name") is True
 
     assert Settings(SECRET_KEY="from-alias").SECRET_KEY_SETTING == "from-alias"
-    assert Settings(SECRET_KEY_SETTING="from-field").SECRET_KEY_SETTING == "from-field"
+    assert Settings.model_validate({"SECRET_KEY_SETTING": "from-field"}).SECRET_KEY_SETTING == "from-field"

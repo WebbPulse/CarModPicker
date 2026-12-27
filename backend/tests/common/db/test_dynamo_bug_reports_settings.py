@@ -60,8 +60,9 @@ def test_app_settings_singleton_round_trip(dynamo_tables: Any) -> None:
     assert updated.premium_disabled is True
     assert updated.updated_at >= created.updated_at
     assert repo.premium_disabled() is True
-    assert repo.get(SETTINGS_ID) is not None
-    assert repo.get(SETTINGS_ID).premium_disabled is True
+    stored = repo.get(SETTINGS_ID)
+    assert stored is not None
+    assert stored.premium_disabled is True
 
     assert repo.update_settings().premium_disabled is True
     assert repo.update_settings(premium_disabled=False).premium_disabled is False

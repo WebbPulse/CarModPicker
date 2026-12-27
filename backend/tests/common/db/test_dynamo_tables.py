@@ -73,6 +73,8 @@ def test_index_names_are_unique_within_table(spec: CarTableSpec) -> None:
 def test_every_key_attribute_is_declared(spec: CarTableSpec) -> None:
     """Every attribute used in a key schema has a matching attribute definition."""
     request = spec.create_table_request("x")
+    assert "AttributeDefinitions" in request
+    assert "KeySchema" in request
     declared = {definition["AttributeName"] for definition in request["AttributeDefinitions"]}
     used = {entry["AttributeName"] for entry in request["KeySchema"]}
     for index in request.get("GlobalSecondaryIndexes", []):
@@ -146,7 +148,8 @@ def test_tables_are_created_from_spec(dynamo_tables: object) -> None:
     existing = set(client.list_tables()["TableNames"])
     assert {dynamo_client.table_name(spec) for spec in TABLES} <= existing
     users = client.describe_table(TableName=dynamo_client.table_name(table_by_logical_name("users")))["Table"]
-    assert {index["IndexName"] for index in users["GlobalSecondaryIndexes"]} == {
+    assert "GlobalSecondaryIndexes" in users
+    assert {index.get("IndexName") for index in users["GlobalSecondaryIndexes"]} == {
         "username_lower-index",
         "email_lower-index",
         "stripe_customer_id-index",
@@ -225,8 +228,8 @@ def test_ttl_tables_get_time_to_live_enabled(dynamo_tables: object) -> None:
         description = client.describe_time_to_live(
             TableName=dynamo_client.table_name(table_by_logical_name(logical_name))
         )["TimeToLiveDescription"]
-        assert description["TimeToLiveStatus"] == "ENABLED"
-        assert description["AttributeName"] == "expires_at"
+        assert description.get("TimeToLiveStatus") == "ENABLED"
+        assert description.get("AttributeName") == "expires_at"
 
 
 def test_check_db_ready_reports_users_table(dynamo_tables: object) -> None:

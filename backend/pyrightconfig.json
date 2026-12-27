@@ -1,13 +1,11 @@
 {
   "extends": "../.webbpulse/pyrightconfig.json",
-  "include": ["app"],
+  "include": ["app", "scripts", "tests"],
   "venvPath": ".",
   "venv": ".venv",
   "exclude": [
     "**/node_modules",
     "**/__pycache__",
-    "**/venv",
-    "../scripts/**",
-    "tests/**"
+    "**/venv"
   ]
 }

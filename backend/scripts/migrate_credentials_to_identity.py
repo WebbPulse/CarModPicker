@@ -137,7 +137,7 @@ BCRYPT_PREFIXES = ("$2a$", "$2b$", "$2y$")
 
 BCRYPT_LENGTH = 60
 
-ACTIONS = ("write", "unchanged", "conflict", "skip_oauth_only", "skip")
+ACTIONS: tuple[str, ...] = ("write", "unchanged", "conflict", "skip_oauth_only", "skip")
 
 PROFILES: str = (
     "Profiles: a dry run only reads DynamoDB, so run it as CarModPicker-<Env>/AgentToolkit."

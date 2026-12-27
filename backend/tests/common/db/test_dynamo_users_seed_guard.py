@@ -75,7 +75,9 @@ def _raw_item(user_id: Any) -> dict[str, Any]:
         The raw item.
     """
     table = dynamo_client.get_table(USERS)
-    return dict(table.get_item(Key={"id": str(user_id)})["Item"])
+    response = table.get_item(Key={"id": str(user_id)})
+    assert "Item" in response
+    return dict(response["Item"])
 
 
 def test_update_refuses_seed(users: UserRepository, user: User) -> None:

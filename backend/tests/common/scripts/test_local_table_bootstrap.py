@@ -48,8 +48,8 @@ def _local_settings(endpoint: str) -> Settings:
     Returns:
         The settings.
     """
-    return Settings(  # type: ignore[call-arg]
-        _env_file=None,
+    return Settings(
+        _env_file=None,  # type: ignore[call-arg]
         APP_ENVIRONMENT="local",
         DYNAMODB_ENDPOINT_URL=endpoint,
         DYNAMODB_TABLE_PREFIX=PREFIX,

@@ -60,7 +60,7 @@ def test_the_profile_is_what_users_me_answers(client: TestClient, db_session: An
     payload = CarModPickerIdentityHooks().session_payload(loaded_row(user))
 
     assert payload is not None
-    profile = payload["user"]
+    profile = payload.get("user")
     assert isinstance(profile, dict)
     assert profile == read_me(client, user)
     assert profile["totp_enabled"] is True
@@ -84,7 +84,7 @@ def test_the_payload_carries_only_the_caller_and_nothing_secret(db_session: Any)
 
     assert payload is not None
     assert set(payload) == {"user"}
-    profile = payload["user"]
+    profile = payload.get("user")
     assert isinstance(profile, dict)
     assert profile["id"] == str(user.id)
     assert not [key for key in profile if any(marker in key for marker in SECRET_MARKERS)]
