@@ -109,6 +109,8 @@ resource "aws_sns_topic_policy" "ses_notifications" {
 }
 
 resource "aws_sns_topic_subscription" "ses_email" {
+  count = var.environment == "production" ? 1 : 0
+
   topic_arn = aws_sns_topic.ses_notifications.arn
   protocol  = "email"
   endpoint  = "tyler@webbpulse.com"
