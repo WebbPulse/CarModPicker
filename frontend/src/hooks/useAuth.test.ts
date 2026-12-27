@@ -3,14 +3,33 @@
  */
 
 import { act, renderHook } from '@testing-library/react';
+import {
+  createAuthWrapper,
+  createStubAuthClient,
+  type StubAuthSession,
+} from '@webbpulse/auth/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { useAuth } from './useAuth';
+import { TypedAuthProvider, useAuth } from './useAuth';
 import { mockUser } from '../test/mocks/api';
-import { authHarness } from '../test/utils/authHarness';
+import type { UserRead } from '../types/Api';
+
+/**
+ * Builds a stub client in a session and the typed provider wrapper over it.
+ *
+ * @param session - The session the stub starts in.
+ * @returns The stub and its wrapper.
+ */
+function stubSession(session: StubAuthSession<UserRead>) {
+  const stub = createStubAuthClient(session);
+  return {
+    stub,
+    Wrapper: createAuthWrapper(stub, { provider: TypedAuthProvider }),
+  };
+}
 
 describe('useAuth', () => {
   it('returns unauthenticated state for an anonymous store', () => {
-    const { Wrapper } = authHarness({ status: 'anonymous' });
+    const { Wrapper } = stubSession('signed-out');
     const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
 
     expect(result.current.isAuthenticated).toBe(false);
@@ -19,10 +38,7 @@ describe('useAuth', () => {
   });
 
   it('returns the authenticated user from the store', () => {
-    const { Wrapper } = authHarness({
-      status: 'authenticated',
-      user: mockUser,
-    });
+    const { Wrapper } = stubSession({ user: mockUser });
     const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
 
     expect(result.current.isAuthenticated).toBe(true);
@@ -31,7 +47,7 @@ describe('useAuth', () => {
   });
 
   it('reports isLoading while a session call is in flight', () => {
-    const { Wrapper } = authHarness({ status: 'loading' });
+    const { Wrapper } = stubSession('loading');
     const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
 
     expect(result.current.isLoading).toBe(true);
@@ -40,7 +56,8 @@ describe('useAuth', () => {
   });
 
   it('reports isLoading before the first refresh settles', () => {
-    const { Wrapper } = authHarness({ status: 'unknown' });
+    const { stub, Wrapper } = stubSession('loading');
+    stub.patch({ status: 'unknown' });
     const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
 
     expect(result.current.isLoading).toBe(true);
@@ -48,16 +65,13 @@ describe('useAuth', () => {
   });
 
   it('reads the user straight from the store, with no overlay', () => {
-    const { stub, Wrapper } = authHarness({
-      status: 'authenticated',
-      user: mockUser,
-    });
+    const { stub, Wrapper } = stubSession({ user: mockUser });
     const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
 
     expect(result.current.user?.username).toBe(mockUser.username);
 
     act(() => {
-      stub.setState({ user: { ...mockUser, username: 'renamed' } });
+      stub.patch({ user: { ...mockUser, username: 'renamed' } });
     });
 
     expect(result.current.user?.username).toBe('renamed');
@@ -72,10 +86,7 @@ describe('useAuth', () => {
   });
 
   it('exposes setUser/logout/reloadUser callables', () => {
-    const { Wrapper } = authHarness({
-      status: 'authenticated',
-      user: mockUser,
-    });
+    const { Wrapper } = stubSession({ user: mockUser });
     const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
 
     expect(typeof result.current.setUser).toBe('function');

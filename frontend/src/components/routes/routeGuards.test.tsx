@@ -11,11 +11,15 @@ import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { useState, type ReactNode } from 'react';
-import type { AuthStatus } from '@webbpulse/auth';
+import {
+  createAuthWrapper,
+  createStubAuthClient,
+  type StubAuthSession,
+} from '@webbpulse/auth/testing';
 import EmailVerifiedRoute from './EmailVerifiedRoute';
 import GuestRoute from './GuestRoute';
 import ProtectedRoute from './ProtectedRoute';
-import { authHarness } from '../../test/utils/authHarness';
+import { TypedAuthProvider } from '../../hooks/useAuth';
 import { mockUser } from '../../test/mocks/api';
 import type { UserRead } from '../../types/Api';
 
@@ -37,12 +41,25 @@ function MountCounter({ label }: { label: string }) {
 
 let mountCount = 0;
 
+/**
+ * Mounts a guard over a stub session, with a page on each side of it.
+ *
+ * @param guard - The guard route element under test.
+ * @param session - The session the stub starts in; `'unknown'` is a store no
+ *   refresh has settled yet.
+ * @param initialPath - The path the router starts at.
+ * @returns The render result and the stub driving the session.
+ */
 function mountGuard(
   guard: ReactNode,
-  session: { status: AuthStatus; user?: UserRead | null },
+  session: StubAuthSession<UserRead> | 'unknown',
   initialPath = '/private'
 ) {
-  const { Wrapper, stub } = authHarness(session);
+  const stub = createStubAuthClient<UserRead>(
+    session === 'unknown' ? 'loading' : session
+  );
+  if (session === 'unknown') stub.patch({ status: 'unknown' });
+  const Wrapper = createAuthWrapper(stub, { provider: TypedAuthProvider });
   const view = render(
     <Wrapper>
       <MemoryRouter initialEntries={[initialPath]}>
@@ -63,40 +80,34 @@ function mountGuard(
 
 describe('ProtectedRoute', () => {
   it('renders a spinner until the first refresh settles', () => {
-    mountGuard(<ProtectedRoute />, { status: 'unknown' });
+    mountGuard(<ProtectedRoute />, 'unknown');
     expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
   });
 
   it('renders the outlet for a signed in user', () => {
-    mountGuard(<ProtectedRoute />, { status: 'authenticated', user: mockUser });
+    mountGuard(<ProtectedRoute />, { user: mockUser });
     expect(screen.getByText('private')).toBeInTheDocument();
   });
 
   it('redirects a signed out user to login', () => {
-    mountGuard(<ProtectedRoute />, { status: 'anonymous' });
+    mountGuard(<ProtectedRoute />, 'signed-out');
     expect(screen.getByText('login page')).toBeInTheDocument();
   });
 
   it('keeps the page mounted when a later call goes back to loading', () => {
-    const { stub } = mountGuard(<ProtectedRoute />, {
-      status: 'authenticated',
-      user: mockUser,
-    });
+    const { stub } = mountGuard(<ProtectedRoute />, { user: mockUser });
     const before = screen.getByTestId('counted');
 
-    act(() => stub.setState({ status: 'loading' }));
+    act(() => stub.patch({ status: 'loading' }));
 
     expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
     expect(screen.getByTestId('counted')).toBe(before);
   });
 
   it('does not redirect on the anonymous status a token call passes through', () => {
-    const { stub } = mountGuard(<ProtectedRoute />, {
-      status: 'authenticated',
-      user: mockUser,
-    });
+    const { stub } = mountGuard(<ProtectedRoute />, { user: mockUser });
 
-    act(() => stub.setState({ status: 'loading' }));
+    act(() => stub.patch({ status: 'loading' }));
 
     expect(screen.queryByText('login page')).toBeNull();
     expect(screen.getByTestId('counted')).toBeInTheDocument();
@@ -105,34 +116,26 @@ describe('ProtectedRoute', () => {
 
 describe('GuestRoute', () => {
   it('renders the outlet for a signed out user', () => {
-    mountGuard(<GuestRoute />, { status: 'anonymous' }, '/guest');
+    mountGuard(<GuestRoute />, 'signed-out', '/guest');
     expect(screen.getByText('guest')).toBeInTheDocument();
   });
 
   it('redirects a signed in user home', () => {
-    mountGuard(
-      <GuestRoute />,
-      { status: 'authenticated', user: mockUser },
-      '/guest'
-    );
+    mountGuard(<GuestRoute />, { user: mockUser }, '/guest');
     expect(screen.getByText('home')).toBeInTheDocument();
   });
 
   it('renders a spinner while the first session call is in flight', () => {
-    mountGuard(<GuestRoute />, { status: 'loading' }, '/guest');
+    mountGuard(<GuestRoute />, 'loading', '/guest');
     expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
   });
 
   it('keeps the page mounted when a later call goes back to loading', () => {
-    const { stub } = mountGuard(
-      <GuestRoute />,
-      { status: 'anonymous' },
-      '/guest'
-    );
+    const { stub } = mountGuard(<GuestRoute />, 'signed-out', '/guest');
     const before = screen.getByTestId('counted');
     const instance = before.getAttribute('data-instance');
 
-    act(() => stub.setState({ status: 'loading' }));
+    act(() => stub.patch({ status: 'loading' }));
 
     expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
     const after = screen.getByTestId('counted');
@@ -141,53 +144,36 @@ describe('GuestRoute', () => {
   });
 
   it('still redirects a signed in user once the call settles', () => {
-    const { stub } = mountGuard(
-      <GuestRoute />,
-      { status: 'anonymous' },
-      '/guest'
-    );
-    act(() => stub.setState({ status: 'loading' }));
-    act(() =>
-      stub.setState({
-        status: 'authenticated',
-        user: mockUser,
-        hasAccessToken: true,
-      })
-    );
+    const { stub } = mountGuard(<GuestRoute />, 'signed-out', '/guest');
+    act(() => stub.patch({ status: 'loading' }));
+    act(() => stub.moveTo({ user: mockUser }));
     expect(screen.getByText('home')).toBeInTheDocument();
   });
 });
 
 describe('EmailVerifiedRoute', () => {
   it('renders the outlet for a verified user', () => {
-    mountGuard(<EmailVerifiedRoute />, {
-      status: 'authenticated',
-      user: mockUser,
-    });
+    mountGuard(<EmailVerifiedRoute />, { user: mockUser });
     expect(screen.getByText('private')).toBeInTheDocument();
   });
 
   it('redirects an unverified user to the verify page', () => {
     mountGuard(<EmailVerifiedRoute />, {
-      status: 'authenticated',
       user: { ...mockUser, email_verified: false },
     });
     expect(screen.getByText('verify page')).toBeInTheDocument();
   });
 
   it('redirects a signed out user to login', () => {
-    mountGuard(<EmailVerifiedRoute />, { status: 'anonymous' });
+    mountGuard(<EmailVerifiedRoute />, 'signed-out');
     expect(screen.getByText('login page')).toBeInTheDocument();
   });
 
   it('keeps the page mounted when a later call goes back to loading', () => {
-    const { stub } = mountGuard(<EmailVerifiedRoute />, {
-      status: 'authenticated',
-      user: mockUser,
-    });
+    const { stub } = mountGuard(<EmailVerifiedRoute />, { user: mockUser });
     const before = screen.getByTestId('counted');
 
-    act(() => stub.setState({ status: 'loading' }));
+    act(() => stub.patch({ status: 'loading' }));
 
     expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
     expect(screen.getByTestId('counted')).toBe(before);
