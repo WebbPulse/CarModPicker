@@ -7,8 +7,7 @@ the shared `DesktopHandoffService` binds each code to a PKCE challenge and a red
 from __future__ import annotations
 
 import time
-from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from webbpulse.identity import InMemoryIdentityTokenStore
@@ -20,6 +19,9 @@ from tests.domains.identity.test_identity_row5 import identity_env as _identity_
 from tests.domains.identity.test_identity_row5 import private_key as _private_key
 from tests.entrypoints.test_route_split import _pairs
 
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
 identity_env = _identity_env
 private_key = _private_key
 
@@ -30,6 +32,8 @@ OTHER_EXTENSION_ID = "aaaabbbbccccddddeeeeffffgggghhhh"
 VERIFIER = "v" * 20 + "-._~" + "0123456789abcdefghijk"
 
 CHALLENGE = pkce_challenge(VERIFIER)
+
+BEARER_SCHEME = "bearer"
 
 EXTENSION_PATHS = (
     ("POST", "/api/auth/extension/handoff"),
@@ -43,7 +47,7 @@ def token_store(monkeypatch: pytest.MonkeyPatch) -> InMemoryIdentityTokenStore:
     from app.domains.identity import extension
 
     store = InMemoryIdentityTokenStore()
-    monkeypatch.setattr(extension, "handoff_token_store", lambda settings: store)
+    monkeypatch.setattr(extension, "handoff_token_store", lambda _settings: store)
     return store
 
 
@@ -60,13 +64,14 @@ def fake_aws(private_key: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """Fake boto3 so KMS signs in process and no other client is built."""
     import boto3
 
-    def fake_client(service: str, *args: Any, **kwargs: Any) -> Any:
+    def fake_client(service: str, *_args: Any, **_kwargs: Any) -> Any:
         """Return a local KMS signer or a stub SES client and refuse any other service."""
         if service == "kms":
             return FakeKms(private_key)
         if service == "sesv2":
             return object()
-        raise AssertionError(f"an unexpected client was requested: {service}")
+        msg = f"an unexpected client was requested: {service}"
+        raise AssertionError(msg)
 
     monkeypatch.setattr(boto3, "client", fake_client)
 
@@ -74,11 +79,11 @@ def fake_aws(private_key: Any, monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def extension_app(
     identity_env: None, allowed_ids: None, token_store: InMemoryIdentityTokenStore, fake_aws: None
-) -> Iterator[Any]:
+) -> Any:
     """The identity application with the extension allowlist set, boto3 faked and codes in memory."""
     from app.domains.identity.entrypoint import build_app
 
-    yield build_app()
+    return build_app()
 
 
 @pytest.fixture
@@ -180,9 +185,8 @@ def test_the_routes_are_absent_without_an_issuer(monkeypatch: pytest.MonkeyPatch
     assert "/api/auth/extension/token" not in served
 
 
-def test_a_malformed_allowlist_fails_at_startup(
-    identity_env: None, token_store: InMemoryIdentityTokenStore, fake_aws: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
+@pytest.mark.usefixtures("identity_env", "token_store", "fake_aws")
+def test_a_malformed_allowlist_fails_at_startup(monkeypatch: pytest.MonkeyPatch) -> None:
     """An id that is not a Chrome extension id stops the router from building at all."""
     from app.common.core.config import settings as app_settings
     from app.domains.identity.extension import build_router
@@ -225,7 +229,8 @@ def test_a_client_grant_is_not_a_browser_session(client: Any, private_key: Any) 
     assert response.json()["error_code"] == "NOT_AUTHENTICATED"
 
 
-def test_a_signed_in_caller_gets_a_code(client: Any, private_key: Any, token_store: InMemoryIdentityTokenStore) -> None:
+@pytest.mark.usefixtures("token_store")
+def test_a_signed_in_caller_gets_a_code(client: Any, private_key: Any) -> None:
     """A signed in caller naming a trusted extension gets a code, and only its hash is stored."""
     response = _mint(client, private_key)
     assert response.status_code == 200
@@ -278,13 +283,8 @@ def test_a_code_needs_an_s256_challenge(client: Any, private_key: Any, field: st
     assert response.json()["error_code"] == "HANDOFF_INVALID_REQUEST"
 
 
-def test_an_explicitly_empty_allowlist_trusts_nothing(
-    identity_env: None,
-    token_store: InMemoryIdentityTokenStore,
-    fake_aws: None,
-    private_key: Any,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+@pytest.mark.usefixtures("identity_env", "token_store", "fake_aws")
+def test_an_explicitly_empty_allowlist_trusts_nothing(private_key: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """An explicitly empty allowlist trusts no extension."""
     from fastapi.testclient import TestClient
 
@@ -317,7 +317,7 @@ def test_a_code_round_trips_to_an_access_token(client: Any, private_key: Any) ->
     assert exchanged.status_code == 200
     assert exchanged.headers["cache-control"] == "no-store"
     body = exchanged.json()
-    assert body["token_type"] == "bearer"
+    assert body["token_type"] == BEARER_SCHEME
     assert body["expires_in"] > 0
 
     claims = _verify(private_key, body["access_token"])
