@@ -12,6 +12,7 @@ import {
   UNEXPECTED_RESPONSE_ERROR,
   cursorPageSchema,
   carSchema,
+  categorySchema,
   parseApiBody,
   partListingSchema,
   partManufacturerSchema,
@@ -203,34 +204,67 @@ describe('background API requests', () => {
   });
 });
 
-/** A 2xx response schema as `api-contract.json` records it. */
+/** An object schema as `api-contract.json` records it. */
 interface ContractSchema {
   properties: Record<string, unknown>;
   required: string[];
 }
 
+/** The generated contract document. */
+const CONTRACT: unknown = JSON.parse(
+  readFileSync(new URL('../../api-contract.json', import.meta.url), 'utf8')
+);
+
 /**
- * Read the 2xx response schema the contract records for one route.
+ * Walk nested keys of an untyped JSON value.
+ * @param root - The value to start from.
+ * @param keys - The keys to follow, outermost first.
+ * @returns The value found, or undefined when a key is missing.
+ */
+function dig(root: unknown, keys: readonly string[]): unknown {
+  return keys.reduce<unknown>(
+    (node, key) => (isRecord(node) ? node[key] : undefined),
+    root
+  );
+}
+
+/**
+ * Follow a schema's `$ref` into the contract's component schemas.
+ * @param schema - A schema that may be a reference.
+ * @returns The referenced schema, or the schema itself when it is inline.
+ */
+function deref(schema: unknown): unknown {
+  const ref = dig(schema, ['$ref']);
+  return typeof ref === 'string'
+    ? dig(CONTRACT, ref.replace('#/', '').split('/'))
+    : schema;
+}
+
+/**
+ * Read an object schema from the 200 response the contract records for a route.
  * @param method - The HTTP method.
  * @param path - The route path, as the contract spells it.
- * @returns The route's response properties and required fields.
+ * @param at - The keys from the response schema to the object schema.
+ * @returns The object's properties and required fields.
  */
-function contractResponse(method: string, path: string): ContractSchema {
-  const raw: unknown = JSON.parse(
-    readFileSync(new URL('../../api-contract.json', import.meta.url), 'utf8')
-  );
-  const endpoints = isRecord(raw) ? raw['endpoints'] : undefined;
+function contractResponse(
+  method: string,
+  path: string,
+  at: readonly string[]
+): ContractSchema {
+  const endpoints = dig(CONTRACT, ['endpoints']);
   const list: unknown[] = Array.isArray(endpoints) ? endpoints : [];
   const endpoint = list.find(
     (e) => isRecord(e) && e['method'] === method && e['path'] === path
   );
-  const responses = isRecord(endpoint) ? endpoint['responses'] : undefined;
-  const ok = isRecord(responses) ? responses['200'] : undefined;
-  const schema = isRecord(ok) ? ok['schema'] : undefined;
-  const properties = isRecord(schema) ? schema['properties'] : undefined;
-  const required = isRecord(schema) ? schema['required'] : undefined;
+  const response = dig(endpoint, ['responses', '200', 'schema']);
+  const schema = deref(dig(response, at));
+  const properties = dig(schema, ['properties']);
+  const required = dig(schema, ['required']);
   if (!isRecord(properties)) {
-    throw new Error(`api-contract.json has no object schema for ${path}`);
+    throw new Error(
+      `api-contract.json has no object schema for ${[path, ...at].join(' ')}`
+    );
   }
   return {
     properties,
@@ -240,30 +274,42 @@ function contractResponse(method: string, path: string): ContractSchema {
   };
 }
 
+/** Where a route's response holds the object a schema reads. */
+const BODY: readonly string[] = [];
+const LIST_ITEM: readonly string[] = ['items'];
+const PAGE_ITEM: readonly string[] = ['properties', 'items', 'items'];
+const NESTED_RETAILER: readonly string[] = ['properties', 'retailer'];
+
 const CONTRACT_ROUTES: ReadonlyArray<
-  [string, string, z.ZodObject<z.ZodRawShape>]
+  [string, string, readonly string[], z.ZodObject<z.ZodRawShape>]
 > = [
-  ['GET', '/api/users/me', userSchema],
-  ['POST', '/api/retailers/get-or-create', retailerSchema],
-  ['POST', '/api/part-manufacturers', partManufacturerSchema],
-  ['GET', '/api/parts/{entity_id}', partReadSchema],
+  ['GET', '/api/users/me', BODY, userSchema],
+  ['GET', '/api/categories', LIST_ITEM, categorySchema],
+  ['GET', '/api/retailers', LIST_ITEM, retailerSchema],
+  ['POST', '/api/retailers/get-or-create', BODY, retailerSchema],
+  ['GET', '/api/part-manufacturers', LIST_ITEM, partManufacturerSchema],
+  ['POST', '/api/part-manufacturers', BODY, partManufacturerSchema],
+  ['GET', '/api/parts/{entity_id}', BODY, partReadSchema],
   [
     'GET',
     '/api/parts/find-by-part-manufacturer-and-part-number',
+    BODY,
     partReadSchema,
   ],
-  ['POST', '/api/parts/{part_id}/append-images', partReadSchema],
-  ['POST', '/api/parts', partReadSchema],
-  ['POST', '/api/parts/{part_id}/listings', partListingSchema],
-  ['GET', '/api/car-generations', cursorPageSchema(carSchema)],
-  ['POST', '/api/crawled-pages/scrape', scrapeResponseSchema],
+  ['POST', '/api/parts/{part_id}/append-images', BODY, partReadSchema],
+  ['POST', '/api/parts', BODY, partReadSchema],
+  ['POST', '/api/parts/{part_id}/listings', BODY, partListingSchema],
+  ['POST', '/api/parts/{part_id}/listings', NESTED_RETAILER, retailerSchema],
+  ['GET', '/api/car-generations', BODY, cursorPageSchema(carSchema)],
+  ['GET', '/api/car-generations', PAGE_ITEM, carSchema],
+  ['POST', '/api/crawled-pages/scrape', BODY, scrapeResponseSchema],
 ];
 
 describe('schemas against api-contract.json', () => {
   it.each(CONTRACT_ROUTES)(
-    '%s %s reads only fields the contract declares',
-    (method, path, schema) => {
-      const { properties } = contractResponse(method, path);
+    '%s %s %j reads only fields the contract declares',
+    (method, path, at, schema) => {
+      const { properties } = contractResponse(method, path, at);
       const undeclared = Object.keys(schema.shape).filter(
         (key) => !(key in properties)
       );
@@ -272,9 +318,9 @@ describe('schemas against api-contract.json', () => {
   );
 
   it.each(CONTRACT_ROUTES)(
-    '%s %s requires only fields the contract requires',
-    (method, path, schema) => {
-      const { required } = contractResponse(method, path);
+    '%s %s %j requires only fields the contract requires',
+    (method, path, at, schema) => {
+      const { required } = contractResponse(method, path, at);
       const overRequired = Object.entries(schema.shape)
         .filter(([, field]) => !z.safeParse(field, undefined).success)
         .map(([key]) => key)

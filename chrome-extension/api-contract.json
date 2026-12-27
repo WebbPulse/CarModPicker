@@ -1,4 +1,368 @@
 {
+  "components": {
+    "schemas": {
+      "CarGenerationRead": {
+        "description": "A car generation as returned to clients.",
+        "properties": {
+          "car_make_name": {
+            "title": "Car Make Name",
+            "type": "string"
+          },
+          "car_model_display_label": {
+            "description": "The model's display name, falling back to its raw name.",
+            "readOnly": true,
+            "title": "Car Model Display Label",
+            "type": "string"
+          },
+          "car_model_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Car Model Display Name"
+          },
+          "car_model_name": {
+            "title": "Car Model Name",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "display_label": {
+            "description": "The generation's display name, falling back to its raw name.",
+            "readOnly": true,
+            "title": "Display Label",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          },
+          "generation_name": {
+            "title": "Generation Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "image_urls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Urls"
+          },
+          "start_year": {
+            "title": "Start Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "car_make_name",
+          "car_model_name",
+          "generation_name",
+          "start_year",
+          "display_label",
+          "car_model_display_label"
+        ],
+        "title": "CarGenerationRead",
+        "type": "object"
+      },
+      "CategoryResponse": {
+        "description": "A category as returned to clients.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Category description",
+            "title": "Description"
+          },
+          "display_name": {
+            "description": "Human-readable display name (e.g., 'Exhaust Systems')",
+            "title": "Display Name",
+            "type": "string"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Icon identifier for the category",
+            "title": "Icon"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "description": "Whether the category is active",
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Unique category name (e.g., 'exhaust', 'suspension')",
+            "title": "Name",
+            "type": "string"
+          },
+          "sort_order": {
+            "default": 0,
+            "description": "Sort order for display",
+            "title": "Sort Order",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "display_name",
+          "id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CategoryResponse",
+        "type": "object"
+      },
+      "OAuthAccountRead": {
+        "description": "A linked OAuth account as returned to clients.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "created_at"
+        ],
+        "title": "OAuthAccountRead",
+        "type": "object"
+      },
+      "PartManufacturerResponse": {
+        "description": "A part manufacturer as returned to clients.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Part manufacturer description",
+            "title": "Description"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "description": "Whether the part manufacturer is active",
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Part manufacturer name",
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PartManufacturerResponse",
+        "type": "object"
+      },
+      "RetailerRead": {
+        "description": "A retailer as returned to clients.",
+        "properties": {
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Base URL (e.g., https://www.a90shop.com)",
+            "title": "Base Url"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Domain (e.g., a90shop.com)",
+            "title": "Domain"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "description": "Whether the retailer is active",
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Retailer display name (e.g., A90Shop)",
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RetailerRead",
+        "type": "object"
+      },
+      "ValidationErrorDetail": {
+        "description": "One offending field in a 422, carrying its location and reason but never its input.",
+        "properties": {
+          "field": {
+            "description": "Dotted path to the offending field, or `_root` for the body itself.",
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "description": "Why the value was rejected.",
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "description": "The pydantic error type, such as `missing` or `string_type`.",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message",
+          "type"
+        ],
+        "title": "ValidationErrorDetail",
+        "type": "object"
+      }
+    }
+  },
   "endpoints": [
     {
       "description": "Fetch the current logged in user.",
