@@ -377,7 +377,7 @@ class TestResponses:
         assert content == b"\xff\xd8\xff\xe0fake"
         assert extension == "jpg"
 
-    @pytest.mark.parametrize("content_type,expected", sorted(ALLOWED_CONTENT_TYPES.items()))
+    @pytest.mark.parametrize(("content_type", "expected"), sorted(ALLOWED_CONTENT_TYPES.items()))
     def test_allowed_content_types(self, upstream: Upstream, content_type: str, expected: str) -> None:
         """Each allowed content type maps to its expected file extension."""
         upstream.handler = lambda request: image_response(content_type=content_type)
@@ -452,7 +452,7 @@ class TestErrorMapping:
     """`remote_image_error` maps each safe client failure to the response the caller saw before."""
 
     @pytest.mark.parametrize(
-        "error,status_code,detail",
+        ("error", "status_code", "detail"),
         [
             (UnsafeDestination("x", category="invalid_url"), 400, "valid https URL"),
             (UnsafeDestination("x", category="non_public"), 400, "disallowed address"),

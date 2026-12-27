@@ -16,14 +16,16 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from fastapi import Request
-from fastapi.responses import Response
 from webbpulse.http import client_ip
 from webbpulse.ratelimit import LimitClass
 
 from app.common.core.config import settings
+
+if TYPE_CHECKING:
+    from fastapi import Request
+    from fastapi.responses import Response
 
 logger = logging.getLogger(__name__)
 

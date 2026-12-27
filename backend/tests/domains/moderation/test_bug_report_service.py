@@ -4,6 +4,7 @@ import logging
 import os
 from typing import Any
 
+import pytest
 from uuid6 import uuid7
 
 from app.common.api.schemas.bug_report import BugReportCreate, BugReportPriority, BugReportStatus, BugReportUpdate
@@ -288,16 +289,15 @@ class TestBugReportService:
 
         from fastapi import HTTPException
 
-        try:
+        with pytest.raises(HTTPException) as exc_info:
             service.update_bug_report(
                 uuid7(),
                 update_data,
                 logger=logger,
             )
-            assert False, "Should have raised HTTPException"
-        except HTTPException as e:
-            assert e.status_code == 404
-            assert "not found" in e.detail.lower()
+        e = exc_info.value
+        assert e.status_code == 404
+        assert "not found" in e.detail.lower()
 
     def test_delete_bug_report(self, dynamo_tables: Any, test_user: User) -> None:
         """Test deleting a bug report."""
@@ -328,15 +328,14 @@ class TestBugReportService:
 
         from fastapi import HTTPException
 
-        try:
+        with pytest.raises(HTTPException) as exc_info:
             service.delete_bug_report(
                 uuid7(),
                 logger=logger,
             )
-            assert False, "Should have raised HTTPException"
-        except HTTPException as e:
-            assert e.status_code == 404
-            assert "not found" in e.detail.lower()
+        e = exc_info.value
+        assert e.status_code == 404
+        assert "not found" in e.detail.lower()
 
     def test_get_bug_report_by_id(self, dynamo_tables: Any, test_user: User) -> None:
         """Test getting a bug report by ID."""

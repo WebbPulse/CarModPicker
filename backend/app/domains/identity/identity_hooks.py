@@ -6,14 +6,11 @@ claims, and creates the row a package registration needs.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from webbpulse.dynamodb import ItemNotFound
 from webbpulse.identity import AuthenticationRefused, LoginRejected
-from webbpulse.identity.oauth import OAuthLinkStore
-from webbpulse.identity.storage import PasskeyStore
 
 from app.common.db.dynamo.users import (
     OAuthAccountRepository,
@@ -22,6 +19,12 @@ from app.common.db.dynamo.users import (
     UserRepository,
     WebAuthnCredentialRepository,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from webbpulse.identity.oauth import OAuthLinkStore
+    from webbpulse.identity.storage import PasskeyStore
 
 REFUSAL_MESSAGE = "This account may not sign in."
 

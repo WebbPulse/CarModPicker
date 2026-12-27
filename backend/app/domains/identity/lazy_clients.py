@@ -9,17 +9,18 @@ verifies or sends mail pays for the client it uses.
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING, Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 if TYPE_CHECKING:  # pragma: no cover
+    from collections.abc import Callable, Mapping
+
     from webbpulse.identity import IdentitySettings, KmsClient
     from webbpulse.identity.email import SesV2Client
 
 ClientT = TypeVar("ClientT")
 
 
-class LazyClient(Generic[ClientT]):
+class LazyClient[ClientT]:
     """Holds a client factory and calls it once, on the first attribute read.
 
     Every attribute is forwarded to the built client, so a method the protocol does not
@@ -76,10 +77,10 @@ class LazyKmsClient(LazyClient["KmsClient"]):
     def sign(
         self,
         *,
-        KeyId: str,
-        Message: bytes,
-        MessageType: str,
-        SigningAlgorithm: str,
+        KeyId: str,  # noqa: N803
+        Message: bytes,  # noqa: N803
+        MessageType: str,  # noqa: N803
+        SigningAlgorithm: str,  # noqa: N803
     ) -> Mapping[str, Any]:
         """Sign through the real client.
 
@@ -99,7 +100,7 @@ class LazyKmsClient(LazyClient["KmsClient"]):
             SigningAlgorithm=SigningAlgorithm,
         )
 
-    def get_public_key(self, *, KeyId: str) -> Mapping[str, Any]:
+    def get_public_key(self, *, KeyId: str) -> Mapping[str, Any]:  # noqa: N803
         """Read a public key through the real client.
 
         Args:

@@ -19,9 +19,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from webbpulse.ops import tables  # noqa: E402
+from webbpulse.ops import tables
 
-from app.common.core.config import Settings, settings  # noqa: E402
+from app.common.core.config import Settings, settings
 
 
 def arguments(configured: Settings, email: str) -> list[str]:

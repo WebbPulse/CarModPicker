@@ -131,7 +131,8 @@ class TestPartManufacturers:
         response = client.get(f"{settings.API_STR}/part-manufacturers/{INVALID_UUID_STR}")
         assert response.status_code == 404
         msg = response.json().get("message", response.json().get("detail", ""))
-        assert "part manufacturer" in msg.lower() and "not found" in msg.lower()
+        assert "part manufacturer" in msg.lower()
+        assert "not found" in msg.lower()
 
     def test_search_part_manufacturers_success(self, client: TestClient, db_session: Any) -> None:
         """Test searching part_manufacturers by name (public)."""

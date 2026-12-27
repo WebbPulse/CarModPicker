@@ -83,6 +83,4 @@ def _is_meta_allowed(meta: Tag) -> bool:
     http_equiv = meta.get("http-equiv")
     if isinstance(http_equiv, str) and http_equiv.strip().lower() in _META_ALLOWED_HTTP_EQUIV:
         return True
-    if meta.has_attr("itemprop"):
-        return True
-    return False
+    return bool(meta.has_attr("itemprop"))

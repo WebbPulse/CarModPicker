@@ -113,9 +113,11 @@ def test_missing_bucket_probe_reports_not_found(live_storage_settings: None) -> 
     """A 404 probe reports the bucket as not found."""
     fake_client = MagicMock()
     fake_client.head_bucket.side_effect = ClientError({"Error": {"Code": "404", "Message": "Not Found"}}, "HeadBucket")
-    with patch.object(ss_module.boto3, "client", return_value=fake_client):
-        with pytest.raises(HTTPException) as exc_info:
-            StorageService().count_bucket_objects()
+    with (
+        patch.object(ss_module.boto3, "client", return_value=fake_client),
+        pytest.raises(HTTPException) as exc_info,
+    ):
+        StorageService().count_bucket_objects()
 
     assert f"S3 bucket '{BUCKET}' not found" in exc_info.value.detail
 

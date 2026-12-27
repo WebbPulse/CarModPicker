@@ -20,7 +20,9 @@ def test_lookup_by_source_url(dynamo_tables: Any) -> None:
     created = repo.record("https://cdn.example.com/a.jpg", "parts/u1/a.jpg", user)
 
     found = repo.get_by_source_url("https://cdn.example.com/a.jpg", user)
-    assert found is not None and found.id == created.id and found.file_key == "parts/u1/a.jpg"
+    assert found is not None
+    assert found.id == created.id
+    assert found.file_key == "parts/u1/a.jpg"
     assert repo.get_by_source_url("https://cdn.example.com/missing.jpg", user) is None
 
 
@@ -45,8 +47,10 @@ def test_one_user_cannot_overwrite_another_users_mapping(dynamo_tables: Any) -> 
 
     owner_mapping = repo.get_by_source_url("https://cdn.example.com/a.jpg", owner)
     attacker_mapping = repo.get_by_source_url("https://cdn.example.com/a.jpg", attacker)
-    assert owner_mapping is not None and owner_mapping.file_key == "parts/owner/a.jpg"
-    assert attacker_mapping is not None and attacker_mapping.file_key == "parts/attacker/evil.jpg"
+    assert owner_mapping is not None
+    assert owner_mapping.file_key == "parts/owner/a.jpg"
+    assert attacker_mapping is not None
+    assert attacker_mapping.file_key == "parts/attacker/evil.jpg"
     assert repo.get_by_source_url("https://cdn.example.com/a.jpg", uuid4()) is None
 
 

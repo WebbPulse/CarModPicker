@@ -74,15 +74,16 @@ target-version = "py313"
 extend-exclude = ["build", "dist", "htmlcov", ".venv", "venv"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "ARG", "B904", "PLC0415", "BLE", "EM", "G", "TRY"]
+select = ["E", "F", "I", "ARG", "B904", "PLC0415", "BLE", "EM", "G", "TRY", "UP", "TC", "SIM", "RUF", "PIE", "FURB", "C4", "RET", "PERF", "PT", "B", "N", "DTZ"]
 ignore = ["E203"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["ARG", "PLC0415"]
-"e2e/**" = ["ARG"]
+"tests/**" = ["ARG", "PLC0415", "TC001", "TC002", "TC003"]
+"e2e/**" = ["ARG", "TC001", "TC002", "TC003"]
 "app/common/composition/**" = ["PLC0415"]
-"app/domains/identity/extension.py" = ["BLE001", "PLC0415"]
-"tests/domains/identity/test_identity_row10.py" = ["EM102", "TRY003"]
+"app/domains/*/endpoints/**" = ["TC001", "TC002", "TC003"]
+"app/domains/identity/extension.py" = ["BLE001", "PLC0415", "TC002"]
+"tests/domains/identity/test_identity_row10.py" = ["EM102", "TRY003", "TC003", "PT022"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]

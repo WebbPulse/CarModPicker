@@ -100,7 +100,7 @@ def staging_worker(staging_worker_env: None) -> Iterator[FastAPI]:
     served: list[FastAPI] = []
     worker.main(serve=served.append)
     assert len(served) == 1
-    yield served[0]
+    return served[0]
 
 
 def _removed_user(sequence_number: str, user_id: str) -> dict[str, Any]:

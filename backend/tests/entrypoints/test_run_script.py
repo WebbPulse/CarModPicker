@@ -20,7 +20,9 @@ def test_run_script_is_executable(name):
     """The adapter execs the script directly, so the zip must carry it as 0755."""
     script = BACKEND / name
     mode = script.stat().st_mode
-    assert mode & stat.S_IXUSR and mode & stat.S_IXGRP and mode & stat.S_IXOTH
+    assert mode & stat.S_IXUSR
+    assert mode & stat.S_IXGRP
+    assert mode & stat.S_IXOTH
     assert os.access(script, os.X_OK)
 
 

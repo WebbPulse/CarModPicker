@@ -125,7 +125,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -145,6 +145,8 @@ from app.common.db.dynamo.serialization import UNIQUE_KEY_PREFIX  # noqa: E402
 from app.common.db.dynamo.tables import USERS  # noqa: E402
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
+    from collections.abc import Iterable
+
     from webbpulse.identity import CredentialStore, TotpFactorStore
 
 LEGACY_HASH_FIELD = "hashed_password"
@@ -180,7 +182,7 @@ class Decision(NamedTuple):
 
 def build_credential_store(
     prefix: str, endpoint_url: str | None = None, region_name: str | None = None
-) -> "CredentialStore":
+) -> CredentialStore:
     """The package's `DynamoCredentialStore` over the `credentials` table.
 
     The same construction `app/composition/identity.py` uses for the running
@@ -200,7 +202,7 @@ def build_credential_store(
     )
 
 
-def build_totp_store(prefix: str, endpoint_url: str | None = None, region_name: str | None = None) -> "TotpFactorStore":
+def build_totp_store(prefix: str, endpoint_url: str | None = None, region_name: str | None = None) -> TotpFactorStore:
     """The package's `DynamoTotpFactorStore` over the `totp-factors` table.
 
     Only ever asked whether a row exists. Opening the sealed seed to compare it
@@ -268,8 +270,8 @@ def iter_user_rows(
 
 def _classify(
     user: dict[str, Any],
-    credentials: "CredentialStore",
-    totp_factors: "TotpFactorStore",
+    credentials: CredentialStore,
+    totp_factors: TotpFactorStore,
 ) -> Decision:
     """One user's verdict, reading both columns and both replacements."""
     user_id = str(user["id"])
@@ -316,8 +318,8 @@ def _classify(
 
 def plan(
     user_rows: Iterable[dict[str, Any]],
-    credentials: "CredentialStore",
-    totp_factors: "TotpFactorStore",
+    credentials: CredentialStore,
+    totp_factors: TotpFactorStore,
 ) -> list[Decision]:
     """Classify every user, touching nothing.
 
@@ -330,8 +332,8 @@ def plan(
 
 def clear(
     user_rows: Iterable[dict[str, Any]],
-    credentials: "CredentialStore",
-    totp_factors: "TotpFactorStore",
+    credentials: CredentialStore,
+    totp_factors: TotpFactorStore,
     prefix: str,
     endpoint_url: str | None = None,
     region_name: str | None = None,
@@ -346,7 +348,7 @@ def clear(
     can be made without a write.
     """
     decisions = plan(user_rows, credentials, totp_factors)
-    summary = {action: 0 for action in ACTIONS}
+    summary = dict.fromkeys(ACTIONS, 0)
     for decision in decisions:
         summary[decision.action] += 1
 

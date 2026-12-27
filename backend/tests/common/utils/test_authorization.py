@@ -1,5 +1,6 @@
 """Tests for authorization utility functions."""
 
+import pytest
 from fastapi import HTTPException
 from uuid6 import uuid7
 
@@ -183,11 +184,10 @@ class TestAuthorization:
             user_id=test_user.id,
         )
 
-        try:
+        with pytest.raises(HTTPException) as exc_info:
             require_part_delete_permission(other_user, part)
-            assert False, "Should have raised HTTPException"
-        except HTTPException as e:
-            assert e.status_code == 403
+        e = exc_info.value
+        assert e.status_code == 403
 
     def test_require_part_edit_permission_raises(self, test_user: User) -> None:
         """Test that require_part_edit_permission raises when unauthorized."""
@@ -208,8 +208,7 @@ class TestAuthorization:
             user_id=test_user.id,
         )
 
-        try:
+        with pytest.raises(HTTPException) as exc_info:
             require_part_edit_permission(other_user, part)
-            assert False, "Should have raised HTTPException"
-        except HTTPException as e:
-            assert e.status_code == 403
+        e = exc_info.value
+        assert e.status_code == 403

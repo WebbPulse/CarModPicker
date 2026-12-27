@@ -110,7 +110,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -132,6 +132,8 @@ from app.common.db.dynamo.serialization import UNIQUE_KEY_PREFIX  # noqa: E402
 from app.common.db.dynamo.tables import USERS  # noqa: E402
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
+    from collections.abc import Iterable
+
     from webbpulse.identity import TotpFactorStore
 
 LEGACY_SEED_FIELD = "totp_secret"
@@ -150,7 +152,7 @@ PROFILES: str = (
 )
 
 
-class SeedConflict(Exception):
+class SeedConflict(Exception):  # noqa: N818
     """A user already holds a sealed factor that is not this plaintext seed.
 
     Raised rather than resolved. A factor written through the identity enrolment
@@ -193,7 +195,7 @@ class Decision(NamedTuple):
     created_at: str = ""
 
 
-def build_store(prefix: str, endpoint_url: str | None = None, region_name: str | None = None) -> "TotpFactorStore":
+def build_store(prefix: str, endpoint_url: str | None = None, region_name: str | None = None) -> TotpFactorStore:
     """The package's `DynamoTotpFactorStore` over the `totp-factors` table.
 
     The same construction the running identity function builds, so the rows this
@@ -268,7 +270,7 @@ def _seed_of(user: dict[str, Any]) -> str:
 
 def plan(
     user_rows: Iterable[dict[str, Any]],
-    store: "TotpFactorStore",
+    store: TotpFactorStore,
     cipher: EnvelopeCipher,
 ) -> list[tuple[Decision, dict[str, Any]]]:
     """Decide what each user needs, writing nothing.
@@ -345,7 +347,7 @@ def _open(factor: Any, user_id: str, cipher: EnvelopeCipher) -> str | None:
 
 def migrate(
     user_rows: Iterable[dict[str, Any]],
-    store: "TotpFactorStore",
+    store: TotpFactorStore,
     cipher: EnvelopeCipher,
     *,
     apply: bool = False,
@@ -368,7 +370,7 @@ def migrate(
     if conflicts and not replace:
         raise SeedConflict(conflicts)
 
-    summary = {action: 0 for action in ACTIONS}
+    summary = dict.fromkeys(ACTIONS, 0)
     for decision, user in pairs:
         summary[decision.action] += 1
         if decision.action in ("unchanged", "skip"):
@@ -393,7 +395,7 @@ def migrate(
 
 def verify(
     user_rows: Iterable[dict[str, Any]],
-    store: "TotpFactorStore",
+    store: TotpFactorStore,
     cipher: EnvelopeCipher,
 ) -> tuple[dict[str, int], list[Decision]]:
     """Open every sealed factor and check it against the plaintext still stored.
@@ -403,7 +405,7 @@ def verify(
     destroying it without having read the sealed one back is how a user loses a
     second factor to a key policy nobody noticed.
     """
-    summary = {action: 0 for action in VERIFY_ACTIONS}
+    summary = dict.fromkeys(VERIFY_ACTIONS, 0)
     decisions: list[Decision] = []
     for user in user_rows:
         user_id = str(user["id"])
@@ -436,7 +438,7 @@ def verify(
 
 def clear_plaintext(
     user_rows: Iterable[dict[str, Any]],
-    store: "TotpFactorStore",
+    store: TotpFactorStore,
     cipher: EnvelopeCipher,
     *,
     prefix: str,
@@ -466,7 +468,7 @@ def clear_plaintext(
         region_name=region_name or None,
     )
 
-    summary = {action: 0 for action in CLEAR_ACTIONS}
+    summary = dict.fromkeys(CLEAR_ACTIONS, 0)
     decisions: list[Decision] = []
     for user in user_rows:
         user_id = str(user["id"])

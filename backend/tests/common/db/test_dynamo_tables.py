@@ -98,7 +98,7 @@ def test_derived_attributes_back_their_indexes(spec: CarTableSpec) -> None:
 
 def test_conflicting_attribute_types_are_rejected() -> None:
     """Two indexes giving one attribute different types is a ValueError at declaration."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="broken: attribute 'sort_order' declared"):
         CarTableSpec(
             logical_name="broken",
             gsis=(

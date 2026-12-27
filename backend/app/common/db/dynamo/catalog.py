@@ -257,7 +257,7 @@ class NamedRepository(UniqueCatalogRepository[TTimestamped]):
 
     def name_of(self, model: TTimestamped) -> str:
         """The model's name, as the uniqueness and sort key."""
-        return str(getattr(model, "name"))
+        return str(getattr(model, "name"))  # noqa: B009
 
     def unique_pairs(self, model: TTimestamped) -> list[UniquePair]:
         """The name, lowercased, as this table's one unique value."""

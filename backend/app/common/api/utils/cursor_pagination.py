@@ -80,7 +80,7 @@ def decode_position(cursor: str | None) -> dict[str, Any] | None:
         ResponsePatterns.raise_bad_request("Invalid pagination cursor")
 
 
-def page_from_repository(page: Page[TModel], transform: Callable[[TModel], U]) -> CursorPage[U]:
+def page_from_repository[TModel: DynamoModel, U](page: Page[TModel], transform: Callable[[TModel], U]) -> CursorPage[U]:
     """Convert a repository page into the API's cursor page shape."""
     return CursorPage(
         items=[transform(item) for item in page.items],
@@ -89,7 +89,7 @@ def page_from_repository(page: Page[TModel], transform: Callable[[TModel], U]) -
     )
 
 
-def paginate_in_memory(
+def paginate_in_memory[T, U](
     items: Iterable[T],
     *,
     limit: int,

@@ -1,6 +1,6 @@
 """Generic CRUD service over a DynamoDB repository."""
 
-from typing import Any, Generic, TypeVar
+from typing import Any, TypeVar
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -16,7 +16,7 @@ TCreate = TypeVar("TCreate", bound=HasModelDump)
 TUpdate = TypeVar("TUpdate", bound=HasModelDump)
 
 
-class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
+class BaseDynamoCRUDService[TModel: DynamoModel, TCreate: HasModelDump, TUpdate: HasModelDump]:
     """CRUD operations plus ownership checks for one entity type."""
 
     def __init__(self, repository: DynamoRepository[TModel], entity_name: str) -> None:
@@ -55,9 +55,8 @@ class BaseDynamoCRUDService(Generic[TModel, TCreate, TUpdate]):
             entity = self.repository.get_or_raise(entity_id)
         except ItemNotFound as exc:
             raise self.not_found() from exc
-        if not allow_public:
-            if current_user is None or not self.can_modify(entity, current_user):
-                raise self.forbidden()
+        if not allow_public and (current_user is None or not self.can_modify(entity, current_user)):
+            raise self.forbidden()
         return entity
 
     def build_entity(self, data: TCreate, current_user: DBUser, additional_data: dict[str, Any] | None) -> TModel:

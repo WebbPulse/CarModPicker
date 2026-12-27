@@ -247,4 +247,4 @@ async def delete_my_alert(
     deactivated = part_price_alert_service.deactivate_alert(alert_id, current_user.id)
     if not deactivated:
         ResponsePatterns.raise_not_found("Price alert", alert_id)
-    return None
+    return

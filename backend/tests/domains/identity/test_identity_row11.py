@@ -197,9 +197,11 @@ def test_both_shapes_coerce_to_the_same_claims() -> None:
     subject = str(uuid4())
     native = identity_claims(_request(native_context(subject)))
     gate = identity_claims(_request(gate_context(subject)))
-    assert native is not None and gate is not None
+    assert native is not None
+    assert gate is not None
     assert native["exp"] == gate["exp"] == 4102444800
-    assert isinstance(native["exp"], int) and isinstance(gate["exp"], int)
+    assert isinstance(native["exp"], int)
+    assert isinstance(gate["exp"], int)
     assert native["sub"] == gate["sub"] == subject
 
 

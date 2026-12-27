@@ -59,7 +59,7 @@ _CLASS_NAMES = (GET_CLASS, AUTH_CLASS, ADMIN_CLASS, DEFAULT_CLASS)
 
 def _stub_registry(limiter: object) -> dict[str, Any]:
     """Install one stub limiter for every class, so any class routes to it."""
-    return {name: limiter for name in _CLASS_NAMES}
+    return dict.fromkeys(_CLASS_NAMES, limiter)
 
 
 @contextmanager

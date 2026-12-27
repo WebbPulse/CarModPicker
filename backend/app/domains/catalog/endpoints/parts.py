@@ -393,7 +393,7 @@ async def remove_image_from_part(
                 e,
             )
 
-    part = part_service.apply_changes(part, image_urls=new_keys if new_keys else None)
+    part = part_service.apply_changes(part, image_urls=new_keys or None)
     return PartRead.model_validate(part)
 
 
@@ -539,7 +539,7 @@ async def post_batch_price_history(
 
     POST (not GET) so the body can carry up to 100 UUIDs without hitting proxy
     URL-length limits. The endpoint never 404s on a per-id basis — unknown IDs
-    """
+    """  # noqa: RUF002
     logger = deps["logger"]
 
     try:

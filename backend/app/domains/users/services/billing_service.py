@@ -46,7 +46,7 @@ SUBSCRIPTION_EVENTS = frozenset(
 HANDLED_EVENTS = SUBSCRIPTION_EVENTS | {"checkout.session.completed", "invoice.payment_failed"}
 
 
-class PriceNotFound(Exception):
+class PriceNotFound(Exception):  # noqa: N818
     """No active Stripe price carries the premium lookup key."""
 
 

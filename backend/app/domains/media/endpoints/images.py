@@ -431,10 +431,7 @@ async def purge_orphaned_bucket_objects(
         bucket_keys = storage_service.list_bucket_object_keys()
         orphaned = [k for k in bucket_keys if k not in referenced]
 
-        deleted_keys: list[str] = []
-        for key in orphaned:
-            if storage_service.delete_image(key):
-                deleted_keys.append(key)
+        deleted_keys = [key for key in orphaned if storage_service.delete_image(key)]
 
         logger.info("Admin %s purged %s orphaned bucket objects", current_user.id, len(deleted_keys))
         return {

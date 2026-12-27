@@ -8,7 +8,7 @@ keep asserting once the originals are gone.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
@@ -38,7 +38,7 @@ def _legacy_get_password_hash(password: str) -> str:
 def _legacy_create_access_token(data: dict[str, object], expires_delta: timedelta) -> str:
     """Mint a token in the pre-swap shape, which notably carries no iat claim."""
     to_encode = dict(data)
-    to_encode["exp"] = datetime.now(timezone.utc) + expires_delta
+    to_encode["exp"] = datetime.now(UTC) + expires_delta
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)
 
 
@@ -106,8 +106,8 @@ def test_the_default_expiry_still_comes_from_settings() -> None:
     token = create_access_token({"sub": ALERT_ID})
 
     claims = decode_access_token(token)
-    expected = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    actual = datetime.fromtimestamp(claims["exp"], tz=timezone.utc)
+    expected = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    actual = datetime.fromtimestamp(claims["exp"], tz=UTC)
 
     assert abs((expected - actual).total_seconds()) < 5
 
@@ -117,7 +117,7 @@ def test_a_token_signed_with_another_secret_is_refused() -> None:
     from webbpulse.security import TokenError
 
     forged = jwt.encode(
-        {"sub": ALERT_ID, "exp": datetime.now(timezone.utc) + timedelta(minutes=60)},
+        {"sub": ALERT_ID, "exp": datetime.now(UTC) + timedelta(minutes=60)},
         "not-the-real-secret",
         algorithm=ALGORITHM,
     )

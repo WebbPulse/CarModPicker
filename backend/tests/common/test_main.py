@@ -48,9 +48,8 @@ def test_readiness_check(client: TestClient) -> None:
 def test_lifespan_honors_run_startup_tasks(monkeypatch: pytest.MonkeyPatch, run_startup_tasks: bool) -> None:
     """Startup tasks run on lifespan only when RUN_STARTUP_TASKS is set."""
     monkeypatch.setattr(settings, "RUN_STARTUP_TASKS", run_startup_tasks)
-    with patch.object(main_module, "run_startup_tasks") as startup:
-        with TestClient(main_module.app):
-            pass
+    with patch.object(main_module, "run_startup_tasks") as startup, TestClient(main_module.app):
+        pass
     assert startup.called is run_startup_tasks
 
 

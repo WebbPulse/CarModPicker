@@ -47,8 +47,7 @@ def _make_part(db: Any, owner: User, *, name: str = "Brake Disc") -> DBPart:
         user_id=owner.id,
         is_universal=True,
     )
-    part = save_catalog(part)
-    return part
+    return save_catalog(part)
 
 
 def _make_retailer(db: Any, slug: str = "shop") -> DBRetailer:
@@ -59,8 +58,7 @@ def _make_retailer(db: Any, slug: str = "shop") -> DBRetailer:
         base_url=f"https://{slug}.example.com",
         is_active=True,
     )
-    r = save_catalog(r)
-    return r
+    return save_catalog(r)
 
 
 def _make_alert(

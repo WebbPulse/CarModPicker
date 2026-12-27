@@ -10,15 +10,17 @@ cap and their order are the same in every product.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from webbpulse.email_cap import EmailCapLimits, EmailCapPolicy, EmailSendCap
 from webbpulse.email_layout import EmailBlock, EmailBrand, EmailLink, Paragraph
 from webbpulse.identity.email import EmailMessage, EmailSender, build_email_sender, render_branded
 
 from app.common.core.config import settings
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 CONFIGURATION_SET: Final = "carmodpicker-transactional"
 """The SES configuration set `terraform/ses.tf` creates, which every send names."""

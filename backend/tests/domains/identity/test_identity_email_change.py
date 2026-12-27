@@ -100,13 +100,13 @@ def test_change_email_refuses_an_address_another_account_holds(hooks: CarModPick
 
 def test_change_email_raises_for_an_unknown_user(hooks: CarModPickerIdentityHooks) -> None:
     """A spent link naming no user raises rather than reporting success."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="change_email found no user with id"):
         hooks.change_email(str(uuid4()), "nobody@example.com")
 
 
 def test_change_email_raises_for_a_value_that_is_not_an_id(hooks: CarModPickerIdentityHooks) -> None:
     """An unparseable target is a caller bug, so it raises."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="change_email was given 'not\\-a\\-uuid',"):
         hooks.change_email("not-a-uuid", "nobody@example.com")
 
 

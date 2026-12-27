@@ -27,7 +27,7 @@ def deployed_without_signing_keys(monkeypatch: pytest.MonkeyPatch) -> Iterator[N
     monkeypatch.setenv("IDENTITY_ISSUER", "https://staging.carmodpicker.com/api/auth")
     monkeypatch.setenv("IDENTITY_ENVIRONMENT", "staging")
     monkeypatch.delenv("IDENTITY_SIGNING_KEY_ARNS", raising=False)
-    yield
+    return
 
 
 def test_a_deployed_function_never_builds_the_identity_settings(

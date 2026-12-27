@@ -61,7 +61,8 @@ def create_app_secret(payload: dict[str, object]) -> tuple[object, str]:
 def import_fresh_config() -> ModuleType:
     """Import the config module under a fresh name so module level work runs again."""
     spec = importlib.util.spec_from_file_location("config_under_test", Path(config_module.__file__))
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -96,9 +97,8 @@ def test_load_app_secrets_logs_and_raises_when_secret_unreadable(
     """An unreadable secret is logged and re-raised rather than swallowed."""
     monkeypatch.setenv("APP_SECRETS_ARN", MISSING_SECRET_ARN)
 
-    with caplog.at_level(logging.ERROR, logger="webbpulse.security"):
-        with pytest.raises(ClientError):
-            load_app_secrets()
+    with caplog.at_level(logging.ERROR, logger="webbpulse.security"), pytest.raises(ClientError):
+        load_app_secrets()
 
     assert "Failed to read application secrets" in caplog.text
     assert "SECRET_KEY" not in os.environ
@@ -110,7 +110,7 @@ def test_load_app_secrets_rejects_non_object_payload(clean_env: None) -> None:
     client = boto3.client("secretsmanager", region_name="us-west-2")
     arn = client.create_secret(Name="carmodpicker-test/app", SecretString=json.dumps(["not", "a", "dict"]))["ARN"]
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="parsed as list, expected a JSON object\\."):
         load_app_secrets(secret_arn=arn, client=client)
 
 
@@ -157,9 +157,8 @@ def test_reading_a_secret_fails_loudly_when_the_secret_is_unreadable(
     monkeypatch.setenv("APP_SECRETS_ARN", MISSING_SECRET_ARN)
     fresh = import_fresh_config()
 
-    with caplog.at_level(logging.ERROR, logger="webbpulse.security"):
-        with pytest.raises(ClientError):
-            _ = fresh.settings.SECRET_KEY
+    with caplog.at_level(logging.ERROR, logger="webbpulse.security"), pytest.raises(ClientError):
+        _ = fresh.settings.SECRET_KEY
 
     assert "Failed to read application secrets" in caplog.text
 
@@ -464,7 +463,7 @@ def test_malformed_secret_raises_a_value_error(
     counting_client(["not", "a", "dict"])
     monkeypatch.setenv("APP_SECRETS_ARN", "arn:aws:secretsmanager:us-west-2:123456789012:secret:cmp/app-AbCdEf")
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="parsed as list, expected a JSON object\\."):
         _ = Settings().SECRET_KEY
 
     assert issubclass(SecretNotJsonObjectError, ValueError)
@@ -474,7 +473,7 @@ def test_malformed_secret_through_an_injected_client_raises_the_same_error(clean
     """The injected-client path raises the same error type as the shared loader."""
     client = CallCountingSecretsClient(["not", "a", "dict"])
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="parsed as list, expected a JSON object\\."):
         fetch_app_secrets(
             secret_arn="arn:aws:secretsmanager:us-west-2:123456789012:secret:cmp/app-AbCdEf", client=client
         )

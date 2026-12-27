@@ -51,7 +51,7 @@ class TestUnifiedVotes:
 
     def test_upvote_car_success(self, client: TestClient, test_user: User, db_session: Any) -> None:
         """Test successfully upvoting a car."""
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, get_unique_name("Honda"), "Civic", "10th Gen", 2016, 2021)
 
         test_user_token = login_user(client, test_user.username)
@@ -205,7 +205,7 @@ class TestUnifiedVotes:
 
     def test_update_existing_vote(self, client: TestClient, test_user: User, db_session: Any) -> None:
         """Test updating an existing vote."""
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, get_unique_name("Ford"), "Mustang", "S550", 2015, 2023)
 
         test_user_token = login_user(client, test_user.username)
@@ -238,7 +238,7 @@ class TestUnifiedVotes:
 
     def test_remove_vote_success(self, client: TestClient, test_user: User, db_session: Any) -> None:
         """Test successfully removing a vote."""
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, get_unique_name("Chevrolet"), "Camaro", "6th Gen", 2016, 2023)
 
         test_user_token = login_user(client, test_user.username)
@@ -263,7 +263,7 @@ class TestUnifiedVotes:
 
     def test_remove_vote_not_found(self, client: TestClient, test_user: User, db_session: Any) -> None:
         """Test removing a vote that doesn't exist."""
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, get_unique_name("BMW"), "3 Series", "G20", 2019, 2023)
 
         test_user_token = login_user(client, test_user.username)
@@ -274,7 +274,7 @@ class TestUnifiedVotes:
 
     def test_get_vote_summary_success(self, client: TestClient, test_user: User, db_session: Any) -> None:
         """Test successfully getting vote summary for an entity."""
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, get_unique_name("Audi"), "A4", "B9", 2016, 2023)
 
         test_user_token = login_user(client, test_user.username)
@@ -340,7 +340,7 @@ class TestUnifiedVotes:
         token = login_user(client, test_user.username)
         headers = auth_headers(token)
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, get_unique_name("Tesla"), "Model 3", "1st Gen", 2017, 2023)
 
         vote_data = {"vote_type": "invalid_vote"}
@@ -357,7 +357,7 @@ class TestUnifiedVotes:
         assert isinstance(initial_count, int)
         assert initial_count >= 0
 
-        _, admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
+        _, _admin_token = create_and_login_admin_user(client, db_session, get_unique_name("car_creator"))
         car = create_car_in_db(db_session, get_unique_name("Honda"), "Civic", "10th Gen", 2016, 2021)
 
         test_user_token = login_user(client, test_user.username)

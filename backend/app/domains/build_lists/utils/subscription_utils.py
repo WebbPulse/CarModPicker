@@ -23,6 +23,4 @@ def is_user_premium(user: DBUser, *, check_kill_switch: bool = False) -> bool:
         return False
     if user.subscription_status != "active":
         return False
-    if user.subscription_expires_at is not None and user.subscription_expires_at <= datetime.now(UTC):
-        return False
-    return True
+    return not (user.subscription_expires_at is not None and user.subscription_expires_at <= datetime.now(UTC))

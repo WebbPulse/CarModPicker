@@ -27,7 +27,7 @@ class PriceDrop:
     shape that eventually gets passed in the wrong order.
     """
 
-    __slots__ = ("part_id", "retailer_id", "price_cents", "observed_at")
+    __slots__ = ("observed_at", "part_id", "price_cents", "retailer_id")
 
     def __init__(
         self,

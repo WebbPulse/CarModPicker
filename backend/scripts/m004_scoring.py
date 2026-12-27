@@ -22,23 +22,25 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from datetime import datetime, timezone
-from typing import Any, Iterable, Mapping, Optional, Sequence
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
 
 from scripts.m004_baseline_schema import HARNESS_VERSION
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping, Sequence
 
 _WHITESPACE_RE = re.compile(r"\s+")
 
 
-def _normalize_string(value: Optional[str]) -> Optional[str]:
+def _normalize_string(value: str | None) -> str | None:
     """Lowercase + strip + collapse internal whitespace. None passes through."""
     if value is None:
         return None
     if not isinstance(value, str):
         msg = f"expected str or None for normalization, got {type(value).__name__}={value!r}"
         raise TypeError(msg)
-    collapsed = _WHITESPACE_RE.sub(" ", value).strip().lower()
-    return collapsed
+    return _WHITESPACE_RE.sub(" ", value).strip().lower()
 
 
 def _safe_div(num: float, denom: float) -> float:
@@ -57,7 +59,7 @@ def _f1(precision: float, recall: float) -> float:
 
 def _now_iso() -> str:
     """Current UTC time as a second-resolution ISO 8601 string."""
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def _normalize_triple(t: Any) -> tuple[str, str, str]:
@@ -116,7 +118,7 @@ def score_car(
     }
 
 
-def _score_single_value(predicted: Optional[str], truth: Optional[str]) -> dict[str, Any]:
+def _score_single_value(predicted: str | None, truth: str | None) -> dict[str, Any]:
     """Per-part binary scorer used by manufacturer and category.
 
     Returns ``{predicted, truth, has_truth, predicted_present, correct}`` where
@@ -147,12 +149,12 @@ def _score_single_value(predicted: Optional[str], truth: Optional[str]) -> dict[
     }
 
 
-def score_manufacturer(predicted: Optional[str], truth: Optional[str]) -> dict[str, Any]:
+def score_manufacturer(predicted: str | None, truth: str | None) -> dict[str, Any]:
     """Per-part manufacturer scorer (binary). See ``_score_single_value``."""
     return _score_single_value(predicted, truth)
 
 
-def score_category(predicted: Optional[str], truth: Optional[str]) -> dict[str, Any]:
+def score_category(predicted: str | None, truth: str | None) -> dict[str, Any]:
     """Per-part category scorer (binary). See ``_score_single_value``."""
     return _score_single_value(predicted, truth)
 
@@ -232,10 +234,10 @@ def aggregate_category(per_part_scores: Iterable[dict[str, Any]]) -> dict[str, A
 
 
 __all__ = [
-    "score_car",
-    "score_manufacturer",
-    "score_category",
     "aggregate_car",
-    "aggregate_manufacturer",
     "aggregate_category",
+    "aggregate_manufacturer",
+    "score_car",
+    "score_category",
+    "score_manufacturer",
 ]

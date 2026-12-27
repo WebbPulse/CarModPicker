@@ -18,7 +18,10 @@ field IS a breaking change.
 
 from __future__ import annotations
 
-from typing import Any, Iterable
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 HARNESS_VERSION: int = 2
 

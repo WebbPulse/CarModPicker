@@ -13,7 +13,6 @@ is `include_router` and never `mount`, which would empty the OpenAPI document.
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Annotated, Any
 
@@ -27,6 +26,8 @@ from app.common.composition.service import OPENAPI_VERSION, SERVICE_NAME_TEMPLAT
 from app.common.core.config import settings
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
+    from collections.abc import AsyncIterator, Callable, Sequence
+
     from app.common.api.dependencies.repositories import Repositories
 
 logger = logging.getLogger(__name__)

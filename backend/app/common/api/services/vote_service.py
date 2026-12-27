@@ -2,7 +2,7 @@
 
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any, Union
+from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -21,7 +21,7 @@ from app.common.db.dynamo.catalog import CarGeneration, Part
 from app.common.db.dynamo.moderation import DOWNVOTE, Vote
 from app.common.db.dynamo.tombstones import drop_tombstoned_values
 
-VotableEntity = Union[CarGeneration, DBBuildList, Part]
+VotableEntity = CarGeneration | DBBuildList | Part
 
 FLAG_MIN_VOTES = 5
 FLAG_DOWNVOTE_RATIO = 0.3

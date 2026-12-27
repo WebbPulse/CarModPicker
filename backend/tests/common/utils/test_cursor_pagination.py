@@ -77,5 +77,5 @@ def test_repository_cursor_is_refused_as_a_position() -> None:
 
 def test_empty_position_is_refused() -> None:
     """An empty position has nothing to resume from and is refused at encode time."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="a pagination position needs at least"):
         encode_position({})

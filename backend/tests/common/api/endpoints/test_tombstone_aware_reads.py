@@ -322,7 +322,8 @@ class TestModerationTreatsTombstonesAsAbsent:
 
         service = ReportService()
         before = service.get_report_by_id(report_id, current_user_id=test_user.id, is_admin=True)
-        assert before is not None and before.entity_name == part["name"]
+        assert before is not None
+        assert before.entity_name == part["name"]
 
         _tombstone_part(UUID(part["id"]))
 
@@ -385,12 +386,14 @@ class TestModerationTreatsTombstonesAsAbsent:
 
         service = ReportService()
         before = service.get_report_by_id(report.id, current_user_id=reporter.id, is_admin=True)
-        assert before is not None and before.reporter_username == reporter.username
+        assert before is not None
+        assert before.reporter_username == reporter.username
 
         _tombstone_user(reporter.id)
 
         after = service.get_report_by_id(report.id, current_user_id=reporter.id, is_admin=True)
-        assert after is not None and after.reporter_username == ""
+        assert after is not None
+        assert after.reporter_username == ""
 
     def test_flagged_listing_skips_tombstoned_parts(
         self,

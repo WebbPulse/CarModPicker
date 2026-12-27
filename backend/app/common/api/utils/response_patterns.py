@@ -1,6 +1,6 @@
 """Common response patterns utility for standardizing API responses and reducing redundancy."""
 
-from typing import Any, NoReturn, Union
+from typing import Any, NoReturn
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -113,13 +113,10 @@ class ResponsePatterns:
     @staticmethod
     def not_found_response(
         resource_type: str = "Resource",
-        resource_id: Union[int, str, UUID] | None = None,
+        resource_id: int | str | UUID | None = None,
     ) -> JSONResponse:
         """Create a standardized not found response."""
-        if resource_id:
-            message = f"{resource_type} with ID {resource_id} not found"
-        else:
-            message = f"{resource_type} not found"
+        message = f"{resource_type} with ID {resource_id} not found" if resource_id else f"{resource_type} not found"
 
         return ResponsePatterns.error_response(
             message=message,
@@ -202,13 +199,10 @@ class ResponsePatterns:
     @staticmethod
     def raise_not_found(
         resource_type: str = "Resource",
-        resource_id: Union[int, str, UUID] | None = None,
+        resource_id: int | str | UUID | None = None,
     ) -> NoReturn:
         """Raise a standardized 404 HTTPException."""
-        if resource_id:
-            message = f"{resource_type} with ID {resource_id} not found"
-        else:
-            message = f"{resource_type} not found"
+        message = f"{resource_type} with ID {resource_id} not found" if resource_id else f"{resource_type} not found"
 
         ResponsePatterns.raise_http_exception(
             status_code=status.HTTP_404_NOT_FOUND,

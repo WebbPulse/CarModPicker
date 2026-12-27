@@ -24,7 +24,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import Any, Iterator
+from typing import TYPE_CHECKING, Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -40,6 +40,9 @@ from app.common.db.dynamo.tables import (  # noqa: E402
     BUILD_LIST_LISTING_PARTITION,
     BUILD_LISTS,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 CONDITIONAL_CHECK_FAILED = "ConditionalCheckFailedException"
 

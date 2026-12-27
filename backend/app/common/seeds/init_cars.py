@@ -5,12 +5,15 @@ are left alone. Lookup is by stable slug, so pinning `slug` renames rather than 
 """
 
 import logging
-from uuid import UUID
+from typing import TYPE_CHECKING
 
 from app.common.api.dependencies.repositories import Repositories, get_repositories
 from app.common.db.dynamo.catalog import CarGeneration, CarMake, CarModel
 from app.common.db.dynamo.users import UniqueAttributeTaken
 from app.common.seeds.car_generations_data import get_all_car_generations
+
+if TYPE_CHECKING:
+    from uuid import UUID
 
 logger = logging.getLogger(__name__)
 

@@ -99,4 +99,4 @@ PART_CATEGORIES: list[PartCategoryData] = [
 
 def get_all_part_categories() -> list[PartCategoryData]:
     """Every part category definition, as fresh dicts for seeding the database."""
-    return cast(list[PartCategoryData], [dict(cat) for cat in PART_CATEGORIES])
+    return cast("list[PartCategoryData]", [dict(cat) for cat in PART_CATEGORIES])

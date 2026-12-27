@@ -27,23 +27,17 @@ def contains(term: str, *values: object) -> bool:
     """True when any value contains `term`. An empty term matches everything."""
     if not term:
         return True
-    for value in values:
-        if value is not None and term in str(value).lower():
-            return True
-    return False
+    return any(value is not None and term in str(value).lower() for value in values)
 
 
 def starts_with(term: str, *values: object) -> bool:
     """True when any value starts with `term`. An empty term matches everything."""
     if not term:
         return True
-    for value in values:
-        if value is not None and str(value).lower().startswith(term):
-            return True
-    return False
+    return any(value is not None and str(value).lower().startswith(term) for value in values)
 
 
-def scan_matching(
+def scan_matching[TModel: DynamoModel](
     repository: DynamoRepository[TModel],
     predicate: Callable[[TModel], bool],
     *,
@@ -103,7 +97,7 @@ def compound_key(*keys: str) -> str:
     return "\x1f".join(keys)
 
 
-def paginate(
+def paginate[TModel: DynamoModel, U](
     items: Iterable[TModel],
     *,
     limit: int,

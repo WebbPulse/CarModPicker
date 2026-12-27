@@ -42,9 +42,7 @@ def _is_test_environment() -> bool:
         return True
     if "pytest" in sys.modules:
         return True
-    if os.environ.get("TESTING", "").lower() in ("true", "1", "yes"):
-        return True
-    return False
+    return os.environ.get("TESTING", "").lower() in ("true", "1", "yes")
 
 
 MAX_IMAGE_DIMENSION = 10000
@@ -118,16 +116,15 @@ class StorageService:
                             "created and variables are referenced correctly."
                         ),
                     ) from e
-                elif error_code == "403":
+                if error_code == "403":
                     raise HTTPException(
                         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                         detail=f"Access denied to S3 bucket '{self.bucket_name}'. Check bucket credentials.",
                     ) from e
-                else:
-                    raise HTTPException(
-                        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                        detail=f"Error accessing S3 bucket: {e!s}",
-                    ) from e
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"Error accessing S3 bucket: {e!s}",
+                ) from e
 
             self.s3_client = s3_client
 
@@ -234,10 +231,7 @@ class StorageService:
 
         user_hash = hashlib.sha256(str(user_id).encode()).hexdigest()[:16]
 
-        if entity_id:
-            filename = f"{entity_id}-{unique_id}.{file_extension}"
-        else:
-            filename = f"{unique_id}.{file_extension}"
+        filename = f"{entity_id}-{unique_id}.{file_extension}" if entity_id else f"{unique_id}.{file_extension}"
 
         return f"{entity_type}/{user_hash}/{filename}"
 
@@ -426,7 +420,7 @@ class StorageService:
                 self.bucket_name,
                 file_key,
                 min(expiration_time, MAX_EXPIRES_IN),
-                client=cast(S3Presigner, self.s3_client),
+                client=cast("S3Presigner", self.s3_client),
             )
 
         except Exception as e:
@@ -627,9 +621,7 @@ class StorageService:
                 response = self.s3_client.list_objects_v2(**list_kwargs)
 
                 if "Contents" in response:
-                    for obj in response["Contents"]:
-                        if "Key" in obj:
-                            keys.append(obj["Key"])
+                    keys.extend(obj["Key"] for obj in response["Contents"] if "Key" in obj)
 
                 if response.get("IsTruncated", False):
                     continuation_token = response.get("NextContinuationToken")

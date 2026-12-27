@@ -208,7 +208,7 @@ def _created_after(item: Mapping[str, Any], cutoff: float) -> bool:
     if not raw:
         return True
     try:
-        stamp = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        stamp = datetime.fromisoformat(str(raw))
     except ValueError:
         return True
     return stamp.timestamp() > cutoff
@@ -326,7 +326,7 @@ def track(created_resources: list[Any]) -> Iterator[Any]:
         created_resources.append(path)
         return path
 
-    yield _track
+    return _track
 
 
 PUBLIC_ROUTES = (

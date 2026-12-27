@@ -106,7 +106,7 @@ class BuildListChildRepository(DynamoRepository[TModel]):
         if len(ids) <= 1:
             return {build_list_id: self.all_for_build_list(build_list_id) for build_list_id in ids}
         with ThreadPoolExecutor(max_workers=min(CHILD_QUERY_WORKERS, len(ids))) as pool:
-            return dict(zip(ids, pool.map(self.all_for_build_list, ids)))
+            return dict(zip(ids, pool.map(self.all_for_build_list, ids), strict=False))
 
     def delete_actions_for_build_list(self, build_list_id: UUID) -> list[dict[str, Any]]:
         """Transaction actions deleting every child of this build list."""
