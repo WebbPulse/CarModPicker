@@ -5,31 +5,14 @@ locals {
 
   lambda_api_worker_key = "worker"
 
-  lambda_api_table_arns = [
+  lambda_api_app_table_arns = [
     "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${local.prefix}-*",
-    "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${local.prefix}-*/index/*",
-  ]
-
-  lambda_api_stream_arns = [
-    "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${local.prefix}-*/stream/*",
   ]
 
   lambda_api_ses_arns = [
     "arn:aws:ses:${var.aws_region}:${data.aws_caller_identity.current.account_id}:identity/*",
     "arn:aws:ses:${var.aws_region}:${data.aws_caller_identity.current.account_id}:configuration-set/${module.ses.configuration_set_name}",
   ]
-
-  lambda_api_tables_policy_json = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid      = "ReadWriteAppTables"
-        Effect   = "Allow"
-        Action   = local.dynamodb_domain_write_actions
-        Resource = local.lambda_api_table_arns
-      },
-    ]
-  })
 
   lambda_api_mail_policy_json = jsonencode({
     Version = "2012-10-17"
@@ -64,18 +47,6 @@ locals {
   lambda_api_worker_events_policy_json = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      {
-        Sid      = "ListStreams"
-        Effect   = "Allow"
-        Action   = ["dynamodb:ListStreams"]
-        Resource = "*"
-      },
-      {
-        Sid      = "ReadAppTableStreams"
-        Effect   = "Allow"
-        Action   = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator"]
-        Resource = local.lambda_api_stream_arns
-      },
       {
         Sid    = "ConsumeAndFeedTheWorkQueues"
         Effect = "Allow"
@@ -229,6 +200,25 @@ locals {
   )
 }
 
+module "lambda_api_tables_access" {
+  source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/dynamodb-access-policy"
+  version = "2.95.2"
+
+  access = {
+    read_write = local.lambda_api_app_table_arns
+  }
+}
+
+module "lambda_api_worker_tables_access" {
+  source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/dynamodb-access-policy"
+  version = "2.95.2"
+
+  access = {
+    read_write = local.lambda_api_app_table_arns
+    streams    = local.lambda_api_app_table_arns
+  }
+}
+
 moved {
   from = module.lambda_api[0]
   to   = module.lambda_api
@@ -263,7 +253,7 @@ module "lambda_api" {
   api_role = {
     secret_arns = [module.app_secrets.arns["app"]]
     inline_policies = {
-      tables           = local.lambda_api_tables_policy_json
+      tables           = module.lambda_api_tables_access.json
       user-images      = local.lambda_api_user_images_policy_json
       mail             = local.lambda_api_mail_policy_json
       identity-signing = module.identity.signing_policy_json
@@ -285,7 +275,7 @@ module "lambda_api" {
   worker_role = {
     secret_arns = [module.app_secrets.arns["app"]]
     inline_policies = {
-      tables = local.lambda_api_tables_policy_json
+      tables = module.lambda_api_worker_tables_access.json
       events = local.lambda_api_worker_events_policy_json
       mail   = local.lambda_api_mail_policy_json
     }
