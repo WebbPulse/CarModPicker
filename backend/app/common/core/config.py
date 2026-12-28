@@ -13,9 +13,11 @@ from functools import lru_cache
 from typing import ClassVar
 from urllib.parse import urlparse
 
-from pydantic import Field, model_validator
+from pydantic import Field, PrivateAttr, model_validator
 from pydantic_settings import SettingsConfigDict
 from webbpulse.config import APP_SECRETS_ARN_ENV, BaseServiceSettings, BaseUrls, MissingSecretsError
+
+from app.common.core.signing_key_report import report_signing_key
 
 APEX_DOMAIN_LABELS: int = 2
 
@@ -29,6 +31,8 @@ class Settings(BaseServiceSettings):
 
     secret_names: ClassVar[frozenset[str] | None] = frozenset(SECRET_FIELDS)
     legacy_field_map: ClassVar[Mapping[str, str]] = {"ALLOWED_ORIGINS": "cors_allow_origins"}
+
+    _signing_key_reported: bool = PrivateAttr(default=False)
 
     API_STR: str = "/api"
     PROJECT_NAME: str = "CarModPicker"
@@ -413,6 +417,7 @@ class Settings(BaseServiceSettings):
 
         On a deployment an empty key raises instead of signing with it, because the
         startup check only confirms the key has a source and the read is deferred to here.
+        The first non-empty read logs whether the key is a public CI value or too short.
 
         Raises:
             ValueError: On a deployment, when neither the environment nor the app secret
@@ -421,6 +426,9 @@ class Settings(BaseServiceSettings):
         value = self.resolve_secret("SECRET_KEY")
         if not value and self.is_deployed:
             raise MissingSecretsError(["SECRET_KEY"])
+        if value and not self._signing_key_reported:
+            self._signing_key_reported = True
+            report_signing_key(value)
         return value or ""
 
     @property
