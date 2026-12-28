@@ -142,6 +142,24 @@ describe('settleCanonicalRedirect', () => {
     ).toBe('https://abc.chromiumapp.org/');
   });
 
+  it('keeps link tokens the inline script took out of the address there', () => {
+    const query = '?status=success&session_id=a%2520b';
+    window.history.replaceState(
+      { usr: { linkQuery: `${query}&from_www=1` } },
+      '',
+      '/checkout?status=success&from_www=1'
+    );
+    settleCanonicalRedirect();
+    expect(window.location.search).toBe('?status=success');
+    expect(window.history.state).toEqual({
+      usr: { linkQuery: '?status=success&session_id=a%20b' },
+    });
+    expect(refreshed()).toEqual([
+      `${origin}/checkout?status=success&session_id=a%20b`,
+      `${origin}/`,
+    ]);
+  });
+
   it('leaves a re-encoded query alone without the marker', () => {
     const url = reencodeQuery(HANDOFF_URL);
     window.history.replaceState(null, '', url);

@@ -2,6 +2,34 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      (function () {
+        var paths = [
+          '/reset-password',
+          '/forgot-password/confirm',
+          '/verify-email',
+          '/verify-email/confirm',
+          '/verify-email-change',
+          '/checkout',
+          '/extension-auth',
+          '/auth/extension-handoff'
+        ];
+        var params = ['token', 'session_id', 'state', 'code_challenge'];
+        var path = location.pathname.toLowerCase().replace(/\/+$/, '');
+        if (paths.indexOf(path) === -1) return;
+        var segments = location.search.replace(/^\?/, '').split('&');
+        var kept = segments.filter(function (segment) {
+          return params.indexOf(segment.split('=')[0]) === -1;
+        });
+        if (kept.length === segments.length) return;
+        history.replaceState(
+          { usr: { linkQuery: location.search } },
+          '',
+          location.origin + location.pathname +
+            (kept.length > 0 ? '?' + kept.join('&') : '') + location.hash
+        );
+      })();
+    </script>
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

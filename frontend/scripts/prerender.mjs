@@ -10,11 +10,12 @@
 // Run via `npm run build` (wired as a postbuild script).
 
 import { createServer } from 'node:http';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
+import { findExternalMarkup, stripExternalMarkup } from './externalMarkup.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIST = resolve(__dirname, '..', 'dist');
@@ -148,7 +149,7 @@ async function snapshotRoute(page, baseUrl, port, route) {
   const raw = await page.evaluate(
     () => '<!doctype html>\n' + document.documentElement.outerHTML
   );
-  const html = rewriteBaseUrl(raw, baseUrl);
+  const html = stripExternalMarkup(rewriteBaseUrl(raw, baseUrl));
 
   if (html.includes(baseUrl) || html.includes(`localhost:${port}`)) {
     throw new Error(
@@ -164,6 +165,31 @@ async function snapshotRoute(page, baseUrl, port, route) {
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(outPath, html, 'utf8');
   return outPath;
+}
+
+/**
+ * Fails the build when any HTML file in dist/ loads from another origin.
+ *
+ * Checks every file rather than the prerendered ones alone, because CloudFront
+ * answers unknown paths, token links included, with dist/index.html.
+ *
+ * @returns {Promise<number>} How many files were checked.
+ */
+async function assertNoExternalMarkup() {
+  const problems = [];
+  const files = (await readdir(DIST, { recursive: true })).filter((file) =>
+    file.endsWith('.html')
+  );
+  for (const file of files) {
+    const found = findExternalMarkup(await readFile(join(DIST, file), 'utf8'));
+    problems.push(...found.map((tag) => `  dist/${file}: ${tag}`));
+  }
+  if (problems.length > 0) {
+    throw new Error(
+      `built HTML loads from an origin that is not allowed:\n${problems.join('\n')}`
+    );
+  }
+  return files.length;
 }
 
 async function main() {
@@ -189,7 +215,7 @@ async function main() {
     await page.setRequestInterception(true);
     page.on('request', (req) => {
       const reqUrl = req.url();
-      if (reqUrl.startsWith(baseUrl) || reqUrl.startsWith('data:')) {
+      if (new URL(reqUrl).origin === baseUrl || reqUrl.startsWith('data:')) {
         req.continue();
       } else {
         // External (Google Fonts, analytics) and /api calls are aborted
@@ -208,6 +234,9 @@ async function main() {
     await browser.close();
     await new Promise((r) => server.close(() => r()));
   }
+
+  const checked = await assertNoExternalMarkup();
+  console.log(`  checked ${checked} HTML files for external markup`);
 
   const elapsed = ((Date.now() - start) / 1000).toFixed(1);
   console.log(

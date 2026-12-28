@@ -6,7 +6,6 @@
  * The path is fixed by `VERIFY_EMAIL_PATH` in the identity contract.
  */
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { LINK_TOKEN_PARAM } from '@webbpulse/auth';
 import AuthCard from '../../components/auth/AuthCard';
 import AuthRedirectLink from '../../components/auth/AuthRedirectLink';
@@ -15,6 +14,7 @@ import { ConfirmationAlert, ErrorAlert } from '../../components/ui/alert';
 import useApiRequest from '../../hooks/UseApiRequest';
 import { useAuth } from '../../hooks/useAuth';
 import { requestVerificationEmail } from '../../api/identityAuth';
+import { useLinkSearch } from '../../lib/linkQuery';
 import VerifyEmailToken from './VerifyEmailToken';
 
 /**
@@ -23,11 +23,10 @@ import VerifyEmailToken from './VerifyEmailToken';
  * @returns The token confirmation page or the verification request form.
  */
 function VerifyEmail() {
-  const [searchParams] = useSearchParams();
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const isSubmitted = confirmation !== null;
   const { user, isLoading: authIsLoading } = useAuth();
-  const linkToken = searchParams.get(LINK_TOKEN_PARAM);
+  const linkToken = new URLSearchParams(useLinkSearch()).get(LINK_TOKEN_PARAM);
 
   const verifyEmailRequestFn = async (payload: { email: string }) => {
     const outcome = await requestVerificationEmail(payload.email);
