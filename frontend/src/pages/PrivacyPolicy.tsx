@@ -9,9 +9,9 @@ import { Link } from 'react-router-dom';
 
 import { useDocumentMeta } from '../lib/documentMeta';
 
-const EFFECTIVE_DATE_TIME = '2026-04-18';
-const LAST_UPDATED = 'April 18, 2026';
-const CONTACT_EMAIL = 'tyler@webbpulse.com';
+const EFFECTIVE_DATE_TIME = '2026-12-28';
+const LAST_UPDATED = 'December 28, 2026';
+const CONTACT_EMAIL = 'support@webbpulse.com';
 
 const SECTION_HEADING_CLASS = 'text-2xl font-semibold text-white mb-3';
 const LIST_CLASS = 'list-disc list-inside space-y-2 ml-2';
@@ -60,10 +60,10 @@ function PrivacyPolicy() {
       }}
     >
       <p>
-        CarModPicker ("we", "us", "the Service") is a hobbyist project operated
-        by an individual. This policy describes, in plain terms, what data we
-        handle and what you should reasonably expect. By using the Service you
-        agree to this policy and to our{' '}
+        CarModPicker ("we", "us", "the Service") is operated by WebbPulse. This
+        policy describes, in plain terms, what data we handle and what you
+        should reasonably expect. By using the Service you agree to this policy
+        and to our{' '}
         <Link to="/terms-of-service" className={LINK_CLASS}>
           Terms of Service
         </Link>

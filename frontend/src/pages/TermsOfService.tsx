@@ -9,9 +9,9 @@ import { Link } from 'react-router-dom';
 
 import { useDocumentMeta } from '../lib/documentMeta';
 
-const EFFECTIVE_DATE_TIME = '2026-04-15';
-const LAST_UPDATED = 'April 15, 2026';
-const CONTACT_EMAIL = 'tyler@webbpulse.com';
+const EFFECTIVE_DATE_TIME = '2026-12-28';
+const LAST_UPDATED = 'December 28, 2026';
+const CONTACT_EMAIL = 'support@webbpulse.com';
 const GOVERNING_STATE = 'California';
 
 const SECTION_HEADING_CLASS = 'text-2xl font-semibold text-white mb-3';
@@ -75,10 +75,10 @@ function TermsOfService() {
         headingClassName={SECTION_HEADING_CLASS}
       >
         <p>
-          CarModPicker is a hobbyist web application operated by an individual
-          that lets users catalog cars, build lists, and parts, and share build
-          logs. It is offered in active development and on a best-effort basis.
-          Features may change or disappear without notice.
+          CarModPicker is a web application operated by WebbPulse that lets
+          users catalog cars, build lists, and parts, and share build logs. It
+          is offered in active development and on a best-effort basis. Features
+          may change or disappear without notice.
         </p>
       </LegalSection>
 

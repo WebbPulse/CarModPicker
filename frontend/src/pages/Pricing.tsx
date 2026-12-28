@@ -263,8 +263,8 @@ function Pricing() {
                   Support the project
                 </h3>
                 <p className="text-muted-foreground leading-relaxed">
-                  CarModPicker is built by one person. Premium subscriptions
-                  fund hosting, parts-catalog crawls, and new features.
+                  CarModPicker is built by WebbPulse. Premium subscriptions fund
+                  hosting, parts-catalog crawls, and new features.
                 </p>
               </div>
             </div>
