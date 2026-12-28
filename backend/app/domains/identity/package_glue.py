@@ -49,7 +49,6 @@ def build_router(settings: Settings) -> APIRouter:
     from webbpulse.identity.email import build_email_sender  # noqa: PLC0415
 
     from app.domains.identity.lazy_clients import lazy_sesv2_client, lazy_signing_client  # noqa: PLC0415
-    from app.domains.identity.undeliverable_mail import skip_reserved_recipients  # noqa: PLC0415
 
     prefix = settings.dynamodb_table_prefix
     endpoint_url = settings.DYNAMODB_ENDPOINT_URL or None
@@ -66,7 +65,7 @@ def build_router(settings: Settings) -> APIRouter:
         version=IDENTITY_ROUTER_VERSION,
         stores=stores,
         kms_client=lazy_signing_client(identity_settings),
-        email_sender=skip_reserved_recipients(build_email_sender(identity_settings, client=lazy_sesv2_client())),
+        email_sender=build_email_sender(identity_settings, client=lazy_sesv2_client()),
         oauth_client_secrets=build_oauth_client_secrets(settings),
     )
 
