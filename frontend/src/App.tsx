@@ -104,7 +104,7 @@ const KitchenSink = import.meta.env.DEV
   ? lazy(() => import('./pages/_KitchenSink.tsx'))
   : null;
 
-/** Paths where neither ads nor spacers are shown (landing + auth). */
+/** Paths where neither ads nor spacers are shown (landing, auth and token pages). */
 const NO_AD_SPACE_PATHS = new Set([
   '/',
   '/login',
@@ -117,6 +117,22 @@ const NO_AD_SPACE_PATHS = new Set([
   '/reset-password',
   '/extension-auth',
   '/auth/extension-handoff',
+  '/checkout',
+]);
+
+/**
+ * Paths opened with a token, session id or one-time state in the URL, where no
+ * ad script may load because it could report the page address. `/login` is here
+ * because the extension sign in pages send their own URL to it in `returnTo`.
+ */
+const NO_AD_SCRIPT_PATHS = new Set([
+  '/reset-password',
+  '/verify-email',
+  '/verify-email-change',
+  '/checkout',
+  '/extension-auth',
+  '/auth/extension-handoff',
+  '/login',
 ]);
 
 /** Paths that get spacers for consistent layout but never show ads. */
@@ -128,7 +144,6 @@ const NO_ADS_PATHS = new Set([
   '/support',
   '/bug-report',
   '/pricing',
-  '/checkout',
 ]);
 
 /** Side margin on landing page (lg+): 180px = AdBanner 20px outer + 160px ad. Keep in sync with lg:pl-[180px] lg:pr-[180px] in main-content. */
@@ -147,9 +162,11 @@ function App() {
     showAdSpace && !NO_ADS_PATHS.has(location.pathname) && !isPremiumNow;
   const isLandingPage = location.pathname === '/';
 
+  const allowsAdScript = !NO_AD_SCRIPT_PATHS.has(location.pathname);
+
   useEffect(() => {
-    loadAdSenseScript(ADSENSE_CLIENT_ID);
-  }, []);
+    if (allowsAdScript) loadAdSenseScript(ADSENSE_CLIENT_ID);
+  }, [allowsAdScript]);
 
   return (
     <ErrorBoundary>

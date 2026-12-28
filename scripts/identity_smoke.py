@@ -43,7 +43,7 @@ fresh account through the public endpoint and leaves the credential where the
 identity package puts it.
 
 **`--verify-email` flips `email_verified` on the new row.** CarModPicker's
-`may_authenticate` hook refuses an unverified address, and `@staging.invalid`
+`may_authenticate` hook refuses an unverified address, and `@e2e.invalid`
 receives no mail, so without this the account can never sign in. The flip is the
 same single field write `mark_email_verified` performs when a real user clicks
 the link. It needs DynamoDB credentials, and it is a flag rather than the
@@ -845,7 +845,7 @@ def main() -> int:
     client = Client(api_base, origin_verify)
     results: list[Result] = []
 
-    email = f"row13-smoke-{int(time.time())}@staging.invalid"
+    email = f"e2e-smoke-{int(time.time())}@e2e.invalid"
     password = f"Rw13!{secrets.token_hex(12)}Aa"
     print(
         f"Environment : {args.env}\nAPI         : {api_base}\nAccount     : {email}\n"

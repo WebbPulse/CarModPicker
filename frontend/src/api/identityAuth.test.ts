@@ -115,6 +115,16 @@ describe('requestVerificationEmail', () => {
       message: 'Too many requests.',
     });
   });
+
+  it('does not claim delivery when the server sent no wording', async () => {
+    const requestEmailVerification = vi.fn().mockResolvedValue({ ok: true });
+    const { requestVerificationEmail } = await loadWith({
+      requestEmailVerification,
+    });
+    const outcome = await requestVerificationEmail('a@b.test');
+    expect(outcome.ok).toBe(true);
+    expect(outcome.message).toMatch(/^If that address has an account/);
+  });
 });
 
 describe('requestPasswordReset', () => {
@@ -193,6 +203,34 @@ describe('register', () => {
       status: 'failed',
       error: 'That password is too common.',
     });
+  });
+
+  it('reports an email that could not be sent apart from other failures', async () => {
+    const register = vi
+      .fn()
+      .mockRejectedValue(
+        registerRefusal(
+          503,
+          'EMAIL_UNAVAILABLE',
+          'Email could not be sent right now. Try again in a few minutes.'
+        )
+      );
+    const { register: run } = await loadWith({ register });
+    await expect(run('newuser', 'a@b.test', 'password123')).resolves.toEqual({
+      status: 'email_unavailable',
+    });
+  });
+
+  it('keeps any other 503 as a failure', async () => {
+    const register = vi
+      .fn()
+      .mockRejectedValue(
+        registerRefusal(503, 'SERVICE_UNAVAILABLE', 'Try again shortly.')
+      );
+    const { register: run } = await loadWith({ register });
+    await expect(
+      run('newuser', 'a@b.test', 'password123')
+    ).resolves.toMatchObject({ status: 'failed' });
   });
 });
 

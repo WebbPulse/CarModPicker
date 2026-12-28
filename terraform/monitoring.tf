@@ -18,3 +18,24 @@ module "alarms" {
     lambda_account_throttles = local.production_alarms
   }
 }
+
+resource "aws_cloudwatch_metric_alarm" "identity_email_send_failed" {
+  alarm_name        = "${local.prefix}-identity-email-send-failed"
+  alarm_description = "A CarModPicker account email could not be sent; search the API function log for email.send_failed."
+
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 0
+  evaluation_periods  = 1
+  treat_missing_data  = "notBreaching"
+
+  metric_query {
+    id          = "failures"
+    expression  = "SELECT SUM(IdentityEmailSendFailed) FROM SCHEMA(\"WebbPulse/Email\", Purpose)"
+    label       = "IdentityEmailSendFailed"
+    period      = 300
+    return_data = true
+  }
+
+  alarm_actions = local.production_alarms ? [module.alarms.sns_topic_arn] : []
+  ok_actions    = local.production_alarms ? [module.alarms.sns_topic_arn] : []
+}

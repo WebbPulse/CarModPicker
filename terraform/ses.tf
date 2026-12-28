@@ -18,8 +18,6 @@ module "ses" {
   vdm_options_enabled           = true
   manage_account_vdm_attributes = true
 
-  notification_topic_arn = aws_sns_topic.ses_notifications.arn
-
   verified_recipients = try(module.config.values.ses_verified_recipients, [])
 
   tags           = { Name = "${local.prefix}-transactional" }
@@ -96,20 +94,27 @@ resource "aws_sns_topic_policy" "ses_notifications" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Sid       = "AllowSESPublish"
+      Sid       = "AllowEventBridgePublish"
       Effect    = "Allow"
-      Principal = { Service = "ses.amazonaws.com" }
+      Principal = { Service = "events.amazonaws.com" }
       Action    = "SNS:Publish"
       Resource  = aws_sns_topic.ses_notifications.arn
       Condition = {
-        StringEquals = { "AWS:SourceAccount" = data.aws_caller_identity.current.account_id }
+        ArnEquals = { "aws:SourceArn" = [for rule in aws_cloudwatch_event_rule.ses_alerts : rule.arn] }
       }
     }]
   })
 }
 
 resource "aws_sns_topic_subscription" "ses_email" {
+  count = var.environment == "production" ? 1 : 0
+
   topic_arn = aws_sns_topic.ses_notifications.arn
   protocol  = "email"
   endpoint  = "tyler@webbpulse.com"
+}
+
+moved {
+  from = aws_sns_topic_subscription.ses_email
+  to   = aws_sns_topic_subscription.ses_email[0]
 }

@@ -1,0 +1,906 @@
+"""`scripts/resend_verification_emails.py` against moto tables and a fake SES account."""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from typing import TYPE_CHECKING, Any, cast
+
+import pytest
+from botocore.exceptions import ClientError, ReadTimeoutError
+from uuid6 import uuid7
+from webbpulse.dynamodb import Repository, create_tables
+from webbpulse.identity import IdentityFlows, IdentitySettings, InMemoryIdentityTokenStore, TokenService, dynamo_stores
+from webbpulse.identity.email import RecordingEmailSender, SesV2EmailSender
+from webbpulse.identity.storage import CREDENTIALS_TABLE, IDENTITY_TOKENS_TABLE, CredentialRecord
+from webbpulse.identity.storage import TABLES as IDENTITY_TABLES
+from webbpulse.identity.verification import LinkService
+
+from app.common.db.dynamo import client as dynamo_client
+from app.common.db.dynamo.tables import USERS
+from app.common.db.dynamo.users import UserRepository
+from app.domains.identity.identity_hooks import CarModPickerIdentityHooks
+from scripts import resend_verification_emails as script
+from tests.common.scripts.conftest import PREFIX, REGION, RecordedOperations
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from mypy_boto3_sesv2 import SESV2Client
+    from webbpulse.identity.storage import IdentityStores
+
+WINDOW = script.Window.from_dates(date(2026, 9, 15), date(2026, 12, 22))
+INSIDE = "2026-10-01T12:00:00.000000Z"
+NOW = datetime.now(UTC)
+SINCE = NOW - timedelta(days=2)
+API_GROUP = f"/aws/lambda/{PREFIX}-api"
+CONFIGURATION_SET = "carmodpicker-transactional"
+OUTCOME_GROUP = f"/aws/events/{PREFIX}-ses-outcomes"
+TOKEN = re.compile(r"token=([\w%.~-]+)")
+
+
+@dataclass
+class FakeSes:
+    """An SES v2 client that records sends and answers a scripted suppression list.
+
+    Attributes:
+        suppressed: The suppression list, reason by address.
+        reasons: The reasons the account suppresses.
+        status: The account's enforcement status.
+        sent: The recipients of accepted messages.
+        bodies: The plain text of accepted messages.
+        failures: Exceptions the next sends raise, in order.
+        on_send: Called with each accepted recipient.
+        list_error: Raised by every suppression list read when set.
+    """
+
+    suppressed: dict[str, str] = field(default_factory=dict)
+    reasons: list[str] = field(default_factory=lambda: ["BOUNCE", "COMPLAINT"])
+    status: str = "HEALTHY"
+    sent: list[str] = field(default_factory=list)
+    bodies: list[str] = field(default_factory=list)
+    failures: list[Exception] = field(default_factory=list)
+    on_send: Callable[[str], object] | None = None
+    list_error: Exception | None = None
+
+    def send_email(self, **kwargs: Any) -> dict[str, str]:
+        """Accept or refuse one message.
+
+        Args:
+            **kwargs: The `SendEmail` request.
+
+        Returns:
+            A message id.
+        """
+        if self.failures:
+            raise self.failures.pop(0)
+        address = kwargs["Destination"]["ToAddresses"][0]
+        self.sent.append(address)
+        self.bodies.append(kwargs["Content"]["Simple"]["Body"]["Text"]["Data"])
+        if self.on_send is not None:
+            self.on_send(address)
+        return {"MessageId": f"m-{len(self.sent)}"}
+
+    def get_account(self) -> dict[str, Any]:
+        """The account's health and suppression settings.
+
+        Returns:
+            The `GetAccount` answer.
+        """
+        return {
+            "SendingEnabled": True,
+            "EnforcementStatus": self.status,
+            "SuppressionAttributes": {"SuppressedReasons": self.reasons},
+        }
+
+    def list_suppressed_destinations(self, **kwargs: Any) -> dict[str, Any]:
+        """One entry of the suppression list per page, so paging is always exercised.
+
+        Args:
+            **kwargs: The request, with `NextToken` after the first page.
+
+        Returns:
+            The `ListSuppressedDestinations` answer.
+        """
+        if self.list_error is not None:
+            raise self.list_error
+        entries = sorted(self.suppressed.items())
+        index = int(kwargs.get("NextToken", 0))
+        page: dict[str, Any] = {
+            "SuppressedDestinationSummaries": [
+                {"EmailAddress": address, "Reason": reason} for address, reason in entries[index : index + 1]
+            ]
+        }
+        if index + 1 < len(entries):
+            page["NextToken"] = str(index + 1)
+        return page
+
+
+@dataclass
+class FakeLogs:
+    """A CloudWatch Logs client over scripted groups, one event per page.
+
+    Attributes:
+        messages: The messages each log group holds.
+        created: When the API group was created.
+        retention: The API group's retention in days, or None to keep everything.
+        errors: Raised by reads of a group, by group name.
+        requests: Every `FilterLogEvents` request.
+    """
+
+    messages: dict[str, list[str]] = field(
+        default_factory=lambda: {API_GROUP: [json.dumps({"event": "http.request"})], OUTCOME_GROUP: []}
+    )
+    created: datetime = NOW - timedelta(days=90)
+    retention: int | None = 7
+    errors: dict[str, Exception] = field(default_factory=dict)
+    requests: list[dict[str, Any]] = field(default_factory=list)
+
+    def issued(self, user_id: str) -> None:
+        """Log a verification link the API issued.
+
+        Args:
+            user_id: The user it was for.
+        """
+        self.messages[API_GROUP].append(json.dumps({"event": script.LINK_ISSUED_EVENT, "user_id": user_id}))
+
+    def describe_log_groups(self, **kwargs: Any) -> dict[str, Any]:
+        """The API log group, if it exists.
+
+        Args:
+            **kwargs: The request.
+
+        Returns:
+            The `DescribeLogGroups` answer.
+        """
+        if API_GROUP not in self.messages:
+            return {"logGroups": []}
+        group: dict[str, Any] = {"logGroupName": API_GROUP, "creationTime": int(self.created.timestamp() * 1000)}
+        if self.retention is not None:
+            group["retentionInDays"] = self.retention
+        return {"logGroups": [group]}
+
+    def filter_log_events(self, **kwargs: Any) -> dict[str, Any]:
+        """One matching event per page, so paging is always exercised.
+
+        Args:
+            **kwargs: The request, with `nextToken` after the first page.
+
+        Returns:
+            The `FilterLogEvents` answer.
+        """
+        self.requests.append(kwargs)
+        group = kwargs["logGroupName"]
+        if group in self.errors:
+            raise self.errors[group]
+        wanted = script.LINK_ISSUED_EVENT if "filterPattern" in kwargs else ""
+        messages = [message for message in self.messages[group] if wanted in message]
+        index = int(kwargs.get("nextToken", 0))
+        page: dict[str, Any] = {"events": [{"message": message} for message in messages[index : index + 1]]}
+        if index + 1 < len(messages):
+            page["nextToken"] = str(index + 1)
+        return page
+
+
+@dataclass
+class Harness:
+    """The script's collaborators over moto, with recorded sleeps.
+
+    Attributes:
+        users: The users table through the package repository.
+        stores: The identity stores.
+        settings: The identity settings.
+        ses: The fake SES account.
+        logs: The fake log groups.
+        outcomes: What SES reports for each accepted message, by send number from 1;
+            a message not named is delivered.
+        reported_set: The configuration set SES events name.
+        sleeps: Every wait the run asked for.
+    """
+
+    users: Repository
+    stores: IdentityStores
+    settings: IdentitySettings
+    ses: FakeSes = field(default_factory=FakeSes)
+    logs: FakeLogs = field(default_factory=FakeLogs)
+    outcomes: dict[int, str] = field(default_factory=dict)
+    reported_set: str = CONFIGURATION_SET
+    sleeps: list[float] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        """Report an outcome for every message SES accepts."""
+        self.ses.on_send = self.report_outcome
+
+    def report_outcome(self, _address: str) -> None:
+        """Write the outcome of the message just accepted, unless it is scripted as silent."""
+        number = len(self.ses.sent)
+        kind = self.outcomes.get(number, "Delivery")
+        if kind:
+            self.logs.messages[OUTCOME_GROUP].append(f"{kind} m-{number} {self.reported_set}".strip())
+
+    def add(self, *, password: bool = True, **overrides: Any) -> str:
+        """Write a users row, unverified and inside the window unless overridden.
+
+        Args:
+            password: Whether the account has a password credential.
+            **overrides: Attributes to set on the row.
+
+        Returns:
+            The account's address.
+        """
+        user_id = str(uuid7())
+        email = str(overrides.pop("email", f"{user_id}@example.com"))
+        row: dict[str, Any] = {
+            "id": user_id,
+            "username": user_id,
+            "email": email,
+            "email_verified": False,
+            "created_at": INSIDE,
+        }
+        self.users.put(row | overrides)
+        if password:
+            assert self.stores.credentials is not None
+            self.stores.credentials.put(
+                CredentialRecord(user_id=user_id, credential_type="password", secret="not-a-real-hash")
+            )
+        return email
+
+    def row(self, email: str) -> dict[str, Any]:
+        """The users row holding an address.
+
+        Args:
+            email: The address.
+
+        Returns:
+            The stored item.
+        """
+        return next(dict(item) for item in self.users.iter_scan() if item.get("email") == email)
+
+    @property
+    def reader(self) -> script.LogReader:
+        """The log reader over the fake groups."""
+        return script.LogReader(self.logs)
+
+    @property
+    def feedback(self) -> script.Feedback:
+        """The feedback reader over the fake account and logs."""
+        return script.Feedback(cast("SESV2Client", self.ses), self.reader, OUTCOME_GROUP)
+
+    def select(self) -> script.Selection:
+        """Run the selection over the default window.
+
+        Returns:
+            The selection.
+        """
+        assert self.stores.credentials is not None
+        return script.select(
+            self.users,
+            self.stores.credentials,
+            WINDOW,
+            suppressed=self.feedback.suppressed(),
+            linked=self.reader.users_issued_links(API_GROUP, SINCE, now=NOW),
+        )
+
+    def campaign(self, selection: script.Selection, **limits: Any) -> script.Campaign:
+        """A campaign over the fakes.
+
+        Args:
+            selection: The selection whose earlier sends it counts.
+            **limits: Overrides for `Limits`.
+
+        Returns:
+            The campaign.
+        """
+        assert self.stores.identity_tokens is not None
+        return script.Campaign(
+            users=self.users,
+            links=LinkService(self.settings, self.stores.identity_tokens),
+            settings=self.settings,
+            sender=SesV2EmailSender.from_settings(self.settings, self.ses),
+            feedback=self.feedback,
+            limits=script.Limits(**limits),
+            sleep=self.sleeps.append,
+            mailed=selection.mailed,
+        )
+
+    def send(self, **limits: Any) -> script.Outcome:
+        """Select and send.
+
+        Args:
+            **limits: Overrides for `Limits`.
+
+        Returns:
+            The run's outcome.
+        """
+        selection = self.select()
+        return self.campaign(selection, **limits).run(selection.pending)
+
+    def tally(self) -> script.Tally:
+        """What became of every send so far.
+
+        Returns:
+            The counts.
+        """
+        mailed = script.mailed_users(self.users)
+        return self.feedback.tally(mailed, self.feedback.outcomes(mailed, now=NOW))
+
+
+@pytest.fixture
+def harness(dynamo_tables: Any) -> Harness:
+    """The users, credentials and identity-tokens tables, and a fake SES account."""
+    needed = {CREDENTIALS_TABLE, IDENTITY_TOKENS_TABLE}
+    specs = tuple(spec for spec in IDENTITY_TABLES if spec.logical_name in needed)
+    create_tables(dynamo_client.get_resource().meta.client, specs, PREFIX, wait=False, allow_aws=True)
+    settings, _ = script.build_settings("staging")
+    return Harness(
+        users=Repository(USERS.logical_name, prefix=PREFIX, region_name=REGION),
+        stores=dynamo_stores(PREFIX, region_name=REGION),
+        settings=settings,
+    )
+
+
+def client_error(code: str, status: int) -> ClientError:
+    """An AWS error whose message quotes an address, as SES's do.
+
+    Args:
+        code: The error code.
+        status: The HTTP status.
+
+    Returns:
+        The error.
+    """
+    return ClientError(
+        {
+            "Error": {"Code": code, "Message": "refused for secret-person@example.com"},
+            "ResponseMetadata": {
+                "HTTPStatusCode": status,
+                "RequestId": "r",
+                "HostId": "",
+                "HTTPHeaders": {},
+                "RetryAttempts": 0,
+            },
+        },
+        "SendEmail",
+    )
+
+
+@pytest.mark.parametrize(
+    ("created_at", "inside"),
+    [
+        ("2026-09-14T23:59:59.999999Z", False),
+        ("2026-09-15T00:00:00.000000Z", True),
+        ("2026-12-22T23:59:59.999999Z", True),
+        ("2026-12-23T00:00:00.000000Z", False),
+        ("2026-09-15T01:00:00+02:00", False),
+        ("2026-10-01T12:00:00", True),
+        ("not a date", False),
+        (None, False),
+    ],
+)
+def test_window_covers_whole_utc_days(created_at: object, inside: bool) -> None:
+    """Both named days are inside, their neighbours are not, and junk never matches."""
+    assert WINDOW.contains(created_at) is inside
+
+
+def test_window_refuses_reversed_dates() -> None:
+    """A window that ends before it starts is an error, not an empty run."""
+    with pytest.raises(ValueError, match="ends before"):
+        script.Window.from_dates(date(2026, 12, 22), date(2026, 9, 15))
+
+
+def test_selection_keeps_only_locked_out_password_accounts(harness: Harness) -> None:
+    """Everybody verification is not holding back, or outside the window, is left alone."""
+    wanted = harness.add()
+    harness.add(email_verified=True)
+    harness.add(disabled=True)
+    harness.add(deleted=True)
+    harness.add(is_service_account=True)
+    harness.add(created_at="2026-12-23T00:00:00.000000Z")
+    harness.add(password=False)
+    harness.ses.suppressed[harness.add(email="Blocked@example.com").lower()] = "BOUNCE"
+    harness.ses.suppressed["unrelated@example.com"] = "BOUNCE"
+    harness.add(verification_resent_at=INSIDE)
+    harness.logs.issued(str(harness.row(harness.add())["id"]))
+
+    selection = harness.select()
+
+    assert [candidate.email for candidate in selection.pending] == [wanted]
+    assert selection.scanned == 10
+    assert selection.unverified == 5
+    assert selection.other_sign_in == 1
+    assert selection.suppressed == 1
+    assert selection.already_sent == 1
+    assert selection.has_working_link == 1
+
+
+def test_logs_that_cannot_be_read_stop_the_selection(harness: Harness) -> None:
+    """An unreadable or missing log is never taken to mean nobody was sent a link."""
+    harness.add()
+    harness.logs.errors[API_GROUP] = client_error("AccessDeniedException", 400)
+    with pytest.raises(script.LogsUnavailableError, match="AccessDeniedException"):
+        harness.select()
+
+    harness.logs.errors.clear()
+    harness.logs.messages[API_GROUP] = []
+    with pytest.raises(script.LogsUnavailableError, match="hold nothing"):
+        harness.select()
+
+    del harness.logs.messages[API_GROUP]
+    with pytest.raises(script.LogsUnavailableError, match="does not exist"):
+        harness.select()
+
+
+def test_logs_that_do_not_reach_back_stop_the_selection(harness: Harness) -> None:
+    """Expired or younger logs stop the run; unexpired or unlimited ones do not."""
+    harness.add()
+    harness.logs.retention = 1
+    with pytest.raises(script.LogsUnavailableError, match="do not reach back"):
+        harness.select()
+    harness.logs.retention = 7
+    harness.logs.created = SINCE + timedelta(seconds=1)
+    with pytest.raises(script.LogsUnavailableError, match="do not reach back"):
+        harness.select()
+
+    harness.logs.created = SINCE
+    harness.logs.retention = None
+    assert len(harness.select().pending) == 1
+
+
+def test_a_link_event_without_a_user_stops_the_selection(harness: Harness) -> None:
+    """A changed log format cannot quietly hide who has a link."""
+    harness.logs.messages[API_GROUP].append(json.dumps({"event": script.LINK_ISSUED_EVENT}))
+
+    with pytest.raises(script.LogsUnavailableError, match="names no user"):
+        harness.select()
+
+
+def test_rate_is_capped_and_batches_wait_for_feedback(harness: Harness) -> None:
+    """Sends are spaced by the rate, and each batch and the run's end wait to settle."""
+    for _ in range(5):
+        harness.add()
+
+    outcome = harness.send(per_minute=6, first_batch=1, batch_size=2, settle_seconds=90)
+
+    assert outcome.sent == 5
+    assert harness.sleeps == [90, 10, 90, 10, 90]
+
+
+def test_a_batch_wait_never_beats_the_rate(harness: Harness) -> None:
+    """A one-a-minute rate holds even with the shortest settle time and batches of one."""
+    harness.add()
+    harness.add()
+
+    harness.send(per_minute=1, first_batch=1, settle_seconds=60)
+
+    assert harness.sleeps[0] == 60
+
+
+@pytest.mark.parametrize(
+    "limits",
+    [
+        {"per_minute": 0},
+        {"per_minute": script.MAX_PER_MINUTE + 1},
+        {"first_batch": 0},
+        {"first_batch": script.MAX_FIRST_BATCH + 1},
+        {"batch_size": 0},
+        {"batch_size": script.MAX_BATCH_SIZE + 1},
+        {"settle_seconds": 0},
+        {"first_batch_bounces": 0},
+        {"min_bounces": 0},
+        {"bounce_rate": 1},
+        {"max_complaints": -1},
+    ],
+)
+def test_limits_outside_their_range_are_refused(limits: dict[str, Any]) -> None:
+    """The caps hold whatever the command line asks for."""
+    with pytest.raises(ValueError, match="must be"):
+        script.Limits(**limits)
+
+
+@pytest.mark.parametrize(
+    ("mailed", "bounced", "stops"),
+    [
+        (10, 1, False),
+        (10, 2, True),
+        (3, 2, True),
+        (11, 1, False),
+        (35, 2, True),
+        (39, 2, True),
+        (40, 2, False),
+        (60, 3, False),
+        (59, 3, True),
+        (110, 5, False),
+        (110, 6, True),
+    ],
+)
+def test_bounce_rule(mailed: int, bounced: int, stops: bool) -> None:
+    """Two bounces stop the first ten; after that it takes two and more than five percent."""
+    tally = script.Tally(mailed=mailed, delivered=0, bounced=bounced, complained=0, confirmed=0)
+
+    assert bool(script.Limits().breach(tally)) is stops
+
+
+def test_a_tenth_bouncing_goes_on_to_the_second_batch(harness: Harness) -> None:
+    """One bounce in the first ten does not stop the run."""
+    for _ in range(12):
+        harness.add()
+    harness.outcomes = {3: "Bounce"}
+
+    outcome = harness.send()
+
+    assert (outcome.sent, outcome.stopped) == (12, "")
+    assert harness.tally() == script.Tally(mailed=12, delivered=11, bounced=1, complained=0, confirmed=0)
+
+
+def test_two_bounces_stop_the_run_until_the_limits_change(harness: Harness) -> None:
+    """The stop outlives the run, and only a rerun with other limits goes on."""
+    for _ in range(12):
+        harness.add()
+    harness.outcomes = {3: "Bounce", 4: "Reject"}
+
+    first = harness.send()
+    second = harness.send()
+    third = harness.send(first_batch_bounces=3, min_bounces=3)
+
+    assert (first.sent, first.stopped) == (10, "bounces: 2 of 10 mailed")
+    assert (second.sent, second.stopped) == (0, "bounces: 2 of 10 mailed")
+    assert (third.sent, third.stopped) == (2, "")
+
+
+def test_a_suppressed_address_counts_once_with_its_event(harness: Harness) -> None:
+    """The suppression list catches what the log missed, without counting anybody twice."""
+    first, second = harness.add(), harness.add()
+    harness.outcomes = {1: "Bounce"}
+    harness.send()
+    harness.ses.suppressed = {first.lower(): "BOUNCE", second.lower(): "COMPLAINT", "other@example.com": "BOUNCE"}
+
+    tally = harness.tally()
+
+    assert (tally.bounced, tally.complained) == (1, 1)
+
+
+def test_one_complaint_stops_the_run(harness: Harness) -> None:
+    """Any complaint is one too many."""
+    for _ in range(12):
+        harness.add()
+    harness.outcomes = {3: "Complaint"}
+
+    outcome = harness.send()
+
+    assert (outcome.sent, outcome.stopped) == (10, "complaints: 1 of 10 mailed")
+
+
+def test_a_batch_with_no_outcome_stops_the_run(harness: Harness) -> None:
+    """Silence means the outcome log is broken, not that nothing bounced."""
+    for _ in range(12):
+        harness.add()
+    harness.outcomes = dict.fromkeys(range(2, 11), "")
+
+    outcome = harness.send()
+
+    assert outcome.sent == 10
+    assert "no outcome" in outcome.stopped
+
+
+@pytest.mark.parametrize("reported_set", ["carmodpicker-simulator", ""])
+def test_the_first_message_must_show_the_expected_configuration_set(harness: Harness, reported_set: str) -> None:
+    """The set is read from the SES event, so a wrong or missing one stops after one message."""
+    for _ in range(3):
+        harness.add()
+    harness.reported_set = reported_set
+
+    outcome = harness.send()
+
+    assert outcome.sent == len(harness.ses.sent) == 1
+    assert "configuration set" in outcome.stopped
+
+
+def test_a_silent_first_message_stops_the_run(harness: Harness) -> None:
+    """Nothing more is sent until SES has reported on the first message."""
+    harness.add()
+    harness.add()
+    harness.outcomes = {1: ""}
+
+    outcome = harness.send()
+
+    assert outcome.sent == len(harness.ses.sent) == 1
+    assert "no outcome" in outcome.stopped
+
+
+def test_an_unconfirmed_first_message_stops_the_run(harness: Harness) -> None:
+    """Without a message id there is no event to check, so no second message goes out."""
+    harness.add()
+    harness.add()
+    harness.ses.failures = [ReadTimeoutError(endpoint_url="https://ses")]
+
+    outcome = harness.send()
+
+    assert (outcome.sent, outcome.unconfirmed) == (0, 1)
+    assert "first message" in outcome.stopped
+
+
+def test_unusable_feedback_sends_nothing(harness: Harness) -> None:
+    """A paused account, a blind suppression list or an unreadable one stops before sending."""
+    harness.add()
+
+    harness.ses.status = "SHUTDOWN"
+    assert "paused" in harness.send().stopped
+    harness.ses.status = "HEALTHY"
+    harness.ses.reasons = ["BOUNCE"]
+    assert "does not record" in harness.send().stopped
+    harness.ses.reasons = ["BOUNCE", "COMPLAINT"]
+
+    selection = harness.select()
+    harness.logs.errors[OUTCOME_GROUP] = client_error("ResourceNotFoundException", 400)
+    assert "ResourceNotFoundException" in harness.campaign(selection).run(selection.pending).stopped
+    harness.logs.errors.clear()
+    harness.ses.list_error = client_error("TooManyRequestsException", 429)
+    assert "TooManyRequestsException" in harness.campaign(selection).run(selection.pending).stopped
+    assert harness.ses.sent == []
+
+
+def test_rerun_skips_everybody_already_mailed(harness: Harness) -> None:
+    """The ledger is on the row, so only a new account is mailed the second time."""
+    harness.add()
+    harness.add()
+    first = harness.send()
+    late = harness.add()
+
+    second = harness.send()
+
+    assert first.sent == 2
+    assert second.sent == 1
+    assert harness.ses.sent[-1] == late
+    assert len(set(harness.ses.sent)) == 3
+
+
+@pytest.mark.parametrize(
+    "change", [{"email_verified": True}, {"email": "moved@example.com"}, {"verification_resent_at": INSIDE}]
+)
+def test_a_user_who_changed_after_selection_is_not_mailed(harness: Harness, change: dict[str, Any]) -> None:
+    """The claim rechecks the row, so a user who verified or was mailed meanwhile is skipped."""
+    email = harness.add()
+    candidate = harness.select().pending[0]
+    harness.users.put(harness.row(email) | change)
+
+    assert script.claim(harness.users, candidate, now=datetime.now(UTC)) is False
+
+
+def test_a_refused_send_is_retried_and_an_unknown_one_is_not(harness: Harness) -> None:
+    """Only a definite refusal releases the claim, and no message text is kept."""
+    harness.add()
+    harness.add()
+    harness.ses.failures = [client_error("MessageRejected", 400), ReadTimeoutError(endpoint_url="https://ses")]
+
+    first = harness.send()
+    second = harness.send()
+
+    assert (first.refused, first.unconfirmed, first.sent) == (1, 1, 0)
+    assert first.error_codes == {"MessageRejected": 1, "ReadTimeoutError": 1}
+    assert second.sent == 1
+
+
+def test_a_server_error_counts_as_unknown(harness: Harness) -> None:
+    """SES may have taken a message it answered with a 500, so the claim stays."""
+    email = harness.add()
+    harness.ses.failures = [client_error("InternalFailure", 500)]
+
+    assert harness.send().unconfirmed == 1
+    assert script.LEDGER_FIELD in harness.row(email)
+
+
+def test_three_failures_in_a_row_stop_the_run(harness: Harness) -> None:
+    """A sandboxed or misconfigured account fails fast instead of working down the list."""
+    for _ in range(5):
+        harness.add()
+    harness.ses.failures = [client_error("MessageRejected", 400) for _ in range(5)]
+
+    outcome = harness.send()
+
+    assert outcome.refused == 3
+    assert "in a row" in outcome.stopped
+
+
+def test_only_the_mailed_link_verifies_the_account(harness: Harness) -> None:
+    """Sending leaves the account unverified; the package's own confirm flow verifies it."""
+    email = harness.add()
+    harness.send()
+    assert harness.row(email)["email_verified"] is False
+
+    match = TOKEN.search(harness.ses.bodies[0])
+    assert match is not None
+    flows = IdentityFlows(
+        harness.settings,
+        CarModPickerIdentityHooks(UserRepository()),
+        harness.stores,
+        cast("TokenService", None),
+        email_sender=RecordingEmailSender(),
+    )
+    flows.confirm_verification(match.group(1))
+
+    row = harness.row(email)
+    assert row["email_verified"] is True
+    assert row[script.LEDGER_FIELD]
+    assert row[script.MESSAGE_FIELD] == "m-1"
+    assert harness.tally().confirmed == 1
+
+
+def test_email_is_the_approved_text() -> None:
+    """The words are the ones approved on CAR-184, with staging's own link in them."""
+    settings, prefix = script.build_settings("staging")
+    link = LinkService(settings, InMemoryIdentityTokenStore()).issue("user", "verify_email").url
+
+    message = script.render(settings, to="a@example.com", link=link)
+
+    assert prefix == "carmodpicker-staging"
+    assert settings.email_from == "no-reply@staging.carmodpicker.com"
+    assert link.startswith("https://staging.carmodpicker.com/verify-email?token=")
+    assert link in message.html.replace("&amp;", "&")
+    words = " ".join(message.text.replace(f" ({link})", "").split())
+    assert (
+        "You signed up for CarModPicker, but a problem on our side meant your confirmation email never arrived."
+        " Sorry about that. Use this link to confirm your address and finish signing up. If you didn't sign up, you"
+        " can ignore this email and we won't contact you again about it."
+    ) in words
+
+
+def test_settings_ignore_local_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A developer's own frontend or table prefix cannot leak into a deployed run."""
+    monkeypatch.setenv("FRONTEND_URL", "http://localhost:4000")
+    monkeypatch.setenv("DYNAMODB_TABLE_PREFIX", "carmodpicker-local")
+
+    settings, prefix = script.build_settings("production")
+
+    assert settings.frontend_base_url == "https://carmodpicker.com"
+    assert prefix == "carmodpicker-production"
+
+
+ARGS = ["--environment", "staging", "--created-from", "2026-09-15", "--created-through", "2026-12-22"]
+ARGS += ["--mail-working-since", SINCE.isoformat()]
+
+
+@pytest.fixture
+def cli(harness: Harness, monkeypatch: pytest.MonkeyPatch) -> Harness:
+    """The harness with `main` pointed at its tables and SES account."""
+    import boto3
+
+    settings = harness.settings
+    monkeypatch.setattr(script, "build_settings", lambda environment: (settings, PREFIX))
+    monkeypatch.setattr(boto3, "client", lambda name, **kwargs: harness.logs if name == "logs" else harness.ses)
+    monkeypatch.setattr(script.time, "sleep", harness.sleeps.append)
+    return harness
+
+
+def test_dry_run_is_the_default_and_prints_counts_only(
+    cli: Harness, capsys: pytest.CaptureFixture[str], aws_operations: RecordedOperations
+) -> None:
+    """Without --send nothing is written or sent, and no address or id is printed."""
+    email = cli.add()
+    aws_operations.clear()
+
+    status = script.main([*ARGS, "--region", REGION])
+
+    printed = capsys.readouterr()
+    assert status == 0
+    assert "pending: 1" in printed.out
+    assert "@" not in printed.out + printed.err
+    assert email.partition("@")[0] not in printed.out + printed.err
+    assert aws_operations.writes() == []
+    assert cli.ses.sent == []
+
+
+def test_send_refuses_an_unexpected_count(cli: Harness, capsys: pytest.CaptureFixture[str]) -> None:
+    """The count must match the dry run's, so a wrong window sends nothing."""
+    cli.add()
+
+    assert script.main([*ARGS, "--region", REGION, "--send", "--expect", "2"]) == 1
+    assert "REFUSED" in capsys.readouterr().err
+    assert cli.ses.sent == []
+
+
+def test_send_needs_an_expected_count() -> None:
+    """--send alone is a usage error."""
+    with pytest.raises(SystemExit):
+        script.parse_args([*ARGS, "--send"])
+
+
+def test_send_mails_the_pending_users_without_naming_them(cli: Harness, capsys: pytest.CaptureFixture[str]) -> None:
+    """A confirmed run sends and reports counts and codes, never an address."""
+    cli.add()
+    cli.add()
+    cli.ses.failures = [client_error("MessageRejected", 400)]
+
+    status = script.main([*ARGS, "--region", REGION, "--send", "--expect", "2"])
+
+    printed = capsys.readouterr()
+    assert status == 1
+    assert "sent: 1" in printed.out
+    assert "MessageRejected: 1" in printed.err
+    assert "@" not in printed.out + printed.err
+
+
+@pytest.mark.parametrize(("count", "status"), [(120, 0), (121, 1)])
+def test_more_than_the_approved_count_is_refused(
+    cli: Harness, monkeypatch: pytest.MonkeyPatch, count: int, status: int
+) -> None:
+    """A dry run above the ceiling fails, so nobody can take its count to --send."""
+    pending = [script.Candidate(user_id=str(number), email="a@example.com") for number in range(count)]
+    monkeypatch.setattr(script, "select", lambda *args, **kwargs: script.Selection(pending=pending))
+
+    assert script.main([*ARGS, "--region", REGION]) == status
+
+
+def test_send_above_the_approved_count_sends_nothing(cli: Harness, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A matching --expect does not lift the ceiling."""
+    cli.add()
+    monkeypatch.setattr(script, "MAX_PENDING", 0)
+
+    assert script.main([*ARGS, "--region", REGION, "--send", "--expect", "1"]) == 1
+    assert cli.ses.sent == []
+
+
+def test_unreadable_logs_end_the_command_without_sending(cli: Harness, capsys: pytest.CaptureFixture[str]) -> None:
+    """The command says why it stopped and names nobody."""
+    cli.add()
+    cli.logs.errors[API_GROUP] = client_error("AccessDeniedException", 400)
+
+    status = script.main([*ARGS, "--region", REGION, "--send", "--expect", "1"])
+
+    printed = capsys.readouterr()
+    assert status == 1
+    assert "STOPPED" in printed.err
+    assert "@" not in printed.out + printed.err
+    assert cli.ses.sent == []
+
+
+def test_report_prints_counts_and_writes_nothing(
+    cli: Harness, capsys: pytest.CaptureFixture[str], aws_operations: RecordedOperations
+) -> None:
+    """The report covers earlier runs and needs no window."""
+    cli.add()
+    cli.add()
+    cli.outcomes = {1: "Bounce"}
+    cli.send()
+    aws_operations.clear()
+
+    status = script.main(["--environment", "staging", "--region", REGION, "--report"])
+
+    printed = capsys.readouterr().out
+    assert status == 0
+    for line in ("mailed: 2", "delivered: 1", "bounced: 1", "complained: 0", "confirmed: 0"):
+        assert line in printed
+    assert "@" not in printed
+    assert aws_operations.writes() == []
+
+
+@pytest.mark.parametrize(
+    "extra", [["--report", "--send"], [], ["--mail-working-since", "2026-12-27T20:58:50"], ["--created-from", "x"]]
+)
+def test_incomplete_command_lines_are_refused(extra: list[str]) -> None:
+    """A missing window or start time, or a time without an offset, is a usage error."""
+    with pytest.raises(SystemExit):
+        script.parse_args(["--environment", "staging", *extra])
+
+
+def test_an_unexpected_error_prints_only_its_type(
+    cli: Harness, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An error's message may quote an address or a link, so it is never printed."""
+    address = cli.add()
+
+    def explode(*_args: Any, **_kwargs: Any) -> None:
+        """Fail the way a rendering bug would."""
+        raise ValueError(address)
+
+    monkeypatch.setattr(script, "render", explode)
+
+    status = script.main([*ARGS, "--region", REGION, "--send", "--expect", "1"])
+
+    printed = capsys.readouterr()
+    assert status == 1
+    assert "STOPPED: unexpected ValueError" in printed.err
+    assert "Traceback" not in printed.err
+    assert "@" not in printed.out + printed.err
+    assert script.LEDGER_FIELD not in cli.row(address)

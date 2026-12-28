@@ -2,8 +2,9 @@
 
 Supplies what the plugin cannot know: the merged OpenAPI document the deployed gateway
 routes against, the header names `@webbpulse/api-client` sends on a cross origin request,
-the cleanup that deletes what an e2e run leaves behind, and the browser contract naming
-the login form, every frontend route and the product journeys the shared suite drives.
+the cleanup that deletes what an e2e run leaves behind, built on `e2e_cleanup`, and the
+browser contract naming the login form, every frontend route and the product journeys the
+shared suite drives.
 
 This directory sits outside `tests/` so the unit CI, whose `testpaths` is `tests`, never
 collects it. It installs as the `e2e` dependency group alone.
@@ -12,10 +13,12 @@ collects it. It installs as the `e2e` dependency group alone.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator, Mapping, Sequence
-from typing import Any
+import warnings
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from typing import TYPE_CHECKING, Any
 
 import pytest
+from e2e_cleanup import Phase, delete_tracked, run_cleanup
 from webbpulse.e2e import (
     Click,
     ExpectText,
@@ -25,13 +28,15 @@ from webbpulse.e2e import (
     Goto,
     Journey,
     LoginForm,
-    Record,
     RouteSpec,
 )
 
-pytest_plugins = ["webbpulse.e2e", "webbpulse.e2e.page_budget"]
+if TYPE_CHECKING:
+    from pathlib import Path
 
-STALE_SECONDS = 3600
+    from webbpulse.e2e import E2EEnvironment
+
+pytest_plugins = ["webbpulse.e2e", "webbpulse.e2e.page_budget"]
 
 IDENTITY_PATH_PREFIX = "/api/auth/"
 
@@ -40,15 +45,6 @@ CORS_REQUEST_HEADERS = (
     "content-type",
     "x-request-id",
     "x-retry-attempt",
-)
-
-SOCIAL_LINKS_RESET = "reset-social-links"
-
-SOCIAL_LINKS_BASELINE_URL = "https://youtube.com/@carmodpicker-e2e-baseline"
-
-SWEEPABLE_COLLECTIONS = (
-    ("/api/build-lists", "/api/build-lists/{id}", "name"),
-    ("/api/part-manufacturers", "/api/part-manufacturers/{id}", "name"),
 )
 
 
@@ -167,134 +163,26 @@ def cors_request_headers() -> tuple[str, ...]:
     return CORS_REQUEST_HEADERS
 
 
-def _delete_quietly(client: Any, path: str) -> str:
-    """Delete one resource, returning a description when it could not be deleted."""
-    try:
-        response = client.delete(path)
-    except Exception as error:  # noqa: BLE001
-        return f"DELETE {path} raised {type(error).__name__}"
-    if response.status_code in (200, 202, 204, 404):
-        return ""
-    return f"DELETE {path} answered {response.status_code}"
+def pytest_e2e_cleanup(env: E2EEnvironment, phase: Phase, created: Sequence[object]) -> str:
+    """Undo what a run left behind, signing in only on the local stack.
 
-
-def _sweep_stale(client: Any, prefix: str) -> list[str]:
-    """Delete e2e resources older than an hour that a died-mid-way run left behind.
-
-    Listed rather than remembered: the run that created them is gone, so the only handle
-    left is the `e2e-` prefix on the name. Anything newer than the cutoff is left alone,
-    because a concurrent run owns it.
+    A minting run, which is every staging run, signs in as nobody here: `track` deletes each
+    resource at test teardown through the run's own ephemeral user, and the plugin deletes
+    that user and sweeps stale ones. The local stack cannot mint, so there the hook still
+    signs in as its seeded user to sweep stale `e2e-` resources at the start and this run's
+    tracked paths at the end. Returns a description of what could not be undone, which the
+    plugin surfaces as a warning rather than a failure.
     """
-    import time  # noqa: PLC0415
-
-    leftovers: list[str] = []
-    cutoff = time.time() - STALE_SECONDS
-    for collection, template, name_field in SWEEPABLE_COLLECTIONS:
-        try:
-            response = client.get(collection, params={"limit": 100})
-        except Exception as error:  # noqa: BLE001
-            leftovers.append(f"GET {collection} raised {type(error).__name__}")
-            continue
-        if response.status_code != 200:
-            continue
-        try:
-            items = response.json()
-        except ValueError:
-            continue
-        if isinstance(items, Mapping):
-            items = items.get("items") or items.get("data") or []
-        for item in items if isinstance(items, list) else []:
-            if not isinstance(item, Mapping):
-                continue
-            name = str(item.get(name_field, ""))
-            identifier = str(item.get("id", ""))
-            if not name.startswith(prefix) or not identifier:
-                continue
-            if _created_after(item, cutoff):
-                continue
-            problem = _delete_quietly(client, template.replace("{id}", identifier))
-            if problem:
-                leftovers.append(problem)
-    return leftovers
-
-
-def _created_after(item: Mapping[str, Any], cutoff: float) -> bool:
-    """Whether a listed resource was created after the stale cutoff.
-
-    An unparseable or absent timestamp counts as recent, so a resource another run may
-    still be using is never deleted on a guess.
-    """
-    from datetime import datetime  # noqa: PLC0415
-
-    raw = item.get("created_at")
-    if not raw:
-        return True
-    try:
-        stamp = datetime.fromisoformat(str(raw))
-    except ValueError:
-        return True
-    return stamp.timestamp() > cutoff
-
-
-def _reset_social_links(client: Any) -> str:
-    """Put the e2e user's YouTube URL back to its baseline, returning a problem or "".
-
-    The social links journey writes a per run marker into the user's own record rather
-    than creating a resource, so the sweep restores the field instead of deleting a row.
-
-    It overwrites rather than clears on purpose. `PUT /api/users/{id}` drops every None
-    from the update before applying it, so sending null leaves the old value in place and
-    still answers 200. A constant baseline URL is therefore the only way back to a known
-    state, and it keeps the journey re-runnable because each run overwrites the last.
-    """
-    try:
-        me = client.get("/api/users/me")
-    except Exception as error:  # noqa: BLE001
-        return f"GET /api/users/me raised {type(error).__name__}"
-    if me.status_code != 200:
-        return f"GET /api/users/me answered {me.status_code}, so the social links were not reset"
-    try:
-        response = client.put(f"/api/users/{me.json()['id']}", json={"youtube_url": SOCIAL_LINKS_BASELINE_URL})
-    except Exception as error:  # noqa: BLE001
-        return f"resetting the social links raised {type(error).__name__}"
-    return "" if response.status_code == 200 else f"resetting the social links answered {response.status_code}"
-
-
-def _sweep_one(client: Any, resource: Any) -> str:
-    """Undo one recorded resource, by marker or by delete path."""
-    if resource == SOCIAL_LINKS_RESET:
-        return _reset_social_links(client)
-    return _delete_quietly(client, str(resource))
-
-
-def pytest_e2e_cleanup(env: Any, phase: str, created: Sequence[Any]) -> Any:
-    """Undo the e2e user's `e2e-` resources: stale ones at the start, this run's at the end.
-
-    `created` carries the delete paths the product flows appended to `created_resources`,
-    plus the `SOCIAL_LINKS_RESET` marker the browser journey records, which is a field to
-    restore rather than a row to delete. Returns a description of what could not be undone,
-    which the plugin surfaces as a warning rather than a failure.
-    """
-    client = _cleanup_client(env)
-    if client is None:
-        return "the e2e user could not sign in, so nothing was swept"
-    try:
-        if phase == "start":
-            leftovers = _sweep_stale(client, "e2e-")
-            leftovers.extend(problem for problem in (_reset_social_links(client),) if problem)
-        else:
-            leftovers = [problem for item in created if (problem := _sweep_one(client, item))]
-    finally:
-        client.close()
-    return "; ".join(leftovers)
+    return run_cleanup(env, phase, created, lambda: _cleanup_client(env))
 
 
 def _cleanup_client(env: Any) -> Any:
-    """An authenticated client for the cleanup passes, or None when the login failed.
+    """A client signed in as the local stack's seeded e2e user, or None when the login failed.
 
-    The hook runs outside the fixture graph, at session start before `api` exists and at
-    session end after it has closed, so it builds its own client rather than reaching for
-    one.
+    Only `run_cleanup` calls it, and only when the run cannot mint, so a staging run never
+    reads the durable credentials. The hook runs outside the fixture graph, at session start
+    before `api` exists and at session end after it has closed, so it builds its own client
+    rather than reaching for one.
     """
     from webbpulse.e2e import GATE_HEADER  # noqa: PLC0415
     from webbpulse.e2e.client import DEFAULT_PER_MINUTE, E2EClient  # noqa: PLC0415
@@ -325,7 +213,11 @@ def _cleanup_client(env: Any) -> Any:
 
 @pytest.fixture(scope="session")
 def e2e_user_id(api: Any) -> str:
-    """The durable e2e user's own id, for the flows that write against their own account."""
+    """The signed-in e2e user's own id, for the flows that write against their own account.
+
+    That user is the run's own ephemeral user wherever the run mints, which is every staging
+    run, and the local stack's seeded user otherwise.
+    """
     response = api.get("/api/users/me")
     if response.status_code != 200:
         pytest.fail(
@@ -336,19 +228,29 @@ def e2e_user_id(api: Any) -> str:
 
 
 @pytest.fixture
-def track(created_resources: list[Any]) -> Iterator[Any]:
-    """Register a created resource's delete path, so the end sweep removes it on a failure.
+def track(e2e_env: E2EEnvironment, api: Any, created_resources: list[Any]) -> Iterator[Callable[[str], str]]:
+    """Register a created resource's delete path, and delete it when the test tears down.
 
-    A flow that fails between its create and its delete would otherwise leave the resource
-    behind, and the next run's start sweep would only find it an hour later.
+    The delete goes through `api`, signed in as the resource's owner, while that owner still
+    exists: on a minting run the owner is the ephemeral user the plugin deletes at session
+    end, after which nothing could sign in to remove what it made. A flow that fails between
+    its create and its delete therefore still leaves nothing behind. On the local stack,
+    which cannot mint, each path is also appended to `created_resources`, so the session end
+    sweep retries anything the teardown could not delete. A teardown delete that fails is
+    reported as a warning rather than a failure.
     """
+    paths: list[str] = []
 
     def _track(path: str) -> str:
-        """Append one delete path to this run's created resources."""
-        created_resources.append(path)
+        """Remember one delete path for this test's teardown."""
+        paths.append(path)
+        if not e2e_env.mint_enabled:
+            created_resources.append(path)
         return path
 
-    return _track
+    yield _track
+    for problem in delete_tracked(api, paths):
+        warnings.warn(f"{problem}, so the resource was left behind", UserWarning, stacklevel=1)
 
 
 PUBLIC_ROUTES = (
@@ -405,7 +307,7 @@ def pytest_e2e_routes(env: Any) -> list[RouteSpec]:
     kinds of entry the deployed browser suite cannot assert on:
 
     - the admin routes, which `App.tsx` wraps in no guard at all and whose pages bounce a
-      non-admin to `/` from inside an effect. The durable e2e user is deliberately not an
+      non-admin to `/` from inside an effect. The e2e user is deliberately not an
       admin, so declaring them `protected` would assert a redirect the router never makes
       and declaring them `public` would assert a page the user may not see.
     - the parameterised routes, whose ids the coverage list fills with all-zero UUIDs that
@@ -435,13 +337,17 @@ def pytest_e2e_journeys(env: Any) -> list[Journey]:
     navigation to the build lists catalog, which has to fetch and paint a list from the
     deployed API rather than only serve the shell.
 
-    The social links journey is the write path, and it writes the one thing the durable
+    The social links journey is the write path, and it writes the one thing the signed-in
     e2e user owns outright: a URL on their own profile. Creating a build list through the
     UI would need the three cascading make, model and generation selects, whose options
     come from whatever the stage's catalog happens to hold, so it would fail on the data
-    rather than on the app. The marker carries `{run_id}`, so a value left behind by a run
-    that died mid-way is recognisable, and the `Record` step hands the cleanup hook the
-    reset that puts the field back.
+    rather than on the app. The marker carries `{run_id}`, so a value left behind is
+    recognisable.
+
+    It declares `mutates=False` and records nothing because it creates no resource: the
+    write lands on the signed-in user's own row, which on staging is the run's ephemeral user
+    that the plugin deletes, and on the local stack is a seeded user that lives only as long
+    as the stack. Being `signed_in` is enough for the plugin to skip it on a read-only run.
     """
     return [
         Journey(
@@ -458,14 +364,36 @@ def pytest_e2e_journeys(env: Any) -> list[Journey]:
         Journey(
             name="update the profile social links",
             signed_in=True,
-            mutates=True,
             steps=[
                 Goto("/profile"),
                 ExpectVisible("#youtube_url"),
                 Fill("#youtube_url", "https://youtube.com/@e2e-{run_id}"),
                 Click("form:has(#youtube_url) button[type=submit]"),
                 ExpectText("main", "Social links updated successfully!"),
-                Record(SOCIAL_LINKS_RESET),
             ],
         ),
     ]
+
+
+@pytest.fixture(scope="session")
+def browser_artifacts_dir(e2e_env: E2EEnvironment, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Where browser traces and screenshots go: a pytest temporary directory outside `backend/`.
+
+    Overrides the `webbpulse.e2e.browser` fixture of the same name and scope for SEC-88.
+    Playwright traces carry the signed staging gate cookies, form values and session tokens,
+    and the shared `e2e.yml@v3` uploads `backend/e2e-browser-artifacts` as a public artifact
+    with no way to turn that off, so nothing may be written there. `E2E_BROWSER_ARTIFACTS_DIR`
+    is ignored for the same reason. webbpulse 0.246.0 scrubs a trace's data, but not its
+    screencast frames or the screenshots. This override stays until the shared
+    scanned-upload step (PLAT-1014, WebbPulse/.github #269, release 3.185.0) is released and
+    CarModPicker calls it, and is removed in a PR that goes to SEC for review.
+
+    Args:
+        e2e_env: The environment under test, taken so the signature matches the plugin's.
+        tmp_path_factory: pytest's session temporary directory factory.
+
+    Returns:
+        A fresh directory under pytest's base temporary directory.
+    """
+    del e2e_env
+    return tmp_path_factory.mktemp("e2e-browser-artifacts")

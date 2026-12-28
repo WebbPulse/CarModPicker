@@ -48,10 +48,10 @@ describe('VerifyEmail page', () => {
     ).toBeInTheDocument();
   });
 
-  it('asks the identity service for a mail to the user email on click', async () => {
+  it("asks the identity service for a mail to the user email and shows the service's answer", async () => {
     vi.mocked(requestVerificationEmail).mockResolvedValueOnce({
       ok: true,
-      message: 'Verification email sent.',
+      message: 'If that address has an account, a link is on its way.',
     });
 
     render(<VerifyEmail />, {
@@ -71,7 +71,11 @@ describe('VerifyEmail page', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText(/verification email sent/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'If that address has an account, a link is on its way.'
+        )
+      ).toBeInTheDocument();
     });
   });
 });
