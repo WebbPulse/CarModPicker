@@ -130,11 +130,7 @@ const NO_AD_SPACE_PATHS = new Set([
  * ad script may load because it could report the page address. `/login` is here
  * because the extension sign in pages send their own URL to it in `returnTo`.
  */
-const NO_AD_SCRIPT_PATHS = new Set([
-  ...LINK_TOKEN_PATHS,
-  '/alerts/unsubscribe',
-  '/login',
-]);
+const NO_AD_SCRIPT_PATHS = new Set([...LINK_TOKEN_PATHS, '/login']);
 
 /** Paths that get spacers for consistent layout but never show ads. */
 const NO_ADS_PATHS = new Set([

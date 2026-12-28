@@ -11,7 +11,11 @@
  * @packageDocumentation
  */
 
-import { stashedLinkQuery, withoutLinkTokens } from './linkQuery';
+import {
+  stashedLinkHash,
+  stashedLinkQuery,
+  withoutLinkTokens,
+} from './linkQuery';
 
 /** Query segment the edge appends when it redirects www to the apex. */
 export const REDIRECT_MARKER_SEGMENT = 'from_www=1';
@@ -84,7 +88,7 @@ export function settleCanonicalRedirect(): void {
     );
   } else {
     globalThis.history.replaceState(
-      { usr: { linkQuery: query } },
+      { usr: { linkQuery: query, linkHash: stashedLinkHash() ?? hash } },
       '',
       `${origin}${pathname}${withoutLinkTokens(query)}${hash}`
     );

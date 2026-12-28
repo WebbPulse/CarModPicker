@@ -14,9 +14,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   LINK_TOKEN_PARAMS,
   LINK_TOKEN_PATHS,
+  mayHoldLinkToken,
   normalizePath,
   openedLinkUrl,
+  stashedLinkHash,
   stashedLinkQuery,
+  useLinkHash,
   useLinkSearch,
   withoutLinkTokens,
 } from './linkQuery';
@@ -78,6 +81,26 @@ describe('the inline script', () => {
     );
   });
 
+  it.each([
+    ['#token=x%2By', ''],
+    ['#a=1&token=x%2By&b=2', '#a=1&b=2'],
+  ])('takes the token out of the fragment %s', (hash, kept) => {
+    open(`/alerts/unsubscribe?a=1${hash}`);
+    expect(address()).toBe(`/alerts/unsubscribe?a=1${kept}`);
+    expect(stashedLinkHash()).toBe(hash);
+    expect(stashedLinkQuery()).toBe('?a=1');
+  });
+
+  it('keeps the stash when the page is loaded again', () => {
+    open('/alerts/unsubscribe#token=t');
+    const script = document.createElement('script');
+    script.textContent = INLINE_SCRIPTS[0] ?? '';
+    document.head.append(script);
+    script.remove();
+    expect(address()).toBe('/alerts/unsubscribe');
+    expect(stashedLinkHash()).toBe('#token=t');
+  });
+
   it.each(['/reset-password/', '/Reset-Password'])(
     'covers the other spelling %s',
     (path) => {
@@ -87,14 +110,17 @@ describe('the inline script', () => {
     }
   );
 
-  it.each(['/parts?state=used', '/verify-email', '/checkout?status=cancelled'])(
-    'leaves %s alone',
-    (url) => {
-      open(url);
-      expect(address()).toBe(url);
-      expect(stashedLinkQuery()).toBeNull();
-    }
-  );
+  it.each([
+    '/parts?state=used',
+    '/parts#token=t',
+    '/verify-email',
+    '/alerts/unsubscribe#top',
+    '/checkout?status=cancelled',
+  ])('leaves %s alone', (url) => {
+    open(url);
+    expect(address()).toBe(url);
+    expect(stashedLinkQuery()).toBeNull();
+  });
 });
 
 describe('useLinkSearch', () => {
@@ -116,12 +142,45 @@ describe('useLinkSearch', () => {
   });
 });
 
+describe('useLinkHash', () => {
+  it('returns the original fragment after the token left the address', () => {
+    open('/alerts/unsubscribe#token=t');
+    const { result } = renderHook(() => useLinkHash(), {
+      wrapper: BrowserRouter,
+    });
+    expect(window.location.hash).toBe('');
+    expect(result.current).toBe('#token=t');
+  });
+
+  it('falls back to the address when nothing was taken out', () => {
+    window.history.replaceState(null, '', '/alerts/unsubscribe#top');
+    const { result } = renderHook(() => useLinkHash(), {
+      wrapper: BrowserRouter,
+    });
+    expect(result.current).toBe('#top');
+  });
+});
+
+describe('mayHoldLinkToken', () => {
+  it.each([
+    ['/alerts/unsubscribe/', '', true],
+    ['/login', '?returnTo=%2FExtension-Auth%3Fstate%3Dx', true],
+    ['/login', '?returnTo=%2Fbuilder', false],
+    ['/login', '', false],
+    ['/', '', false],
+  ])('answers for %s%s with %s', (pathname, search, expected) => {
+    expect(mayHoldLinkToken(pathname, search)).toBe(expected);
+  });
+});
+
 describe('withoutLinkTokens', () => {
   it.each([
     ['', ''],
     ['?token=a', ''],
     ['?status=success&session_id=a', '?status=success'],
     ['?q=a%20b', '?q=a%20b'],
+    ['#token=a', ''],
+    ['#a=1&token=b', '#a=1'],
   ])('reduces "%s" to "%s"', (search, expected) => {
     expect(withoutLinkTokens(search)).toBe(expected);
   });

@@ -2,8 +2,9 @@
  * Confirm page for a mailed price alert unsubscribe link, at `/alerts/unsubscribe`.
  *
  * Opening the link changes nothing, so a mail link scanner cannot turn an alert
- * off; only the button does. The token arrives in the fragment and is taken out
- * of the address as soon as it has been read.
+ * off; only the button does. The token arrives in the fragment, which index.html
+ * moves into the history state before any other script runs. A fragment that
+ * still holds it, after a navigation inside the app, is moved there here.
  */
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -15,6 +16,7 @@ import { REFERENCE_INTERVAL_MS } from '../../api/queryKeys';
 import AuthCard from '../../components/auth/AuthCard';
 import AuthRedirectLink from '../../components/auth/AuthRedirectLink';
 import { ConfirmationAlert, ErrorAlert } from '../../components/ui/alert';
+import { useLinkHash, withoutLinkTokens } from '../../lib/linkQuery';
 
 /** The sentence shown once the alert is off. */
 const UNSUBSCRIBED = 'Unsubscribed';
@@ -44,10 +46,11 @@ const isRefusal = (error: unknown): boolean =>
  * @returns The unsubscribe confirm page.
  */
 function UnsubscribeAlert() {
-  const { hash, pathname } = useLocation();
+  const { hash, pathname, search } = useLocation();
+  const linkHash = useLinkHash();
   const navigate = useNavigate();
   const [token] = useState(
-    () => new URLSearchParams(hash.replace(/^#/, '')).get('token') || null
+    () => new URLSearchParams(linkHash.replace(/^#/, '')).get('token') || null
   );
   const [confirmState, setConfirmState] = useState<ConfirmState>('idle');
   const preview = usePolledQuery(
@@ -65,8 +68,13 @@ function UnsubscribeAlert() {
     token === null || confirmState === 'refused' || isRefusal(preview.error);
 
   useEffect(() => {
-    if (hash) void navigate(pathname, { replace: true });
-  }, [hash, navigate, pathname]);
+    const cleanHash = withoutLinkTokens(hash);
+    if (cleanHash === hash) return;
+    void navigate(
+      { pathname, search, hash: cleanHash },
+      { replace: true, state: { linkHash: hash } }
+    );
+  }, [hash, navigate, pathname, search]);
 
   const handleUnsubscribe = async (linkToken: string) => {
     setConfirmState('submitting');

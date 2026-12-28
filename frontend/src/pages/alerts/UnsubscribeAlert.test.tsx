@@ -42,6 +42,37 @@ describe('UnsubscribeAlert', () => {
     expect(window.location.href).not.toContain('tok-1');
   });
 
+  it('keeps the other fragment parts and the token for a reload', async () => {
+    const { unmount } = arrive('#a=1&token=tok-1&b=2');
+    await screen.findByText('Coilovers');
+    expect(window.location.hash).toBe('#a=1&b=2');
+    unmount();
+    preview.mockClear();
+    render(<UnsubscribeAlert />);
+    expect(await screen.findByText('Coilovers')).toBeInTheDocument();
+    expect(preview).toHaveBeenCalledWith('tok-1');
+  });
+
+  it('reads the token index.html moved into the history state', async () => {
+    window.history.replaceState(
+      { usr: { linkQuery: '', linkHash: '#token=a%2Bb%3D' } },
+      '',
+      '/alerts/unsubscribe'
+    );
+    render(<UnsubscribeAlert />);
+    await pressUnsubscribe();
+    expect(preview).toHaveBeenCalledWith('a+b=');
+    expect(confirm).toHaveBeenCalledExactlyOnceWith('a+b=');
+    expect(window.location.href).not.toContain('token');
+  });
+
+  it('never writes the token to web storage', async () => {
+    arrive('#token=tok-1');
+    await screen.findByText('Coilovers');
+    const stored = JSON.stringify([{ ...localStorage }, { ...sessionStorage }]);
+    expect(stored).not.toContain('tok-1');
+  });
+
   it('confirms with the decoded token and reports success', async () => {
     arrive('#token=a%2Bb%3D');
     await pressUnsubscribe();

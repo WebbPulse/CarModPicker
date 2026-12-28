@@ -12,21 +12,25 @@
           '/verify-email-change',
           '/checkout',
           '/extension-auth',
-          '/auth/extension-handoff'
+          '/auth/extension-handoff',
+          '/alerts/unsubscribe'
         ];
         var params = ['token', 'session_id', 'state', 'code_challenge'];
         var path = location.pathname.toLowerCase().replace(/\/+$/, '');
         if (paths.indexOf(path) === -1) return;
-        var segments = location.search.replace(/^\?/, '').split('&');
-        var kept = segments.filter(function (segment) {
-          return params.indexOf(segment.split('=')[0]) === -1;
-        });
-        if (kept.length === segments.length) return;
+        var strip = function (part) {
+          var kept = part.slice(1).split('&').filter(function (segment) {
+            return params.indexOf(segment.split('=')[0]) === -1;
+          }).join('&');
+          return kept && part.charAt(0) + kept;
+        };
+        var search = strip(location.search);
+        var hash = strip(location.hash);
+        if (search === location.search && hash === location.hash) return;
         history.replaceState(
-          { usr: { linkQuery: location.search } },
+          { usr: { linkQuery: location.search, linkHash: location.hash } },
           '',
-          location.origin + location.pathname +
-            (kept.length > 0 ? '?' + kept.join('&') : '') + location.hash
+          location.origin + location.pathname + search + hash
         );
       })();
     </script>
