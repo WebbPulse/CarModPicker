@@ -120,6 +120,7 @@ const NO_AD_SPACE_PATHS = new Set([
   '/reset-password',
   '/extension-auth',
   '/auth/extension-handoff',
+  '/alerts/unsubscribe',
   '/checkout',
 ]);
 
@@ -129,6 +130,7 @@ const NO_AD_SPACE_PATHS = new Set([
  * because the extension sign in pages send their own URL to it in `returnTo`.
  */
 const NO_AD_SCRIPT_PATHS = new Set([
+  '/alerts/unsubscribe',
   '/reset-password',
   '/verify-email',
   '/verify-email-change',
