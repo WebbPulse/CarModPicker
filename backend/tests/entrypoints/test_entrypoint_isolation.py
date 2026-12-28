@@ -137,8 +137,8 @@ def test_only_the_domains_that_verify_a_legacy_token_need_the_secret(
     now hold no `secretsmanager:GetSecretValue` grant and carry no
     `APP_SECRETS_ARN`.
 
-    `admin` is the exception, and it is an exception for exactly one route.
-    `GET /api/part-price-alerts/unsubscribe` reads a 30 day HS256 token that
+    `admin` is the exception, and it is an exception for one flow only. The
+    `POST /api/part-price-alerts/unsubscribe` routes read a 30 day HS256 token that
     `app/domains/admin/services/price_drop_alert_email.py` mints into a price-drop alert email. The recipient of
     that email is by construction not signed in, so there is no identity access
     token equivalent for the link, and `SECRET_KEY` cannot leave the estate

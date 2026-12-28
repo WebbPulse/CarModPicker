@@ -22,18 +22,19 @@ lists per-domain counts, and they are asserted individually rather than only in
 aggregate, so a route moving between two domains fails loudly instead of
 cancelling out in the total.
 
-## 156 against 151
+## 158 against 153
 
 Section 2.7 of the plan speaks of 176 routes and section 1.1's per-domain table
 sums to 171. Both were right when they were written, and row 13 of
 the "CarModPicker identity adoption" Standupless document subtracted 24 from each: it deleted the four legacy
 routers under `/api/auth`, which were the whole of the `identity` domain's own
 route list, and the three Stripe billing routes then joined `users`. PLAT-208
-added the one-click `POST` on the price alert unsubscribe URL to `admin`. So the
-pair is 156 against 151 now, and the difference between them is still the five
+added the one-click `POST` on the price alert unsubscribe URL to `admin`, and
+CAR-181 its preview and confirm `POST`s. So the
+pair is 158 against 153 now, and the difference between them is still the five
 root routes.
 
-- 151 are the domain routes under `/api`, and each of the nine per-domain counts
+- 153 are the domain routes under `/api`, and each of the nine per-domain counts
   in section 1.1 is exact. `identity` is 0 of them: it still serves `/api/auth`,
   but every route there is the `webbpulse.identity` package's, mounted by
   `app/composition/wiring.py` and not declared by this application.
@@ -41,24 +42,24 @@ root routes.
   which belong to no domain and which every function serves locally, because the
   Lambda Web Adapter polls `/health` on every cold start and a function that did
   not answer it would never be marked ready.
-- 156 is the sum, and it is what a deployed function's route table has to
+- 158 is the sum, and it is what a deployed function's route table has to
   contain: its own domain's routes plus those five.
 
 FastAPI adds four more of its own on top, which every count in the plan
 excludes: `/docs`, `/docs/oauth2-redirect`, `/redoc` and `/api/openapi.json`.
-So Root A serves 160 routes in total, and the constants below name all three
+So Root A serves 162 routes in total, and the constants below name all three
 numbers so a future reader does not have to re-derive which is which.
 
 ## Counting routes is version dependent
 
-`len(app.routes)` is not that 160 on every supported version, which is why
+`len(app.routes)` is not that 162 on every supported version, which is why
 `_effective_routes` exists. Starlette 1.x, which `pyproject.toml` pins via
 FastAPI 0.141.1, changed `include_router` to store one lazy `_IncludedRouter`
 per included router instead of copying the sub-router's routes into the parent.
 On that version `app.routes` has 31 entries for Root A: the 4 doc routes, the 5
 root routes, and 22 opaque wrappers whose own `path` and `methods` are `None`.
-Walking it naively finds 9 routes and misses all 151. Starlette 0.x flattens on
-include and the same walk finds all 160. Row 13 took four of those wrappers with
+Walking it naively finds 9 routes and misses all 153. Starlette 0.x flattens on
+include and the same walk finds all 162. Row 13 took four of those wrappers with
 it, one per legacy auth router.
 
 The difference is invisible in the served application: routing and the OpenAPI
@@ -97,7 +98,7 @@ DOCS_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/openapi.json"),
 }
 
-DOMAIN_ROUTE_COUNT = 151
+DOMAIN_ROUTE_COUNT = 153
 ROOT_ROUTE_COUNT = 5
 DEPLOYED_ROUTE_COUNT = DOMAIN_ROUTE_COUNT + ROOT_ROUTE_COUNT
 TOTAL_WITH_DOCS = DEPLOYED_ROUTE_COUNT + len(DOCS_ROUTES)
@@ -111,7 +112,7 @@ EXPECTED_DOMAIN_ROUTES = {
     "build-logs": 5,
     "moderation": 20,
     "media": 9,
-    "admin": 13,
+    "admin": 15,
 }
 
 

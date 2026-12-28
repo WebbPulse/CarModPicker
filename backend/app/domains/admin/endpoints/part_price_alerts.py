@@ -5,7 +5,8 @@ narrower than CRUD: scoped to current_user, no admin or list-all paths.
 """
 
 import logging
-from typing import Annotated
+from typing import Annotated, Final
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Query, status
@@ -21,6 +22,8 @@ from app.common.db.dynamo.part_price_alerts import PartPriceAlert
 from app.domains.admin.schemas.part_price_alert import (
     PartPriceAlertCreate,
     PartPriceAlertRead,
+    PartPriceAlertUnsubscribe,
+    PartPriceAlertUnsubscribePreview,
     PartPriceAlertUpdate,
 )
 from app.domains.admin.services import part_price_alert_service
@@ -32,6 +35,9 @@ from app.domains.admin.services.price_alert_unsubscribe import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+UNSUBSCRIBE_REFUSED: Final = "Invalid or expired link"
+"""What every refused unsubscribe answers, whatever the reason."""
 
 
 @router.post(
@@ -85,15 +91,35 @@ async def list_my_active_alerts(current_user: CurrentUser) -> list[PartPriceAler
     return [PartPriceAlertRead.model_validate(a) for a in alerts]
 
 
-def _unsubscribe_redirect_url(*, success: bool, message: str) -> str:
-    """Build the redirect target for the unsubscribe-via-token flow.
+def _unsubscribe_confirm_url(token: str) -> str:
+    """Build the frontend page that asks a reader to confirm an unsubscribe.
 
-    Uses ``settings.frontend_base_url``, the same per-environment SPA origin
-    verify_email_confirm redirects to, so each environment sends users back to
+    The token travels in the fragment, which browsers send neither to the frontend's host
+    nor in a `Referer` header.
+
+    Args:
+        token: The token from the emailed link, carried through unread.
+
+    Returns:
+        The absolute confirm page URL on this environment's frontend.
     """
-    base = f"{settings.frontend_base_url}/account/alerts"
-    status_word = "success" if success else "error"
-    return f"{base}?status={status_word}&message={message}"
+    return f"{settings.frontend_base_url}/alerts/unsubscribe#token={quote(token, safe='')}"
+
+
+def _read_grant(token: str) -> AlertUnsubscribeGrant | None:
+    """Verify an unsubscribe token, logging only the kind of a refusal.
+
+    Args:
+        token: The token from the link.
+
+    Returns:
+        What the token grants, or None when it is invalid or expired.
+    """
+    try:
+        return read_alert_unsubscribe_token(token)
+    except TokenError as e:
+        logger.warning("price_alert_unsubscribe_token_refused: %s", type(e).__name__)
+        return None
 
 
 def _unsubscribe(token: str) -> bool:
@@ -111,10 +137,8 @@ def _unsubscribe(token: str) -> bool:
     Returns:
         True when the token verified and named an existing alert its subject owns, now inactive.
     """
-    try:
-        grant = read_alert_unsubscribe_token(token)
-    except TokenError as e:
-        logger.warning("price_alert_unsubscribe_token_refused: %s", type(e).__name__)
+    grant = _read_grant(token)
+    if grant is None:
         return False
 
     alert = _deactivate_granted(grant)
@@ -148,30 +172,43 @@ def _deactivate_granted(grant: AlertUnsubscribeGrant) -> PartPriceAlert | None:
     return part_price_alert_service.update_alert(alert, active=False)
 
 
+def _granted_alert(grant: AlertUnsubscribeGrant) -> PartPriceAlert | None:
+    """Read the alert a verified token grants, without changing it.
+
+    Args:
+        grant: What the verified token allows.
+
+    Returns:
+        The alert, or None when it is missing or belongs to someone other than the token's
+        subject.
+    """
+    if grant.owner_id is None:
+        return get_repositories().part_price_alerts.get(grant.alert_id)
+    return part_price_alert_service.get_alert_for_owner(grant.alert_id, grant.owner_id)
+
+
 @router.get(
     "/unsubscribe",
     include_in_schema=True,
+    status_code=status.HTTP_302_FOUND,
+    response_class=RedirectResponse,
     responses={
-        302: {"description": "Redirected to /account/alerts with a status flag"},
+        302: {"description": "Redirected to the /alerts/unsubscribe confirm page; nothing is changed"},
     },
 )
 async def unsubscribe_via_token(token: Annotated[str, Query()]) -> RedirectResponse:
-    """Unsubscribe from the email footer link; the signed token is the only auth.
+    """Send the email footer link to the confirm page, changing nothing.
 
-    Deactivates the alert the token names and redirects the browser to the alerts page
-    with a success or error flag.
+    Mail link scanners open every link in a message, so this never reads or deactivates the
+    alert. The page's button posts the token to `/unsubscribe/confirm`.
 
     Args:
-        token: The signed unsubscribe token from the link.
+        token: The signed unsubscribe token from the link, passed on unread.
 
     Returns:
-        A 302 to `/account/alerts` carrying the outcome.
+        A 302 to the frontend confirm page carrying the token.
     """
-    if _unsubscribe(token):
-        return RedirectResponse(url=_unsubscribe_redirect_url(success=True, message="Unsubscribed"), status_code=302)
-    return RedirectResponse(
-        url=_unsubscribe_redirect_url(success=False, message="Invalid+or+expired+link"), status_code=302
-    )
+    return RedirectResponse(url=_unsubscribe_confirm_url(token), status_code=status.HTTP_302_FOUND)
 
 
 @router.post(
@@ -198,6 +235,47 @@ async def unsubscribe_one_click(token: Annotated[str, Query()]) -> Response:
     if _unsubscribe(token):
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     return Response(status_code=status.HTTP_400_BAD_REQUEST)
+
+
+@router.post(
+    "/unsubscribe/preview",
+    responses={
+        400: {"description": "The link is invalid or expired, or names no alert"},
+    },
+)
+async def preview_unsubscribe(payload: PartPriceAlertUnsubscribe) -> PartPriceAlertUnsubscribePreview:
+    """Name the part whose alert an unsubscribe token turns off, changing nothing.
+
+    Args:
+        payload: The signed unsubscribe token, in the body so it stays out of access logs.
+
+    Returns:
+        The watched part's name, or a null name when the part is gone.
+    """
+    grant = _read_grant(payload.token.get_secret_value())
+    alert = None if grant is None else _granted_alert(grant)
+    if alert is None:
+        ResponsePatterns.raise_bad_request(UNSUBSCRIBE_REFUSED)
+    part = get_repositories().parts.get(str(alert.part_id))
+    return PartPriceAlertUnsubscribePreview(part_name=None if part is None else part.name)
+
+
+@router.post(
+    "/unsubscribe/confirm",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        204: {"description": "The alert is unsubscribed"},
+        400: {"description": "The link is invalid or expired, or names no alert"},
+    },
+)
+async def confirm_unsubscribe(payload: PartPriceAlertUnsubscribe) -> None:
+    """Unsubscribe after the reader pressed the confirm page's button.
+
+    Args:
+        payload: The signed unsubscribe token, in the body so it stays out of access logs.
+    """
+    if not _unsubscribe(payload.token.get_secret_value()):
+        ResponsePatterns.raise_bad_request(UNSUBSCRIBE_REFUSED)
 
 
 @router.patch(

@@ -65,6 +65,9 @@ const VerifyEmailConfirm = lazy(
 const VerifyEmailChange = lazy(
   () => import('./pages/authentication/VerifyEmailChange.tsx')
 );
+const UnsubscribeAlert = lazy(
+  () => import('./pages/alerts/UnsubscribeAlert.tsx')
+);
 const ExtensionAuth = lazy(
   () => import('./pages/authentication/ExtensionAuth.tsx')
 );
@@ -264,6 +267,10 @@ function App() {
                   <Route
                     path="/verify-email-change"
                     element={<VerifyEmailChange />}
+                  />
+                  <Route
+                    path="/alerts/unsubscribe"
+                    element={<UnsubscribeAlert />}
                   />
                   <Route path="/extension-auth" element={<ExtensionAuth />} />
                   <Route

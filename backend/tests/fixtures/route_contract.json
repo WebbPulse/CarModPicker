@@ -549,6 +549,14 @@
   ],
   [
     "POST",
+    "/api/part-price-alerts/unsubscribe/confirm"
+  ],
+  [
+    "POST",
+    "/api/part-price-alerts/unsubscribe/preview"
+  ],
+  [
+    "POST",
     "/api/parts"
   ],
   [

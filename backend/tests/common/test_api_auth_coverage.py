@@ -78,6 +78,8 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/search"),
     ("GET", "/api/part-price-alerts/unsubscribe"),
     ("POST", "/api/part-price-alerts/unsubscribe"),
+    ("POST", "/api/part-price-alerts/unsubscribe/preview"),
+    ("POST", "/api/part-price-alerts/unsubscribe/confirm"),
     ("GET", "/api/app-settings"),
     ("POST", "/api/billing/stripe/webhook"),
 }
