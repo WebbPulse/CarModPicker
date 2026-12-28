@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockUseAuth } from '../../test/utils/test-mocks';
 import { mockCategory, mockPart, mockUser } from '../../test/mocks/api';
 import type { CursorPage, PartReadWithVotes, UserRead } from '../../types/Api';
@@ -241,6 +241,241 @@ describe('UserParts page', () => {
 
       expect(await screen.findByText('1 part')).toBeInTheDocument();
       expect(screen.queryByText(mockPart.name)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('going back to the list', () => {
+    const secondPart = { ...mockPart, id: 'part-2', name: 'Second Part' };
+
+    /** An observer that never reports the end of the list as in view. */
+    class OutOfViewObserver {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+
+    /** What the next parts reads answer, and a gate that can hold them. */
+    interface PartsServer {
+      answer: (params: URLSearchParams) => CursorPage<PartReadWithVotes>;
+      gate: Promise<void>;
+      reads: URLSearchParams[];
+    }
+
+    /**
+     * Normalises a request's params, whichever form the api module sent.
+     *
+     * @param params - The params from the request config.
+     * @returns The params as URLSearchParams.
+     */
+    const toSearchParams = (params: unknown): URLSearchParams => {
+      if (params instanceof URLSearchParams) return params;
+      const result = new URLSearchParams();
+      if (typeof params === 'object' && params !== null) {
+        for (const [name, value] of Object.entries(params)) {
+          if (typeof value === 'string') result.set(name, value);
+        }
+      }
+      return result;
+    };
+
+    /**
+     * Serves parts reads from a server the test can change between visits.
+     *
+     * @param answer - The first answer.
+     * @returns The server.
+     */
+    const startServer = (answer: PartsServer['answer']): PartsServer => {
+      const server: PartsServer = {
+        answer,
+        gate: Promise.resolve(),
+        reads: [],
+      };
+      vi.mocked(apiClient.get).mockImplementation(async (url, config) => {
+        if (!url.startsWith('/parts/with-votes')) {
+          await Promise.resolve();
+          return { data: url.startsWith('/categories') ? [mockCategory] : [] };
+        }
+        const params = toSearchParams(config?.params);
+        server.reads.push(params);
+        await server.gate;
+        return { data: server.answer(params) };
+      });
+      seedAuth({ isAuthenticated: true, user: mockUser });
+      return server;
+    };
+
+    /**
+     * Holds every parts read until released.
+     *
+     * @param server - The server to hold.
+     * @returns Releases the held reads.
+     */
+    const holdReads = (server: PartsServer): (() => void) => {
+      let release = (): void => {};
+      server.gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return release;
+    };
+
+    const pageOf = (
+      parts: (typeof mockPart)[],
+      rest: Partial<CursorPage<PartReadWithVotes>> = {}
+    ): CursorPage<PartReadWithVotes> => ({
+      ...makePaginatedPartsResponse(parts),
+      total: parts.length,
+      ...rest,
+    });
+
+    beforeEach(() => {
+      vi.stubGlobal('IntersectionObserver', OutOfViewObserver);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('draws the cached rows and total at once, then an edit made since', async () => {
+      const server = startServer(() =>
+        pageOf([mockPart], { next_cursor: 'cursor-2', total: 7 })
+      );
+      const firstVisit = renderWithRouter(<UserParts />);
+      expect(await screen.findByText('7 parts')).toBeInTheDocument();
+      firstVisit.unmount();
+
+      const release = holdReads(server);
+      server.answer = () =>
+        pageOf([{ ...mockPart, name: 'Renamed Part' }], {
+          next_cursor: 'cursor-2',
+          total: 8,
+        });
+      renderWithRouter(<UserParts />);
+
+      expect(screen.getByText(mockPart.name)).toBeInTheDocument();
+      expect(screen.getByText('7 parts')).toBeInTheDocument();
+
+      release();
+      expect(await screen.findByText('Renamed Part')).toBeInTheDocument();
+      expect(screen.getByText('8 parts')).toBeInTheDocument();
+      expect(screen.queryByText(mockPart.name)).not.toBeInTheDocument();
+    });
+
+    it('shows a vote cast since the rows were cached', async () => {
+      const server = startServer(() => pageOf([mockPart]));
+      const firstVisit = renderWithRouter(<UserParts />);
+      expect(await screen.findByText('(0 votes)')).toBeInTheDocument();
+      firstVisit.unmount();
+
+      server.answer = () => {
+        const page = pageOf([mockPart]);
+        return {
+          ...page,
+          items: page.items.map((part) => ({
+            ...part,
+            upvotes: 3,
+            total_votes: 3,
+            user_vote: 'upvote',
+          })),
+        };
+      };
+      renderWithRouter(<UserParts />);
+
+      expect(await screen.findByText('(3 votes)')).toBeInTheDocument();
+    });
+
+    it('does not draw a part deleted on the earlier visit', async () => {
+      const server = startServer(() => pageOf([mockPart, secondPart]));
+      vi.mocked(apiClient.delete).mockImplementation(async () => {
+        await Promise.resolve();
+        server.answer = () => pageOf([secondPart]);
+        return { data: null };
+      });
+      const firstVisit = renderWithRouter(<UserParts />);
+      const [firstDelete] = await screen.findAllByRole('button', {
+        name: 'Delete',
+      });
+      if (firstDelete === undefined) throw new Error('No delete button');
+      fireEvent.click(firstDelete);
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Confirm Delete' })
+      );
+      expect(await screen.findByText('1 part')).toBeInTheDocument();
+      firstVisit.unmount();
+
+      holdReads(server);
+      renderWithRouter(<UserParts />);
+
+      expect(screen.getByText('1 part')).toBeInTheDocument();
+      expect(screen.getByText(secondPart.name)).toBeInTheDocument();
+      expect(screen.queryByText(mockPart.name)).not.toBeInTheDocument();
+    });
+
+    it('retries a first load that failed', async () => {
+      const server = startServer(() => {
+        throw new Error('Parts are down');
+      });
+      renderWithRouter(<UserParts />);
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+
+      server.answer = () => pageOf([mockPart]);
+      fireEvent.click(retry);
+
+      expect(await screen.findByText(mockPart.name)).toBeInTheDocument();
+      expect(screen.getByText('1 part')).toBeInTheDocument();
+    });
+
+    it.each([
+      { list: 'a complete list', nextCursor: null },
+      { list: 'a list with more pages', nextCursor: 'cursor-2' },
+    ])(
+      'repeats a background re-read that failed on $list',
+      async ({ nextCursor }) => {
+        const server = startServer(() =>
+          pageOf([mockPart], { next_cursor: nextCursor })
+        );
+        const firstVisit = renderWithRouter(<UserParts />);
+        expect(await screen.findByText(mockPart.name)).toBeInTheDocument();
+        firstVisit.unmount();
+
+        server.answer = () => {
+          throw new Error('Parts are down');
+        };
+        renderWithRouter(<UserParts />);
+        const retry = await screen.findByRole('button', { name: 'Try again' });
+        expect(screen.getByText(mockPart.name)).toBeInTheDocument();
+
+        server.answer = () =>
+          pageOf([{ ...mockPart, name: 'Renamed Part' }], {
+            next_cursor: nextCursor,
+          });
+        fireEvent.click(retry);
+
+        expect(await screen.findByText('Renamed Part')).toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: 'Try again' })
+        ).not.toBeInTheDocument();
+        expect(server.reads.every((params) => !params.has('cursor'))).toBe(
+          true
+        );
+      }
+    );
+
+    it('shows fresh rows for a changed filter and for one used before', async () => {
+      const server = startServer((params) =>
+        pageOf(params.get('search') === 'second' ? [secondPart] : [mockPart])
+      );
+      renderWithRouter(<UserParts />);
+      expect(await screen.findByText(mockPart.name)).toBeInTheDocument();
+      const search = screen.getByPlaceholderText('Search your parts...');
+
+      fireEvent.change(search, { target: { value: 'second' } });
+      expect(await screen.findByText(secondPart.name)).toBeInTheDocument();
+      expect(screen.queryByText(mockPart.name)).not.toBeInTheDocument();
+
+      server.answer = () => pageOf([{ ...mockPart, name: 'Renamed Part' }]);
+      fireEvent.change(search, { target: { value: '' } });
+      expect(await screen.findByText('Renamed Part')).toBeInTheDocument();
+      expect(screen.queryByText(secondPart.name)).not.toBeInTheDocument();
     });
   });
 
