@@ -37,7 +37,8 @@ module "github_actions_role" {
   })
 
   lambda_zip_deploy = {
-    function_arns = local.lambda_api_deploy_function_arns
+    function_arns        = local.lambda_api_deploy_function_arns
+    invoke_function_arns = [module.lambda_api.function_arn]
   }
 
   spa_deploy = {
