@@ -5,6 +5,7 @@ onto the `part-purge` queue, and the queue drains the related rows.
 """
 
 from collections.abc import Mapping
+from functools import cache
 from typing import Any
 
 from fastapi import FastAPI
@@ -18,39 +19,31 @@ REPOSITORIES = ("build_list_parts", "votes", "reports", "part_price_alerts")
 
 SERVICE_NAME = f"{DOMAIN.service_name}-part-purge-consumer"
 
-_repos: Any = None
 
-_sqs: Any = None
-
-
+@cache
 def repositories() -> Any:
     """The cascade's repositories, memoised for the execution environment.
 
     Built from `REPOSITORIES` rather than a domain tuple, because no domain
     is this set. Building the bundle constructs no repository.
     """
-    global _repos
-    if _repos is None:
-        from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY  # noqa: PLC0415
+    from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY  # noqa: PLC0415
 
-        _repos = REPOSITORY_REGISTRY.bundle(REPOSITORIES, name=SERVICE_NAME)
-    return _repos
+    return REPOSITORY_REGISTRY.bundle(REPOSITORIES, name=SERVICE_NAME)
 
 
+@cache
 def sqs_client() -> Any:
     """The SQS client the stream half sends with, memoised.
 
     Built here rather than in the consumer module so a test can replace it
     without patching boto3.
     """
-    global _sqs
-    if _sqs is None:
-        import boto3  # noqa: PLC0415
+    import boto3  # noqa: PLC0415
 
-        from app.common.core.config import settings  # noqa: PLC0415
+    from app.common.core.config import settings  # noqa: PLC0415
 
-        _sqs = boto3.client("sqs", region_name=settings.AWS_REGION)
-    return _sqs
+    return boto3.client("sqs", region_name=settings.AWS_REGION)
 
 
 def handle_batch(event: Mapping[str, Any]) -> dict[str, list[dict[str, str]]]:

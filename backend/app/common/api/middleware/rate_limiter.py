@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import os
+from functools import cache
 from typing import TYPE_CHECKING, Any
 
 from webbpulse.http import client_ip
@@ -157,22 +158,25 @@ def build_rate_limit_middleware(**kwargs: Any) -> Any:
     )
 
 
+@cache
+def shared_rate_limit_middleware() -> Any:
+    """The process-wide middleware, built on first use and reused by every request.
+
+    Returns:
+        The middleware `build_rate_limit_middleware` configures from settings.
+    """
+    return build_rate_limit_middleware()
+
+
 async def rate_limit_middleware(request: Request, call_next: Any) -> Response:
     """Count one request against the shared window and reject it once spent.
 
     Built on first call rather than at import, so the caps come from settings as
     they are at request time and no table resource is created during an import.
     """
-    global _middleware
-    if _middleware is None:
-        _middleware = build_rate_limit_middleware()
-    return await _middleware(request, call_next)
-
-
-_middleware: Any = None
+    return await shared_rate_limit_middleware()(request, call_next)
 
 
 def reset_rate_limit_middleware() -> None:
     """Drop the built middleware so the next request rebuilds it. For tests."""
-    global _middleware
-    _middleware = None
+    shared_rate_limit_middleware.cache_clear()
