@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   settleCanonicalRedirect,
   stripRedirectMarker,
+  undoQueryReencoding,
 } from './canonicalRedirect';
 
 describe('stripRedirectMarker', () => {
@@ -10,6 +11,8 @@ describe('stripRedirectMarker', () => {
     ['?a=b%20c&from_www=1', '?a=b%20c'],
     ['?from_www=1&a=1', '?a=1'],
     ['?a=x%2By&a=%26&from_www=1', '?a=x%2By&a=%26'],
+    ['?from_www=1&from_www=1', ''],
+    ['?from_www=1&a=b%20c&from_www=1', '?a=b%20c'],
   ])('strips the marker from %s', (search, expected) => {
     expect(stripRedirectMarker(search)).toBe(expected);
   });
@@ -20,6 +23,49 @@ describe('stripRedirectMarker', () => {
       expect(stripRedirectMarker(search)).toBeNull();
     }
   );
+});
+
+/**
+ * Re-encodes a URL's query the way the old apex to www redirect did.
+ *
+ * @param url - A path with an encoded query of `key=value` segments.
+ * @returns The same path with every key and value encoded once more.
+ */
+function reencodeQuery(url: string): string {
+  const [path = '', query = ''] = url.split('?');
+  const segments = query
+    .split('&')
+    .map((segment) => segment.split('=').map(encodeURIComponent).join('='));
+  return `${path}?${segments.join('&')}`;
+}
+
+const HANDOFF_URL =
+  '/auth/extension-handoff?redirect_uri=https%3A%2F%2Fabc.chromiumapp.org%2F&state=s-1_x&code_challenge=c';
+const RETURN_TO_URL = `/login?returnTo=${encodeURIComponent(HANDOFF_URL)}`;
+
+describe('undoQueryReencoding', () => {
+  it.each([
+    ['?q=a%2520b', '?q=a%20b'],
+    ['?q=a%252fb', '?q=a%2fb'],
+    ['?a%255B%255D=1&b=', '?a%5B%5D=1&b='],
+    ['?q=100%252525', '?q=100%2525'],
+  ])('decodes %s once', (query, expected) => {
+    expect(undoQueryReencoding(query)).toBe(expected);
+  });
+
+  it.each([
+    '',
+    '?a=1&b=two',
+    '?q=a%20b',
+    '?q=100%25',
+    '?q=50%25+off',
+    '?a=%2520&b=%2F',
+    '?returnTo=/parts%253Fq',
+    '?returnTo=%2Fparts%3Fq%3Da%2520b',
+    '?flag&q=a%2520b',
+  ])('leaves "%s" unchanged', (query) => {
+    expect(undoQueryReencoding(query)).toBe(query);
+  });
 });
 
 describe('settleCanonicalRedirect', () => {
@@ -60,6 +106,48 @@ describe('settleCanonicalRedirect', () => {
     const { pathname, search, hash } = window.location;
     expect(`${pathname}${search}${hash}`).toBe(`${url}#frag`);
     expect(refreshed()).toEqual([`${origin}${url}`, `${origin}/`]);
+  });
+
+  it.each([
+    ['one marker', 'from_www=1'],
+    ['two markers', 'from_www=1&from_www=1'],
+  ])('recovers re-encoded sign-in links with %s', (_label, markers) => {
+    for (const url of [HANDOFF_URL, RETURN_TO_URL]) {
+      fetchMock.mockClear();
+      window.history.replaceState(
+        null,
+        '',
+        `${reencodeQuery(url)}&${markers}#frag`
+      );
+      settleCanonicalRedirect();
+      const { pathname, search, hash } = window.location;
+      expect(`${pathname}${search}${hash}`).toBe(`${url}#frag`);
+      expect(refreshed()).toEqual([`${origin}${url}`, `${origin}/`]);
+    }
+  });
+
+  it('restores the parameters the sign-in pages read', () => {
+    window.history.replaceState(
+      null,
+      '',
+      `${reencodeQuery(RETURN_TO_URL)}&from_www=1`
+    );
+    settleCanonicalRedirect();
+    const returnTo = new URLSearchParams(window.location.search).get(
+      'returnTo'
+    );
+    expect(returnTo).toBe(HANDOFF_URL);
+    expect(
+      new URL(returnTo ?? '', origin).searchParams.get('redirect_uri')
+    ).toBe('https://abc.chromiumapp.org/');
+  });
+
+  it('leaves a re-encoded query alone without the marker', () => {
+    const url = reencodeQuery(HANDOFF_URL);
+    window.history.replaceState(null, '', url);
+    settleCanonicalRedirect();
+    expect(`${window.location.pathname}${window.location.search}`).toBe(url);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('keeps a path that looks like another host on this origin', () => {
