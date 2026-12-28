@@ -4,7 +4,9 @@
  * Browsers that visited before the apex became canonical can hold a cached
  * permanent redirect from an apex URL to www. The edge therefore sends www
  * visitors to a marked apex URL, which no cached redirect matches. This module
- * replaces the stale entry and takes the marker back out of the address.
+ * replaces the stale entry and takes the marker back out of the address. Those
+ * old redirects also percent-encoded an already encoded query, so a marked
+ * query that carries that signature is decoded once.
  *
  * @packageDocumentation
  */
@@ -13,7 +15,33 @@
 export const REDIRECT_MARKER_SEGMENT = 'from_www=1';
 
 /**
- * Removes the redirect marker from a query string, leaving every other segment
+ * A query segment as the old redirect wrote it: `encodeURIComponent` applied to
+ * a key and a value whose reserved characters were already percent-encoded.
+ */
+const REENCODED_SEGMENT =
+  /^(?:[\w.~!*'()-]|%25[\dA-F]{2})*=(?:[\w.~!*'()-]|%25[\dA-F]{2})*$/i;
+
+/**
+ * Undoes the extra encoding pass the old redirect gave a query string.
+ *
+ * Decodes one level only when every segment has the exact shape that pass
+ * produces. A single ordinary escape such as `%2F`, or a raw reserved character
+ * such as `/`, shows the query was encoded correctly, so it is returned as is.
+ *
+ * @param query - A query string without the redirect marker, empty or starting
+ *   with `?`.
+ * @returns The query with one encoding level removed, or the query unchanged.
+ */
+export function undoQueryReencoding(query: string): string {
+  const segments = query.replace(/^\?/, '').split('&');
+  if (!segments.every((segment) => REENCODED_SEGMENT.test(segment))) {
+    return query;
+  }
+  return query.replace(/%25([\dA-F]{2})/gi, '%$1');
+}
+
+/**
+ * Removes every redirect marker from a query string, leaving every other segment
  * exactly as it was encoded.
  *
  * @param search - A `location.search` value, empty or starting with `?`.
@@ -38,8 +66,9 @@ export function stripRedirectMarker(search: string): string | null {
  */
 export function settleCanonicalRedirect(): void {
   const { origin, pathname, search, hash } = globalThis.location;
-  const query = stripRedirectMarker(search);
-  if (query === null) return;
+  const markerless = stripRedirectMarker(search);
+  if (markerless === null) return;
+  const query = undoQueryReencoding(markerless);
 
   const cleanUrl = `${origin}${pathname}${query}`;
   globalThis.history.replaceState(
