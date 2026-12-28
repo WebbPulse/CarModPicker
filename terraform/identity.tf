@@ -10,7 +10,7 @@ locals {
 
   identity_oauth_redirect_uris = jsonencode(["${local.identity_issuer}/oauth/callback"])
 
-  identity_webauthn_origins = jsonencode(local.site_origins)
+  identity_webauthn_origins = jsonencode([local.custom_domain ? "https://${local.domain_name}" : local.frontend_url])
 }
 
 module "identity" {
