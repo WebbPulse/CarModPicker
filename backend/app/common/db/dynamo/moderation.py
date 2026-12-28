@@ -8,7 +8,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from boto3.dynamodb.conditions import Attr
 from pydantic import Field
@@ -25,6 +25,8 @@ STATUS_INDEX = "status-created_at-index"
 
 UPVOTE = "upvote"
 DOWNVOTE = "downvote"
+
+VOTE_ID_NAMESPACE = UUID("ff17a5bb-6799-46e7-a6fa-ef2a2b8ea77a")
 
 
 class Vote(TimestampedDynamoModel):
@@ -57,6 +59,23 @@ def _entity_key(entity_type: str, entity_id: UUID) -> str:
     return composite_key(entity_type, entity_id)
 
 
+def vote_id_for(entity_type: str, entity_id: UUID, user_id: UUID) -> UUID:
+    """The id a user's vote on an entity is stored under.
+
+    Deriving it from the natural key makes a second vote collide with the first
+    on the table's primary key, which no index lag can hide.
+
+    Args:
+        entity_type: The kind of entity voted on.
+        entity_id: The entity voted on.
+        user_id: The voter.
+
+    Returns:
+        The same UUIDv5 every time for the same user and entity.
+    """
+    return uuid5(VOTE_ID_NAMESPACE, composite_key(entity_type, entity_id, user_id))
+
+
 class VoteRepository(DynamoRepository[Vote]):
     """Votes on any entity type, with one vote per user and entity."""
 
@@ -73,11 +92,37 @@ class VoteRepository(DynamoRepository[Vote]):
         return self.query_all(ENTITY_INDEX, _entity_key(entity_type, entity_id), reason="completeness-check")
 
     def get_user_vote(self, entity_type: str, entity_id: UUID, user_id: UUID) -> Vote | None:
-        """This user's vote on this entity, or None."""
-        page = self.query(
-            ENTITY_INDEX, _entity_key(entity_type, entity_id), range_condition=RangeCondition.eq(user_id), limit=1
+        """This user's vote on this entity, read consistently.
+
+        Votes cast before ids were derived have random ids, so they are found through
+        the index and then re-read from the table, which drops a row the index still
+        lists after its deletion.
+
+        Args:
+            entity_type: The kind of entity voted on.
+            entity_id: The entity voted on.
+            user_id: The voter.
+
+        Returns:
+            The stored vote, or None when the user has none on this entity.
+        """
+        derived_id = vote_id_for(entity_type, entity_id, user_id)
+        vote = self.get(derived_id, consistent=True)
+        if vote is not None:
+            return vote
+        indexed = self.query_all(
+            ENTITY_INDEX,
+            _entity_key(entity_type, entity_id),
+            range_condition=RangeCondition.eq(user_id),
+            reason="completeness-check",
         )
-        return page.items[0] if page.items else None
+        for candidate in indexed:
+            if candidate.id == derived_id:
+                continue
+            stored = self.get(candidate.id, consistent=True)
+            if stored is not None:
+                return stored
+        return None
 
     def list_by_user(self, user_id: UUID) -> list[Vote]:
         """Every vote this user has cast."""
