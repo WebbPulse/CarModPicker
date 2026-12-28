@@ -4,11 +4,14 @@ import logging
 import os
 from typing import Any
 
+import pytest
+
 from app.common.api.schemas.vote import EntityType, VoteCreate, VoteType
 from app.common.api.services.vote_service import VoteService
 from app.common.db.dynamo.build_lists import BuildList, BuildListRepository
 from app.common.db.dynamo.catalog import Part, PartRepository
-from app.common.db.dynamo.moderation import VoteRepository
+from app.common.db.dynamo.moderation import Vote, VoteRepository
+from app.common.db.dynamo.repository import Page
 from app.common.db.dynamo.users import User, UserRepository
 from tests.conftest import save_catalog
 
@@ -18,6 +21,146 @@ def get_unique_name(base_name: str) -> str:
     worker_id = os.environ.get("PYTEST_XDIST_WORKER", "main")
     pid = os.getpid()
     return f"{base_name}_{worker_id}_{pid}"
+
+
+def _create_build_list(user: User, name: str) -> BuildList:
+    """Store a build list to vote on.
+
+    Args:
+        user: The owner.
+        name: A base name, made unique per worker.
+
+    Returns:
+        The stored build list.
+    """
+    return BuildListRepository().create(BuildList(name=get_unique_name(name), description="Test", user_id=user.id))
+
+
+def _freeze_index(monkeypatch: pytest.MonkeyPatch, votes: list[Vote]) -> None:
+    """Make every index read answer `votes`, as an index that has not caught up would.
+
+    Args:
+        monkeypatch: Restores the real reads after the test.
+        votes: The rows the lagging index still shows.
+    """
+
+    def query(*_args: object, **_kwargs: object) -> Page[Vote]:
+        """Answer one page of the lagging index."""
+        return Page(items=list(votes), next_cursor=None)
+
+    def query_all(*_args: object, **_kwargs: object) -> list[Vote]:
+        """Answer the whole lagging index."""
+        return list(votes)
+
+    monkeypatch.setattr(VoteRepository, "query", query)
+    monkeypatch.setattr(VoteRepository, "query_all", query_all)
+
+
+class TestVoteUniqueness:
+    """One user holds at most one vote per entity, whatever the index shows."""
+
+    def test_repeat_vote_while_the_index_misses_the_row_keeps_one_vote(
+        self, db_session: Any, test_user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A repeat vote the index has not caught up with updates the first vote."""
+        build_list = _create_build_list(test_user, "lagging_repeat")
+        service = VoteService()
+        logger = logging.getLogger(__name__)
+        _freeze_index(monkeypatch, [])
+
+        first = service.vote_on_entity(
+            EntityType.BUILD_LIST, build_list.id, test_user.id, VoteCreate(vote_type=VoteType.UPVOTE), logger
+        )
+        second = service.vote_on_entity(
+            EntityType.BUILD_LIST, build_list.id, test_user.id, VoteCreate(vote_type=VoteType.DOWNVOTE), logger
+        )
+
+        assert first.vote is not None
+        assert second.vote is not None
+        assert second.vote.id == first.vote.id
+        stored = [vote for vote in VoteRepository().all_of_type("build_list") if vote.entity_id == build_list.id]
+        assert [vote.vote_type for vote in stored] == ["downvote"]
+
+    def test_concurrent_vote_turns_the_losing_create_into_an_update(
+        self, db_session: Any, test_user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Two requests that both saw no vote leave one vote with the later choice."""
+        build_list = _create_build_list(test_user, "concurrent")
+        service = VoteService()
+        logger = logging.getLogger(__name__)
+
+        def sees_nothing(*_args: object) -> None:
+            """Answer as a request that looked before the other one wrote."""
+
+        monkeypatch.setattr(VoteRepository, "get_user_vote", sees_nothing)
+        service.vote_on_entity(
+            EntityType.BUILD_LIST, build_list.id, test_user.id, VoteCreate(vote_type=VoteType.UPVOTE), logger
+        )
+        second = service.vote_on_entity(
+            EntityType.BUILD_LIST, build_list.id, test_user.id, VoteCreate(vote_type=VoteType.DOWNVOTE), logger
+        )
+
+        assert (second.upvotes, second.downvotes, second.total_votes) == (0, 1, 1)
+
+    def test_remove_right_after_voting_while_the_index_misses_the_row(
+        self, db_session: Any, test_user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A vote the index has not caught up with can still be removed."""
+        build_list = _create_build_list(test_user, "lagging_remove")
+        service = VoteService()
+        logger = logging.getLogger(__name__)
+        _freeze_index(monkeypatch, [])
+        created = service.vote_on_entity(
+            EntityType.BUILD_LIST, build_list.id, test_user.id, VoteCreate(vote_type=VoteType.UPVOTE), logger
+        )
+        assert created.vote is not None
+
+        assert service.remove_vote(EntityType.BUILD_LIST, build_list.id, test_user.id, logger) is not None
+        assert VoteRepository().get(created.vote.id) is None
+
+    def test_vote_stored_under_a_random_id_is_updated_and_removed(self, db_session: Any, test_user: User) -> None:
+        """A vote written before ids were derived is still found through the index."""
+        build_list = _create_build_list(test_user, "legacy")
+        service = VoteService()
+        logger = logging.getLogger(__name__)
+        legacy = VoteRepository().create(
+            Vote(user_id=test_user.id, entity_type="build_list", entity_id=build_list.id, vote_type="upvote")
+        )
+
+        updated = service.vote_on_entity(
+            EntityType.BUILD_LIST, build_list.id, test_user.id, VoteCreate(vote_type=VoteType.DOWNVOTE), logger
+        )
+
+        assert updated.vote is not None
+        assert updated.vote.id == legacy.id
+        assert (updated.upvotes, updated.downvotes) == (0, 1)
+        removed = service.remove_vote(EntityType.BUILD_LIST, build_list.id, test_user.id, logger)
+        assert removed is not None
+        assert removed.total_votes == 0
+
+    def test_vote_ignores_removed_votes_the_index_still_lists(
+        self, db_session: Any, test_user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Rows the index has not dropped yet do not stop the user voting again."""
+        build_list = _create_build_list(test_user, "ghost")
+        service = VoteService()
+        logger = logging.getLogger(__name__)
+        votes = VoteRepository()
+        upvote = VoteCreate(vote_type=VoteType.UPVOTE)
+        legacy = votes.create(
+            Vote(user_id=test_user.id, entity_type="build_list", entity_id=build_list.id, vote_type="upvote")
+        )
+        votes.delete(legacy.id)
+        service.vote_on_entity(EntityType.BUILD_LIST, build_list.id, test_user.id, upvote, logger)
+        derived = votes.get_user_vote("build_list", build_list.id, test_user.id)
+        assert derived is not None
+        votes.delete(derived.id)
+        _freeze_index(monkeypatch, [derived, legacy])
+
+        again = service.vote_on_entity(EntityType.BUILD_LIST, build_list.id, test_user.id, upvote, logger)
+
+        assert again.vote is not None
+        assert votes.get(again.vote.id) is not None
 
 
 class TestVoteService:

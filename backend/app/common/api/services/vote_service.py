@@ -16,9 +16,10 @@ from app.common.api.schemas.vote import (
     VoteRead,
     VoteSummary,
 )
+from app.common.db.dynamo import ConditionFailed
 from app.common.db.dynamo.build_lists import BuildList as DBBuildList
 from app.common.db.dynamo.catalog import CarGeneration, Part
-from app.common.db.dynamo.moderation import DOWNVOTE, Vote
+from app.common.db.dynamo.moderation import DOWNVOTE, Vote, vote_id_for
 from app.common.db.dynamo.tombstones import drop_tombstoned_values
 
 VotableEntity = CarGeneration | DBBuildList | Part
@@ -48,10 +49,23 @@ class VoteService:
         vote_data: VoteCreate,
         logger: logging.Logger,
     ) -> VoteMutationResult:
-        """Vote on an entity (car, build list, or global part).
+        """Vote on an entity (car, build list, or global part), replacing any earlier vote.
 
-        Returns the created or updated vote alongside the entity's tallies as of
-        this write; raises 404 if the entity doesn't exist.
+        A concurrent request that creates the vote first makes this one an update, so a
+        user never holds two votes on one entity.
+
+        Args:
+            entity_type: The kind of entity voted on.
+            entity_id: The entity voted on.
+            user_id: The voter.
+            vote_data: The vote to store.
+            logger: Where to record the outcome.
+
+        Returns:
+            The created or updated vote alongside the entity's tallies as of this write.
+
+        Raises:
+            HTTPException: 404 if the entity doesn't exist.
         """
         self._get_entity_or_404(entity_type, entity_id)
 
@@ -61,14 +75,27 @@ class VoteService:
             logger.info("Vote updated: %s by user %s on %s %s", vote.id, user_id, entity_type.value, entity_id)
             return self._mutation_result(entity_type, entity_id, vote)
 
-        vote = self.repos.votes.create(
-            Vote(
-                user_id=user_id,
-                entity_type=entity_type.value,
-                entity_id=entity_id,
-                vote_type=vote_data.vote_type.value,
+        vote_id = vote_id_for(entity_type.value, entity_id, user_id)
+        try:
+            vote = self.repos.votes.create(
+                Vote(
+                    id=vote_id,
+                    user_id=user_id,
+                    entity_type=entity_type.value,
+                    entity_id=entity_id,
+                    vote_type=vote_data.vote_type.value,
+                )
             )
-        )
+        except ConditionFailed:
+            vote = self.repos.votes.update(vote_id, vote_type=vote_data.vote_type.value)
+            logger.info(
+                "Vote updated after a concurrent create: %s by user %s on %s %s",
+                vote.id,
+                user_id,
+                entity_type.value,
+                entity_id,
+            )
+            return self._mutation_result(entity_type, entity_id, vote)
         logger.info("Vote created: %s by user %s on %s %s", vote.id, user_id, entity_type.value, entity_id)
         return self._mutation_result(entity_type, entity_id, vote)
 
