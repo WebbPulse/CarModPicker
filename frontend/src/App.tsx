@@ -21,7 +21,6 @@ import GuestRoute from './components/routes/GuestRoute';
 import ProtectedRoute from './components/routes/ProtectedRoute';
 import { RouteGroupBoundary } from './components/routes/RouteGroupBoundary';
 import VerifyEmailRoute from './components/routes/VerifyEmailRoute';
-import BetaBanner from './components/shell/BetaBanner';
 import ChromeExtensionPromo from './components/shell/ChromeExtensionPromo';
 import CookieConsentBanner from './components/shell/CookieConsentBanner';
 import ErrorBoundary from './components/shell/ErrorBoundary';
@@ -180,7 +179,6 @@ function App() {
 
         <div className="sticky top-0 z-50">
           <Header />
-          <BetaBanner />
         </div>
 
         <main className="flex-grow relative z-10 flex w-full">
