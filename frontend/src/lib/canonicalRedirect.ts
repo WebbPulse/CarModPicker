@@ -11,6 +11,8 @@
  * @packageDocumentation
  */
 
+import { stashedLinkQuery, withoutLinkTokens } from './linkQuery';
+
 /** Query segment the edge appends when it redirects www to the apex. */
 export const REDIRECT_MARKER_SEGMENT = 'from_www=1';
 
@@ -60,22 +62,33 @@ export function stripRedirectMarker(search: string): string | null {
  * Restores the address a www visitor asked for and refreshes the browser's
  * cached copy of it and of the homepage, so later visits skip www.
  *
- * Runs before the router mounts, so no route ever sees the marker. Addresses
+ * Runs before the router mounts, so no route ever sees the marker. A query the
+ * inline script took link tokens out of is restored in the history state only,
+ * so the tokens stay out of the address. Addresses
  * are built on the origin, so a path starting with `//` stays on this host. A failed
  * refresh is ignored: the next visit goes through www and tries again.
  */
 export function settleCanonicalRedirect(): void {
   const { origin, pathname, search, hash } = globalThis.location;
-  const markerless = stripRedirectMarker(search);
+  const stashed = stashedLinkQuery();
+  const markerless = stripRedirectMarker(stashed ?? search);
   if (markerless === null) return;
   const query = undoQueryReencoding(markerless);
 
   const cleanUrl = `${origin}${pathname}${query}`;
-  globalThis.history.replaceState(
-    globalThis.history.state,
-    '',
-    `${cleanUrl}${hash}`
-  );
+  if (stashed === null) {
+    globalThis.history.replaceState(
+      globalThis.history.state,
+      '',
+      `${cleanUrl}${hash}`
+    );
+  } else {
+    globalThis.history.replaceState(
+      { usr: { linkQuery: query } },
+      '',
+      `${origin}${pathname}${withoutLinkTokens(query)}${hash}`
+    );
+  }
   for (const url of new Set([cleanUrl, `${origin}/`])) {
     fetch(url, { cache: 'reload' }).catch(() => undefined);
   }

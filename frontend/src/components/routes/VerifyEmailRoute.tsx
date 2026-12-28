@@ -4,8 +4,9 @@
  * and stripped of its single use token; without one it delegates to ProtectedRoute.
  */
 import type React from 'react';
-import { Outlet, useSearchParams } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { LINK_TOKEN_PARAM } from '@webbpulse/auth';
+import { useLinkSearch } from '../../lib/linkQuery';
 import ProtectedRoute from './ProtectedRoute';
 
 /**
@@ -15,8 +16,7 @@ import ProtectedRoute from './ProtectedRoute';
  *   route gate.
  */
 const VerifyEmailRoute: React.FC = () => {
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get(LINK_TOKEN_PARAM);
+  const token = new URLSearchParams(useLinkSearch()).get(LINK_TOKEN_PARAM);
   if (token !== null && token !== '') {
     return <Outlet />;
   }

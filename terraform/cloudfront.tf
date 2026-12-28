@@ -26,6 +26,7 @@ module "frontend" {
     content_security_policy = {
       mode = "enforce"
       script_src = [
+        "'sha256-GAVenG73EvFsYnVFlMMV83R1mWnDJkVR5KxqjQMl+04='",
         "'sha256-sZ74JUQgeZ+Iaq5vidBOBxmSTBiyZoshbNQK1H7GpU4='",
         "https://accounts.google.com/gsi/client",
         "https://pagead2.googlesyndication.com",

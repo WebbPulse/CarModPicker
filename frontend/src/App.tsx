@@ -26,7 +26,9 @@ import CookieConsentBanner from './components/shell/CookieConsentBanner';
 import ErrorBoundary from './components/shell/ErrorBoundary';
 import SubscriptionPromo from './components/shell/SubscriptionPromo';
 import { Spinner } from '@webbpulse/ui';
+import { useCookieConsent } from './hooks/useCookieConsent';
 import { useIsPremium, useIsPremiumSystemDisabled } from './hooks/useIsPremium';
+import { LINK_TOKEN_PATHS, normalizePath } from './lib/linkQuery';
 
 const ADSENSE_SCRIPT_ATTR = 'data-adsense-loader';
 
@@ -129,13 +131,8 @@ const NO_AD_SPACE_PATHS = new Set([
  * because the extension sign in pages send their own URL to it in `returnTo`.
  */
 const NO_AD_SCRIPT_PATHS = new Set([
+  ...LINK_TOKEN_PATHS,
   '/alerts/unsubscribe',
-  '/reset-password',
-  '/verify-email',
-  '/verify-email-change',
-  '/checkout',
-  '/extension-auth',
-  '/auth/extension-handoff',
   '/login',
 ]);
 
@@ -161,12 +158,14 @@ function App() {
   const location = useLocation();
   const isPremiumNow = useIsPremium();
   const premiumSystemDisabled = useIsPremiumSystemDisabled();
-  const showAdSpace = !NO_AD_SPACE_PATHS.has(location.pathname);
-  const showAds =
-    showAdSpace && !NO_ADS_PATHS.has(location.pathname) && !isPremiumNow;
+  const path = normalizePath(location.pathname);
+  const { consent } = useCookieConsent();
+  const showAdSpace = !NO_AD_SPACE_PATHS.has(path);
+  const showAds = showAdSpace && !NO_ADS_PATHS.has(path) && !isPremiumNow;
   const isLandingPage = location.pathname === '/';
 
-  const allowsAdScript = !NO_AD_SCRIPT_PATHS.has(location.pathname);
+  const allowsAdScript =
+    consent === 'accepted' && !NO_AD_SCRIPT_PATHS.has(path);
 
   useEffect(() => {
     if (allowsAdScript) loadAdSenseScript(ADSENSE_CLIENT_ID);
