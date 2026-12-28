@@ -21,13 +21,16 @@ import {
   withoutLinkTokens,
 } from './linkQuery';
 
-const INDEX_HTML = readFileSync(resolve('index.html'), 'utf8');
+const INDEX_PAGE = new DOMParser().parseFromString(
+  readFileSync(resolve('index.html'), 'utf8'),
+  'text/html'
+);
 const CLOUDFRONT = readFileSync(resolve('../terraform/cloudfront.tf'), 'utf8');
 
 /** Every inline script of the page, in document order. */
 const INLINE_SCRIPTS = [
-  ...INDEX_HTML.matchAll(/<script>([\s\S]*?)<\/script>/g),
-].map((match) => match[1] ?? '');
+  ...INDEX_PAGE.querySelectorAll('script:not([src])'),
+].map((script) => script.textContent);
 
 /**
  * Opens an address and runs the page's first inline script on it.
@@ -52,8 +55,9 @@ afterEach(() => {
 
 describe('the inline script', () => {
   it('is the first script or resource of the page', () => {
-    const first = /<(script|link|style)[^>]*>/.exec(INDEX_HTML)?.[0];
-    expect(first).toBe('<script>');
+    const first = INDEX_PAGE.querySelector('script, link, style');
+    expect(first?.outerHTML).toMatch(/^<script>/);
+    expect(first?.textContent).toBe(INLINE_SCRIPTS[0]);
     expect(INLINE_SCRIPTS[0]).toContain('linkQuery');
   });
 
