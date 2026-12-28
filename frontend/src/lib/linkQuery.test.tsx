@@ -56,7 +56,8 @@ afterEach(() => {
 describe('the inline script', () => {
   it('is the first script or resource of the page', () => {
     const first = INDEX_PAGE.querySelector('script, link, style');
-    expect(first?.outerHTML).toMatch(/^<script>/);
+    expect(first?.tagName).toBe('SCRIPT');
+    expect(first?.getAttributeNames()).toEqual([]);
     expect(first?.textContent).toBe(INLINE_SCRIPTS[0]);
     expect(INLINE_SCRIPTS[0]).toContain('linkQuery');
   });
