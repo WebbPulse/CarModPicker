@@ -5,6 +5,7 @@ non-HTTP events to `AWS_LWA_PASS_THROUGH_PATH`.
 """
 
 from collections.abc import Mapping
+from functools import cache
 from typing import Any
 
 from fastapi import FastAPI
@@ -16,17 +17,13 @@ DOMAIN = DOMAINS["catalog"]
 
 SERVICE_NAME = f"{DOMAIN.service_name}-votes-consumer"
 
-_repos: Any = None
 
-
+@cache
 def repositories() -> Any:
     """The `catalog` bundle, memoised for the life of the execution environment."""
-    global _repos
-    if _repos is None:
-        from app.common.composition.wiring import bundle_for  # noqa: PLC0415
+    from app.common.composition.wiring import bundle_for  # noqa: PLC0415
 
-        _repos = bundle_for([DOMAIN])
-    return _repos
+    return bundle_for([DOMAIN])
 
 
 def handle_batch(event: Mapping[str, Any]) -> dict[str, list[dict[str, str]]]:

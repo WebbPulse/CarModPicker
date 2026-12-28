@@ -22,6 +22,7 @@ key ARNs instead would let every one of them mint tokens, since `kms:Sign` and
 from __future__ import annotations
 
 import logging
+from functools import cache
 from typing import TYPE_CHECKING, Any
 
 from webbpulse.identity import bearer_credential, verified_bearer_subject
@@ -66,10 +67,7 @@ def verify_bearer_subject(request: Request) -> str:
     return verified_bearer_subject(request, _verifier())
 
 
-_verifier_cache: Callable[[str], Mapping[str, Any]] | None = None
-_verifier_failed = False
-
-
+@cache
 def _verifier() -> Callable[[str], Mapping[str, Any]] | None:
     """The memoised callable that verifies a token, or `None` where none can be built.
 
@@ -78,24 +76,15 @@ def _verifier() -> Callable[[str], Mapping[str, Any]] | None:
     failure is remembered: without the environment the settings raise, and
     retrying that per request would be a pydantic validation on every call.
     """
-    global _verifier_cache, _verifier_failed
-
-    if _verifier_cache is not None:
-        return _verifier_cache
-    if _verifier_failed:
-        return None
-
     try:
-        _verifier_cache = _build_verifier()
+        return _build_verifier()
     except Exception:
-        _verifier_failed = True
         logger.debug(
             "No in-process identity verifier on this function, so a Bearer identity token "
             "cannot be verified here and an optional auth caller reads as anonymous.",
             exc_info=True,
         )
         return None
-    return _verifier_cache
 
 
 def _build_verifier() -> Callable[[str], Mapping[str, Any]]:
@@ -140,10 +129,7 @@ def _signing_key_arns_present() -> bool:
 
 def reset_token_service() -> None:
     """Drop the memoised verifier and the shared verifier cache. For tests that change the environment."""
-    global _verifier_cache, _verifier_failed
-
     from webbpulse.identity import clear_verifier_cache  # noqa: PLC0415
 
-    _verifier_cache = None
-    _verifier_failed = False
+    _verifier.cache_clear()
     clear_verifier_cache()

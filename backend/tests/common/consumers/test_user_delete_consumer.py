@@ -7,6 +7,7 @@ cascade against real repositories.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -1033,6 +1034,16 @@ class TestEntrypoint:
         assert response.json() == {"batchItemFailures": []}
         assert billing.retrieve_subscription(subscription_id)["status"] == "canceled"
 
+    @pytest.fixture
+    def fresh_billing_gateway(self) -> Iterator[None]:
+        """Drop the memoised Stripe gateway around a test, so none built here outlives it."""
+        from app.domains.users.consumers.delete_entrypoint import billing_gateway
+
+        billing_gateway.cache_clear()
+        yield
+        billing_gateway.cache_clear()
+
+    @pytest.mark.usefixtures("fresh_billing_gateway")
     def test_the_billing_gateway_is_none_without_stripe_keys(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """A stage with no Stripe configuration resolves to no gateway, once."""
         from webbpulse.integrations.stripe import StripeNotConfigured
@@ -1048,8 +1059,6 @@ class TestEntrypoint:
             raise StripeNotConfigured(msg)
 
         monkeypatch.setattr("app.domains.users.services.billing_service.load_billing_settings", missing)
-        monkeypatch.setattr(entrypoint, "_billing", None)
-        monkeypatch.setattr(entrypoint, "_billing_resolved", False)
 
         assert entrypoint.billing_gateway() is None
         assert entrypoint.billing_gateway() is None
@@ -1115,11 +1124,20 @@ class TestEntrypoint:
         assert "CORSMiddleware" not in mounted
         assert not any("RateLimit" in name for name in mounted)
 
+    @pytest.fixture
+    def fresh_repositories(self) -> Iterator[None]:
+        """Drop the memoised repository bundle around a test, so none built here outlives it."""
+        from app.domains.users.consumers.delete_entrypoint import repositories
+
+        repositories.cache_clear()
+        yield
+        repositories.cache_clear()
+
+    @pytest.mark.usefixtures("fresh_repositories")
     def test_the_bundle_is_memoised(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The repository bundle is built once and reused."""
         from app.domains.users.consumers import delete_entrypoint as entrypoint
 
-        monkeypatch.setattr(entrypoint, "_repos", None)
         built: list[int] = []
 
         class FakeRegistry:
@@ -1133,7 +1151,6 @@ class TestEntrypoint:
         monkeypatch.setattr("app.common.api.dependencies.repositories.REPOSITORY_REGISTRY", FakeRegistry())
         assert entrypoint.repositories() is entrypoint.repositories()
         assert len(built) == 1
-        monkeypatch.setattr(entrypoint, "_repos", None)
 
     def test_the_bundle_carries_the_eighteen_cascade_tables_and_nothing_else(self) -> None:
         """The consumer declares exactly the eighteen cascade repositories.

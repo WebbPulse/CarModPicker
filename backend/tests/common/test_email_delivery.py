@@ -158,6 +158,22 @@ def test_an_enabled_environment_gets_one_capped_sender(monkeypatch: pytest.Monke
     assert email_sender() is sender
 
 
+def test_a_reset_drops_the_injected_sender_and_resolves_settings_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An injected sender wins over a resolved `None`, and a reset reads settings afresh."""
+    monkeypatch.setattr(settings, "EMAIL_ENABLED", False, raising=False)
+    assert email_sender() is None
+
+    recorder = RecordingEmailSender()
+    reset_email_sender(recorder)
+    assert email_sender() is recorder
+
+    monkeypatch.setattr(settings, "EMAIL_ENABLED", True, raising=False)
+    monkeypatch.setattr(settings, "EMAIL_FROM", "alerts@example.com", raising=False)
+    monkeypatch.setattr(settings, "AWS_REGION", "us-east-1")
+    reset_email_sender()
+    assert isinstance(email_sender(), CappedEmailSender)
+
+
 def test_deliver_answers_true_when_the_sender_accepts() -> None:
     """An accepted message answers True."""
     recorder = RecordingEmailSender()
