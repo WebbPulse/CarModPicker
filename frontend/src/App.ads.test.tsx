@@ -76,7 +76,17 @@ describe('App ads', () => {
     expect(adScripts()).toHaveLength(1);
   });
 
+  it('shows no ad and loads no ad script on the unsubscribe page', async () => {
+    openApp('/alerts/unsubscribe');
+    expect(
+      await screen.findByText('Invalid or expired link')
+    ).toBeInTheDocument();
+    expect(adColumns()).toHaveLength(0);
+    expect(adScripts()).toHaveLength(0);
+  });
+
   it.each([
+    '/alerts/unsubscribe#token=abc',
     '/reset-password?token=abc',
     '/verify-email?token=abc',
     '/verify-email-change?token=abc',

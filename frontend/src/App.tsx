@@ -64,6 +64,9 @@ const VerifyEmailConfirm = lazy(
 const VerifyEmailChange = lazy(
   () => import('./pages/authentication/VerifyEmailChange.tsx')
 );
+const UnsubscribeAlert = lazy(
+  () => import('./pages/alerts/UnsubscribeAlert.tsx')
+);
 const ExtensionAuth = lazy(
   () => import('./pages/authentication/ExtensionAuth.tsx')
 );
@@ -116,6 +119,7 @@ const NO_AD_SPACE_PATHS = new Set([
   '/reset-password',
   '/extension-auth',
   '/auth/extension-handoff',
+  '/alerts/unsubscribe',
   '/checkout',
 ]);
 
@@ -125,6 +129,7 @@ const NO_AD_SPACE_PATHS = new Set([
  * because the extension sign in pages send their own URL to it in `returnTo`.
  */
 const NO_AD_SCRIPT_PATHS = new Set([
+  '/alerts/unsubscribe',
   '/reset-password',
   '/verify-email',
   '/verify-email-change',
@@ -262,6 +267,10 @@ function App() {
                   <Route
                     path="/verify-email-change"
                     element={<VerifyEmailChange />}
+                  />
+                  <Route
+                    path="/alerts/unsubscribe"
+                    element={<UnsubscribeAlert />}
                   />
                   <Route path="/extension-auth" element={<ExtensionAuth />} />
                   <Route

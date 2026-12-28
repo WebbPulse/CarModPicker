@@ -5,6 +5,7 @@ Covers subscribe, list, patch, soft delete and the authentication and validation
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -12,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 from webbpulse.email_unsubscribe import mint_unsubscribe_token, read_unsubscribe_token
 from webbpulse.security import create_token
 
@@ -370,37 +372,122 @@ def _build_unsubscribe_token(alert_id: str, *, purpose: str = "price_alert_unsub
     )
 
 
-def test_unsubscribe_with_valid_token_redirects_and_deactivates(client: TestClient, db_session: Any) -> None:
-    """Valid token → 302 to /account/alerts?status=success and alert.active=False."""
-    _, token, part = _create_user_part_pair(client, db_session, "unsub_valid")
-    headers = get_auth_headers(token)
+def _confirm(client: TestClient, token: str) -> Response:
+    """Post a token to the confirm endpoint the way the confirm page's button does."""
+    return client.post(f"{ALERTS_PATH}/unsubscribe/confirm", json={"token": token})
 
-    create_resp = client.post(
-        f"{ALERTS_PATH}/",
-        json={"part_id": str(part.id), "threshold_cents": 1000},
-        headers=headers,
-    )
-    assert create_resp.status_code == 201
-    alert_id = create_resp.json()["id"]
 
-    unsubscribe_token = _build_unsubscribe_token(alert_id)
+def test_unsubscribe_get_redirects_to_the_confirm_page_and_changes_nothing(client: TestClient, db_session: Any) -> None:
+    """A link scanner opening a valid link leaves the alert on; the redirect carries the token."""
+    alert_id = _create_alert(client, db_session, "unsub_get_safe")
+    token = _token_for_alert_minted_for(alert_id, _owner_of(alert_id))
+
+    response = client.get(f"{ALERTS_PATH}/unsubscribe", params={"token": token}, follow_redirects=False)
+
+    assert response.status_code == 302
+    location = urlparse(response.headers["location"])
+    assert f"{location.scheme}://{location.netloc}" == settings.frontend_base_url
+    assert location.path == "/alerts/unsubscribe"
+    assert location.query == ""
+    assert parse_qs(location.fragment) == {"token": [token]}
+    assert _is_active(alert_id) is True
+
+
+def test_unsubscribe_get_leaves_a_legacy_links_alert_active(client: TestClient, db_session: Any) -> None:
+    """A legacy link's GET changes nothing either."""
+    alert_id = _create_alert(client, db_session, "unsub_get_safe_legacy")
+
     response = client.get(
         f"{ALERTS_PATH}/unsubscribe",
-        params={"token": unsubscribe_token},
+        params={"token": _build_unsubscribe_token(alert_id)},
         follow_redirects=False,
     )
-    assert response.status_code == 302, response.text
-    location = response.headers.get("location", "")
-    assert "/account/alerts" in location
-    assert "status=success" in location
-    assert "Unsubscribed" in location
 
-    row = PartPriceAlertRepository().get(uuid.UUID(alert_id))
-    assert row is not None
-    assert row.active is False
+    assert response.status_code == 302
+    assert _is_active(alert_id) is True
 
 
-def test_unsubscribe_with_wrong_purpose_redirects_to_error(client: TestClient, db_session: Any) -> None:
+def test_unsubscribe_get_escapes_the_token_it_carries(client: TestClient) -> None:
+    """A token cannot add its own parts to the redirect URL."""
+    token = "x&next=https://evil.example#y"
+
+    response = client.get(f"{ALERTS_PATH}/unsubscribe", params={"token": token}, follow_redirects=False)
+
+    location = urlparse(response.headers["location"])
+    assert f"{location.scheme}://{location.netloc}" == settings.frontend_base_url
+    assert parse_qs(location.fragment) == {"token": [token]}
+
+
+def test_confirm_deactivates_a_legacy_links_alert(client: TestClient, db_session: Any) -> None:
+    """A link mailed before the shared token still unsubscribes from the confirm page."""
+    alert_id = _create_alert(client, db_session, "unsub_confirm_legacy")
+
+    response = _confirm(client, _build_unsubscribe_token(alert_id))
+
+    assert response.status_code == 204
+    assert _is_active(alert_id) is False
+
+
+def test_confirm_does_not_read_a_token_from_the_query(client: TestClient, db_session: Any) -> None:
+    """The confirm endpoint takes its token from the body only."""
+    alert_id = _create_alert(client, db_session, "unsub_confirm_query")
+
+    response = client.post(f"{ALERTS_PATH}/unsubscribe/confirm", params={"token": _build_unsubscribe_token(alert_id)})
+
+    assert response.status_code == 422
+    assert _is_active(alert_id) is True
+
+
+def test_preview_names_the_watched_part_and_changes_nothing(client: TestClient, db_session: Any) -> None:
+    """The preview answers the part's name and nothing else, leaving the alert on."""
+    alert_id = _create_alert(client, db_session, "unsub_preview")
+    token = _token_for_alert_minted_for(alert_id, _owner_of(alert_id))
+
+    response = client.post(f"{ALERTS_PATH}/unsubscribe/preview", json={"token": token})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert list(body) == ["part_name"]
+    assert body["part_name"].startswith("part_unsub_preview_")
+    assert _is_active(alert_id) is True
+
+
+def test_preview_reads_a_legacy_link(client: TestClient, db_session: Any) -> None:
+    """The preview honours a link mailed before the shared token."""
+    alert_id = _create_alert(client, db_session, "unsub_preview_legacy")
+
+    response = client.post(f"{ALERTS_PATH}/unsubscribe/preview", json={"token": _build_unsubscribe_token(alert_id)})
+
+    assert response.status_code == 200
+    assert response.json()["part_name"].startswith("part_unsub_preview_legacy_")
+
+
+def test_preview_refuses_a_token_minted_for_another_user(client: TestClient, db_session: Any) -> None:
+    """A mismatched owner gets the same answer as a garbage token, so nothing about the alert leaks."""
+    alert_id = _create_alert(client, db_session, "unsub_preview_owner")
+    path = f"{ALERTS_PATH}/unsubscribe/preview"
+
+    mismatched = client.post(path, json={"token": _token_for_alert_minted_for(alert_id, str(uuid.uuid4()))})
+    garbage = client.post(path, json={"token": "not-a-jwt"})
+
+    assert mismatched.status_code == garbage.status_code == 400
+    assert "part_name" not in mismatched.json()
+
+
+@pytest.mark.parametrize("endpoint", ["confirm", "preview"])
+def test_a_refused_token_is_never_logged(client: TestClient, caplog: pytest.LogCaptureFixture, endpoint: str) -> None:
+    """A refusal logs why, not the token."""
+    token = "not-a-jwt-but-secret"
+
+    with caplog.at_level(logging.DEBUG):
+        response = client.post(f"{ALERTS_PATH}/unsubscribe/{endpoint}", json={"token": token})
+
+    assert response.status_code == 400
+    assert "price_alert_unsubscribe_token_refused" in caplog.text
+    assert token not in caplog.text
+
+
+def test_confirm_refuses_a_token_with_the_wrong_purpose(client: TestClient, db_session: Any) -> None:
     """Token with purpose != 'price_alert_unsubscribe' must not unsubscribe."""
     _, token, part = _create_user_part_pair(client, db_session, "unsub_bad_purpose")
     headers = get_auth_headers(token)
@@ -413,14 +500,8 @@ def test_unsubscribe_with_wrong_purpose_redirects_to_error(client: TestClient, d
     alert_id = create_resp.json()["id"]
 
     bogus_token = _build_unsubscribe_token(alert_id, purpose="verify_email")
-    response = client.get(
-        f"{ALERTS_PATH}/unsubscribe",
-        params={"token": bogus_token},
-        follow_redirects=False,
-    )
-    assert response.status_code == 302
-    location = response.headers.get("location", "")
-    assert "status=error" in location
+    response = _confirm(client, bogus_token)
+    assert response.status_code == 400
 
     row = PartPriceAlertRepository().get(uuid.UUID(alert_id))
     assert row is not None
@@ -450,7 +531,7 @@ def _token_with_audience(alert_id: str, audience: str | None) -> str:
     ("suffix", "audience"),
     [("unsub_no_aud", None), ("unsub_other_aud", "carmodpicker:verify-email")],
 )
-def test_unsubscribe_refuses_a_token_without_the_unsubscribe_audience(
+def test_confirm_refuses_a_token_without_the_unsubscribe_audience(
     client: TestClient, db_session: Any, suffix: str, audience: str | None
 ) -> None:
     """A same-key token with no audience, or another one, must not unsubscribe."""
@@ -464,13 +545,8 @@ def test_unsubscribe_refuses_a_token_without_the_unsubscribe_audience(
     )
     alert_id = create_resp.json()["id"]
 
-    response = client.get(
-        f"{ALERTS_PATH}/unsubscribe",
-        params={"token": _token_with_audience(alert_id, audience)},
-        follow_redirects=False,
-    )
-    assert response.status_code == 302
-    assert "status=error" in response.headers.get("location", "")
+    response = _confirm(client, _token_with_audience(alert_id, audience))
+    assert response.status_code == 400
 
     row = PartPriceAlertRepository().get(uuid.UUID(alert_id))
     assert row is not None
@@ -497,10 +573,8 @@ def _is_active(alert_id: str) -> bool:
     return row.active
 
 
-def test_the_emailed_unsubscribe_url_carries_the_shared_token_and_unsubscribes(
-    client: TestClient, db_session: Any
-) -> None:
-    """The link the alert email embeds is a shared unsubscribe token and deactivates the alert."""
+def test_the_emailed_unsubscribe_url_unsubscribes_once_confirmed(client: TestClient, db_session: Any) -> None:
+    """The link the alert email embeds is a shared unsubscribe token that works after confirming."""
     alert_id = _create_alert(client, db_session, "unsub_email_url")
     alert = PartPriceAlertRepository().get(uuid.UUID(alert_id))
     assert alert is not None
@@ -513,7 +587,10 @@ def test_the_emailed_unsubscribe_url_carries_the_shared_token_and_unsubscribes(
 
     response = client.get(url.path, params={"token": unsubscribe_token}, follow_redirects=False)
     assert response.status_code == 302
-    assert "status=success" in response.headers.get("location", "")
+    assert _is_active(alert_id) is True
+
+    carried = parse_qs(urlparse(response.headers["location"]).fragment)["token"][0]
+    assert _confirm(client, carried).status_code == 204
     assert _is_active(alert_id) is False
 
 
@@ -557,16 +634,15 @@ def _owner_of(alert_id: str) -> str:
     return str(row.user_id)
 
 
-def test_unsubscribe_refuses_a_token_minted_for_another_user(client: TestClient, db_session: Any) -> None:
-    """A signed token whose subject does not own the alert redirects to the error page and keeps the alert."""
+def test_confirm_refuses_a_token_minted_for_another_user(client: TestClient, db_session: Any) -> None:
+    """A signed token whose subject does not own the alert is refused and keeps the alert."""
     victim_alert = _create_alert(client, db_session, "unsub_owner_victim")
     other_alert = _create_alert(client, db_session, "unsub_owner_other")
     token = _token_for_alert_minted_for(victim_alert, _owner_of(other_alert))
 
-    response = client.get(f"{ALERTS_PATH}/unsubscribe", params={"token": token}, follow_redirects=False)
+    response = _confirm(client, token)
 
-    assert response.status_code == 302
-    assert "status=error" in response.headers.get("location", "")
+    assert response.status_code == 400
     assert _is_active(victim_alert) is True
 
 
@@ -598,15 +674,14 @@ def test_a_mismatched_owner_answers_like_a_missing_alert(client: TestClient, db_
     assert _is_active(victim_alert) is True
 
 
-def test_unsubscribe_accepts_a_token_minted_for_the_owner(client: TestClient, db_session: Any) -> None:
-    """A signed token whose subject owns the alert redirects to success and unsubscribes it."""
+def test_confirm_accepts_a_token_minted_for_the_owner(client: TestClient, db_session: Any) -> None:
+    """A signed token whose subject owns the alert answers 204 and unsubscribes it."""
     alert_id = _create_alert(client, db_session, "unsub_owner_match_get")
     token = _token_for_alert_minted_for(alert_id, _owner_of(alert_id))
 
-    response = client.get(f"{ALERTS_PATH}/unsubscribe", params={"token": token}, follow_redirects=False)
+    response = _confirm(client, token)
 
-    assert response.status_code == 302
-    assert "status=success" in response.headers.get("location", "")
+    assert response.status_code == 204
     assert _is_active(alert_id) is False
 
 
@@ -628,20 +703,20 @@ def test_one_click_post_refuses_a_bad_token(client: TestClient, db_session: Any)
     assert response.status_code == 400
 
 
-def test_unsubscribe_refuses_a_shared_token_for_another_list(client: TestClient, db_session: Any) -> None:
+def test_confirm_refuses_a_shared_token_for_another_list(client: TestClient, db_session: Any) -> None:
     """A valid shared unsubscribe token for a list that is not a price alert does not unsubscribe."""
     alert_id = _create_alert(client, db_session, "unsub_other_list")
     other_list = mint_unsubscribe_token(
         "someone", f"newsletter:{alert_id}", secret=settings.SECRET_KEY, ttl=timedelta(days=1)
     )
 
-    response = client.get(f"{ALERTS_PATH}/unsubscribe", params={"token": other_list}, follow_redirects=False)
+    response = _confirm(client, other_list)
 
-    assert "status=error" in response.headers.get("location", "")
+    assert response.status_code == 400
     assert _is_active(alert_id) is True
 
 
-def test_unsubscribe_refuses_an_expired_shared_token(client: TestClient, db_session: Any) -> None:
+def test_confirm_refuses_an_expired_shared_token(client: TestClient, db_session: Any) -> None:
     """An expired shared token is refused rather than retried as a legacy one."""
     alert_id = _create_alert(client, db_session, "unsub_shared_expired")
     expired = mint_unsubscribe_token(
@@ -652,14 +727,14 @@ def test_unsubscribe_refuses_an_expired_shared_token(client: TestClient, db_sess
         now=datetime.now(UTC) - timedelta(days=2),
     )
 
-    response = client.get(f"{ALERTS_PATH}/unsubscribe", params={"token": expired}, follow_redirects=False)
+    response = _confirm(client, expired)
 
-    assert "status=error" in response.headers.get("location", "")
+    assert response.status_code == 400
     assert _is_active(alert_id) is True
 
 
-def test_unsubscribe_with_expired_token_redirects_to_error(client: TestClient, db_session: Any) -> None:
-    """Expired token → 302 to error redirect; alert untouched."""
+def test_confirm_refuses_an_expired_legacy_token(client: TestClient, db_session: Any) -> None:
+    """An expired token answers 400 and leaves the alert untouched."""
     _, token, part = _create_user_part_pair(client, db_session, "unsub_expired")
     headers = get_auth_headers(token)
 
@@ -674,56 +749,35 @@ def test_unsubscribe_with_expired_token_redirects_to_error(client: TestClient, d
         data={"sub": str(alert_id), "purpose": "price_alert_unsubscribe"},
         expires_delta=timedelta(seconds=-10),
     )
-    response = client.get(
-        f"{ALERTS_PATH}/unsubscribe",
-        params={"token": expired_token},
-        follow_redirects=False,
-    )
-    assert response.status_code == 302
-    location = response.headers.get("location", "")
-    assert "status=error" in location
+    response = _confirm(client, expired_token)
+    assert response.status_code == 400
 
     row = PartPriceAlertRepository().get(uuid.UUID(alert_id))
     assert row is not None
     assert row.active is True
 
 
-def test_unsubscribe_with_garbage_token_redirects_to_error(client: TestClient, db_session: Any) -> None:
-    """Random non-JWT garbage → 302 to error redirect (does not 500)."""
-    response = client.get(
-        f"{ALERTS_PATH}/unsubscribe",
-        params={"token": "not-a-jwt"},
-        follow_redirects=False,
-    )
-    assert response.status_code == 302
-    assert "status=error" in response.headers.get("location", "")
+def test_confirm_refuses_a_garbage_token(client: TestClient, db_session: Any) -> None:
+    """Random non-JWT garbage answers 400, not 500."""
+    response = _confirm(client, "not-a-jwt")
+    assert response.status_code == 400
 
 
-def test_unsubscribe_with_non_uuid_sub_redirects_to_error(client: TestClient, db_session: Any) -> None:
-    """JWT with a `sub` that isn't a UUID → error redirect, no 500."""
+def test_confirm_refuses_a_non_uuid_sub(client: TestClient, db_session: Any) -> None:
+    """JWT with a `sub` that isn't a UUID answers 400, not 500."""
     bad_token = create_access_token(
         data={"sub": "not-a-uuid", "purpose": "price_alert_unsubscribe"},
         expires_delta=timedelta(days=1),
     )
-    response = client.get(
-        f"{ALERTS_PATH}/unsubscribe",
-        params={"token": bad_token},
-        follow_redirects=False,
-    )
-    assert response.status_code == 302
-    assert "status=error" in response.headers.get("location", "")
+    response = _confirm(client, bad_token)
+    assert response.status_code == 400
 
 
-def test_unsubscribe_unknown_alert_id_redirects_to_error(client: TestClient, db_session: Any) -> None:
-    """Well-formed token referencing a nonexistent alert → error redirect."""
+def test_confirm_refuses_an_unknown_alert_id(client: TestClient, db_session: Any) -> None:
+    """Well-formed token referencing a nonexistent alert answers 400."""
     fake_token = _build_unsubscribe_token(INVALID_UUID_STR)
-    response = client.get(
-        f"{ALERTS_PATH}/unsubscribe",
-        params={"token": fake_token},
-        follow_redirects=False,
-    )
-    assert response.status_code == 302
-    assert "status=error" in response.headers.get("location", "")
+    response = _confirm(client, fake_token)
+    assert response.status_code == 400
 
 
 def test_unsubscribe_is_registered_before_parameterised_routes() -> None:

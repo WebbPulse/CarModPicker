@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 
 class PartPriceAlertCreate(BaseModel):
@@ -33,3 +33,15 @@ class PartPriceAlertRead(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PartPriceAlertUnsubscribe(BaseModel):
+    """Body for the unsubscribe preview and confirm endpoints."""
+
+    token: SecretStr = Field(..., description="The signed token from the emailed unsubscribe link")
+
+
+class PartPriceAlertUnsubscribePreview(BaseModel):
+    """Which alert an unsubscribe link turns off."""
+
+    part_name: str | None = Field(..., description="The watched part's name, null when the part is gone")
