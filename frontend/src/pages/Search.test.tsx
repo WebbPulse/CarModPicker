@@ -87,13 +87,17 @@ const emptyResults: SearchResults = {
 };
 
 const routeGet = (
-  search: (params: Record<string, unknown>) => SearchResults
+  search: (
+    params: Record<string, unknown>
+  ) => SearchResults | Promise<SearchResults>
 ) => {
   vi.mocked(apiClient.get).mockImplementation(
     (path: string, config?: ApiRequestConfig) => {
       if (path === '/search') {
         const params = (config?.params ?? {}) as Record<string, unknown>;
-        return Promise.resolve().then(() => ({ data: search(params) }));
+        return Promise.resolve().then(async () => ({
+          data: await search(params),
+        }));
       }
       if (path.startsWith('/car-generations/')) {
         return Promise.resolve({ data: mockCar });
@@ -225,6 +229,72 @@ describe('Search page', () => {
     expect(
       screen.queryByText('Could not load more results.')
     ).not.toBeInTheDocument();
+  });
+
+  it('draws the pages an earlier visit loaded, then an edit made since', async () => {
+    routeGet((params) =>
+      params['parts_cursor'] === undefined ? searchResults : secondPartsPage
+    );
+    const firstVisit = renderSearch();
+    expect(await screen.findByText('Second Part')).toBeInTheDocument();
+    firstVisit.unmount();
+
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    routeGet(async (params) => {
+      if (params['parts_cursor'] !== undefined) {
+        await held;
+        return secondPartsPage;
+      }
+      return {
+        ...searchResults,
+        parts: {
+          ...searchResults.parts,
+          items: [{ ...mockPart, name: 'Renamed Part' }],
+          total: 3,
+        },
+      };
+    });
+    renderSearch();
+
+    expect(await screen.findByText('Second Part')).toBeInTheDocument();
+    expect(screen.getByText('Parts (2)')).toBeInTheDocument();
+
+    release();
+    expect(await screen.findByText('Renamed Part')).toBeInTheDocument();
+    expect(screen.getByText('Parts (3)')).toBeInTheDocument();
+    expect(screen.getByText('Second Part')).toBeInTheDocument();
+    expect(screen.queryByText(mockPart.name)).not.toBeInTheDocument();
+  });
+
+  it('repeats a background re-read that failed', async () => {
+    const failing = { current: false };
+    routeGet((params) => {
+      if (params['parts_cursor'] === undefined) return searchResults;
+      if (failing.current) throw new Error('Search is down');
+      return secondPartsPage;
+    });
+    const firstVisit = renderSearch();
+    expect(await screen.findByText('Second Part')).toBeInTheDocument();
+    firstVisit.unmount();
+
+    failing.current = true;
+    renderSearch();
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByText('Second Part')).toBeInTheDocument();
+
+    failing.current = false;
+    fireEvent.click(retry);
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Could not load more results.')
+      ).not.toBeInTheDocument()
+    );
+    expect(screen.getByText('Second Part')).toBeInTheDocument();
+    expect(screen.getByText('Parts (2)')).toBeInTheDocument();
   });
 
   it('shows a no-results message when the API returns empty result sets', async () => {

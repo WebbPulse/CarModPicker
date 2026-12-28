@@ -25,6 +25,7 @@ export const ALL_ROUTES: ReadonlyArray<CoverageRoute> = [
   { path: '/user/00000000-0000-0000-0000-000000000000', group: 'public' },
   { path: '/verify-email/confirm', group: 'public' },
   { path: '/verify-email-change', group: 'public' },
+  { path: '/alerts/unsubscribe', group: 'public' },
   { path: '/forgot-password/confirm', group: 'public' },
   { path: '/extension-auth', group: 'public' },
   { path: '/car-generations/some-car', group: 'public' },

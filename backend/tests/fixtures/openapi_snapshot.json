@@ -3139,6 +3139,45 @@
         "title": "PartPriceAlertRead",
         "type": "object"
       },
+      "PartPriceAlertUnsubscribe": {
+        "description": "Body for the unsubscribe preview and confirm endpoints.",
+        "properties": {
+          "token": {
+            "description": "The signed token from the emailed unsubscribe link",
+            "format": "password",
+            "title": "Token",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "PartPriceAlertUnsubscribe",
+        "type": "object"
+      },
+      "PartPriceAlertUnsubscribePreview": {
+        "description": "Which alert an unsubscribe link turns off.",
+        "properties": {
+          "part_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The watched part's name, null when the part is gone",
+            "title": "Part Name"
+          }
+        },
+        "required": [
+          "part_name"
+        ],
+        "title": "PartPriceAlertUnsubscribePreview",
+        "type": "object"
+      },
       "PartPriceAlertUpdate": {
         "description": "Body for PATCH /api/part-price-alerts/{id}.",
         "properties": {
@@ -10869,7 +10908,7 @@
     },
     "/api/part-price-alerts/unsubscribe": {
       "get": {
-        "description": "Unsubscribe from the email footer link; the signed token is the only auth.\n\nDeactivates the alert the token names and redirects the browser to the alerts page\nwith a success or error flag.\n\nArgs:\n    token: The signed unsubscribe token from the link.\n\nReturns:\n    A 302 to `/account/alerts` carrying the outcome.",
+        "description": "Send the email footer link to the confirm page, changing nothing.\n\nMail link scanners open every link in a message, so this never reads or deactivates the\nalert. The page's button posts the token to `/unsubscribe/confirm`.\n\nArgs:\n    token: The signed unsubscribe token from the link, passed on unread.\n\nReturns:\n    A 302 to the frontend confirm page carrying the token.",
         "operationId": "unsubscribe_via_token_api_part_price_alerts_unsubscribe_get",
         "parameters": [
           {
@@ -10883,16 +10922,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
           "302": {
-            "description": "Redirected to /account/alerts with a status flag"
+            "description": "Redirected to the /alerts/unsubscribe confirm page; nothing is changed"
           },
           "422": {
             "content": {
@@ -10943,6 +10974,89 @@
           }
         },
         "summary": "Unsubscribe One Click",
+        "tags": [
+          "part-price-alerts"
+        ]
+      }
+    },
+    "/api/part-price-alerts/unsubscribe/confirm": {
+      "post": {
+        "description": "Unsubscribe after the reader pressed the confirm page's button.\n\nArgs:\n    payload: The signed unsubscribe token, in the body so it stays out of access logs.",
+        "operationId": "confirm_unsubscribe_api_part_price_alerts_unsubscribe_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartPriceAlertUnsubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The alert is unsubscribed"
+          },
+          "400": {
+            "description": "The link is invalid or expired, or names no alert"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          }
+        },
+        "summary": "Confirm Unsubscribe",
+        "tags": [
+          "part-price-alerts"
+        ]
+      }
+    },
+    "/api/part-price-alerts/unsubscribe/preview": {
+      "post": {
+        "description": "Name the part whose alert an unsubscribe token turns off, changing nothing.\n\nArgs:\n    payload: The signed unsubscribe token, in the body so it stays out of access logs.\n\nReturns:\n    The watched part's name, or a null name when the part is gone.",
+        "operationId": "preview_unsubscribe_api_part_price_alerts_unsubscribe_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartPriceAlertUnsubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartPriceAlertUnsubscribePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The link is invalid or expired, or names no alert"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          }
+        },
+        "summary": "Preview Unsubscribe",
         "tags": [
           "part-price-alerts"
         ]

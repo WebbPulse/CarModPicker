@@ -21,6 +21,7 @@ import { Button, Input, Spinner } from '@webbpulse/ui';
 import { requestVerificationEmail } from '../../api/identityAuth';
 import { getIdentityClient } from '../../api/identityClient';
 import { useAuth } from '../../hooks/useAuth';
+import { openedLinkUrl } from '../../lib/linkQuery';
 
 /** The sentence shown when the link could not be spent at all. */
 const FAILED =
@@ -117,6 +118,7 @@ const VerifyEmailTokenBody: React.FC<{ client: AuthClient<unknown> }> = ({
   const state = useEmailVerificationLink({
     client,
     expectedPath: VERIFY_EMAIL_PATH,
+    url: openedLinkUrl(),
     onConfirmed: async () => {
       await reloadUser();
     },

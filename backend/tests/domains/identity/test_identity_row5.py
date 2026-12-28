@@ -1089,7 +1089,7 @@ def _events(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [str(getattr(record, "event", "")) for record in caplog.records]
 
 
-def test_registering_at_a_reserved_address_never_reaches_ses_or_counts_as_sent(
+def test_registering_at_an_ephemeral_address_never_reaches_ses_or_counts_as_sent(
     identity_tables: Any, identity_app: Any, fake_ses: FakeSes, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The deployed suite's sign-up still succeeds where SES refuses its undeliverable address.
@@ -1108,7 +1108,7 @@ def test_registering_at_a_reserved_address_never_reaches_ses_or_counts_as_sent(
     assert response.status_code == 403
     assert response.json()["error_code"] == "EMAIL_VERIFICATION_REQUIRED"
     assert fake_ses.recipients == []
-    assert "email.skipped_reserved_recipient" in _events(caplog)
+    assert "email.ephemeral_skipped" in _events(caplog)
     assert "email.verification_sent" not in _events(caplog)
 
 

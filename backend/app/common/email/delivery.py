@@ -11,6 +11,7 @@ cap and their order are the same in every product.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cache
 from typing import TYPE_CHECKING, Final
 
 from webbpulse.email_cap import EmailCapLimits, EmailCapPolicy, EmailSendCap
@@ -47,9 +48,18 @@ class ProductEmailSettings:
     ses_configuration_set: str | None = CONFIGURATION_SET
 
 
-_sender: EmailSender | None = None
+@dataclass(slots=True)
+class _InjectedSender:
+    """The sender `reset_email_sender` injected, which wins over the configured one.
 
-_resolved = False
+    Attributes:
+        sender: The injected sender, or `None` to use the one built from settings.
+    """
+
+    sender: EmailSender | None = None
+
+
+_injected: Final = _InjectedSender()
 
 
 def _region_name() -> str | None:
@@ -132,6 +142,26 @@ def sender_settings() -> ProductEmailSettings:
     return ProductEmailSettings(email_from=settings.EMAIL_FROM)
 
 
+@cache
+def _configured_sender() -> EmailSender | None:
+    """The sender settings describe, resolved once per process.
+
+    Returns:
+        The capped SES sender, or `None` when email is disabled or has no from address.
+    """
+    if not settings.EMAIL_ENABLED or not settings.EMAIL_FROM:
+        return None
+
+    region = _region_name()
+    cap = EmailSendCap(
+        EMAIL_CAP_POLICY,
+        prefix=settings.dynamodb_table_prefix,
+        region_name=region,
+        endpoint_url=settings.DYNAMODB_ENDPOINT_URL or None,
+    )
+    return build_email_sender(sender_settings(), cap=cap, region_name=region)
+
+
 def email_sender() -> EmailSender | None:
     """The process-wide sender, or `None` when this environment sends no mail.
 
@@ -142,24 +172,9 @@ def email_sender() -> EmailSender | None:
     Returns:
         The capped SES sender, or `None` when email is disabled or has no from address.
     """
-    global _sender, _resolved
-    if _resolved:
-        return _sender
-
-    _resolved = True
-    if not settings.EMAIL_ENABLED or not settings.EMAIL_FROM:
-        _sender = None
-        return None
-
-    region = _region_name()
-    cap = EmailSendCap(
-        EMAIL_CAP_POLICY,
-        prefix=settings.dynamodb_table_prefix,
-        region_name=region,
-        endpoint_url=settings.DYNAMODB_ENDPOINT_URL or None,
-    )
-    _sender = build_email_sender(sender_settings(), cap=cap, region_name=region)
-    return _sender
+    if _injected.sender is not None:
+        return _injected.sender
+    return _configured_sender()
 
 
 def reset_email_sender(sender: EmailSender | None = None) -> None:
@@ -168,6 +183,5 @@ def reset_email_sender(sender: EmailSender | None = None) -> None:
     Args:
         sender: The sender to use, or `None` to resolve it from settings on next use.
     """
-    global _sender, _resolved
-    _sender = sender
-    _resolved = sender is not None
+    _injected.sender = sender
+    _configured_sender.cache_clear()

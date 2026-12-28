@@ -10,6 +10,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, cast
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from webbpulse.ratelimit import RateLimitDecision
@@ -26,6 +27,8 @@ from app.common.api.middleware.rate_limiter import (
     is_rate_limit_exempt_method,
     limit_classes,
     rate_limiting_enabled,
+    reset_rate_limit_middleware,
+    shared_rate_limit_middleware,
 )
 from app.main import app
 
@@ -520,3 +523,34 @@ class TestRateLimitMiddlewareOnTheRealApp:
     def test_middleware_skips_redoc(self) -> None:
         """The ReDoc UI is never rate limited."""
         assert TestClient(app).get("/redoc").status_code == 200
+
+
+class TestSharedRateLimitMiddleware:
+    """The process-wide middleware is built once and rebuilt only after a reset."""
+
+    @pytest.fixture(autouse=True)
+    def _fresh_middleware(self) -> Iterator[None]:
+        """Drop the built middleware around every test, so none built here outlives it."""
+        reset_rate_limit_middleware()
+        yield
+        reset_rate_limit_middleware()
+
+    def test_it_is_built_on_first_use_and_again_after_a_reset(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Requests share one middleware until `reset_rate_limit_middleware` drops it."""
+        built: list[object] = []
+
+        def fake_build() -> object:
+            """Record one build and return a placeholder."""
+            built.append(object())
+            return built[-1]
+
+        monkeypatch.setattr(rate_limiter_module, "build_rate_limit_middleware", fake_build)
+
+        first = shared_rate_limit_middleware()
+        assert shared_rate_limit_middleware() is first
+        assert len(built) == 1
+
+        reset_rate_limit_middleware()
+
+        assert shared_rate_limit_middleware() is not first
+        assert len(built) == 2

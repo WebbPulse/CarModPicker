@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from uuid6 import uuid7
 
 from app.common.db.dynamo.part_price_alerts import PartPriceAlert, PartPriceAlertRepository
+from app.common.db.dynamo.repository import Page
 from app.domains.admin.schemas.part_price_alert import PartPriceAlertCreate, PartPriceAlertRead, PartPriceAlertUpdate
 from app.domains.admin.services import part_price_alert_service as service
 
@@ -16,6 +17,94 @@ from app.domains.admin.services import part_price_alert_service as service
 def _alert(user_id: UUID, part_id: UUID, threshold_cents: int = 100, **extra: Any) -> PartPriceAlert:
     """Build a price alert for the given user and part."""
     return PartPriceAlert(user_id=user_id, part_id=part_id, threshold_cents=threshold_cents, **extra)
+
+
+def _freeze_index(monkeypatch: pytest.MonkeyPatch, alerts: list[PartPriceAlert]) -> None:
+    """Make every index read answer `alerts`, as an index that has not caught up would.
+
+    Args:
+        monkeypatch: Restores the real reads after the test.
+        alerts: The rows the lagging index still shows.
+    """
+
+    def query(*_args: object, **_kwargs: object) -> Page[PartPriceAlert]:
+        """Answer one page of the lagging index."""
+        return Page(items=list(alerts), next_cursor=None)
+
+    def query_all(*_args: object, **_kwargs: object) -> list[PartPriceAlert]:
+        """Answer the whole lagging index."""
+        return list(alerts)
+
+    monkeypatch.setattr(PartPriceAlertRepository, "query", query)
+    monkeypatch.setattr(PartPriceAlertRepository, "query_all", query_all)
+
+
+def test_resubscribe_while_the_index_misses_the_row_keeps_one_alert(
+    dynamo_tables: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A repeat subscription the index has not caught up with updates the first alert."""
+    repo = PartPriceAlertRepository()
+    user_id, part_id = uuid7(), uuid7()
+    _freeze_index(monkeypatch, [])
+
+    first = service.create_or_update_alert(user_id, part_id, 5000)
+    second = service.create_or_update_alert(user_id, part_id, 7500)
+
+    assert second.id == first.id
+    assert repo.count() == 1
+    assert repo.get_or_raise(first.id).threshold_cents == 7500
+
+
+def test_concurrent_subscribe_turns_the_losing_create_into_an_update(
+    dynamo_tables: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two requests that both saw no alert leave one active alert with the later threshold."""
+    repo = PartPriceAlertRepository()
+    user_id, part_id = uuid7(), uuid7()
+
+    def sees_nothing(*_args: object) -> None:
+        """Answer as a request that looked before the other one wrote."""
+
+    monkeypatch.setattr(PartPriceAlertRepository, "get_for_user_part", sees_nothing)
+    first = service.create_or_update_alert(user_id, part_id, 5000)
+    service.update_alert(first, active=False)
+    second = service.create_or_update_alert(user_id, part_id, 7500)
+
+    assert second.id == first.id
+    assert second.active is True
+    assert second.threshold_cents == 7500
+    assert repo.count() == 1
+
+
+def test_resubscribe_updates_an_alert_stored_under_a_random_id(dynamo_tables: Any) -> None:
+    """An alert written before ids were derived is still found and updated in place."""
+    repo = PartPriceAlertRepository()
+    user_id, part_id = uuid7(), uuid7()
+    legacy = repo.create(_alert(user_id, part_id, 5000, active=False))
+
+    updated = service.create_or_update_alert(user_id, part_id, 7500)
+
+    assert updated.id == legacy.id
+    assert updated.active is True
+    assert repo.count() == 1
+
+
+def test_subscribe_ignores_a_deleted_alert_the_index_still_lists(
+    dynamo_tables: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rows the index has not dropped yet do not stop a new subscription."""
+    repo = PartPriceAlertRepository()
+    user_id, part_id = uuid7(), uuid7()
+    legacy = repo.create(_alert(user_id, part_id, 5000))
+    repo.delete(legacy.id)
+    derived = service.create_or_update_alert(user_id, part_id, 5000)
+    repo.delete(derived.id)
+    _freeze_index(monkeypatch, [derived, legacy])
+
+    created = service.create_or_update_alert(user_id, part_id, 7500)
+
+    assert repo.get_or_raise(created.id).threshold_cents == 7500
+    assert repo.count() == 1
 
 
 def test_defaults_active_and_no_last_fired(dynamo_tables: Any) -> None:

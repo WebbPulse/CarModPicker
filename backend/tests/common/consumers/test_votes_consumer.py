@@ -6,6 +6,7 @@ repositories.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -512,11 +513,20 @@ class TestEntrypoint:
         assert events_path() == "/events"
         assert TestClient(entrypoint.app).post(events_path(), json={"Records": []}).status_code == 200
 
+    @pytest.fixture
+    def fresh_repositories(self) -> Iterator[None]:
+        """Drop the memoised repository bundle around a test, so none built here outlives it."""
+        from app.domains.catalog.consumers.votes_entrypoint import repositories
+
+        repositories.cache_clear()
+        yield
+        repositories.cache_clear()
+
+    @pytest.mark.usefixtures("fresh_repositories")
     def test_the_bundle_is_memoised_across_invokes(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """One bundle per execution environment, not one per invoke."""
         from app.domains.catalog.consumers import votes_entrypoint as entrypoint
 
-        monkeypatch.setattr(entrypoint, "_repos", None)
         built: list[int] = []
 
         def fake_bundle_for(domains: Any) -> Any:

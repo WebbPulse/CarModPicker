@@ -17,6 +17,7 @@ import { ConfirmationAlert, ErrorAlert } from '../../components/ui/alert';
 import { Spinner } from '@webbpulse/ui';
 import { getIdentityClient } from '../../api/identityClient';
 import { useAuth } from '../../hooks/useAuth';
+import { openedLinkUrl } from '../../lib/linkQuery';
 
 /** The sentence shown when the link could not be spent at all. */
 const FAILED =
@@ -45,7 +46,10 @@ const VerifyEmailChangeBody: React.FC<{ client: AuthClient<unknown> }> = ({
 }) => {
   const { isAuthenticated, reloadUser } = useAuth();
   const [token] = useState(() =>
-    readLinkToken({ expectedPath: VERIFY_EMAIL_CHANGE_PATH })
+    readLinkToken({
+      expectedPath: VERIFY_EMAIL_CHANGE_PATH,
+      url: openedLinkUrl(),
+    })
   );
   const [state, setState] = useState<ChangeState>(() =>
     token === null

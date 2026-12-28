@@ -1,7 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage } from '@webbpulse/api-client';
 import { Link } from 'react-router-dom';
-import { useMountKey } from '../../hooks/useMountKey';
 import { useContainerWidth } from '../../hooks/useContainerWidth';
 import { useResponsiveColumns } from '../../hooks/useResponsiveColumns';
 import { carGenerationsApi } from '../../api/car_generations';
@@ -241,12 +240,26 @@ interface PartListProps {
   carsById?: Record<string, CarGenerationRead>;
 }
 
+/**
+ * Identifies the votes a part was served with. `VoteButtons` copies its tallies
+ * when it mounts, so keying it by them lets a background re-read replace the
+ * votes a cached row was drawn with.
+ *
+ * @param part - The part with its votes.
+ * @returns The key.
+ */
+function voteStateKey(part: PartReadWithVotes): string {
+  return `${part.upvotes}:${part.downvotes}:${part.user_vote ?? 'none'}`;
+}
+
 /** The longest batch of car generation ids sent in one request. */
 const CAR_LOOKUP_BATCH_SIZE = 50;
 
 /**
  * Lists parts as cards or a dense sortable table, reading further pages as the
  * end of the list scrolls into view, with controlled or uncontrolled sorting.
+ * Rows cached by an earlier visit draw at once and are read again on every
+ * mount and filter change, so an edit or vote made since then shows.
  *
  * @returns The parts list, its count and its sort controls.
  */
@@ -348,15 +361,8 @@ function PartList({
     };
   }, [params, layout, isControlledSort, localSortColumn]);
 
-  const mountKey = useMountKey();
   const list = useInfiniteList<PartReadWithVotes>({
-    queryKey: [
-      'parts',
-      'with-votes',
-      mountKey,
-      refreshKey,
-      JSON.stringify(effectiveParams ?? {}),
-    ],
+    queryKey: ['parts', 'with-votes', JSON.stringify(effectiveParams ?? {})],
     fetchPage: async (cursor) =>
       (
         await partsApi.getPartsWithVotes({
@@ -364,7 +370,15 @@ function PartList({
           ...(cursor !== undefined && { cursor }),
         })
       ).data,
+    staleTimeMs: 0,
   });
+  const { refetch } = list;
+  const appliedRefreshKey = useRef(refreshKey);
+  useEffect(() => {
+    if (appliedRefreshKey.current === refreshKey) return;
+    appliedRefreshKey.current = refreshKey;
+    refetch();
+  }, [refreshKey, refetch]);
   const parts = list.items ?? EMPTY_PARTS;
 
   const [lookedUpCars, setLookedUpCars] = useState<
@@ -558,11 +572,7 @@ function PartList({
       {list.error != null && (
         <div className="space-y-3 p-4">
           <ErrorAlert message={errorText} />
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={list.hasMore ? list.retry : list.refetch}
-          >
+          <Button variant="secondary" size="sm" onClick={list.retry}>
             Try again
           </Button>
         </div>
@@ -740,6 +750,7 @@ function PartList({
                       <td className="px-4 py-2 whitespace-nowrap">
                         {onVoteUpdate ? (
                           <VoteButtons
+                            key={voteStateKey(part)}
                             entityId={part.id}
                             upvotes={part.upvotes}
                             downvotes={part.downvotes}
@@ -898,6 +909,7 @@ function PartList({
                     <div className="flex items-center gap-2">
                       {showVoteButtons && onVoteUpdate && (
                         <VoteButtons
+                          key={voteStateKey(part)}
                           entityId={part.id}
                           upvotes={part.upvotes}
                           downvotes={part.downvotes}

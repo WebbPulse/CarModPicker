@@ -3,7 +3,7 @@ module "staging_access_gate" {
 
   source = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/staging-access-gate"
 
-  version = "2.98.0"
+  version = "2.102.0"
 
   name             = local.prefix
   cookie_domain    = local.domain_name
@@ -12,7 +12,7 @@ module "staging_access_gate" {
   allowed_emails   = var.staging_access_users
   http_api_id      = module.api.api_id
 
-  viewer_request_handler_js = local.frontend_viewer_request_handler_js
+  viewer_request_handler_js = module.frontend.viewer_request_handler_js
 
   identity_jwt = local.identity_jwt_gate_enforced ? {
     issuer   = local.identity_issuer

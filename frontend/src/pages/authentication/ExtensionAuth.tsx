@@ -4,10 +4,11 @@ import {
   FaExclamationTriangle,
   FaPuzzlePiece,
 } from 'react-icons/fa';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Spinner } from '@webbpulse/ui';
 import { useAuth } from '../../hooks/useAuth';
+import { useLinkSearch } from '../../lib/linkQuery';
 import { getStoredToken } from '../../api/client';
 import { allowedExtensionIds } from '../../utils/extensionRedirect';
 
@@ -79,7 +80,9 @@ type HandoffState =
  * @returns The extension token handoff page.
  */
 function ExtensionAuth() {
-  const [searchParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const search = useLinkSearch();
+  const searchParams = new URLSearchParams(search);
   const { isAuthenticated, isLoading } = useAuth();
   const [handoff, setHandoff] = useState<HandoffState>({ kind: 'idle' });
   const attemptedRef = useRef(false);
@@ -169,7 +172,7 @@ function ExtensionAuth() {
   }
 
   if (!isAuthenticated) {
-    const current = `${window.location.pathname}${window.location.search}`;
+    const current = `${pathname}${search}`;
     return (
       <Navigate to={`/login?returnTo=${encodeURIComponent(current)}`} replace />
     );

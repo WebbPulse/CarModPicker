@@ -4,7 +4,7 @@ version = "0"
 requires-python = ">=3.13"
 license = "LicenseRef-PolyForm-Strict-1.0.0"
 dependencies = [
-  "webbpulse[fastapi,otel,dynamodb,aws-otel,security,identity,oauth,passkeys,stripe,safe-http]==0.246.0",
+  "webbpulse[fastapi,otel,dynamodb,aws-otel,security,identity,oauth,passkeys,stripe,safe-http]==0.250.0",
   "fastapi>=0.168.3",
   "pydantic[email]>=2.14.4",
   "pydantic-settings>=2.16.4",
@@ -47,7 +47,7 @@ dev = [
   "locust>=2.48.0",
 ]
 e2e = [
-  "webbpulse[e2e,fastapi,dynamodb,identity,oauth,passkeys,security,stripe,safe-http]==0.246.0",
+  "webbpulse[e2e,fastapi,dynamodb,identity,oauth,passkeys,security,stripe,safe-http]==0.250.0",
   "pytest>=9.2.0",
   "pytest-asyncio>=1.5.0",
   "pytest-cov>=7.1.0",
@@ -73,7 +73,7 @@ extend = "../.webbpulse/ruff.toml"
 extend-exclude = ["build", "dist", "htmlcov", ".venv", "venv"]
 
 [tool.ruff.lint]
-ignore = ["ANN401", "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917", "PLW0603"]
+ignore = ["ANN401", "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917"]
 
 [tool.ruff.lint.extend-per-file-ignores]
 "tests/**" = ["ARG", "FBT", "PLC0415", "PLW1510", "S105", "S106", "S107", "S314", "S603", "S607", "TC001", "TC002", "TC003"]
@@ -81,6 +81,7 @@ ignore = ["ANN401", "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917
 "app/common/composition/**" = ["PLC0415"]
 "app/domains/*/endpoints/**" = ["FBT001", "FBT002", "TC001", "TC002", "TC003"]
 "app/domains/identity/extension.py" = ["BLE001", "PLC0415", "TC002"]
+"scripts/perf/locustfile_price_history.py" = ["PLW0603"]
 "tests/domains/identity/test_identity_row10.py" = ["EM102", "TRY003", "TC003", "PT022"]
 
 [tool.ruff.lint.isort]

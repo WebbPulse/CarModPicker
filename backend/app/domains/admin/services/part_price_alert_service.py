@@ -11,8 +11,9 @@ from typing import Any, Literal
 from uuid import UUID
 
 from app.common.api.dependencies.repositories import get_repositories
+from app.common.db.dynamo import ConditionFailed
 from app.common.db.dynamo.models import utc_now
-from app.common.db.dynamo.part_price_alerts import PartPriceAlert
+from app.common.db.dynamo.part_price_alerts import PartPriceAlert, alert_id_for
 
 logger = logging.getLogger(__name__)
 
@@ -22,18 +23,31 @@ SuppressedVerdict = Literal["suppressed_stale", "suppressed_cooldown"]
 
 
 def create_or_update_alert(user_id: UUID, part_id: UUID, threshold_cents: int) -> PartPriceAlert:
-    """Subscribe-or-update upsert keyed on (user_id, part_id).
+    """Subscribe the user to the part, or update and reactivate their existing alert.
 
-    Behavior:
+    A concurrent request that creates the alert first makes this one an update, so a
+    user never holds two alerts on one part.
+
+    Args:
+        user_id: The subscriber.
+        part_id: The part to watch.
+        threshold_cents: The price at or below which the alert fires.
+
+    Returns:
+        The active alert as stored.
     """
     alerts = get_repositories().part_price_alerts
     existing = alerts.get_for_user_part(user_id, part_id)
     now = utc_now()
     if existing is not None:
         return alerts.update(existing.id, threshold_cents=threshold_cents, active=True, armed_at=now, updated_at=now)
-    return alerts.create(
-        PartPriceAlert(user_id=user_id, part_id=part_id, threshold_cents=threshold_cents, armed_at=now)
-    )
+    alert_id = alert_id_for(user_id, part_id)
+    try:
+        return alerts.create(
+            PartPriceAlert(id=alert_id, user_id=user_id, part_id=part_id, threshold_cents=threshold_cents, armed_at=now)
+        )
+    except ConditionFailed:
+        return alerts.update(alert_id, threshold_cents=threshold_cents, active=True, armed_at=now, updated_at=now)
 
 
 def list_active_alerts_for_user(user_id: UUID) -> list[PartPriceAlert]:

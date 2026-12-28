@@ -13,7 +13,7 @@ import {
   FaExclamationTriangle,
   FaPuzzlePiece,
 } from 'react-icons/fa';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import {
   EXTENSION_HANDOFF_PARAMS,
   type ExtensionHandoffMintOutcome,
@@ -21,6 +21,7 @@ import {
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Spinner } from '@webbpulse/ui';
 import { useAuth } from '../../hooks/useAuth';
+import { useLinkSearch } from '../../lib/linkQuery';
 import { getIdentityClient } from '../../api/identityClient';
 
 type State =
@@ -77,7 +78,9 @@ function stateForOutcome(outcome: ExtensionHandoffMintOutcome): State {
  * @returns The extension handoff page.
  */
 function ExtensionHandoff() {
-  const [searchParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const search = useLinkSearch();
+  const searchParams = new URLSearchParams(search);
   const { isAuthenticated, isLoading } = useAuth();
   const [state, setState] = useState<State>({ kind: 'working' });
   const attempted = useRef(false);
@@ -131,7 +134,7 @@ function ExtensionHandoff() {
   }
 
   if (!isAuthenticated) {
-    const returnTo = `${globalThis.location.pathname}${globalThis.location.search}`;
+    const returnTo = `${pathname}${search}`;
     return (
       <Navigate
         to={`/login?returnTo=${encodeURIComponent(returnTo)}`}

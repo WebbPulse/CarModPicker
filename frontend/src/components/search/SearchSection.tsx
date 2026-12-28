@@ -7,7 +7,6 @@ import { useState, type Key, type ReactNode } from 'react';
 import { errorMessage } from '@webbpulse/api-client';
 import { Count, useInfiniteList } from '@webbpulse/api-client/react';
 import { Button, Spinner } from '@webbpulse/ui';
-import { useMountKey } from '../../hooks/useMountKey';
 import type { CursorPage } from '../../types/Api';
 import SectionHeader from '../layout/SectionHeader';
 import { ErrorAlert } from '../ui/alert';
@@ -28,7 +27,8 @@ export interface SearchSectionProps<T extends { id: Key }> {
 
 /**
  * A category's heading with its real total, and its rows, reading the next page
- * as the end of the pane scrolls into view.
+ * as the end of the pane scrolls into view. Rows cached by an earlier visit draw
+ * at once and are read again on every mount, so an edit made since then shows.
  *
  * @returns The category's card.
  */
@@ -39,10 +39,10 @@ function SearchSection<T extends { id: Key }>({
   fetchNextPage,
   renderItem,
 }: SearchSectionProps<T>) {
-  const mountKey = useMountKey();
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const list = useInfiniteList<T>({
-    queryKey: [...queryKey, mountKey],
+    queryKey,
+    staleTimeMs: 0,
     fetchPage: (cursor) =>
       cursor === undefined ? Promise.resolve(firstPage) : fetchNextPage(cursor),
     root: pane,
@@ -95,11 +95,7 @@ function SearchSection<T extends { id: Key }>({
             <ErrorAlert
               message={errorMessage(list.error, 'Could not load more results.')}
             />
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={list.hasMore ? list.retry : list.refetch}
-            >
+            <Button variant="secondary" size="sm" onClick={list.retry}>
               Try again
             </Button>
           </div>

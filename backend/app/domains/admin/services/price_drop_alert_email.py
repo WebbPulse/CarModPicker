@@ -2,9 +2,9 @@
 
 The unsubscribe link carries a 30 day `webbpulse.email_unsubscribe` token signed with
 `SECRET_KEY`, because the reader is by construction not signed in and no identity access
-token can stand in for it. `GET /api/part-price-alerts/unsubscribe` reads it from the
-footer link, and `POST` on the same URL is the RFC 8058 one-click a mail client sends from
-the `List-Unsubscribe` header.
+token can stand in for it. `GET /api/part-price-alerts/unsubscribe` hands it from the
+footer link to the frontend's confirm page and changes nothing, and `POST` on the same URL
+is the RFC 8058 one-click a mail client sends from the `List-Unsubscribe` header.
 """
 
 from __future__ import annotations

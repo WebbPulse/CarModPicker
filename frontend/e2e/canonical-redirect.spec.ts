@@ -17,6 +17,21 @@ interface Edge {
 }
 
 /**
+ * Encodes a URL's query once more, as the edge did before the apex switch.
+ *
+ * @param url - A path with an optional query of `key=value` segments.
+ * @returns The path with every query key and value encoded again.
+ */
+function reencodeQuery(url: string): string {
+  const [path = '', query] = url.split('?');
+  if (query === undefined) return path;
+  const segments = query
+    .split('&')
+    .map((segment) => segment.split('=').map(encodeURIComponent).join('='));
+  return `${path}?${segments.join('&')}`;
+}
+
+/**
  * Starts an edge that redirects like production did before the apex switch
  * (`www`) or as it does now (`apex`), and proxies everything else to the app.
  *
@@ -33,7 +48,7 @@ async function startEdge(appUrl: string): Promise<Edge> {
       }
       if (host === APEX && edge.canonical === 'www') {
         outgoing.writeHead(301, {
-          location: `http://${WWW}:${String(edge.port)}${url}`,
+          location: `http://${WWW}:${String(edge.port)}${reencodeQuery(url)}`,
         });
         outgoing.end();
         return;
@@ -93,8 +108,8 @@ for (const path of ['/', '/about?ref=cold%20air%2Bintake']) {
       await page.goto(plainUrl);
       const separator = path.includes('?') ? '&' : '?';
       expect(edge.documents).toEqual([
-        `${WWW}${path}`,
-        `${APEX}${path}${separator}from_www=1`,
+        `${WWW}${reencodeQuery(path)}`,
+        `${APEX}${reencodeQuery(path)}${separator}from_www=1`,
       ]);
       await expect(page).toHaveURL(plainUrl);
       expect((await refreshed).status()).toBe(200);

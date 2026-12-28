@@ -8,14 +8,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: playwright-baselines-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   baselines:
     name: Regenerate baselines
     if: github.event.label.name == 'update-snapshots'
+    concurrency:
+      group: playwright-baselines-${{ github.ref }}
+      cancel-in-progress: true
     permissions:
       contents: read
       id-token: write

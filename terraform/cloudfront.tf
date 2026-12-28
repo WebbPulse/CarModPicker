@@ -1,24 +1,10 @@
 locals {
   csp_api_origin = local.custom_domain ? "https://api.${local.domain_name}" : "https://*.execute-api.${var.aws_region}.amazonaws.com"
-
-  frontend_viewer_request_handler_js = templatefile("${path.module}/cloudfront_functions/viewer_request.js.tftpl", {
-    domain = local.active_domain
-  })
-}
-
-resource "aws_cloudfront_function" "frontend_viewer_request" {
-  count = local.staging_gate_enabled ? 0 : 1
-
-  name    = "${local.prefix}-frontend-uri-rewrite"
-  runtime = "cloudfront-js-2.0"
-  comment = "www to apex 302 redirect with a marker. Keeps ${local.active_domain} canonical. Rewrites extensionless paths to index.html."
-  publish = true
-  code    = "${local.frontend_viewer_request_handler_js}\nfunction handler(event) {\n  return appHandler(event);\n}\n"
 }
 
 module "frontend" {
   source  = "terraform.webbpulse.com/WebbPulse/platform-modules/aws//modules/spa-frontend"
-  version = "2.98.0"
+  version = "2.102.0"
 
   name                       = "${local.prefix}-frontend"
   origin_access_control_name = "${local.prefix}-frontend-oac"
@@ -28,7 +14,11 @@ module "frontend" {
   aliases             = local.custom_domain ? [local.domain_name, "www.${local.domain_name}"] : []
   acm_certificate_arn = module.certificate.certificate_arn
 
-  viewer_request_function_arn = one(aws_cloudfront_function.frontend_viewer_request[*].arn)
+  viewer_request_function = {
+    domain          = local.active_domain
+    canonical_host  = "apex"
+    redirect_marker = "from_www"
+  }
 
   origin_request_policy_id = "88a5eaf4-2fd4-4709-b370-b4c650ea3fcf" # CORS-S3Origin
 
@@ -36,6 +26,7 @@ module "frontend" {
     content_security_policy = {
       mode = "enforce"
       script_src = [
+        "'sha256-GAVenG73EvFsYnVFlMMV83R1mWnDJkVR5KxqjQMl+04='",
         "'sha256-sZ74JUQgeZ+Iaq5vidBOBxmSTBiyZoshbNQK1H7GpU4='",
         "https://accounts.google.com/gsi/client",
         "https://pagead2.googlesyndication.com",
@@ -78,10 +69,10 @@ module "frontend" {
 
 moved {
   from = aws_cloudfront_function.frontend_uri_rewrite
-  to   = module.frontend.aws_cloudfront_function.viewer_request[0]
+  to   = aws_cloudfront_function.frontend_viewer_request
 }
 
 moved {
-  from = module.frontend.aws_cloudfront_function.viewer_request[0]
-  to   = aws_cloudfront_function.frontend_viewer_request[0]
+  from = aws_cloudfront_function.frontend_viewer_request[0]
+  to   = module.frontend.aws_cloudfront_function.viewer_request[0]
 }

@@ -7,6 +7,7 @@ and drains the cascade across its tables.
 
 import logging
 from collections.abc import Mapping
+from functools import cache
 from typing import Any
 
 from fastapi import FastAPI
@@ -41,66 +42,51 @@ REPOSITORIES = (
 
 SERVICE_NAME = f"{DOMAIN.service_name}-delete-consumer"
 
-_repos: Any = None
 
-_sqs: Any = None
-
-_billing: Any = None
-
-_billing_resolved = False
-
-
+@cache
 def repositories() -> Any:
     """The cascade's repositories, memoised for the execution environment.
 
     Built from `REPOSITORIES` rather than a domain tuple, because no domain
     is this set. Building the bundle constructs no repository.
     """
-    global _repos
-    if _repos is None:
-        from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY  # noqa: PLC0415
+    from app.common.api.dependencies.repositories import REPOSITORY_REGISTRY  # noqa: PLC0415
 
-        _repos = REPOSITORY_REGISTRY.bundle(REPOSITORIES, name=SERVICE_NAME)
-    return _repos
+    return REPOSITORY_REGISTRY.bundle(REPOSITORIES, name=SERVICE_NAME)
 
 
+@cache
 def sqs_client() -> Any:
     """The SQS client the stream half sends with, memoised.
 
     Built here rather than in the consumer module so a test can replace it
     without patching boto3.
     """
-    global _sqs
-    if _sqs is None:
-        import boto3  # noqa: PLC0415
+    import boto3  # noqa: PLC0415
 
-        from app.common.core.config import settings  # noqa: PLC0415
+    from app.common.core.config import settings  # noqa: PLC0415
 
-        _sqs = boto3.client("sqs", region_name=settings.AWS_REGION)
-    return _sqs
+    return boto3.client("sqs", region_name=settings.AWS_REGION)
 
 
+@cache
 def billing_gateway() -> Any:
     """The webbpulse Stripe gateway the cascade cancels with, memoised, or `None`.
 
     `None` when the stage has no Stripe configuration, logged as an error so a
     production gap is visible rather than silently leaving subscriptions active.
     """
-    global _billing, _billing_resolved
-    if not _billing_resolved:
-        from webbpulse.integrations.stripe import StripeGateway, StripeNotConfigured  # noqa: PLC0415
+    from webbpulse.integrations.stripe import StripeGateway, StripeNotConfigured  # noqa: PLC0415
 
-        from app.domains.users.services.billing_service import load_billing_settings  # noqa: PLC0415
+    from app.domains.users.services.billing_service import load_billing_settings  # noqa: PLC0415
 
-        try:
-            _billing = StripeGateway(load_billing_settings())
-        except StripeNotConfigured as error:
-            logger.error(  # noqa: TRY400
-                "User delete consumer: Stripe is not configured; subscriptions will not be cancelled: %s", error
-            )
-            _billing = None
-        _billing_resolved = True
-    return _billing
+    try:
+        return StripeGateway(load_billing_settings())
+    except StripeNotConfigured as error:
+        logger.error(  # noqa: TRY400
+            "User delete consumer: Stripe is not configured; subscriptions will not be cancelled: %s", error
+        )
+        return None
 
 
 def handle_batch(event: Mapping[str, Any]) -> dict[str, list[dict[str, str]]]:

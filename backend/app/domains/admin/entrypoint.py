@@ -1,7 +1,7 @@
 """The admin domain's entrypoint, run as `python -m app.domains.admin.entrypoint`.
 
 Price-drop alerts, the Chrome extension page parser and the two admin
-modules: 13 routes. Keeps `SECRET_KEY` for the unsubscribe routes, which read
+modules: 15 routes. Keeps `SECRET_KEY` for the unsubscribe routes, which read
 the emailed HS256 unsubscribe token.
 """
 

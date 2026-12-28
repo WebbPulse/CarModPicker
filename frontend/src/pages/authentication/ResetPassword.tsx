@@ -14,6 +14,7 @@ import AuthRedirectLink from '../../components/auth/AuthRedirectLink';
 import { Button, Input } from '@webbpulse/ui';
 import { ConfirmationAlert, ErrorAlert } from '../../components/ui/alert';
 import { getIdentityClient } from '../../api/identityClient';
+import { openedLinkUrl } from '../../lib/linkQuery';
 
 /**
  * The sentence shown for each refusal the package models. `password-rejected`
@@ -44,7 +45,10 @@ function ResetPassword() {
   const [error, setError] = useState<string | null>(null);
 
   const identity = getIdentityClient();
-  const token = readLinkToken({ expectedPath: RESET_PASSWORD_PATH });
+  const token = readLinkToken({
+    expectedPath: RESET_PASSWORD_PATH,
+    url: openedLinkUrl(),
+  });
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
