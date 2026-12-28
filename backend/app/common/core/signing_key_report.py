@@ -1,4 +1,4 @@
-"""Reports whether the loaded `SECRET_KEY` is a public CI value or too short.
+"""Reports whether the loaded `SECRET_KEY` is a public test value or too short.
 
 Every record carries a fixed event name and one boolean. The key, its length and anything
 derived from it never reach the log.
@@ -23,9 +23,23 @@ PUBLIC_SIGNING_KEYS: Final[frozenset[str]] = frozenset(
         "test-secret-key-for-ci",
         "e2e-local-stack-secret-key",
         "e2e-openapi-build-only",
+        "local-development-signing-key-not-a-real-one",
+        "migration",
+        "test-secret-key-not-a-real-one",
+        "test-signing-key-not-a-real-one",
+        "unused-here",
+        "unchanged",
+        "first",
+        "second",
+        "from-alias",
+        "from-dotenv",
+        "from-env",
+        "from-field",
+        "from-secret",
+        "x",
     }
 )
-"""Every `SECRET_KEY` the CI workflows and the e2e suite define, all public test values."""
+"""Every `SECRET_KEY` the CI workflows, e2e suite, scripts and tests define, all public test values."""
 
 
 def is_public_signing_key(key: str) -> bool:

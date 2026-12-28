@@ -417,7 +417,7 @@ class Settings(BaseServiceSettings):
 
         On a deployment an empty key raises instead of signing with it, because the
         startup check only confirms the key has a source and the read is deferred to here.
-        The first non-empty read logs whether the key is a public CI value or too short.
+        The first non-empty read logs whether the key is a public test value or too short.
 
         Raises:
             ValueError: On a deployment, when neither the environment nor the app secret

@@ -5,6 +5,7 @@ import json
 import logging
 import re
 from collections.abc import Iterator
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -19,10 +20,17 @@ from app.common.core.signing_key_report import PUBLIC_SIGNING_KEYS, PUBLIC_VALUE
 from app.domains.admin.services import price_alert_unsubscribe
 
 REPO = Path(__file__).resolve().parents[4]
-WORKFLOWS = sorted(path for path in (REPO / ".github").rglob("*") if path.suffix in {".yml", ".yaml"})
-E2E_SUITE = sorted((REPO / "backend" / "e2e").rglob("*.py"))
+BACKEND = REPO / "backend"
+KEY_SOURCES = {
+    "workflows": sorted(path for path in (REPO / ".github").rglob("*") if path.suffix in {".yml", ".yaml"}),
+    "e2e suite": sorted((BACKEND / "e2e").rglob("*.py")),
+    "python scripts": sorted((BACKEND / "scripts").rglob("*.py")),
+    "shell scripts": sorted((BACKEND / "scripts").rglob("*.sh")),
+    "tests": sorted((BACKEND / "tests").rglob("*.py")),
+}
 
 KEY_NAME = "SECRET_KEY"
+KEY_NAMES = {KEY_NAME, f"{KEY_NAME}_SETTING"}
 KEY_ASSIGNMENT = re.compile(r"(?<![A-Za-z0-9_])SECRET_KEY=[\"']?([^\s\"']+)")
 
 STRONG_KEY = "Zq7!vX2@Lw9#Rk4$Tn6%Yb8^Hc3&Jd5*"
@@ -173,32 +181,70 @@ def _workflow_keys(node: object) -> Iterator[str]:
                 yield from _workflow_keys(decoded)
 
 
-def _suite_keys(source: str) -> Iterator[str]:
-    """Yield every literal a Python module gives the signing key, as a mapping value or a default."""
+def _named_literals(node: ast.AST) -> Iterator[tuple[ast.expr | None, ast.expr | None]]:
+    """Yield each name and value one Python node pairs up.
+
+    Covers a mapping entry, a keyword argument, adjacent call arguments such as
+    `setenv(name, value)`, a two-item tuple and an assignment to a subscript.
+    """
+    if isinstance(node, ast.Dict):
+        yield from zip(node.keys, node.values, strict=True)
+    elif isinstance(node, ast.keyword):
+        yield ast.Constant(node.arg), node.value
+    elif isinstance(node, ast.Call):
+        yield from pairwise(node.args)
+    elif isinstance(node, ast.Tuple) and len(node.elts) == 2:
+        yield node.elts[0], node.elts[1]
+    elif isinstance(node, ast.Assign):
+        for target in node.targets:
+            if isinstance(target, ast.Subscript):
+                yield target.slice, node.value
+
+
+def _python_keys(source: str) -> Iterator[str]:
+    """Yield every non-empty literal a Python module gives the signing key."""
     for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Dict):
-            pairs = list(zip(node.keys, node.values, strict=True))
-        elif isinstance(node, ast.Call) and len(node.args) == 2:
-            pairs = [(node.args[0], node.args[1])]
-        else:
-            continue
-        for name, value in pairs:
+        for name, value in _named_literals(node):
             if (
                 isinstance(name, ast.Constant)
-                and name.value == KEY_NAME
+                and name.value in KEY_NAMES
                 and isinstance(value, ast.Constant)
                 and isinstance(value.value, str)
+                and value.value
             ):
                 yield value.value
 
 
-def test_the_public_values_match_the_ci_and_e2e_configuration() -> None:
-    """The constant holds exactly the keys the workflows and the e2e suite define."""
-    in_workflows = {
-        key for path in WORKFLOWS for key in _workflow_keys(yaml.safe_load(path.read_text(encoding="utf-8")))
-    }
-    in_suite = {key for path in E2E_SUITE for key in _suite_keys(path.read_text(encoding="utf-8"))}
+def _keys_in(path: Path) -> Iterator[str]:
+    """Yield every signing key one workflow, Python module or shell script defines."""
+    text = path.read_text(encoding="utf-8")
+    if path.suffix == ".py":
+        yield from _python_keys(text)
+    elif path.suffix == ".sh":
+        yield from KEY_ASSIGNMENT.findall(text)
+    else:
+        yield from _workflow_keys(yaml.safe_load(text))
 
-    assert in_workflows, "no SECRET_KEY was found in the workflows, so the parser no longer matches them"
-    assert in_suite, "no SECRET_KEY was found in the e2e suite, so the parser no longer matches it"
-    assert in_workflows | in_suite == PUBLIC_SIGNING_KEYS
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'env = {"SECRET_KEY": "found"}',
+        'Settings(SECRET_KEY="found")',
+        'os.environ.setdefault("SECRET_KEY", "found")',
+        'monkeypatch.setattr(settings, "SECRET_KEY_SETTING", "found")',
+        'defaults = (("SECRET_KEY", "found"), ("EMAIL_FROM", "other"))',
+        'os.environ["SECRET_KEY"] = "found"',
+    ],
+)
+def test_the_python_parser_finds_each_way_a_key_is_defined(source: str) -> None:
+    """Every form the scripts and tests use to define the key is recognised."""
+    assert list(_python_keys(source)) == ["found"]
+
+
+def test_the_public_values_match_every_source_that_defines_one() -> None:
+    """The constant holds exactly the keys the CI, e2e, script and test sources define."""
+    found = {name: {key for path in paths for key in _keys_in(path)} for name, paths in KEY_SOURCES.items()}
+
+    assert [name for name, keys in found.items() if not keys] == [], "a source yields no key, so its parser is stale"
+    assert set().union(*found.values()) == PUBLIC_SIGNING_KEYS
