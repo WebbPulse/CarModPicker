@@ -32,11 +32,11 @@ describe('PrivacyPolicy page', () => {
   it('links every contact address to a mailto and the terms to their page', () => {
     render(<PrivacyPolicy />, testScenarios.unauthenticated);
     const contactLinks = screen.getAllByRole('link', {
-      name: 'support@webbpulse.com',
+      name: 'support@carmodpicker.com',
     });
     expect(contactLinks).toHaveLength(3);
     for (const link of contactLinks) {
-      expect(link).toHaveAttribute('href', 'mailto:support@webbpulse.com');
+      expect(link).toHaveAttribute('href', 'mailto:support@carmodpicker.com');
     }
     expect(
       screen.getByRole('link', { name: 'Terms of Service' })

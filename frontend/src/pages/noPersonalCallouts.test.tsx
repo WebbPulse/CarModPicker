@@ -43,14 +43,14 @@ describe('consumer-facing content names WebbPulse, not a person', () => {
     expect(container).toHaveTextContent(/operated by WebbPulse/);
   });
 
-  it('sends every contact page address to the WebbPulse support inbox', () => {
+  it('sends every contact page address to the support inbox', () => {
     render(<ContactUs />, testScenarios.unauthenticated);
     const links = screen.getAllByRole('link', {
-      name: 'support@webbpulse.com',
+      name: 'support@carmodpicker.com',
     });
     expect(links).toHaveLength(3);
     for (const link of links) {
-      expect(link).toHaveAttribute('href', 'mailto:support@webbpulse.com');
+      expect(link).toHaveAttribute('href', 'mailto:support@carmodpicker.com');
     }
   });
 

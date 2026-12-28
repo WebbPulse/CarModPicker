@@ -11,7 +11,7 @@ import { useDocumentMeta } from '../lib/documentMeta';
 
 const EFFECTIVE_DATE_TIME = '2026-12-28';
 const LAST_UPDATED = 'December 28, 2026';
-const CONTACT_EMAIL = 'support@webbpulse.com';
+const CONTACT_EMAIL = 'support@carmodpicker.com';
 
 const SECTION_HEADING_CLASS = 'text-2xl font-semibold text-white mb-3';
 const LIST_CLASS = 'list-disc list-inside space-y-2 ml-2';
