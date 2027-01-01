@@ -1,10 +1,16 @@
 # Sidebar banner ads
 
-Banner ads render in the left and right margins on every page. They are global (defined in `App.tsx`) and **refresh on every route change** so each page view can count as a new ad impression.
+Banner ads render in the left and right margins. They are global (defined in `App.tsx`) and **refresh on every route change** so each page view can count as a new ad impression.
 
-## Development (no slot IDs)
+Premium users see no ads. Three lists in `App.tsx` control the rest:
 
-While `ADSENSE_SLOT_LEFT` or `ADSENSE_SLOT_RIGHT` in `adsenseConfig.ts` is empty, that side shows a placeholder box so layout is correct. The AdSense loader script still loads after cookie consent (needed for site verification), but no ads render there.
+- `NO_AD_SPACE_PATHS`: no ads and no margins, for the landing, sign-in, token and checkout pages.
+- `NO_ADS_PATHS`: empty margins that keep the layout, for pages such as `/about` and `/pricing`.
+- `NO_AD_SCRIPT_PATHS`: the AdSense script is not loaded there, because the URL can carry a token.
+
+## Empty slot IDs
+
+Both slots are set today. While `ADSENSE_SLOT_LEFT` or `ADSENSE_SLOT_RIGHT` in `adsenseConfig.ts` is empty, that side shows a placeholder box so layout is correct. The AdSense loader script still loads after cookie consent (needed for site verification), but no ads render there.
 
 ## Configuring Google AdSense
 
