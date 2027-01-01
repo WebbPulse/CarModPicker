@@ -2,15 +2,17 @@
 
 Chrome MV3 extension. It reads part information off a retailer product page and creates the part in the user's CarModPicker account, getting or creating the retailer by domain so the part listing and its price history come along. If the product URL is already in the catalog it shows a read-only view and offers to record the current price instead.
 
-Built with React 19, TypeScript and Vite. `manifest.json`, `popup.html`, `options.html` and the `icons/` directory sit at the extension root; sources are under `src/`; every build output lands in `dist/`.
+Built with React 19, TypeScript and Vite. `manifest.json`, the HTML pages and the `icons/` directory sit at the extension root; sources are under `src/`; every build output lands in `dist/`.
 
 ## Build
 
 ```bash
-npm install
+npm ci
 npm run build       # production build into dist/
 npm run watch       # rebuild on change
 npm run type-check  # tsc --noEmit
+npm run lint
+npm run format:check
 npm test            # vitest run
 ```
 
@@ -56,7 +58,7 @@ The options page picks an API environment (Production, Staging or Localhost) and
 
 ## CI
 
-The `chrome-extension` job in `.github/workflows/ci.yml` runs on any pull request touching `chrome-extension/**`: `npm ci`, `npm run type-check`, `npm test`, `npm audit --audit-level=moderate`, `npm run build`, then it asserts `dist/manifest.json` exists and runs `scripts/check-host-permissions.js`. It uploads the built `dist/` as an artifact. It feeds `all-checks-passed`, which both branch rulesets require.
+The `chrome-extension` job in `.github/workflows/ci.yml` runs on any pull request touching `chrome-extension/**`. Through the shared TypeScript workflow it runs lint, the format check, the type check, the tests, an npm audit at moderate level and the build, then asserts `dist/manifest.json` exists and runs `scripts/check-host-permissions.js`. It feeds `all-checks-passed`, which both branch rulesets require.
 
 ## Publishing
 
@@ -65,13 +67,13 @@ The `chrome-extension` job in `.github/workflows/ci.yml` runs on any pull reques
 Two gates sit in front of a release:
 
 - **`gate`** releases only when the event is a `workflow_dispatch`, or when the `production` GitHub Environment variable `CHROME_EXTENSION_AUTO_RELEASE` is exactly the string `true`. Any other value, including unset, holds the release and writes the reason to the run summary. A manual **Run workflow** is never gated.
-- **`changes`** then skips the release when nothing but `manifest.json` changed under `chrome-extension/` since the newest `chrome-extension-v*` tag.
+- **`changes`** then skips the release when nothing changed under `chrome-extension/` since the newest `chrome-extension-v*` tag.
 
-You do not bump `manifest.json` by hand. The release job reads the newest `chrome-extension-v*` tag, increments the patch, and refuses to continue if the result is not strictly greater than the last release or if the target tag already exists. With no tag at all it falls back to the committed manifest version. It patches the version into the build tree only, builds, verifies the built manifest carries it, zips `dist/`, uploads and publishes through the Chrome Web Store API, pushes the annotated tag `chrome-extension-v<version>`, cuts a GitHub Release with the zip attached, and opens a bookkeeping pull request against `staging` recording the published version in the committed manifest.
+You do not bump `manifest.json` by hand. The release job takes the newer of the newest `chrome-extension-v*` tag and the committed manifest version, and increments the patch. It patches the version into the build tree only, builds, verifies the built manifest carries it, zips `dist/`, uploads and publishes through the Chrome Web Store API, creates the tag `chrome-extension-v<version>` and cuts a GitHub Release with the zip attached.
 
-The tag is the version of record, not the committed manifest. It is pushed only after the Web Store publish succeeds, so a failed publish leaves the version number free for the next attempt, and the committed manifest trails the newest tag until the bookkeeping PR merges.
+The tag is the version of record, not the committed manifest. It is created only after the Web Store publish succeeds, so a failed publish leaves the version number free for the next attempt. Nothing writes the published version back, so the committed manifest normally trails the newest tag.
 
-Credentials come from the `production` environment: variables `CWS_CLIENT_ID` and `CWS_EXTENSION_ID`, secrets `CWS_CLIENT_SECRET` and `CWS_REFRESH_TOKEN`. If any of the four is empty the job skips the publish step and still tags and releases.
+Credentials come from the `production` environment: variables `CWS_CLIENT_ID` and `CWS_EXTENSION_ID`, secrets `CWS_CLIENT_SECRET` and `CWS_REFRESH_TOKEN`. If any of the four is empty the job builds the package, warns, and publishes, tags and releases nothing.
 
 To republish or release without a code change:
 
