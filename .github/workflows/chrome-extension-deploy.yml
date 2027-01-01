@@ -165,7 +165,7 @@ jobs:
             vars.CWS_EXTENSION_ID=${{ vars.CWS_EXTENSION_ID }}
 
       - name: Configure AWS credentials for CodeArtifact
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-west-2
@@ -327,7 +327,7 @@ jobs:
 
       - name: Create GitHub Release
         if: steps.publish.outcome == 'success'
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           files: ${{ steps.zip.outputs.zip_path }}
           name: Chrome Extension v${{ steps.version.outputs.new }}
