@@ -8,15 +8,15 @@ One root module, applied by two workspaces on the WebbPulse control plane at `te
 | `CarModPicker-staging` | 748861776298 | `staging` | `staging` | `full` or `reduced` |
 
 There is no backend block: the control plane's runner writes an S3 backend for each run, keyed by workspace id. AWS credentials come from the workspace's run role, so the local checkout needs none.
-`required_version` is pinned to the workspace's exact engine version; change both together.
+`required_version` is a range that admits the workspaces' exact engine versions.
 
-**Manual apply is the real gate on production.** A merge to `main` cannot change AWS by itself: it queues a run, and someone has to confirm the apply.
+**The speculative plan on the pull request is the real gate on production.** Both workspaces auto-apply, so a merge to `main` is an apply.
 
 ## What this builds
 
 Single region, `us-west-2`. Route 53 and ACM for the served domain, CloudFront and S3 for the SPA, an HTTP API in front of one zip-packaged `lambda-api` function and its stream and work-queue worker, DynamoDB tables, SQS queues, S3 for user images and crawl data, SES, Secrets Manager, CloudWatch alarms and X-Ray Transaction Search. The CloudFront certificate is issued in `us-east-1` through the `aws.us_east_1` alias; the API certificate is regional. There is no VPC and no NAT Gateway.
 
-Most of the stack comes from `terraform.webbpulse.com/WebbPulse/platform-modules/aws` submodules: `staging-dns`, `http-api`, `staging-access-gate`, `spa-frontend`, `lambda-api`, `lambda-event-source`, `app-secrets`, `identity` and `github-actions-role`. Hand written is what a single-provider module cannot own: the ACM certificates, the CloudFront Function, and the SES records.
+Most of the stack comes from `terraform.webbpulse.com/WebbPulse/platform-modules/aws` submodules: `app-baseline`, `staging-dns`, `acm-certificate`, `http-api`, `staging-access-gate`, `spa-frontend`, `lambda-api`, `lambda-event-source`, `dynamodb-tables`, `dynamodb-access-policy`, `sqs-queue`, `s3-bucket`, `ses-identity`, `app-secrets`, `operator-config`, `identity`, `api-alarms`, `transaction-search` and `github-actions-role`. The rest is hand written in this root.
 
 ## File map
 
@@ -24,7 +24,7 @@ Flat root module; file names say what they own. The ones worth knowing before yo
 
 - `lambda_api.tf`: the one `lambda-api` function behind every gateway route through its `live` alias, plus the worker that `lambda_api_event_sources.tf` attaches to the four table streams and the two work queues. `lambda_stream_consumers.tf` declares those consumers by stream table and work queue.
 - `apigateway.tf`: `module "api"`, explicit per-domain proxy route keys, all on the one `api` integration, with `default_integration = null`, so an unmatched path is a gateway 404 rather than falling through.
-- `dynamodb_tables.json`: generated from `backend/app/common/db/dynamo/tables.py` by `backend/scripts/export_dynamo_tables.py`. Edit the Python, not the JSON; a backend test fails when the two drift. Four tables carry `NEW_AND_OLD_IMAGES` streams: `users`, `parts`, `votes`, `part_listings`.
+- `dynamodb_tables.json`: generated from `backend/app/common/db/dynamo/tables.py`. Edit the Python, not the JSON, then run `uv run webbpulse-tables export-json --specs app.common.db.dynamo.tables:TABLES --out ../terraform/dynamodb_tables.json --no-stream-view-type` from `backend/`; a backend test fails when the two drift. Four tables carry `NEW_AND_OLD_IMAGES` streams: `users`, `parts`, `votes`, `part_listings`.
 - `outputs.tf`: everything the deploy workflows read, mapped below.
 
 ## Staging profiles
@@ -50,7 +50,7 @@ Each value lives in exactly one of four places.
 
 | Where | What |
 | --- | --- |
-| `env/<environment>.tfvars`, committed | Non-secret config: `identity_jwt_mode`, `domain_jwt_enforced`, the passkey flags, the OAuth client ids, `ephemeral_users_enabled` (staging), `aws_region` and `adopt_spans_log_group` (production), `api_reserved_concurrency` (both). WebbPulse-Platform loads the file on every plan through the workspace's `TF_CLI_ARGS_plan` env var, and a `-var-file` value beats a workspace variable of the same name. |
+| `env/<environment>.tfvars`, committed | Non-secret config: `identity_jwt_mode`, `domain_jwt_enforced`, the passkey flags, the OAuth client ids, `ephemeral_users_enabled` (staging), `aws_region` and `adopt_spans_log_group` (production), `api_reserved_concurrency` and `lambda_api_event_sources_enabled` (both). WebbPulse-Platform loads the file on every plan through the workspace's `TF_CLI_ARGS_plan` env var, and a `-var-file` value beats a workspace variable of the same name. |
 | Workspace variables pushed by WebbPulse-Platform | `environment`, `staging_profile`, and on staging `parent_route53_zone_id`, `route53_write_role_arn`, `route53_read_role_arn` (assumed instead of the writer when the control plane exports `webbpulse_run_phase=plan`), `staging_access_gate`, `staging_access_users`. Never repeat these in a tfvars file. Production's `environment` is still set by hand on the workspace until Platform manages its variables. |
 | `<prefix>/app` Secrets Manager JSON secret | `SECRET_KEY`, `EXTENSION_API_KEY`, `OAUTH_GOOGLE_CLIENT_SECRET`, `OAUTH_GITHUB_CLIENT_SECRET`, set by an operator with `webbpulse-config --prefix <prefix> secret set <KEY>`. Terraform declares only the generated `mfa_master_key` and keeps every other live key (`json_preserve_unmanaged`). An empty or absent `EXTENSION_API_KEY` means `POST /api/parts/price-history` accepts admin bearer tokens only; an OAuth client id with no secret is a provider that is not advertised. |
 | `/<prefix>/config` SSM String parameter | Private non-secret config as a JSON object, owned by an operator and read by the `operator-config` module: `ses_verified_recipients`, the SES sandbox recipient identities. Change it with `aws ssm put-parameter --overwrite` carrying the whole object; the next plan follows it. |
@@ -85,7 +85,7 @@ Other hostname-bearing outputs worth knowing: `api_url`, `frontend_url`, `domain
 - **Naming**: every resource name starts with `local.prefix`, `carmodpicker-<environment>`.
 - **Tags**: `Project`, `Environment`, `ManagedBy=terraform`, applied globally via provider `default_tags`.
 - **Secrets**: values live only in the `<prefix>/app` secret, set out of band, never in Terraform variables, state or plan output. The Lambda resolves `<prefix>/app` through `APP_SECRETS_ARN` on the first read of a secret field, not at import, so a function that reads no secret makes no call and needs no `secretsmanager:GetSecretValue` grant. No secret values live in outputs or version control.
-- **Lambda code is not Terraform's**: every function is a container image and Terraform owns only the create.
+- **Lambda code is not Terraform's**: every function is a zip package. Terraform creates the function and the deploy workflow publishes the code.
 
 ## Local validation
 
@@ -94,7 +94,7 @@ terraform fmt -check -recursive terraform/
 cd terraform && terraform init -backend=false && terraform validate
 ```
 
-`terraform plan` runs on the control plane: plan-only on a pull request, and a plan held for confirmation on a push to the workspace's branch. `terraform init` needs `terraform login terraform.webbpulse.com` for the module registry.
+`terraform plan` runs on the control plane: plan-only on a pull request, and a plan that applies automatically on a push to the workspace's branch. `terraform init` needs `terraform login terraform.webbpulse.com` for the module registry.
 
 ## Teardown notes
 

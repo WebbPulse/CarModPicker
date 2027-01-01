@@ -1,10 +1,10 @@
 # Price-history perf gate
 
-Falsifiable check that says **"query-time aggregation is fast enough, don't open R036 (materialized `part_price_summary`)."** If the gate misses, R036 opens per [D004](../../../.gsd/DECISIONS.md). This is the perf bar promised by [R019](../../../.gsd/REQUIREMENTS.md).
+A load test that checks whether computing price history at query time is fast enough. If it misses its budget, the planned fix is a materialized `part_price_summary`, which the script's output calls R036. Run it by hand; CI does not.
 
 ## What it tests
 
-Two read endpoints landed in M002/S05:
+Two read endpoints:
 
 | Endpoint | Method | p95 budget | Notes |
 | --- | --- | --- | --- |
@@ -29,22 +29,20 @@ secret's key of that name; locally, whatever you set in `backend/.env`):
 export PERF_API_KEY='<the environment EXTENSION_API_KEY>'
 ```
 
-Failing that, mint a token for an **admin** user. An ordinary user's token is
-403 on this route:
+Failing that, sign in as an **admin** user and put that session's access token in
+`PERF_BEARER_TOKEN`. An ordinary user's token is 403 on this route.
+
+Start the backend in another terminal:
 
 ```bash
-export PERF_BEARER_TOKEN=$(curl -s -X POST http://localhost:8000/api/auth/token \
-  -d "username=<admin-user>&password=<password>" | python -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+cd backend && uv run uvicorn app.main:app --port 8000
 ```
 
+Load parts with price observations through the API or the repositories in
+`app/common/db/dynamo/`; there is no sample-data script. Then run the gate from
+the repository root:
+
 ```bash
-# 1. Start the backend in another terminal
-cd backend && uvicorn app.main:app --port 8000
-
-# 2. Seed sample data (idempotent; skip if already done)
-# seed data through the API or the repositories in app/common/db/dynamo/ (there is no SQL sample-data script any more)
-
-# 3. Run the gate
 bash backend/scripts/perf/run_price_history_loadtest.sh
 ```
 
@@ -64,13 +62,13 @@ The runner exits **1** on a budget miss and writes `price-history-FAILED-<iso>.j
 
 - the percentile dump for both endpoints
 - the failing assertion(s)
-- the canonical remediation: **"Open R036 (materialized `part_price_summary`) per D004"**
+- the remediation note, which names R036, the materialized `part_price_summary`
 
-Open R036 in `.gsd/REQUIREMENTS.md`, file the follow-up slice, and reference the FAILED file as evidence.
+File a ticket for the materialized summary and attach the numbers from the FAILED file.
 
 ## Where evidence lives
 
-`backend/.perf-runs/` is the single canonical location for perf-gate output. The directory is gitignored: files are transient and regenerated each run. The most recent file (`ls -lt backend/.perf-runs/`) is what S13 milestone verification re-reads.
+`backend/.perf-runs/` is the single canonical location for perf-gate output. The directory is gitignored: files are transient and regenerated each run.
 
 ```bash
 ls -lt backend/.perf-runs/                                    # most recent first
@@ -88,10 +86,10 @@ cat backend/.perf-runs/price-history-PASSED-<latest>.json | jq  # percentile bre
 
 ## Gate-on-the-gate
 
-`backend/tests/test_perf_gate_script.py` exercises the assertion logic against synthetic CSVs (`backend/tests/fixtures/perf/locust_stats_{passing,failing}.csv`) using `--csv-fixture`. It runs only when `PERF_GATE_TEST=true` is set so the locust install isn't a hard CI dependency.
+`backend/tests/common/test_perf_gate_script.py` exercises the assertion logic against synthetic CSVs (`backend/tests/fixtures/perf/locust_stats_{passing,failing}.csv`) using `--csv-fixture`. It runs only when `PERF_GATE_TEST=true` is set.
 
 ```bash
-PERF_GATE_TEST=true TESTING=true pytest backend/tests/test_perf_gate_script.py
+cd backend && PERF_GATE_TEST=true TESTING=true uv run pytest tests/common/test_perf_gate_script.py
 ```
 
 ## Exit codes
@@ -99,16 +97,9 @@ PERF_GATE_TEST=true TESTING=true pytest backend/tests/test_perf_gate_script.py
 | Code | Meaning |
 | --- | --- |
 | 0 | PASS, all p95 budgets met, zero failures |
-| 1 | FAIL, assertion missed (FAILED.json written; open R036) |
-| 2 | locust process exited non-zero |
+| 1 | FAIL, assertion missed (FAILED.json written), or a preflight check failed |
+| 2 | locust process exited non-zero, or an unknown argument |
 | 3 | CSV malformed |
 | 4 | CSV file missing |
 | 5 | CSV had zero requests |
 | 6 | CSV missing per-endpoint stats row |
-
-## Cross-references
-
-- [D004, query-time aggregation with explicit perf gate](../../../.gsd/DECISIONS.md)
-- [R019, perf gate requirement](../../../.gsd/REQUIREMENTS.md)
-- [R036, materialized `part_price_summary` follow-up (opens on FAIL)](../../../.gsd/REQUIREMENTS.md)
-- Slice plan: `.gsd/milestones/M002/slices/S05/S05-PLAN.md`
