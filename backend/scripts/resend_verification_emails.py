@@ -39,10 +39,10 @@ No outcome for a whole batch, or feedback that cannot be read, also stops it.
 `--alert-test` mails nobody: it sends one message to the SES bounce simulator through the
 transactional configuration set, so the bounce alert can be seen to fire (CAR-195).
 
-Credentials: `.github/workflows/verification-campaign.yml` runs every mode as
-`carmodpicker-<env>-verification-campaign`, a role that can do only what this script does.
-Send only through that workflow, never with an administrator profile. A dry run and
-`--report` only read, so `CarModPicker-<Env>/AgentToolkit` can run them locally.
+Credentials: the campaign is over, and the workflow and role that sent it were removed with
+CAR-184. A dry run and `--report` only read, so `CarModPicker-<Env>/AgentToolkit` can run
+them locally. To send again, restore that workflow and role from the history; never send
+with an administrator profile.
 """
 
 from __future__ import annotations

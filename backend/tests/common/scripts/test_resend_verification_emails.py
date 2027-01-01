@@ -1235,8 +1235,8 @@ def test_mail_goes_through_a_client_that_never_retries(
     assert retrying.sent == []
 
 
-def test_send_calls_only_what_the_campaign_role_allows(cli: Harness, aws_operations: RecordedOperations) -> None:
-    """A new DynamoDB call needs a matching grant in `iam_verification_campaign.tf`.
+def test_send_makes_only_the_expected_dynamodb_calls(cli: Harness, aws_operations: RecordedOperations) -> None:
+    """A role that sends needs a grant for each of these calls and no others.
 
     `DescribeTable` is left out because only `webbpulse.testing` makes it, to check a
     write's keys against the moto table.
