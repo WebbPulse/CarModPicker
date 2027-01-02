@@ -1,4 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  mockFetch,
+  stubAccessToken,
+  tokenResponse,
+} from '@webbpulse/auth/testing';
 import { anyParser } from '../test/utils/parser';
 import { mockUser } from '../test/mocks/api';
 import {
@@ -142,7 +147,7 @@ describe('the startup refresh', () => {
         path === CURRENT_USER_PATH
           ? json(mockUser)
           : json({
-              access_token: 'access',
+              access_token: stubAccessToken('user-1'),
               token_type: 'bearer',
               expires_in: 900,
               ...extra,
@@ -172,6 +177,59 @@ describe('the startup refresh', () => {
     const { user, paths } = await startUp(extra);
     expect(user).toEqual(mockUser);
     expect(paths).toEqual(['/api/auth/refresh', CURRENT_USER_PATH]);
+  });
+});
+
+describe('a session that now belongs to a different account', () => {
+  const answers = (accountIds: string[]) => {
+    const server = mockFetch(
+      {
+        'POST /api/auth/refresh': () =>
+          tokenResponse(stubAccessToken(accountIds.shift() ?? 'user-2')),
+        [`GET ${CURRENT_USER_PATH}`]: { body: mockUser },
+      },
+      { baseUrl: 'https://api.carmodpicker.com' }
+    );
+    const reload = vi.fn();
+    vi.stubGlobal('fetch', server.fetch);
+    vi.stubGlobal('location', { ...window.location, reload });
+    return { server, reload };
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('reloads the page once, with no sign-out call and no further refresh', async () => {
+    const { server, reload } = answers(['user-1', 'user-2']);
+    const fresh = await loadWithApiUrl('https://api.carmodpicker.com/api');
+    const client = fresh.getIdentityClient();
+    await client?.initialize();
+    expect(client?.getAccountId()).toBe('user-1');
+    expect(reload).not.toHaveBeenCalled();
+
+    await expect(client?.refresh()).resolves.toBeNull();
+    await client?.refresh();
+    fresh.resetIdentityClientForTests();
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(client?.getAccessToken()).toBeNull();
+    expect(server.requests.map(({ path }) => path)).toEqual([
+      '/api/auth/refresh',
+      CURRENT_USER_PATH,
+      '/api/auth/refresh',
+    ]);
+  });
+
+  it('does not reload when the same account is refreshed', async () => {
+    const { reload } = answers(['user-1', 'user-1']);
+    const fresh = await loadWithApiUrl('https://api.carmodpicker.com/api');
+    const client = fresh.getIdentityClient();
+    await client?.initialize();
+    await client?.refresh();
+    expect(client?.getAccountId()).toBe('user-1');
+    fresh.resetIdentityClientForTests();
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 

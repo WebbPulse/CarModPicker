@@ -1,3 +1,4 @@
+import { stubAccessToken } from '@webbpulse/auth/testing';
 import { test, expect, type Route, type Request } from './fixtures';
 
 const BUILD_LIST_ID = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
@@ -92,7 +93,7 @@ async function mockApi(
 
       if (path === '/auth/refresh' && method === 'POST') {
         return jsonResponse(route, {
-          access_token: 'e2e-access-token',
+          access_token: stubAccessToken('e2e-user'),
           token_type: 'bearer',
           expires_in: 3600,
         });

@@ -11,6 +11,7 @@ import PasskeySignInButton from '../../components/authentication/PasskeySignInBu
 import { safeReturnPath } from '@webbpulse/auth';
 import { useOAuthCallback } from '@webbpulse/auth/react';
 import { describeOAuthCallbackError } from '../../api/identityOAuth';
+import { accountUnknownMessage } from '../../lib/sessionEnded';
 import type { PasskeySignInResult } from '../../api/identityPasskeys';
 import type { UserRead } from '../../types/Api';
 import {
@@ -34,7 +35,8 @@ function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnTo = safeReturnPath(searchParams.get('returnTo'));
-  const { setUser, reloadUser } = useAuth();
+  const { setUser, reloadUser, error: sessionError } = useAuth();
+  const refusal = accountUnknownMessage(sessionError);
   const allowRecoveryCode = acceptsRecoveryCodes();
 
   /**
@@ -59,14 +61,16 @@ function Login() {
     flow.message === null
       ? null
       : describeSignInFailure(flow.error, flow.message);
-  const apiError = formError ?? flowError;
+  const apiError = formError ?? refusal ?? flowError;
 
   /**
    * Acts on an OAuth callback this page was reached from, mapping its markers
-   * onto the password flow's own states.
+   * onto the password flow's own states. A provider sign in whose session was
+   * refused on load stays here, under the refusal, instead of moving on.
    */
   useOAuthCallback(async (result) => {
     if (result.kind === 'signed-in' || result.kind === 'linked') {
+      if (refusal !== null) return;
       await finishLogin(null);
       return;
     }

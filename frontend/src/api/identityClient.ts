@@ -11,6 +11,7 @@ import {
 } from '@webbpulse/auth/browser';
 import type { UserRead } from '../types/Api';
 import { appConfig } from '../config/app';
+import { handleSessionEnded } from '../lib/sessionEnded';
 import { allowedExtensionIds } from '../utils/extensionRedirect';
 import { UserReadSchema } from './schemas';
 
@@ -43,6 +44,7 @@ const identity = createIdentityClientSingleton({
   currentUserPath: CURRENT_USER_PATH,
   parseUser: UserReadSchema,
   authClientOptions: {
+    onSessionEnded: handleSessionEnded,
     /**
      * The extension ids a handoff may target, read on every build so a test
      * that restubs the environment sees its own list.

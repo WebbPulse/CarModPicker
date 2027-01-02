@@ -2,6 +2,12 @@ import {
   ApiResponseValidationError,
   isResponseValidationError,
 } from '@webbpulse/api-client';
+import {
+  errorResponse,
+  mockFetch,
+  stubAccessToken,
+  tokenResponse,
+} from '@webbpulse/auth/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -139,6 +145,35 @@ describe('client.ts — authorization header', () => {
     const { apiClient } = await import('./client');
     await apiClient.get('/users/me');
     expect(headerValue(only(calls).init, 'authorization')).toBeNull();
+  });
+});
+
+describe('client.ts — one account per request', () => {
+  it('rejects a request instead of resending it once the account has changed', async () => {
+    const accountIds = ['user-1', 'user-2'];
+    const server = mockFetch({
+      'POST /api/auth/refresh': () =>
+        tokenResponse(stubAccessToken(accountIds.shift() ?? 'user-2')),
+      'GET /api/users/me': { body: {} },
+      'POST /api/cars': () => errorResponse(401, 'Expired.'),
+    });
+    vi.stubGlobal('fetch', server.fetch);
+    vi.stubGlobal('location', { ...window.location, reload: vi.fn() });
+    vi.stubEnv('VITE_API_URL', 'https://api.test/api');
+    try {
+      const { apiClient } = await import('./client');
+      const { getIdentityClient } = await import('./identityClient');
+      await getIdentityClient()?.initialize();
+
+      await expect(apiClient.post('/cars', {})).rejects.toMatchObject({
+        name: 'AccountChangedError',
+      });
+      expect(
+        server.requests.filter(({ path }) => path === '/api/cars')
+      ).toHaveLength(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

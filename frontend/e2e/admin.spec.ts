@@ -1,3 +1,4 @@
+import { stubAccessToken } from '@webbpulse/auth/testing';
 import { test, expect, type Route, type Request } from './fixtures';
 
 const FIXED_NOW_ISO = '2026-04-25T12:00:00.000Z';
@@ -46,7 +47,7 @@ async function mockApi(page: import('@playwright/test').Page): Promise<void> {
 
       if (path === '/auth/refresh' && method === 'POST') {
         return jsonResponse(route, {
-          access_token: 'e2e-access-token',
+          access_token: stubAccessToken('e2e-admin'),
           token_type: 'bearer',
           expires_in: 3600,
         });
