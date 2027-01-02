@@ -112,7 +112,11 @@ jobs:
       sha: ${{ inputs.sha }}
       deploy-workflows: "Deploy Backend, Frontend Deploy"
       working-directory: backend
-      install-command: uv sync --locked --group e2e
+      install-command: >-
+        uv sync --locked --group e2e &&
+        uv pip install --no-deps --require-hashes
+        --index codeartifact=https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/
+        -r ../.github/e2e-webbpulse.txt
       browser-channel: chromium
       pytest-args: "--no-cov -n auto --dist loadgroup"
       codeartifact-domain: webbpulse
@@ -133,7 +137,11 @@ jobs:
       sha: ${{ inputs.sha }}
       deploy-workflows: "Deploy Backend, Frontend Deploy"
       working-directory: backend
-      install-command: uv sync --locked --group e2e
+      install-command: >-
+        uv sync --locked --group e2e &&
+        uv pip install --no-deps --require-hashes
+        --index codeartifact=https://webbpulse-432410731887.d.codeartifact.us-west-2.amazonaws.com/pypi/python/simple/
+        -r ../.github/e2e-webbpulse.txt
       browser-channel: chromium
       pytest-args: "--no-cov"
       codeartifact-domain: webbpulse
