@@ -51,10 +51,10 @@ function ContactUs() {
                 Please send all business inquiries to:
               </p>
               <a
-                href="mailto:tyler@webbpulse.com"
+                href="mailto:support@carmodpicker.com"
                 className="text-2xl font-semibold text-gradient hover:underline inline-block"
               >
-                tyler@webbpulse.com
+                support@carmodpicker.com
               </a>
             </div>
           </Card>
@@ -77,10 +77,10 @@ function ContactUs() {
                 For tech support, email:
               </p>
               <a
-                href="mailto:tyler@webbpulse.com"
+                href="mailto:support@carmodpicker.com"
                 className="text-2xl font-semibold text-gradient hover:underline inline-block"
               >
-                tyler@webbpulse.com
+                support@carmodpicker.com
               </a>
             </div>
           </Card>
@@ -103,10 +103,10 @@ function ContactUs() {
               </p>
               <p className="text-lg text-foreground mb-3">DMCA complaints:</p>
               <a
-                href="mailto:tyler@webbpulse.com"
+                href="mailto:support@carmodpicker.com"
                 className="text-2xl font-semibold text-gradient hover:underline inline-block"
               >
-                tyler@webbpulse.com
+                support@carmodpicker.com
               </a>
             </div>
           </Card>

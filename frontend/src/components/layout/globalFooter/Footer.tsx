@@ -1,4 +1,4 @@
-import { FaGithub, FaLinkedin, FaTwitter } from 'react-icons/fa';
+import { FaGithub, FaTwitter } from 'react-icons/fa';
 import { GiRaceCar } from 'react-icons/gi';
 import { Link } from 'react-router-dom';
 
@@ -108,7 +108,7 @@ function Footer() {
               </h3>
               <div className="flex space-x-4">
                 <a
-                  href="https://github.com/TW-WebbPulse"
+                  href="https://github.com/WebbPulse"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-10 h-10 border border-white/10 bg-white/5 backdrop-blur-md rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-white/10 transition-all duration-300"
@@ -122,14 +122,6 @@ function Footer() {
                   className="w-10 h-10 border border-white/10 bg-white/5 backdrop-blur-md rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-white/10 transition-all duration-300"
                 >
                   <FaTwitter className="text-lg" />
-                </a>
-                <a
-                  href="https://www.linkedin.com/in/tylert2610/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-10 h-10 border border-white/10 bg-white/5 backdrop-blur-md rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-white/10 transition-all duration-300"
-                >
-                  <FaLinkedin className="text-lg" />
                 </a>
               </div>
             </div>

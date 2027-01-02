@@ -10,10 +10,10 @@ describe('PrivacyPolicy page', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/last updated:/i, { selector: 'p' })
-    ).toHaveTextContent('Last updated: April 18, 2026');
-    expect(screen.getByText('April 18, 2026')).toHaveAttribute(
+    ).toHaveTextContent('Last updated: December 28, 2026');
+    expect(screen.getByText('December 28, 2026')).toHaveAttribute(
       'dateTime',
-      '2026-04-18'
+      '2026-12-28'
     );
   });
 
@@ -32,11 +32,11 @@ describe('PrivacyPolicy page', () => {
   it('links every contact address to a mailto and the terms to their page', () => {
     render(<PrivacyPolicy />, testScenarios.unauthenticated);
     const contactLinks = screen.getAllByRole('link', {
-      name: 'tyler@webbpulse.com',
+      name: 'support@carmodpicker.com',
     });
     expect(contactLinks).toHaveLength(3);
     for (const link of contactLinks) {
-      expect(link).toHaveAttribute('href', 'mailto:tyler@webbpulse.com');
+      expect(link).toHaveAttribute('href', 'mailto:support@carmodpicker.com');
     }
     expect(
       screen.getByRole('link', { name: 'Terms of Service' })
